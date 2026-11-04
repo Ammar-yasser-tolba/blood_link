@@ -56,7 +56,7 @@ class FaqScreen extends StatelessWidget {
             children: [
               AuthTopBar(
                 title: 'FAQ',
-                titleStyle: AppTextStyles.sectionTitle.copyWith(
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
                 showDivider: false,
@@ -77,7 +77,7 @@ class FaqScreen extends StatelessWidget {
                   const Divider(
                     height: 1,
                     thickness: 1,
-                    color: AppColors.divider,
+                    color: AppColors.fieldBorder,
                   ),
               ],
               const SizedBox(height: AppDimens.xl),

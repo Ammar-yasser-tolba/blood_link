@@ -68,7 +68,7 @@ class SettingsRow extends StatelessWidget {
         const Divider(
           height: 1,
           thickness: 1,
-          color: AppColors.divider,
+          color: AppColors.fieldBorder,
         ),
         const SizedBox(height: AppDimens.settingsRowGap - 1),
       ],

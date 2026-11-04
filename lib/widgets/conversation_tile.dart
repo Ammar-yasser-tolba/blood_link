@@ -91,7 +91,7 @@ class ConversationTile extends StatelessWidget {
               child: Divider(
                 height: 1,
                 thickness: 1,
-                color: AppColors.divider,
+                color: AppColors.fieldBorder,
               ),
             ),
           ],

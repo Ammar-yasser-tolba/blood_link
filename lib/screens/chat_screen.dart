@@ -42,7 +42,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             AuthTopBar(
               title: 'Cameron Williamson',
-              titleStyle: AppTextStyles.sectionTitle.copyWith(color: Colors.black),
+              titleStyle: AppTextStyles.listSectionTitle.copyWith(color: Colors.black),
               showDivider: false,
               onBack: widget.onBack ?? () {
                 Navigator.of(context).maybePop();

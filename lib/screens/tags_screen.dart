@@ -30,7 +30,7 @@ class TagsScreen extends StatelessWidget {
             children: [
               AuthTopBar(
                 title: 'Tags',
-                titleStyle: AppTextStyles.sectionTitle.copyWith(
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
                 showDivider: false,
