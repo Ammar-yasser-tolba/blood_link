@@ -42,7 +42,7 @@ class _BlogScreenState extends State<BlogScreen> {
             children: [
               AuthTopBar(
                 title: 'Blog',
-                titleStyle: AppTextStyles.sectionTitle.copyWith(
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
                 showDivider: false,

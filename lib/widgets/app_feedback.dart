@@ -46,7 +46,7 @@ class FullScreenLoader extends StatelessWidget {
             const CircularProgressIndicator(color: AppColors.primary),
             if (message != null) ...[
               const SizedBox(height: AppDimens.lg),
-              Text(message!, style: AppTextStyles.bodyMuted),
+              Text(message!, style: AppTextStyles.listBodyMuted),
             ],
           ],
         ),
@@ -83,7 +83,7 @@ class ErrorView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMuted,
+              style: AppTextStyles.listBodyMuted,
             ),
             const SizedBox(height: AppDimens.xl),
             SizedBox(
@@ -127,14 +127,14 @@ class EmptyStateView extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTextStyles.sectionTitle,
+              style: AppTextStyles.listSectionTitle,
             ),
             if (message != null) ...[
               const SizedBox(height: AppDimens.sm),
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMuted,
+                style: AppTextStyles.listBodyMuted,
               ),
             ],
             if (actionLabel != null && onAction != null) ...[
@@ -166,8 +166,8 @@ Future<bool?> showConfirmDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimens.md),
       ),
-      title: Text(title, style: AppTextStyles.sectionTitle),
-      content: Text(message, style: AppTextStyles.bodyMuted),
+      title: Text(title, style: AppTextStyles.listSectionTitle),
+      content: Text(message, style: AppTextStyles.listBodyMuted),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),

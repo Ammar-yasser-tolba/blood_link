@@ -126,7 +126,7 @@ class _JoinNowButtonVisual extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppDimens.fieldRadius),
         ),
       ),
-      child: const Text('Join Now', style: AppTextStyles.buttonLabel),
+      child: const Text('Join Now', style: AppTextStyles.onPrimaryButtonLabel),
     );
   }
 }

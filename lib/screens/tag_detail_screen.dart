@@ -23,7 +23,7 @@ class TagDetailScreen extends StatelessWidget {
             children: [
               AuthTopBar(
                 title: '#01dman',
-                titleStyle: AppTextStyles.sectionTitle.copyWith(
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
                 showDivider: false,

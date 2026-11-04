@@ -27,7 +27,7 @@ class WorkAsVolunteerScreen extends StatelessWidget {
             children: [
               AuthTopBar(
                 title: 'Work as volunteer',
-                titleStyle: AppTextStyles.sectionTitle.copyWith(
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
                 showDivider: false,

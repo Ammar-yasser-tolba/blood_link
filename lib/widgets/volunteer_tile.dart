@@ -27,7 +27,7 @@ class VolunteerTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-        border: Border.all(color: AppColors.divider, width: 1),
+        border: Border.all(color: AppColors.fieldBorder, width: 1),
       ),
       child: Row(
         children: [
@@ -63,7 +63,7 @@ class VolunteerTile extends StatelessWidget {
                   role,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.volunteerRole,
+                  style: AppTextStyles.volunteerRoleStyle,
                   textAlign: TextAlign.center,
                 ),
               ],

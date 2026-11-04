@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import '../core/app_colors.dart';
+import '../core/app_sizes.dart';
+import '../core/app_text_styles.dart';
 
 // ---------------------------------------------------------------------------
 // Top bar
@@ -10,17 +13,38 @@ import '../core/app_colors.dart';
 /// Back arrow (+ optional centered title) with a full-width divider under it.
 class AuthTopBar extends StatelessWidget {
   final String? title; // null = no title (Login / Sign Up)
-  final TextStyle? titleStyle; // optional override; keeps old screens unchanged
 
-  /// Extra options for screens without the standard divider.
-  /// Defaults keep every existing screen byte-for-byte identical.
+  /// The design reference uses a 1px hairline; the auth screens keep the
+  /// original 3px rule unless a different height is passed.
+  final double dividerHeight;
+  final Color dividerColor;
+
+  /// Height of the bar content above the divider. The auth/profile screens
+  /// keep 56; Profile Details uses 71 for a 72 px total bar.
+  final double height;
+
+  /// Optional override for screens whose title color/size differs from the
+  /// shared auth style. Old usages keep `AppTextStyles.topBarTitle`.
+  final TextStyle? titleStyle;
+
+  /// Screens without a previous step (e.g. Search) hide the back arrow.
+  /// Old usages keep the arrow.
+  final bool showBackButton;
+
+  /// Some content screens hide the divider completely.
   final bool showDivider;
-  final VoidCallback? onBack; // null = pop, as before
+
+  /// Optional override for the back action; null keeps the default pop.
+  final VoidCallback? onBack;
 
   const AuthTopBar({
     super.key,
     this.title,
+    this.dividerHeight = 3,
+    this.dividerColor = AppColors.fieldBorder,
+    this.height = 56,
     this.titleStyle,
+    this.showBackButton = true,
     this.showDivider = true,
     this.onBack,
   });
@@ -32,55 +56,47 @@ class AuthTopBar extends StatelessWidget {
       children: [
         SizedBox(
           width: double.infinity,
+          height: height,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Semantics(
-                    label: 'Back',
-                    button: true,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: SvgPicture.asset(
-                          'assets/images/Icons/ArrowBack.svg',
-                          width: 24,
-                          height: 24,
-                          fit: BoxFit.contain,
+              if (showBackButton)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Semantics(
+                      button: true,
+                      label: 'Back',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: SvgPicture.asset(
+                            'assets/images/Icons/ArrowBack.svg',
+                            width: 24,
+                            height: 24,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               if (title != null)
-                Text(
-                  title!,
-                  style: titleStyle ??
-                      const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text,
-                      ),
-                ),
+                Text(title!, style: titleStyle ?? AppTextStyles.topBarTitle),
             ],
           ),
         ),
-        // Solid line instead of the 375 px wide SVG so it also fills
-        // tablet/desktop widths. Colour matches DividerTopPages.svg exactly.
         if (showDivider)
-          const SizedBox(
+          Container(
             width: double.infinity,
-            height: 3,
-            child: ColoredBox(color: AppColors.divider),
+            height: dividerHeight,
+            color: dividerColor,
           ),
       ],
     );
@@ -92,7 +108,7 @@ class AuthTopBar extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// Label above a text field, with error text shown under the field.
-class LabeledTextField extends StatelessWidget {
+class LabeledTextField extends StatefulWidget {
   final String label;
   final String hint;
   final TextEditingController controller;
@@ -100,6 +116,35 @@ class LabeledTextField extends StatelessWidget {
   final bool obscureText;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+
+  /// Compact 40px field used by the profile setup design.
+  final bool compact;
+  final double borderRadius;
+
+  /// Optional trailing widget (e.g. the calendar icon on the date field).
+  final Widget? suffixIcon;
+
+  /// Read-only fields (date pickers) do not open the keyboard.
+  final bool readOnly;
+
+  /// Called when the field is tapped. Works with [readOnly] too.
+  final VoidCallback? onTap;
+
+  /// Optional style overrides for designs whose labels/hints differ from the
+  /// auth and profile styles. Old usages keep their original appearance.
+  final TextStyle? labelStyle;
+  final TextStyle? hintStyle;
+  final TextStyle? valueStyle;
+  final double? fieldHeight;
+  final Color? borderColor;
+  final double? labelGap;
+
+  /// Extra padding around the compact field's tap area (visual size unchanged).
+  final EdgeInsetsGeometry tapPadding;
+
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
 
   const LabeledTextField({
     super.key,
@@ -110,36 +155,179 @@ class LabeledTextField extends StatelessWidget {
     this.obscureText = false,
     this.keyboardType,
     this.inputFormatters,
+    this.onChanged,
+    this.compact = false,
+    this.borderRadius = 6,
+    this.suffixIcon,
+    this.readOnly = false,
+    this.onTap,
+    this.labelStyle,
+    this.hintStyle,
+    this.valueStyle,
+    this.fieldHeight,
+    this.borderColor,
+    this.labelGap,
+    this.tapPadding = EdgeInsets.zero,
+    this.textInputAction,
+    this.autofillHints,
   });
 
+  @override
+  State<LabeledTextField> createState() => _LabeledTextFieldState();
+}
+
+class _LabeledTextFieldState extends State<LabeledTextField> {
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode()..addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() => setState(() {});
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_onFocusChanged)
+      ..dispose();
+    super.dispose();
+  }
+
   OutlineInputBorder _border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: BorderSide(color: color),
-      );
+    borderRadius: BorderRadius.circular(widget.borderRadius),
+    borderSide: BorderSide(color: color),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = widget.labelStyle ??
+        (widget.compact
+            ? AppTextStyles.fieldLabel
+            : const TextStyle(fontSize: 15, color: AppColors.text));
+    final hintStyle = widget.hintStyle ??
+        (widget.compact
+            ? AppTextStyles.fieldHint
+            : const TextStyle(color: AppColors.hint, fontSize: 14));
+    final normalBorder = widget.borderColor ?? AppColors.fieldBorder;
+    final label = Text(widget.label, style: labelStyle);
+
+    if (widget.compact) {
+      final hasError = widget.errorText != null;
+      final borderColor = hasError
+          ? AppColors.error
+          : _focusNode.hasFocus
+          ? AppColors.primary
+          : normalBorder;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          label,
+          SizedBox(height: widget.labelGap ?? AppSizes.profileLabelGap),
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () {
+              if (!widget.readOnly) _focusNode.requestFocus();
+              widget.onTap?.call();
+            },
+            child: Padding(
+              padding: widget.tapPadding,
+              child: Container(
+                height: widget.fieldHeight ?? AppSizes.profileFieldHeight,
+                padding: EdgeInsets.only(
+                  left: 14,
+                  right: widget.suffixIcon == null ? 14 : 12,
+                ),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(widget.borderRadius),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: IgnorePointer(
+                        ignoring: widget.readOnly,
+                        child: TextField(
+                          focusNode: _focusNode,
+                          controller: widget.controller,
+                          readOnly: widget.readOnly,
+                          obscureText: widget.obscureText,
+                          keyboardType: widget.keyboardType,
+                          textInputAction: widget.textInputAction,
+                          autofillHints: widget.autofillHints,
+                          inputFormatters: widget.inputFormatters,
+                          onChanged: widget.onChanged,
+                          textAlignVertical: TextAlignVertical.center,
+                          style: widget.valueStyle ?? AppTextStyles.fieldValue,
+                          decoration: InputDecoration(
+                            hintText: widget.hint,
+                            hintStyle: hintStyle,
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (widget.suffixIcon != null) ...[
+                      const SizedBox(width: 8),
+                      widget.suffixIcon!,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (hasError) ...[
+            const SizedBox(height: 4),
+            Text(
+              widget.errorText!,
+              style: AppTextStyles.errorText,
+            ),
+          ],
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 15, color: AppColors.text)),
+        // The existing auth screens use a 15px label and 12px side padding;
+        // only the compact profile variant follows the 14px profile design.
+        Text(
+          widget.label,
+          style: labelStyle,
+        ),
         const SizedBox(height: 8),
         TextField(
-          controller: controller,
-          obscureText: obscureText,
-          keyboardType: keyboardType,
-          inputFormatters: inputFormatters,
+          controller: widget.controller,
+          readOnly: widget.readOnly,
+          onTap: widget.onTap,
+          obscureText: widget.obscureText,
+          keyboardType: widget.keyboardType,
+          textInputAction: widget.textInputAction,
+          autofillHints: widget.autofillHints,
+          inputFormatters: widget.inputFormatters,
+          onChanged: widget.onChanged,
+          textAlignVertical: TextAlignVertical.center,
+          style: widget.valueStyle ?? AppTextStyles.fieldValue,
           decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
-            errorText: errorText, // shows under the field only
-            errorMaxLines: 5,     // password can show several lines
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-            enabledBorder: _border(AppColors.fieldBorder),
+            hintText: widget.hint,
+            hintStyle: hintStyle,
+            suffixIcon: widget.suffixIcon,
+            errorText: widget.errorText, // shows under the field only
+            errorMaxLines: 5, // password can show several lines
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 14,
+            ),
+            enabledBorder: _border(normalBorder),
             focusedBorder: _border(AppColors.primary),
-            errorBorder: _border(Colors.red),
-            focusedErrorBorder: _border(Colors.red),
+            errorBorder: _border(AppColors.error),
+            focusedErrorBorder: _border(AppColors.error),
           ),
         ),
       ],
@@ -147,34 +335,47 @@ class LabeledTextField extends StatelessWidget {
   }
 }
 
-/// Main red button, full width.
+/// Main red button, full width. Passing a null [onPressed] shows the pale
+/// disabled style used by the profile setup design.
 class PrimaryButton extends StatelessWidget {
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final double height;
+  final double borderRadius;
+
+  /// Keeps the pale disabled appearance while [onPressed] stays tappable.
+  /// Used for a CTA whose destination screen is not built yet.
+  final bool keepDisabledStyle;
 
   const PrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
+    this.height = 48,
+    this.borderRadius = 6,
+    this.keepDisabledStyle = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 48,
+      height: height,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: keepDisabledStyle
+              ? AppColors.primaryDisabled
+              : AppColors.primary,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: AppColors.primaryDisabled,
+          disabledForegroundColor: Colors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
         ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
+        child: Text(label, style: AppTextStyles.buttonLabel),
       ),
     );
   }
@@ -188,6 +389,7 @@ class PrimaryButton extends StatelessWidget {
 class _SocialButton extends StatelessWidget {
   final String iconAsset;
   final String wordAsset;
+  final String semanticLabel;
 
   /// Box the word mark is centred inside. [BoxFit.contain] keeps the
   /// asset's own aspect ratio instead of stretching it.
@@ -198,31 +400,36 @@ class _SocialButton extends StatelessWidget {
   const _SocialButton({
     required this.iconAsset,
     required this.wordAsset,
+    required this.semanticLabel,
     required this.wordBoxWidth,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.socialBackground,
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: AppColors.socialBackground,
         borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SvgPicture.asset(iconAsset, width: 20, height: 20),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: wordBoxWidth,
-                height: 14,
-                child: SvgPicture.asset(wordAsset, fit: BoxFit.contain),
-              ),
-            ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SvgPicture.asset(iconAsset, width: 20, height: 20),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: wordBoxWidth,
+                  height: 14,
+                  child: SvgPicture.asset(wordAsset, fit: BoxFit.contain),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -243,6 +450,7 @@ class SocialButtonsRow extends StatelessWidget {
           child: _SocialButton(
             iconAsset: 'assets/images/Icons/Facebook.svg',
             wordAsset: 'assets/images/Icons/FacebookWord.svg',
+            semanticLabel: 'Facebook',
             wordBoxWidth: 84,
             onTap: () {
               // action here (Facebook login)
@@ -254,6 +462,7 @@ class SocialButtonsRow extends StatelessWidget {
           child: _SocialButton(
             iconAsset: 'assets/images/Icons/IconGoogle.svg',
             wordAsset: 'assets/images/Icons/GoogleWord.svg',
+            semanticLabel: 'Google',
             wordBoxWidth: 52,
             onTap: () {
               // action here (Google login)
@@ -283,10 +492,7 @@ class OrDivider extends StatelessWidget {
         const Expanded(child: Divider(color: AppColors.fieldBorder)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 13, color: AppColors.hint),
-          ),
+          child: Text(label, style: AppTextStyles.orDivider),
         ),
         const Expanded(child: Divider(color: AppColors.fieldBorder)),
       ],
@@ -313,17 +519,11 @@ class BottomLinkRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          question,
-          style: const TextStyle(fontSize: 14, color: AppColors.text),
-        ),
+        Text(question, style: AppTextStyles.link),
         const SizedBox(width: 4),
         InkWell(
           onTap: onTap,
-          child: Text(
-            actionLabel,
-            style: const TextStyle(fontSize: 14, color: AppColors.primary),
-          ),
+          child: Text(actionLabel, style: AppTextStyles.linkAction),
         ),
       ],
     );

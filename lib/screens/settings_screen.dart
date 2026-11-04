@@ -72,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               AuthTopBar(
                 title: 'Settings',
-                titleStyle: AppTextStyles.sectionTitle.copyWith(
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
                 showDivider: false,

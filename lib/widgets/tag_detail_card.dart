@@ -27,7 +27,7 @@ class TagDetailCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppDimens.tagCardRadius),
-        border: Border.all(color: AppColors.divider, width: 1),
+        border: Border.all(color: AppColors.fieldBorder, width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
