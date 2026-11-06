@@ -1,0 +1,15 @@
+/// One donor row shown on the Blood Donar list.
+///
+/// UI-only placeholder model for the sample list. The later backend task can
+/// replace the sample data with real donor records.
+class DonorModel {
+  const DonorModel({
+    required this.name,
+    required this.phoneNumber,
+    required this.bloodGroup,
+  });
+
+  final String name;
+  final String phoneNumber;
+  final String bloodGroup;
+}
