@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/app_colors.dart';
+import 'package:provider/provider.dart';
+
+import '../core/app_routes.dart';
+import '../core/app_sizes.dart';
+import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
-import '../navigation/app_flow.dart';
 import '../core/auth_session.dart';
+import '../core/text_controller_sync.dart';
+import '../core/user_provider.dart';
+import '../navigation/app_flow.dart';
 import '../widgets/auth_widgets.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,10 +20,29 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _form = AuthFormController();
+  late final UserProvider _users;
+  late final AuthFormController _form;
+
+  @override
+  void initState() {
+    super.initState();
+    _users = context.read<UserProvider>();
+    _form = AuthFormController(
+      initialName: _users.user.name,
+      initialMobile: _users.user.mobileNumber,
+    );
+    _users.addListener(_syncFromSharedState);
+  }
+
+  /// Keep this screen's editing buffer in step if the number was changed on
+  /// another screen. The shared provider remains the single source of truth.
+  void _syncFromSharedState() {
+    syncTextController(_form.mobileController, _users.user.mobileNumber);
+  }
 
   @override
   void dispose() {
+    _users.removeListener(_syncFromSharedState);
     _form.dispose();
     super.dispose();
   }
@@ -50,23 +75,19 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               const AuthTopBar(),
               Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSizes.pagePadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // ----- Title + subtitle -----
                     const Text(
                       'Welcome to Blood Link!',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
+                      style: AppTextStyles.screenTitle,
                     ),
                     const SizedBox(height: 12),
                     const Text(
                       'Enter your email address and password to login',
-                      style: TextStyle(fontSize: 14, color: AppColors.text),
+                      style: AppTextStyles.body,
                     ),
                     const SizedBox(height: 24),
 
@@ -81,6 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(11),
                       ],
+                      onChanged: _users.updateMobileNumber,
                     ),
                     const SizedBox(height: 16),
                     LabeledTextField(
@@ -93,13 +115,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => AppFlow.pushScreen(
-                          context,
-                          AppFlow.forgotPassword(),
-                        ),
+                        onPressed: () =>
+                            Navigator.of(context)
+                                .pushNamed(AppRoutes.forgetPassword),
                         child: const Text(
                           'Forgot Password?',
-                          style: TextStyle(color: AppColors.text),
+                          style: AppTextStyles.link,
                         ),
                       ),
                     ),
@@ -117,7 +138,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     BottomLinkRow(
                       question: "Don't have an account?",
                       actionLabel: 'Signup',
-                      onTap: () => AppFlow.pushScreen(context, AppFlow.signUp()),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.signUp),
                     ),
                   ],
                 ),

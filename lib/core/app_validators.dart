@@ -31,7 +31,9 @@ class AppValidators {
       errors.add('Password must contain at least one digit');
     }
     if (!RegExp(r'[^A-Za-z0-9]').hasMatch(v)) {
-      errors.add('Password must contain at least one special character (@ # \$ ! % & *)');
+      errors.add(
+        'Password must contain at least one special character (@ # \$ ! % & *)',
+      );
     }
 
     return errors.isEmpty ? null : errors.join('\n');

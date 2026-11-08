@@ -1,31 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
 import '../core/app_colors.dart';
+import '../core/app_sizes.dart';
+import '../core/app_text_styles.dart';
+import '../core/user_provider.dart';
 import '../widgets/auth_widgets.dart';
 
 class VerificationCodeScreen extends StatefulWidget {
-  final String phoneNumber; // received from the Forget Password screen
-
-  const VerificationCodeScreen({super.key, required this.phoneNumber});
+  const VerificationCodeScreen({super.key});
 
   @override
   State<VerificationCodeScreen> createState() => _VerificationCodeScreenState();
 }
 
 class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
-  String _code = ''; // the code typed so far, ready for the API call
-
-  void _onVerifyPressed() {
-    // action here (send _code + widget.phoneNumber to the API)
-    if (_code.isEmpty) return;
-  }
-
   void _onResendPressed() {
     // action here (resend the code)
   }
 
   @override
   Widget build(BuildContext context) {
+    final mobileNumber = context.watch<UserProvider>().user.mobileNumber;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -34,37 +32,33 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
             const AuthTopBar(title: 'Verification Code'),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSizes.pagePadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Text + the dynamic number in bold
                     Text.rich(
                       TextSpan(
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.text,
-                        ),
+                        style: AppTextStyles.body,
                         children: [
                           const TextSpan(
-                            text:
-                                'Please enter verification code, we sent it to your Number : ',
+                            text: 'Please enter verification code, we sent it to your Number : ',
                           ),
                           TextSpan(
-                            text: widget.phoneNumber,
+                            text: mobileNumber,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 32),
-                    _OtpInputRow(onChanged: (code) => _code = code),
+                    _OtpInputRow(onChanged: (_) {}),
                     const SizedBox(height: 16),
                     // Static text for now (no timer yet)
                     const Center(
                       child: Text(
                         'Resend code in 04:24',
-                        style: TextStyle(fontSize: 14, color: AppColors.hint),
+                        style: AppTextStyles.bodyMuted,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -78,8 +72,16 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: PrimaryButton(label: 'Verify', onPressed: _onVerifyPressed),
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                0,
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+              ),
+              child: PrimaryButton(
+                label: 'Verify',
+                onPressed: () {},
+              ),
             ),
           ],
         ),
@@ -162,8 +164,8 @@ class _OtpInputRowState extends State<_OtpInputRow> {
         final Color borderColor = filled
             ? AppColors.success
             : focused
-                ? AppColors.primary
-                : AppColors.fieldBorder;
+            ? AppColors.primary
+            : AppColors.fieldBorder;
 
         final border = OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
