@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/app_colors.dart';
+import 'package:provider/provider.dart';
+
+import '../core/app_routes.dart';
+import '../core/app_sizes.dart';
+import '../core/app_text_styles.dart';
 import '../core/app_validators.dart';
-import '../navigation/app_flow.dart';
+import '../core/text_controller_sync.dart';
+import '../core/user_provider.dart';
 import '../widgets/auth_widgets.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
@@ -13,26 +18,37 @@ class ForgetPasswordScreen extends StatefulWidget {
 }
 
 class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
-  final _mobileController = TextEditingController();
+  late final UserProvider _users;
+  late final TextEditingController _mobileController;
   String? _mobileError;
 
   @override
+  void initState() {
+    super.initState();
+    _users = context.read<UserProvider>();
+    _mobileController = TextEditingController(text: _users.user.mobileNumber);
+    _users.addListener(_syncFromSharedState);
+  }
+
+  void _syncFromSharedState() {
+    syncTextController(_mobileController, _users.user.mobileNumber);
+  }
+
+  @override
   void dispose() {
+    _users.removeListener(_syncFromSharedState);
     _mobileController.dispose();
     super.dispose();
   }
 
   void _onSendPressed() {
-    // Same mobile rules as Login / Sign Up (reused validator).
     final error = AppValidators.mobile(_mobileController.text);
     setState(() => _mobileError = error);
-    if (error != null) return; // invalid -> stay here, error shows under field
+    if (error != null) return;
 
-    // Valid -> open the OTP screen and pass the number to it.
-    AppFlow.pushScreen(
-      context,
-      AppFlow.verificationCode(_mobileController.text),
-    );
+    // The verification screen reads this number from the shared state.
+    _users.updateMobileNumber(_mobileController.text.trim());
+    Navigator.of(context).pushNamed(AppRoutes.verificationCode);
   }
 
   @override
@@ -45,13 +61,13 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
             const AuthTopBar(title: 'Forget Password'),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSizes.pagePadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       'Enter your mobile number and we will send you a OTP code to reset your password.',
-                      style: TextStyle(fontSize: 14, color: AppColors.text),
+                      style: AppTextStyles.body,
                     ),
                     const SizedBox(height: 24),
                     LabeledTextField(
@@ -64,6 +80,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(11),
                       ],
+                      onChanged: _users.updateMobileNumber,
                     ),
                   ],
                 ),
@@ -71,7 +88,12 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
             ),
             // Button pinned at the bottom like the design
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                0,
+                AppSizes.pagePadding,
+                AppSizes.pagePadding,
+              ),
               child: PrimaryButton(label: 'Send', onPressed: _onSendPressed),
             ),
           ],

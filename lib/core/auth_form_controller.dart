@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
+
 import 'app_validators.dart';
 
-/// Holds the text controllers + error messages + validation logic.
-/// No UI code here, so later you can replace it with Provider / Bloc / etc.
+/// Holds the text controllers + error messages + validation logic for the auth
+/// forms. The actual user values live in [UserProvider]; these controllers are
+/// only the editing buffers for the current screen.
 class AuthFormController {
-  final nameController = TextEditingController();
-  final mobileController = TextEditingController();
-  final passwordController = TextEditingController();
+  AuthFormController({String initialName = '', String initialMobile = ''})
+    : nameController = TextEditingController(text: initialName),
+      mobileController = TextEditingController(text: initialMobile),
+      passwordController = TextEditingController();
+
+  final TextEditingController nameController;
+  final TextEditingController mobileController;
+  final TextEditingController passwordController;
 
   String? nameError;
   String? mobileError;
