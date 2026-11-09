@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_colors.dart';
 import '../core/app_validators.dart';
+import '../routes/app_route_names.dart';
 import '../widgets/auth_widgets.dart';
-import 'verification_code.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
   const ForgetPasswordScreen({super.key});
@@ -29,11 +29,9 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     if (error != null) return; // invalid -> stay here, error shows under field
 
     // Valid -> open the OTP screen and pass the number to it.
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            VerificationCodeScreen(phoneNumber: _mobileController.text),
-      ),
+    Navigator.of(context).pushNamed(
+      AppRouteNames.verificationCode,
+      arguments: _mobileController.text,
     );
   }
 
