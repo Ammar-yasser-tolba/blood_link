@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_colors.dart';
 import '../core/auth_form_controller.dart';
+import '../routes/app_route_names.dart';
 import '../widgets/auth_widgets.dart';
-import 'forget_password.dart';
-import 'sign_up.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,12 +22,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _onLoginPressed() {
-    setState(() {
-      final isValid = _form.validate();
-      if (isValid) {
-        // action here (login)
-      }
-    });
+    final isValid = _form.validate();
+    setState(() {});
+    if (isValid) {
+      Navigator.of(context).pushReplacementNamed(AppRouteNames.home);
+    }
   }
 
   @override
@@ -85,11 +83,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ForgetPasswordScreen(),
-                          ),
-                        ),
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pushNamed(AppRouteNames.forgetPassword),
                         child: const Text(
                           'Forgot Password?',
                           style: TextStyle(color: AppColors.text),
@@ -110,11 +106,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     BottomLinkRow(
                       question: "Don't have an account?",
                       actionLabel: 'Signup',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SignUpScreen(),
-                        ),
-                      ),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed(AppRouteNames.signUp),
                     ),
                   ],
                 ),

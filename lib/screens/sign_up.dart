@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_colors.dart';
 import '../core/auth_form_controller.dart';
+import '../routes/app_route_names.dart';
 import '../widgets/auth_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -21,12 +22,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   void _onSignUpPressed() {
-    setState(() {
-      final isValid = _form.validate(requireName: true);
-      if (isValid) {
-        //  action here (sign up)
-      }
-    });
+    final isValid = _form.validate(requireName: true);
+    setState(() {});
+    if (isValid) {
+      Navigator.of(context).pushNamed(AppRouteNames.profileSetupStep1);
+    }
   }
 
   @override
