@@ -1,0 +1,20 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_text_styles.dart';
+
+class HomeSectionHeader extends StatelessWidget {
+  const HomeSectionHeader({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 20,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(title, style: AppTextStyles.sectionTitle),
+      ),
+    );
+  }
+}

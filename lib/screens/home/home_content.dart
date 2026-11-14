@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_colors.dart';
+
+/// The icon artwork used by the four "Activity As" cards.
+enum ActivityArtwork { bloodDonor, bloodRecipient, createPost, bloodGiven }
+
+@immutable
+class ActivityItem {
+  const ActivityItem({
+    required this.title,
+    required this.subtitle,
+    required this.artwork,
+    required this.iconWidth,
+    required this.iconGap,
+  });
+
+  final String title;
+  final String subtitle;
+  final ActivityArtwork artwork;
+  final double iconWidth;
+  final double iconGap;
+}
+
+const List<ActivityItem> activityItems = <ActivityItem>[
+  ActivityItem(
+    title: 'Blood Donor',
+    subtitle: '120 post',
+    artwork: ActivityArtwork.bloodDonor,
+    iconWidth: 36,
+    iconGap: 7,
+  ),
+  ActivityItem(
+    title: 'Blood Recepent',
+    subtitle: '120 post',
+    artwork: ActivityArtwork.bloodRecipient,
+    iconWidth: 20,
+    iconGap: 10,
+  ),
+  ActivityItem(
+    title: 'Create Post',
+    subtitle: "It's Easy! 3 Step",
+    artwork: ActivityArtwork.createPost,
+    iconWidth: 30,
+    iconGap: 12,
+  ),
+  ActivityItem(
+    title: 'Blood Given',
+    subtitle: "It's Easy! 1 Step",
+    artwork: ActivityArtwork.bloodGiven,
+    iconWidth: 20,
+    iconGap: 10,
+  ),
+];
+
+@immutable
+class RecentlyViewedItem {
+  const RecentlyViewedItem({
+    required this.title,
+    required this.bloodGroup,
+    required this.hospital,
+    required this.date,
+  });
+
+  final String title;
+  final String bloodGroup;
+  final String hospital;
+  final String date;
+}
+
+const List<RecentlyViewedItem> recentlyViewedItems = <RecentlyViewedItem>[
+  RecentlyViewedItem(
+    title: 'Emergency B+ Blood Needed',
+    bloodGroup: 'B+',
+    hospital: 'Hospital Name',
+    date: '12 Feb 2022',
+  ),
+  RecentlyViewedItem(
+    title: 'Emergency B+ Blood Needed',
+    bloodGroup: 'B+',
+    hospital: 'Hospital Name',
+    date: '12 Feb 2022',
+  ),
+];
+
+@immutable
+class ContributionItem {
+  const ContributionItem({
+    required this.value,
+    required this.label,
+    required this.surfaceColor,
+    required this.valueColor,
+  });
+
+  final String value;
+  final String label;
+  final Color surfaceColor;
+  final Color valueColor;
+}
+
+const List<ContributionItem> contributionItems = <ContributionItem>[
+  ContributionItem(
+    value: '1K+',
+    label: 'Blood Donner',
+    surfaceColor: AppColors.contributionBlueSurface,
+    valueColor: AppColors.contributionBlueValue,
+  ),
+  ContributionItem(
+    value: '20',
+    label: 'Post everyday',
+    surfaceColor: AppColors.contributionGreenSurface,
+    valueColor: AppColors.contributionGreenValue,
+  ),
+  ContributionItem(
+    value: '20',
+    label: 'Post everyday',
+    surfaceColor: AppColors.contributionPurpleSurface,
+    valueColor: AppColors.contributionPurpleValue,
+  ),
+  ContributionItem(
+    value: '1K+',
+    label: 'Blood Donner',
+    surfaceColor: AppColors.contributionPinkSurface,
+    valueColor: AppColors.contributionPinkValue,
+  ),
+  ContributionItem(
+    value: '20',
+    label: 'Post everyday',
+    surfaceColor: AppColors.contributionRedSurface,
+    valueColor: AppColors.contributionRedValue,
+  ),
+  ContributionItem(
+    value: '20',
+    label: 'Post everyday',
+    surfaceColor: AppColors.contributionYellowSurface,
+    valueColor: AppColors.contributionYellowValue,
+  ),
+];
+
+@immutable
+class RecentPostItem {
+  const RecentPostItem({
+    required this.title,
+    required this.imageAsset,
+    this.imageFit = BoxFit.cover,
+  });
+
+  final String title;
+  final String imageAsset;
+  final BoxFit imageFit;
+}
+
+const List<RecentPostItem> recentPostItems = <RecentPostItem>[
+  RecentPostItem(
+    title: 'Who can give blood\n- WHO',
+    imageAsset: 'assets/images/post_1.png',
+  ),
+  RecentPostItem(
+    title: 'Post-donation\nadvice to blood...',
+    imageAsset: 'assets/images/post_2.png',
+  ),
+  RecentPostItem(
+    // The design image is cut off by the right edge of the screen; only this
+    // part of the title and photo is visible, so nothing was invented.
+    title: 'Risks of dee...\nthrombosis:',
+    imageAsset: 'assets/images/post_3.png',
+    imageFit: BoxFit.fill,
+  ),
+];
