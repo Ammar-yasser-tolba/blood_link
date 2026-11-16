@@ -1,3 +1,105 @@
+# Inbox screen specs
+
+## Implemented in this branch
+
+# Inbox screen — full text spec
+
+Source: `Screen/22_Inbox.png` (375 x 812 px, 1x, RGBA). **This session's model
+cannot view images**, so text, layout, sizes and colors were recovered with
+Windows OCR (5x upscaling + word bounding boxes, per-region crops) and Python/PIL
+pixel analysis. All strings below are the OCR-confirmed design strings; apparent
+typos are kept. Anything not certain is marked explicitly as **unclear**.
+
+## Global
+
+- Background: solid `#FFFFFF` everywhere (status bar area too; no gradients).
+- Font: no custom font in `pubspec.yaml` → Flutter default (Roboto on Android).
+  No font file is identifiable in the design.
+- Layout direction: LTR. No Arabic text.
+- Page padding: 20 px left/right (`AppSizes.pagePadding`).
+- Device status bar (not drawn by the app): time `9:41`, ~14 px; icons at right.
+- SafeArea + SingleChildScrollView; tap targets ≥ 48 x 48.
+
+## Top bar
+
+- Back arrow: 24 x 24 at left x ~28–38, y ~72–88, dark `#191C1F`-ish near-black;
+  shared `AuthTopBar`, semantics label "Back", tap target ≥ 48 x 48.
+- Title: `Inbox`, centered horizontally; ~18 px, weight 600, `#000000`
+  (matches `AppTextStyles.notificationTopBarTitle` / `topBarTitle`).
+- Bar content height ~71 px above a ~1–3 px full-width hairline at y ~88–91,
+  color `#EBEBEB`-ish (`#F4F4F7` `AppColors.divider` used in the app).
+
+## Search field
+
+- Rounded rectangle at x20–354, y ~136–175 (h ~39, radius ~8–10).
+- Fill `#F5F5F8`, no visible border.
+- Leading magnifier icon ~18 px, `#747475`-ish gray (built-in `Icons.search`).
+- Placeholder: `Search name` (exact string), ~14 px, gray hint `#9CA3AF`-ish.
+- Text input, single line, no label. Keeps `TextEditingController`, no logic.
+
+## Chat list (3 rows visible in design; no section labels, no dividers)
+
+Row structure (left → right, top → bottom):
+
+- Circular avatar ~50 x 50 at x20; photo in design. **Missing asset** → reuse
+  project `ProfileAvatar` placeholder (pale-red circle + person outline).
+- Text column starts x92 (~18 px gap after avatar).
+- Top line: **name** `#000000`, ~14 px, weight 500–600; **timestamp** right-
+  aligned to x ~354, ending right edge, ~11 px, gray `#858585`-ish.
+- Second line: **message** `saepe eveniet ut et voluptates`, ~12 px,
+  `#717887`, single line in design.
+- Rows have no separators; vertical gap ~13 px between rows; row padding ~12–16.
+- Message is lorem-ipsum sample text in the design; kept verbatim.
+
+### Row 1 (y ~216–257)
+- Name: `Chat with admin`
+- Message: `saepe eveniet ut et voluptates`
+- Timestamp: `Yesterday` (OCR read `Yeasterday`; visible spelling is
+  **unclear**, closest match `Yesterday`; kept as `Yesterday`).
+- Avatar: photo in design; red `#FF4747` accent inside; **missing asset** →
+  placeholder.
+
+### Row 2 (y ~296–353)
+- Name: `Jenny Wilson`
+- **After the name**, ~16 px solid circle fill `#08A9E6` (blue). **Purpose
+  unclear** (possible online dot or verified badge; no glyph inside).
+  Kept as a plain blue-dot placeholder, no action.
+- Message: `saepe eveniet ut et voluptates`
+- Timestamp: `12:42 AM`
+- Avatar: photo in design; **missing asset** → placeholder.
+
+### Row 3 (y ~384–436)
+- Name: `Robert Fox`
+- Message: `saepe eveniet ut et voluptates`
+- Timestamp: `12:42 AM` (OCR of this row truncated the leading `12:`, consistent
+  with rows 1–2; **unclear** in the raw image).
+- Avatar: photo in design; **missing asset** → placeholder.
+
+## Interactions (UI only)
+
+- Back arrow returns via the shared top-bar behaviour (`maybePop`).
+- Chat row tappable; empty callback in this phase. **Destination (chat thread)
+  screen not built** → pending connection.
+- Search field editable; no filtering logic in this phase.
+- No bottom navigation, no floating button, no unread badges in the design.
+- No validation, no backend, no state changes.
+
+## Recovered-but-unclear items
+
+1. This session's model cannot render images; everything above is OCR + pixel
+   recovery, not a direct visual read.
+2. Blue `#08A9E6` ~16 px dot after `Jenny Wilson` — purpose unknown.
+3. Row-1 timestamp spelling `Yesterday` vs OCR `Yeasterday`.
+4. Row-3 timestamp `12:42 AM` partially truncated in OCR; inferred consistent.
+5. Avatar photos are raster in the design; project has no matching assets →
+   placeholder avatars (never invent assets).
+6. Search-field placeholder `Search name` (unusual wording; kept exactly).
+7. Exact hint/timestamp grays approximated (`#9CA3AF`, `#858585`, `#747475`);
+   hairline `#EBEBEB` approximated with app `#F4F4F7`.
+
+
+## Earlier inbox design notes (remote branch)
+
 # Inbox — design spec
 
 Source image: `Screens/35_Inbox.png` (375 × 812 logical px, iPhone X frame).
