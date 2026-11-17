@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants/app_spacing.dart';
+import '../../core/constants/blood_groups.dart';
+import '../../core/constants/profile_options.dart';
+import '../../core/constants/profile_setup_copy.dart';
+import '../../models/user_model.dart';
+import '../../providers/user_provider.dart';
+import '../../routes/app_routes.dart';
+import '../../widgets/app_dropdown_field.dart';
+import '../../widgets/app_primary_button.dart';
+import '../../widgets/app_text_field.dart';
+import 'widgets/profile_setup_avatar_header.dart';
+import 'widgets/profile_setup_page.dart';
+
+class ProfileSetupStep1Screen extends StatelessWidget {
+  const ProfileSetupStep1Screen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final UserModel user = context.watch<UserProvider>().user;
+    final UserProvider provider = context.read<UserProvider>();
+
+    return ProfileSetupPage(
+      subtitle: profileSetupDescription,
+      onBack: () => Navigator.of(context).maybePop(),
+      content: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenPadding,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const ProfileSetupAvatarHeader(
+              icon: Icons.person_outline_rounded,
+              title: 'Personal Information',
+            ),
+            const SizedBox(height: AppSpacing.profileFormTopGap),
+            AppTextField(
+              label: 'Your Name',
+              hint: 'User name',
+              initialValue: user.name,
+              textInputAction: TextInputAction.next,
+              onChanged: (String value) {
+                provider.updateProfile(name: value);
+              },
+            ),
+            const SizedBox(height: AppSpacing.profileGroupGap),
+            AppTextField(
+              label: 'Mobile Number',
+              hint: 'User name',
+              initialValue: user.mobile,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              onChanged: (String value) {
+                provider.updateProfile(mobile: value);
+              },
+            ),
+            const SizedBox(height: AppSpacing.profileGroupGap),
+            AppDropdownField<String>(
+              label: 'Select Group',
+              hint: 'Blood group',
+              items: bloodGroups,
+              value: user.bloodGroup,
+              onChanged: (String? value) {
+                if (value != null) {
+                  provider.updateProfile(bloodGroup: value);
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.profilePickerGroupGap),
+            AppDropdownField<String>(
+              label: 'Country',
+              hint: 'Select country',
+              items: profileCountryOptions,
+              value: user.country,
+              onChanged: (String? value) {
+                if (value != null) {
+                  provider.updateProfile(country: value);
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.profilePickerGroupGap),
+            AppDropdownField<String>(
+              label: 'City',
+              hint: 'Select city',
+              items: profileCityOptions,
+              value: user.city,
+              onChanged: (String? value) {
+                if (value != null) {
+                  provider.updateProfile(city: value);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      footer: AppPrimaryButton(
+        label: 'Next',
+        enabled: user.isPersonalInfoComplete,
+        onPressed: () {
+          Navigator.of(context).pushNamed(AppRoutes.profileSetupStep2);
+        },
+      ),
+    );
+  }
+}
