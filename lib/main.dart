@@ -1,5 +1,5 @@
+import 'package:blood_link/screens/splash_screen.dart';
 import 'package:flutter/material.dart';
-import 'screens/login_screen.dart';
 
 void main() {
   runApp(const BloodLink());
@@ -11,8 +11,13 @@ class BloodLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Blood Link',
       debugShowCheckedModeBanner: false,
-      home: const LoginScreen(),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFFFF4747),
+      ),
+      home: const SplashScreen(),
     );
   }
 }

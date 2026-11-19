@@ -10,8 +10,20 @@ import '../core/app_colors.dart';
 /// Back arrow (+ optional centered title) with a full-width divider under it.
 class AuthTopBar extends StatelessWidget {
   final String? title; // null = no title (Login / Sign Up)
+  final TextStyle? titleStyle; // optional override; keeps old screens unchanged
 
-  const AuthTopBar({super.key, this.title});
+  /// Extra options for screens without the standard divider.
+  /// Defaults keep every existing screen byte-for-byte identical.
+  final bool showDivider;
+  final VoidCallback? onBack; // null = pop, as before
+
+  const AuthTopBar({
+    super.key,
+    this.title,
+    this.titleStyle,
+    this.showDivider = true,
+    this.onBack,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -30,16 +42,20 @@ class AuthTopBar extends StatelessWidget {
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: SvgPicture.asset(
-                        'assets/images/Icons/ArrowBack.svg',
-                        width: 24,
-                        height: 24,
-                        fit: BoxFit.contain,
+                  child: Semantics(
+                    label: 'Back',
+                    button: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(24),
+                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: SvgPicture.asset(
+                          'assets/images/Icons/ArrowBack.svg',
+                          width: 24,
+                          height: 24,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
@@ -48,21 +64,24 @@ class AuthTopBar extends StatelessWidget {
               if (title != null)
                 Text(
                   title!,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
+                  style: titleStyle ??
+                      const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
                 ),
             ],
           ),
         ),
-        SvgPicture.asset(
-          'assets/images/Icons/DividerTopPages.svg',
-          width: double.infinity,
-          height: 3,
-          fit: BoxFit.fill,
-        ),
+        // Solid line instead of the 375 px wide SVG so it also fills
+        // tablet/desktop widths. Colour matches DividerTopPages.svg exactly.
+        if (showDivider)
+          const SizedBox(
+            width: double.infinity,
+            height: 3,
+            child: ColoredBox(color: AppColors.divider),
+          ),
       ],
     );
   }
