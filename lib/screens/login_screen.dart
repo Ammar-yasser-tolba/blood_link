@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_colors.dart';
 import '../core/auth_form_controller.dart';
+import '../navigation/app_flow.dart';
+import '../core/auth_session.dart';
 import '../widgets/auth_widgets.dart';
-import 'forget_password.dart';
-import 'sign_up.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,12 +23,20 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _onLoginPressed() {
-    setState(() {
-      final isValid = _form.validate();
-      if (isValid) {
-        // action here (login)
-      }
-    });
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    var isValid = false;
+    setState(() => isValid = _form.validate());
+    if (!isValid) return;
+
+    final signedIn = AuthSession.signIn(
+      mobile: _form.mobileController.text,
+      password: _form.passwordController.text,
+    );
+    if (!signedIn || !mounted) return;
+
+    // TODO(backend): remove when Firebase is added
+    AppFlow.resetTo(context, AppFlow.inbox());
   }
 
   @override
@@ -85,10 +93,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ForgetPasswordScreen(),
-                          ),
+                        onPressed: () => AppFlow.pushScreen(
+                          context,
+                          AppFlow.forgotPassword(),
                         ),
                         child: const Text(
                           'Forgot Password?',
@@ -110,11 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     BottomLinkRow(
                       question: "Don't have an account?",
                       actionLabel: 'Signup',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SignUpScreen(),
-                        ),
-                      ),
+                      onTap: () => AppFlow.pushScreen(context, AppFlow.signUp()),
                     ),
                   ],
                 ),

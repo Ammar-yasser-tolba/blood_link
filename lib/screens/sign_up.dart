@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_colors.dart';
 import '../core/auth_form_controller.dart';
+import '../navigation/app_flow.dart';
+import '../core/auth_session.dart';
 import '../widgets/auth_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -21,12 +23,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   void _onSignUpPressed() {
-    setState(() {
-      final isValid = _form.validate(requireName: true);
-      if (isValid) {
-        //  action here (sign up)
-      }
-    });
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    var isValid = false;
+    setState(() => isValid = _form.validate(requireName: true));
+    if (!isValid) return;
+
+    final signedUp = AuthSession.signUp(
+      name: _form.nameController.text,
+      mobile: _form.mobileController.text,
+      password: _form.passwordController.text,
+    );
+    if (!signedUp || !mounted) return;
+
+    // TODO(backend): remove when Firebase is added
+    AppFlow.resetTo(context, AppFlow.inbox());
   }
 
   @override
@@ -107,7 +118,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       BottomLinkRow(
                         question: 'Already have an account?',
                         actionLabel: 'Login',
-                        onTap: () => Navigator.of(context).pop(),
+                        onTap: () => AppFlow.pushScreen(context, AppFlow.login()),
                       ),
                     ],
                   ),
