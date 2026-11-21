@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../all_screens_flow.dart';
+import '../screens/blood_donor.dart';
 import '../screens/blog_screen.dart';
 import '../screens/chat_screen.dart';
+import '../screens/create_request.dart';
 import '../screens/faq_screen.dart';
 import '../screens/forget_password.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/notification_screen.dart';
+import '../screens/profile_basic_info.dart';
+import '../screens/profile_details.dart';
+import '../screens/profile_photo.dart';
+import '../screens/profile_setup.dart';
+import '../screens/search_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/sign_up.dart';
 import '../screens/splash_screen.dart';
@@ -17,10 +25,28 @@ import '../screens/welcome_screen.dart';
 import '../screens/work_as_volunteer_screen.dart';
 import 'app_routes.dart';
 
-/// Single place that builds every route.
+/// Central named-route table and route builder.
 class AppRouter {
   AppRouter._();
 
+  /// Direct `Navigator.pushNamed` table used by the profile/donor/request flow.
+  static final Map<String, WidgetBuilder> routes = {
+    AppRoutes.login: (_) => const LoginScreen(),
+    AppRoutes.signUp: (_) => const SignUpScreen(),
+    AppRoutes.forgetPassword: (_) => const ForgetPasswordScreen(),
+    AppRoutes.verificationCode: (_) => const VerificationCodeScreen(),
+    AppRoutes.profileSetup: (_) => const ProfileSetupScreen(),
+    AppRoutes.profileBasicInfo: (_) => const ProfileBasicInfoScreen(),
+    AppRoutes.profilePhoto: (_) => const ProfilePhotoScreen(),
+    AppRoutes.profileDetails: (_) => const ProfileDetailsScreen(),
+    AppRoutes.bloodDonors: (_) => const BloodDonorScreen(),
+    AppRoutes.notification: (_) => const NotificationScreen(),
+    AppRoutes.inbox: (_) => const InboxScreen(),
+    AppRoutes.createRequest: (_) => const CreateRequestScreen(),
+    AppRoutes.search: (_) => const SearchScreen(),
+  };
+
+  /// Fallback builder for routes outside [routes] (onboarding/content flow).
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case AppRoutes.splash:
@@ -31,18 +57,28 @@ class AppRouter {
         return _page(settings, const LoginScreen());
       case AppRoutes.signUp:
         return _page(settings, const SignUpScreen());
-      case AppRoutes.forgotPassword:
+      case AppRoutes.forgetPassword:
         return _page(settings, const ForgetPasswordScreen());
       case AppRoutes.verificationCode:
-        final phoneNumber = settings.arguments is String
-            ? settings.arguments as String
-            : '';
-        return _page(
-          settings,
-          VerificationCodeScreen(phoneNumber: phoneNumber),
-        );
+        return _page(settings, const VerificationCodeScreen());
+      case AppRoutes.profileSetup:
+        return _page(settings, const ProfileSetupScreen());
+      case AppRoutes.profileBasicInfo:
+        return _page(settings, const ProfileBasicInfoScreen());
+      case AppRoutes.profilePhoto:
+        return _page(settings, const ProfilePhotoScreen());
+      case AppRoutes.profileDetails:
+        return _page(settings, const ProfileDetailsScreen());
+      case AppRoutes.bloodDonors:
+        return _page(settings, const BloodDonorScreen());
+      case AppRoutes.notification:
+        return _page(settings, const NotificationScreen());
       case AppRoutes.inbox:
         return _page(settings, const InboxScreen());
+      case AppRoutes.createRequest:
+        return _page(settings, const CreateRequestScreen());
+      case AppRoutes.search:
+        return _page(settings, const SearchScreen());
       case AppRoutes.workAsVolunteer:
         return _page(settings, const WorkAsVolunteerScreen());
       case AppRoutes.chat:
@@ -60,7 +96,6 @@ class AppRouter {
       case AppRoutes.allScreensFlow:
         return _page(settings, const AllScreensFlow());
       default:
-        // Unknown route: safest fallback is the splash screen.
         return _page(
           const RouteSettings(name: AppRoutes.splash),
           const SplashScreen(),
@@ -95,8 +130,6 @@ class AppRouter {
     );
   }
 
-  /// Opens Work as volunteer on top of the current screen so Back returns to
-  /// the caller. No existing screen links to it yet.
   static void toWorkAsVolunteer(BuildContext context) {
     Navigator.of(context).pushNamed(AppRoutes.workAsVolunteer);
   }
@@ -125,12 +158,10 @@ class AppRouter {
     Navigator.of(context).pushNamed(AppRoutes.settings);
   }
 
-  /// Opens the ordered Chat → Tags → Tag → FAQ → Blog → Settings preview.
   static void toAllScreensFlow(BuildContext context) {
     Navigator.of(context).pushNamed(AppRoutes.allScreensFlow);
   }
 
-  /// Opens the authenticated home and clears Splash/Onboarding/Auth behind it.
   static void toHome(BuildContext context) {
     Navigator.of(context).pushNamedAndRemoveUntil(
       AppRoutes.inbox,
@@ -148,4 +179,3 @@ class AppRouter {
     );
   }
 }
-
