@@ -7,7 +7,10 @@ plugins {
 android {
     namespace = "com.yourname.blood_link"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Pinned to the NDK installed on this machine. Flutter's default
+    // (28.2.13676358) is not installed and the local SDK Manager cannot
+    // fetch it. Revert to flutter.ndkVersion when that NDK is available.
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
