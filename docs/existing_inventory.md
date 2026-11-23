@@ -1,3 +1,170 @@
+# Combined notes
+
+## Added in this branch
+
+# Existing inventory
+
+Map of reusable code already in the project. Check this list before creating any
+widget, style, constant, controller, or model. Reuse first; extend old code with
+optional parameters instead of duplicating it.
+
+## State management
+
+- `lib/main.dart` — `ChangeNotifierProvider<UserProvider>` registered once above `MaterialApp`; delegates the route table to `AppRouter`.
+- `lib/core/user_provider.dart` — global `ChangeNotifier` holding the single `UserModel` (name, mobile, email, blood group, country, city, date of birth, gender, donate preference, about) with update methods.
+- `lib/core/user_model.dart` — immutable single user record (name, mobile, email, blood group, country, city, date of birth, gender, donate preference, about) + `copyWith`, equality, `hasProfileInformation`, `hasBasicInformation`, computed `age`.
+- `lib/core/donor_model.dart` — immutable sample donor row for the Blood Donar list (name, phone number, blood group).
+
+## Theme / constants
+
+- `lib/core/app_colors.dart` — shared palette; Inbox screen adds search background `#F5F5F8`, hairline `#EBEBEB`, timestamp `#858585`, blue dot `#08A9E6`: primary red `#FF4747`, field border `#E5E7EB`, upload dashed border `#E0E0E9`, social background `#F5F5F7`, hint `#9CA3AF`, text `#111111`, success green, error red `#F44336`, divider `#F4F4F7`, disabled primary `#FFDADA`, avatar wash `#FFEDED`, profile placeholder `#757575`, muted icon `#828282`; notification green `#2CC485`, red `#F45152`, blue `#1778F2`, subtitle `#717887`; canonical exact black `ink` (`#000000`, with `notificationText` as an alias); Create Request form border `#E5E5E5` and hint `#9B9999`; Search adds tag fill `#FFF0F0`, field border `#F4F4F8` and inactive-nav gray `#757C8B`.
+- `lib/core/app_sizes.dart` — shared page gutter `20`, profile avatar/field/dropdown/button heights and profile gaps, the date-age gap and about-box height for Basic Information, upload-box/dash/hint/button sizes for Upload Your Image, the profile-details card/row/social and Create Ads badge/card measurements, the Blood Donar place-selector/card/avatar/drop/filter sizes, notification badge/text/gap/divider measurements, Create Request top-bar/field/dropdown/tap-padding/text-area/button measurements, and Search top-bar/field/chip/tag/card/bottom-nav measurements.
+- `lib/core/app_text_styles.dart` — shared text styles: screen title, section title, body, muted body, profile meta, field label/hint/value, caption, error text, button label, top-bar title, OR divider, link, link action, donor-list header/value, donor name/phone, filter label, notification top-bar/section/title/subtitle/time; Create Request adds 12px `formLabel`/`formHint`/`formValue` and reuses `notificationTopBarTitle` for its exact-black 18px title; Search adds `searchSectionTitle`, `searchFieldHint`, `searchTagLabel`, `searchCardTitle`, `searchCardMeta`, `searchPhone` and `searchNavLabel`.
+- `lib/core/app_routes.dart` — named-route constants: login, sign-up, forget-password, verification-code, profile-setup, profile-basic-info, profile-photo, profile-details, blood-donors, notification, inbox, create-request, search.
+- `lib/core/app_router.dart` — single named-route table (`AppRouter.routes`) mapping every `AppRoutes` name to its screen, including Search; `main.dart` registers this table on `MaterialApp`.
+- `lib/core/profile_options.dart` — placeholder blood group, gender, donate-blood, country, city catalogues + `citiesFor(country)`.
+- `lib/core/app_validators.dart` — pure validators for name, mobile, password.
+- `lib/core/text_controller_sync.dart` — `syncTextController` helper that mirrors a shared value into a screen's editing buffer without moving the caret.
+
+## Controllers
+
+- `lib/core/auth_form_controller.dart` — text controllers + field errors + validation for the auth forms (name, mobile, password).
+
+## Shared widgets
+
+- `lib/widgets/auth_widgets.dart`
+  - `AuthTopBar` — back arrow (48 x 48 tap target, "Back" semantics label) + optional centered title + full-width divider; optional divider height/color and optional `titleStyle` (default keeps the old auth title style); optional `showBackButton` hides the arrow for root screens like Search.
+  - `LabeledTextField` — label above a text field, optional error under it; `compact` variant = 40 px profile field, configurable radius; optional `suffixIcon`, `readOnly`, `onTap` for date-picker fields; optional label/hint/value styles, border color, height, label gap, tap padding, text input action and autofill hints (defaults keep old screens unchanged).
+  - `PrimaryButton` — full-width red button, disabled pale style, configurable height/radius; optional `keepDisabledStyle` keeps the pale look while still tappable (pending destinations).
+  - `SocialButtonsRow` — Facebook + Google buttons using SVG assets (private `_SocialButton`).
+  - `OrDivider` — `──── label ────` divider.
+  - `BottomLinkRow` — centered question + red action link.
+- `lib/widgets/profile_widgets.dart`
+  - `ProfileAvatar` — pale red circle with custom-painted person outline or an optional custom `child` icon, configurable size.
+  - `ProfileSetupHeader` — profile-step title + optional trailing action + subtitle + hairline divider.
+  - `ProfileStepScaffold` — shared page skeleton for the profile steps: top bar, header, avatar, section title, scrollable form children and bottom action button; optional `pinActionToBottom` keeps the button fixed while the form scrolls.
+  - `LabeledTextArea` — label + fixed-height multi-line text box (About yourself), configurable height/radius/error and optional label/hint/value styles, border color, label gap, input action and autofill hints.
+  - `LabeledDropdownField<T>` — label + bordered 44 px dropdown with hint/value, configurable height/radius; optional label/hint/value styles, border color, label gap, chevron size/color and tap padding.
+  - `DashedUploadBox` — tappable dashed rounded upload area with centered icon + label, configurable size/colors/dash.
+- `lib/widgets/profile_details_widgets.dart`
+  - `ProfileDetailsHeader` — centered avatar, name, blood line and Chat/Call action buttons.
+  - `ProfileDetailsActionButton` — compact 113 x 44 filled or outlined profile action.
+  - `ProfileDetailsTabBar` — two-label tab header with active red underline.
+  - `ProfileDetailRow` — 49 px icon + label + right-aligned value row.
+  - `ProfileSocialButton` — 48 x 48 white square with a brand-colored icon and border; optional `semanticLabel` for screen readers.
+  - `ProfileAdCard` — blood-type badge + ad title + hospital/date metadata card.
+- `lib/widgets/blood_donor_widgets.dart`
+  - `DonorPlaceSelector` — "Select place / Dhaka" row with a 48 px tap target and semantics.
+  - `BloodGroupDrop` — custom-painted blood drop with the group text inside (no artwork asset); optional `filled`, width/height, colors and text size extend it for the solid Search drops while old outlined usages are unchanged.
+  - `BloodDonorCard` — bordered donor row: pale blood-group avatar, name and red phone line; optional tap callback.
+  - `BloodFilterChip` — floating white/red "B+ Blood" pill with a 48 px tap target.
+- `lib/widgets/notification_widgets.dart`
+  - `NotificationBadge` — 56 px colored circle with a white built-in icon and semantics label.
+  - `NotificationSectionLabel` — `Today` / `Yesterday` group label.
+  - `NotificationRow` — tappable badge + title + subtitle + optional inline link + time row with an inset divider; empty callbacks only.
+- `lib/widgets/inbox_widgets.dart`
+  - `InboxSearchField` — rounded `#F5F5F8` search field, leading search icon, `Search name` hint, owns + disposes a `TextEditingController`, no logic; optional height/radius/icon/hint/border/autofill overrides let Search reuse it without changing Inbox.
+  - `InboxChatRow` — tappable chat row: `ProfileAvatar`, name, optional `#08A9E6` blue dot, right-aligned timestamp, message preview; empty callback only.
+- `lib/widgets/search_widgets.dart`
+  - `SearchBloodGroupChip` — bordered tile with a solid red `BloodGroupDrop`, responsive width, 48+ tap target.
+  - `SearchTagChip` — pale-red pill with transparent padding for a 48 px tap target.
+  - `SearchRequestCard` — bordered blood-request row with solid B+ drop, title and red hospital/calendar metadata icons.
+  - `SearchDonorCard` — bordered donor row with solid drop, name and red phone line; separate from `BloodDonorCard` because that widget paints a pale circular avatar.
+  - `SearchBottomNav` — Home / Search / More bar with Search selected, semantics and empty callbacks.
+- `lib/widgets/app_feedback_widgets.dart`
+  - `ButtonLoadingIndicator` — small spinner for primary buttons.
+  - `AppFullScreenLoader` — centered page spinner with optional message.
+  - `AppErrorView` — centered error state with optional Retry.
+  - `AppEmptyState` — centered empty state with optional action.
+  - `showAppConfirmDialog` — two-action confirmation dialog returning `bool`.
+  - `showAppSnackBar` — floating snackbar helper with an error color variant.
+
+## Screens
+
+- `lib/screens/login_screen.dart` — Login (mobile + password, forgot password link, social buttons, signup link).
+- `lib/screens/sign_up.dart` — Sign Up (name, mobile, password, social buttons, login link).
+- `lib/screens/forget_password.dart` — Forget Password (mobile field + Send).
+- `lib/screens/verification_code.dart` — Verification Code (5 OTP boxes, resend text/link, Verify).
+- `lib/screens/profile_setup.dart` — Profile Setup step 1 "Personal Information" (name, mobile, blood group, country, city, Next → Basic Information).
+- `lib/screens/profile_basic_info.dart` — Profile Setup step 2 "Basic Information" (date of birth + age, gender, donate preference, about, Skip/Next → photo step).
+- `lib/screens/profile_photo.dart` — Profile Setup step 3 "Upload Your Image" (dashed photo upload area, 1MP note, Skip, disabled Home).
+- `lib/screens/profile_details.dart` — Profile Details with About (detail rows, About text, social buttons) and Create Ads (blood-request ad card) tab states, reading the shared user.
+- `lib/screens/blood_donor.dart` — Blood Donar donor list (place selector, 8 sample donor cards, floating B+ Blood filter); donor card opens Profile Details.
+- `lib/screens/notification_screen.dart` — Notification list with Today/Yesterday groups and four read-only tappable rows; all row/link callbacks empty.
+- `lib/screens/inbox_screen.dart` — Inbox chat list: shared `AuthTopBar`, `InboxSearchField`, three sample `InboxChatRow`s; empty callbacks.
+- `lib/screens/create_request.dart` — Create Request blood-request form: 10 labelled fields/dropdowns + Get Started; UI only, controllers disposed, route registered, no incoming link yet.
+- `lib/screens/search_screen.dart` — Search: shared top bar (no back), reusable search field, blood-group drops, tags, request/donor cards and bottom nav; donor card opens Profile Details, all other actions empty.
+
+## Assets
+
+- `assets/images/Icons/ArrowBack.svg`
+- `assets/images/Icons/DividerTopPages.svg` (currently unused; top bars use a `Container` divider)
+- `assets/images/Icons/Facebook.svg`
+- `assets/images/Icons/FacebookWord.svg`
+- `assets/images/Icons/IconGoogle.svg`
+- `assets/images/Icons/GoogleWord.svg`
+
+## Dependencies
+
+- `flutter`, `cupertino_icons`, `flutter_svg`, `provider`. No font package; the app uses Flutter's default font.
+
+## Session notes
+
+- 2026-11-26 continuation: no new files were created or deleted. All entries
+  above were verified against the current `lib/` tree and remain accurate.
+- 2026-11-26 Notification session: added `notification_screen.dart` and
+  `notification_widgets.dart`; notification colors/sizes/text styles were merged
+  into the existing shared theme files, the notification route into the existing
+  route constants/table, and `AuthTopBar` gained an optional `titleStyle` with the
+  old style as its default. No old file was deleted; `main.dart` only gained the
+  route table and had two unused imports removed. Nothing was merged into a
+  separate new constants file, since the existing theme files own those values.
+
+## 2026-11-26 Inbox session
+
+- Created `lib/screens/inbox_screen.dart`, `lib/widgets/inbox_widgets.dart`
+  (`InboxSearchField`, `InboxChatRow`), `docs/specs/inbox.md`.
+- Reused `AuthTopBar`, `ProfileAvatar`, existing `AppTextStyles`, `AppColors`,
+  `AppSizes`; added only `inbox*` entries to the shared theme files; added
+  `AppRoutes.inbox` (`/inbox`) + `AppRouter` entry. No old widget redesigned;
+  nothing merged away; no files deleted.
+- Inbox screen recovered via OCR + pixel analysis (model cannot view images);
+  unclear items listed in `docs/specs/inbox.md`.
+
+## 2026-11-26 Create Request session
+
+- Created `lib/screens/create_request.dart` and `docs/specs/create_request.md`;
+  added `AppRoutes.createRequest` + route table entry.
+- Reused `AuthTopBar`, `PrimaryButton`, `LabeledTextField`, `LabeledTextArea`,
+  `LabeledDropdownField`, `ProfileOptions` and the shared theme files. No new
+  widget/constant file was created; the new 12px form styles and measurements
+  were added to the existing theme files, and the form widgets were extended
+  with optional parameters whose defaults keep old screens unchanged.
+- Duplicates merged away: the exact-black `ink` is canonical (with
+  `notificationText` as an alias), and the Create Request top bar reuses
+  `AppTextStyles.notificationTopBarTitle` instead of a duplicate style.
+- The design image could not be displayed to this model; text/layout were
+  recovered with Windows OCR + pixel analysis (see the spec for uncertainties).
+
+## 2026-11-27 Search session
+
+- Created `lib/screens/search_screen.dart`, `lib/widgets/search_widgets.dart`,
+  `docs/specs/search.md`; added the Search route to the existing constants and
+  route table, and added Search colors/sizes/styles to the existing theme files.
+- Reused and extended three old widgets instead of duplicating them:
+  `AuthTopBar` (`showBackButton`), `InboxSearchField` (height/radius/icon/hint/
+  border/autofill overrides) and `BloodGroupDrop` (`filled`, size, colors, text
+  size). All old usages keep their previous look and behaviour (verified by
+  searching every usage and by `flutter analyze`).
+- Kept `SearchDonorCard` separate from `BloodDonorCard`: the old card always
+  paints a pale circular avatar, while the Search design uses a bare solid drop;
+  adding a stack of style overrides would have made the old widget unclear.
+- No files were deleted; no new package was added; specs and action-map paths
+  still point to the code files listed above.
+
+
+## Existing notes from the remote branch
+
 # Existing project inventory
 
 Reusable code that already exists in the project. Check this file before creating any new widget, style, constant, controller, or model.
