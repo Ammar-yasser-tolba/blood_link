@@ -1,3 +1,64 @@
+# Combined notes
+
+## Added in this branch
+
+# Screen specs index
+
+Screens already built. Never rebuild a screen listed here.
+
+| Screen | One-line summary | Code file |
+|---|---|---|
+| Login | Mobile + password, forgot-password link, social buttons, Sign Up link. | `lib/screens/login_screen.dart` |
+| Sign Up | Name, mobile, password, social buttons, Login link. | `lib/screens/sign_up.dart` |
+| Forget Password | Mobile number field + Send → Verification Code. | `lib/screens/forget_password.dart` |
+| Verification Code | Five OTP boxes, resend timer text and Verify. | `lib/screens/verification_code.dart` |
+| Personal Information (Profile Setup step 1) | Name, mobile, blood group, country, city with Next → Basic Information. | `lib/screens/profile_setup.dart` |
+| Basic Information (Profile Setup step 2) | DOB + age, gender, donate-blood and about-yourself form with Skip and Next. | `lib/screens/profile_basic_info.dart` |
+| Upload Your Image (Profile Setup step 3) | Dashed profile-photo upload area, 1MP note, Skip and disabled Home. | `lib/screens/profile_photo.dart` |
+| Profile Details (User Profile) | Photo header, Chat/Call, About/Create Ads tabs: details card + About text + social icons (About) or blood-request ad card (Create Ads). | `lib/screens/profile_details.dart` |
+| Blood Donar | Place selector + donor cards (name, B+ drop avatar, phone) + floating B+ Blood filter. | `lib/screens/blood_donor.dart` |
+| Inbox | Search field + chat rows (avatar, name, message, timestamp); OCR-recovered, this model cannot view images. | `lib/screens/inbox_screen.dart` |
+| Notification | Today/Yesterday grouped notification rows with coloured icons, titles, subtitles and times. | `lib/screens/notification_screen.dart` |
+| Create Request | Ten-field blood request form (title, group, amount, date, hospital, reason, contact, mobile, country, city) with Get Started button. | `lib/screens/create_request.dart` |
+| Search | Search field, blood-group drop chips, tag pills, recent request/donor cards and Home/Search/More bottom navigation. | `lib/screens/search_screen.dart` |
+
+Specs exist for Basic Information (`docs/specs/profile_basic_info.md`), Upload Your Image (`docs/specs/profile_photo.md`, also `docs/screen_specs.md`), and Profile Details (`docs/specs/profile_details.md` for the About tab, `docs/specs/profile_details_create_ads.md` for the Create Ads tab). The other screens were built in earlier sessions and their source images are not in `Screen/`.
+
+> Profile Details was listed here from an earlier session, but its code file was missing at the start of the 2026-11-24 session. It was recreated from the existing About spec and extended with the Create Ads state from its new spec; the source image for the About state was not reopened.
+
+> 2026-11-26 session (earlier): `Screen/` contained only `17_User Profile.png`
+> and `18_User Profile.png`, both already covered by the Profile Details screen
+> above. No screen was rebuilt. Navigation was centralized in
+> `lib/core/app_router.dart`; no code path in this table changed.
+
+> 2026-11-26 session (later): `Screen/` contained `19_Blood Donar.png`, built as
+> the Blood Donar screen (`docs/specs/blood_donor.md`). It is reachable from the
+> route table; the Home screen that should link to it does not exist yet.
+
+> 2026-11-26 continuation: `Screen/` still contains only `19_Blood Donar.png`,
+> already listed above. No new screen was built; routes, specs and the action
+> map were verified unchanged.
+
+> 2026-11-26 (Notification session): `Screen/` contained `21_Notification.png`,
+> built as the Notification screen (`docs/specs/notification.md`). The design
+> image could not be displayed to this model, so its text and layout were
+> recovered with OCR and pixel analysis and recorded in the spec.
+
+> 2026-11-26 (Create Request session): `Screen/` contained
+> `23_Create Request.png`, built as the Create Request screen
+> (`docs/specs/create_request.md`, `lib/screens/create_request.dart`). The
+> image could not be displayed to this model; text/layout were recovered with
+> OCR and pixel analysis and recorded in the spec.
+
+> 2026-11-26 (Search session): `Screen/` contained `24_Search.png`, built as
+> the Search screen (`docs/specs/search.md`, `lib/screens/search_screen.dart`).
+> As in the Inbox/Notification/Create Request sessions, the image could not be
+> displayed to this model; text/layout were recovered with OCR and pixel
+> analysis and recorded in the spec, including its uncertain labels.
+
+
+## Existing notes from the remote branch
+
 # Screen specs index
 
 Screens already built. Do not rebuild a screen listed here.
