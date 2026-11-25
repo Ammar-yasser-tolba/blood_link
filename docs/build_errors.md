@@ -1,3 +1,35 @@
+# Combined verification notes
+
+## Added in this branch
+
+# Build errors (2026-11-26 Inbox session)
+
+## Round 1 — `flutter build apk --debug`
+
+Result: **success**. No compile errors. Only Gradle/Java `WARNING` lines about
+restricted `java.lang.System::load` access (toolchain noise, not project errors).
+
+Built: `build/app/outputs/flutter-apk/app-debug.apk`.
+
+Rounds used: 1 of 4. Nothing to fix.
+
+## 2026-11-26 Create Request session — round 1
+
+`flutter analyze` clean; `flutter build apk --debug` succeeded in one round.
+No compile errors; only the same Gradle/Java native-access warnings (toolchain
+noise). Built: `build/app/outputs/flutter-apk/app-debug.apk`. No fix batch was
+needed and no rebuild was performed.
+
+## 2026-11-27 Search session — round 1
+
+`flutter analyze` clean; `flutter build apk --debug` succeeded in one round
+(17.3 s Gradle task). No compile errors; only the same Gradle/Java native-access
+warnings (toolchain noise). Built: `build/app/outputs/flutter-apk/app-debug.apk`.
+Rounds used: 1 of 4. No fix batch or rebuild was needed.
+
+
+## Existing notes from the remote branch
+
 # Build errors and fixes
 
 Command: `flutter build apk --debug`
