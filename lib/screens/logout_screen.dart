@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_colors.dart';
+import '../core/auth_session.dart';
 import '../core/theme/app_text_styles.dart';
+import '../navigation/app_navigator.dart';
+import 'country_screen.dart';
+import 'delete_account_screen.dart';
+import 'login_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import 'settings/widgets/settings_page_content.dart';
 
@@ -52,12 +57,20 @@ class LogoutScreen extends StatelessWidget {
               SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 child: SettingsPageContent(
-                  onBack: onBack,
+                  onBack: onBack ?? () => Navigator.of(context).maybePop(),
                   onLanguageTap: onLanguageTap,
-                  onCountryTap: onCountryTap,
+                  onCountryTap: onCountryTap ??
+                      () => AppNavigator.pushThemed(
+                        context,
+                        const CountryScreen(),
+                      ),
                   onMoodTap: onMoodTap,
                   onShareAppTap: onShareAppTap,
-                  onDeleteAccountTap: onDeleteAccountTap,
+                  onDeleteAccountTap: onDeleteAccountTap ??
+                      () => AppNavigator.pushReplacement(
+                        context,
+                        const DeleteAccountScreen(),
+                      ),
                   onLogoutTap: onLogoutTap,
                 ),
               ),
@@ -69,8 +82,13 @@ class LogoutScreen extends StatelessWidget {
                   message: 'Are you Sure, you want to logout?',
                   leftLabel: 'Cancel',
                   rightLabel: 'Logout',
-                  onLeft: onCancel,
-                  onRight: onConfirmLogout,
+                  // Flow: Logout -> Sign In (05); Cancel -> back.
+                  onLeft: onCancel ?? () => Navigator.of(context).maybePop(),
+                  onRight: onConfirmLogout ??
+                      () {
+                        AuthSession.signOut();
+                        AppNavigator.resetTo(context, const LoginScreen());
+                      },
                 ),
               ),
             ],

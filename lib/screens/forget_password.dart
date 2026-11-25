@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_routes.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/app_validators.dart';
 import '../core/text_controller_sync.dart';
-import '../core/user_provider.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../screens/verification_code.dart';
 import '../widgets/auth_widgets.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
@@ -26,12 +27,12 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   void initState() {
     super.initState();
     _users = context.read<UserProvider>();
-    _mobileController = TextEditingController(text: _users.user.mobileNumber);
+    _mobileController = TextEditingController(text: _users.user.mobile);
     _users.addListener(_syncFromSharedState);
   }
 
   void _syncFromSharedState() {
-    syncTextController(_mobileController, _users.user.mobileNumber);
+    syncTextController(_mobileController, _users.user.mobile);
   }
 
   @override
@@ -47,8 +48,12 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     if (error != null) return;
 
     // The verification screen reads this number from the shared state.
-    _users.updateMobileNumber(_mobileController.text.trim());
-    Navigator.of(context).pushNamed(AppRoutes.verificationCode);
+    _users.updateProfile(mobile: _mobileController.text.trim());
+    // Flow: Forget Password (08) -> Verification Code (07) -> back to Sign In.
+    AppNavigator.push(
+      context,
+      const VerificationCodeScreen(forPasswordReset: true),
+    );
   }
 
   @override
@@ -80,7 +85,8 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(11),
                       ],
-                      onChanged: _users.updateMobileNumber,
+                      onChanged: (value) =>
+                          _users.updateProfile(mobile: value),
                     ),
                   ],
                 ),

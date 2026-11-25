@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
-import '../navigation/app_flow.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/tag_detail_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/labeled_list_card.dart';
 
@@ -47,9 +48,10 @@ class TagsScreen extends StatelessWidget {
                     const SizedBox(height: 36),
                     for (final item in _items) ...[
                       InkWell(
-                        onTap: () => AppFlow.goNext(
+                        // Flow: tag row (38) -> Tag results (39).
+                        onTap: () => AppNavigator.push(
                           context,
-                          currentIndex: AppFlow.tagsIndex,
+                          TagDetailScreen(tag: item.title),
                         ),
                         child: LabeledListCard(
                           title: item.title,

@@ -20,6 +20,9 @@ class InboxSearchField extends StatefulWidget {
   final Color? borderColor;
   final Iterable<String>? autofillHints;
 
+  /// Called with the typed text when the user submits the search.
+  final ValueChanged<String>? onSubmitted;
+
   const InboxSearchField({
     super.key,
     this.hintText = 'Search name',
@@ -29,6 +32,7 @@ class InboxSearchField extends StatefulWidget {
     this.hintStyle,
     this.borderColor,
     this.autofillHints = const [AutofillHints.name],
+    this.onSubmitted,
   });
 
   @override
@@ -63,6 +67,7 @@ class _InboxSearchFieldState extends State<InboxSearchField> {
         keyboardType: TextInputType.text,
         textInputAction: TextInputAction.search,
         autofillHints: widget.autofillHints,
+        onSubmitted: widget.onSubmitted,
         style: AppTextStyles.body,
         decoration: InputDecoration(
           hintText: widget.hintText,

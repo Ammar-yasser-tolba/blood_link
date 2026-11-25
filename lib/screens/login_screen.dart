@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_routes.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
 import '../core/text_controller_sync.dart';
-import '../core/user_provider.dart';
-import '../navigation/app_flow.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../screens/forget_password.dart';
+import '../screens/home/home_screen.dart';
+import '../screens/sign_up.dart';
 import '../widgets/auth_widgets.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -29,7 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _users = context.read<UserProvider>();
     _form = AuthFormController(
       initialName: _users.user.name,
-      initialMobile: _users.user.mobileNumber,
+      initialMobile: _users.user.mobile,
     );
     _users.addListener(_syncFromSharedState);
   }
@@ -37,7 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Keep this screen's editing buffer in step if the number was changed on
   /// another screen. The shared provider remains the single source of truth.
   void _syncFromSharedState() {
-    syncTextController(_form.mobileController, _users.user.mobileNumber);
+    syncTextController(_form.mobileController, _users.user.mobile);
   }
 
   @override
@@ -61,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!signedIn || !mounted) return;
 
     // TODO(backend): remove when Firebase is added
-    AppFlow.resetTo(context, AppFlow.inbox());
+    AppNavigator.resetTo(context, const HomeScreen());
   }
 
   @override
@@ -102,7 +104,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(11),
                       ],
-                      onChanged: _users.updateMobileNumber,
+                      onChanged: (value) =>
+                          _users.updateProfile(mobile: value),
                     ),
                     const SizedBox(height: 16),
                     LabeledTextField(
@@ -115,9 +118,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () =>
-                            Navigator.of(context)
-                                .pushNamed(AppRoutes.forgetPassword),
+                        onPressed: () => AppNavigator.push(
+                          context,
+                          const ForgetPasswordScreen(),
+                        ),
                         child: const Text(
                           'Forgot Password?',
                           style: AppTextStyles.link,
@@ -139,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       question: "Don't have an account?",
                       actionLabel: 'Signup',
                       onTap: () =>
-                          Navigator.of(context).pushNamed(AppRoutes.signUp),
+                          AppNavigator.push(context, const SignUpScreen()),
                     ),
                   ],
                 ),

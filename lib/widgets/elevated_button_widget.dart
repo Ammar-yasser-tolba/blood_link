@@ -1,5 +1,6 @@
 import 'package:blood_link/core/app_colors.dart';
-import 'package:blood_link/navigation/app_flow.dart';
+import 'package:blood_link/navigation/app_navigator.dart';
+import 'package:blood_link/screens/login_screen.dart';
 import 'package:flutter/material.dart';
 
 class CustomElevatedButton extends StatelessWidget {
@@ -36,7 +37,7 @@ class CustomElevatedButton extends StatelessWidget {
         ),
         onPressed: () {
           if (isLastPage) {
-            AppFlow.replaceWith(context, AppFlow.login());
+            AppNavigator.pushReplacement(context, const LoginScreen());
           } else {
             controller.nextPage(
               duration: const Duration(milliseconds: 300),

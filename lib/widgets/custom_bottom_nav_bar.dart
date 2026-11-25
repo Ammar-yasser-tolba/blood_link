@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/home/home_screen.dart';
 import '../screens/more_screen.dart';
-import '../screens/search_results_screen.dart';
+import '../screens/search_screen.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
   final int currentIndex;
@@ -75,13 +77,21 @@ class CustomBottomNavBar extends StatelessWidget {
               return;
             }
             if (index == currentIndex) return;
-            if (index == 1) {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => const SearchResultsScreen()),
+            // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
+            if (index == 0) {
+              AppNavigator.pushReplacement(
+                context,
+                const HomeScreen(),
+              );
+            } else if (index == 1) {
+              AppNavigator.pushReplacement(
+                context,
+                const SearchScreen(),
               );
             } else if (index == 2) {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => const MoreScreen()),
+              AppNavigator.pushReplacement(
+                context,
+                const MoreScreen(),
               );
             }
           },

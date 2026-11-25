@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../models/blood_request_model.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
-import 'search_empty_screen.dart';
-import 'search_results_hashtag_screen.dart';
+import 'post_details_screen.dart';
+import 'profile_details.dart';
+import 'search_screen.dart';
 
 class SearchResultsScreen extends StatelessWidget {
   const SearchResultsScreen({super.key});
@@ -49,25 +52,31 @@ class SearchResultsScreen extends StatelessWidget {
                 children: [
                   CustomSearchBar(
                     query: 'B+ Blood',
-                    onTap: () {
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (_) => const SearchEmptyScreen(),
-                        ),
-                      );
-                    },
+                    onTap: () => AppNavigator.pushReplacement(
+                      context,
+                      const SearchScreen(),
+                    ),
                   ),
                   const SizedBox(height: 28),
                   const _ResultHeading(query: 'B+ Blood'),
                   const SizedBox(height: 24),
                   for (int i = 0; i < _entries.length; i++) ...[
-                    BloodRequestCard(
-                      request: _entries[i],
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const SearchResultsHashtagScreen(),
-                          ),
+                    Builder(
+                      builder: (context) {
+                        final BloodRequestModel entry = _entries[i];
+                        // Flow: request card -> Post Details (16);
+                        // donor card -> User Profile (17).
+                        return BloodRequestCard(
+                          request: entry,
+                          onTap: () => entry.isDonor
+                              ? AppNavigator.push(
+                                  context,
+                                  const ProfileDetailsScreen(),
+                                )
+                              : AppNavigator.push(
+                                  context,
+                                  PostDetailsScreen(request: entry),
+                                ),
                         );
                       },
                     ),
