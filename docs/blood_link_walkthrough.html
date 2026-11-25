@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood Link — Complete Codebase Walkthrough</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel2:#1e2230; --line:#2b3040;
+    --ink:#e6e9f2; --dim:#9aa3b8; --accent:#ff4747; --accent2:#5194f3;
+    --ok:#22c55e; --warn:#f5b942; --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    overflow:hidden;
+  }
+  .slide{
+    display:none; position:absolute; inset:0;
+    padding:44px 56px 84px; overflow-y:auto;
+  }
+  .slide.active{display:block}
+  .slide h1{font-size:40px;margin:0 0 8px;letter-spacing:-.5px}
+  .slide h2{
+    font-size:27px;margin:0 0 22px;padding-bottom:12px;
+    border-bottom:2px solid var(--line);letter-spacing:-.3px;
+  }
+  .slide h3{font-size:19px;margin:26px 0 10px;color:var(--accent2)}
+  .slide h4{font-size:16px;margin:18px 0 6px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px}
+  p{margin:9px 0}
+  ul,ol{margin:9px 0 9px 22px;padding:0}
+  li{margin:5px 0}
+  code{
+    font-family:var(--mono); font-size:.88em;
+    background:var(--panel2); color:#ffd7a8;
+    padding:2px 6px; border-radius:4px;
+  }
+  pre{
+    font-family:var(--mono); font-size:13.5px; line-height:1.55;
+    background:var(--panel); border:1px solid var(--line);
+    border-left:3px solid var(--accent2);
+    border-radius:8px; padding:14px 16px; overflow-x:auto; margin:12px 0;
+  }
+  pre code{background:none;padding:0;color:#cdd6e8;font-size:inherit}
+  .tree{font-size:14px;line-height:1.45}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:10px; padding:16px 18px;
+  }
+  .card h3{margin-top:0}
+  .pill{
+    display:inline-block; font-size:12px; font-weight:700;
+    padding:3px 10px; border-radius:20px; margin-right:6px;
+    text-transform:uppercase; letter-spacing:.5px;
+  }
+  .p-unit{background:rgba(81,148,243,.18);color:#8fbcfd}
+  .p-build{background:rgba(34,197,94,.18);color:#7ee2a8}
+  .p-once{background:rgba(245,185,66,.18);color:#f7d07a}
+  .p-del{background:rgba(255,71,71,.18);color:#ff9d9d}
+  .p-move{background:rgba(140,120,255,.18);color:#bdb0ff}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--dim);font-weight:600}
+  .diagram{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:22px; margin:16px 0; font-family:var(--mono);
+    font-size:13px; line-height:1.5; white-space:pre; overflow-x:auto; color:#c9d3e6;
+  }
+  .box{
+    display:inline-block; border:1px solid var(--accent2); border-radius:6px;
+    padding:6px 12px; margin:4px; background:rgba(81,148,243,.1);
+  }
+  .note{
+    border-left:3px solid var(--warn); background:rgba(245,185,66,.07);
+    padding:11px 15px; border-radius:0 8px 8px 0; margin:14px 0; font-size:14.5px;
+  }
+  .good{border-left-color:var(--ok);background:rgba(34,197,94,.07)}
+  .bad{border-left-color:var(--accent);background:rgba(255,71,71,.07)}
+  .lineref{color:var(--dim);font-size:13px;font-family:var(--mono)}
+  .nav{
+    position:fixed; bottom:0; left:0; right:0; height:60px;
+    background:rgba(15,17,23,.94); border-top:1px solid var(--line);
+    display:flex; align-items:center; gap:14px; padding:0 26px;
+    backdrop-filter:blur(8px); z-index:100;
+  }
+  .nav button{
+    background:var(--panel2); color:var(--ink); border:1px solid var(--line);
+    border-radius:7px; padding:8px 16px; font-size:14px; cursor:pointer;
+    font-family:inherit;
+  }
+  .nav button:hover{background:var(--accent2);border-color:var(--accent2)}
+  .nav button:disabled{opacity:.32;cursor:default}
+  .nav button:disabled:hover{background:var(--panel2);border-color:var(--line)}
+  #counter{color:var(--dim);font-size:13.5px;font-family:var(--mono);min-width:88px}
+  #progress{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+  #progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .22s}
+  .title-slide{display:flex;flex-direction:column;justify-content:center;height:100%}
+  .title-slide h1{font-size:56px;margin-bottom:14px}
+  .title-slide .sub{font-size:21px;color:var(--dim);max-width:840px}
+  .kicker{color:var(--accent);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:13px;margin-bottom:16px}
+  .idx{columns:2;column-gap:36px;font-size:15px}
+  .idx a{color:var(--ink);text-decoration:none;display:block;padding:4px 0;border-bottom:1px solid var(--line)}
+  .idx a:hover{color:var(--accent2)}
+  .idx .n{color:var(--dim);font-family:var(--mono);font-size:13px;margin-right:9px}
+  .kv{font-size:14.5px}
+  .kv b{color:var(--accent2);font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+<!-- 1 -->
+<section class="slide active">
+  <div class="title-slide">
+    <div class="kicker">Flutter · Blood Link</div>
+    <h1>Complete Codebase Walkthrough</h1>
+    <div class="sub">
+      Every file, every widget, every line — what it does, when it runs, and why it
+      was written that way. Plus the full refactoring story: 14 files &rarr; 9.
+    </div>
+    <div style="margin-top:34px" class="kv">
+      <b>9 files</b> · <b>3 folders</b> · <b>6 widgets</b> · <b>4 screens</b> · <b>3 core modules</b>
+    </div>
+    <div class="note" style="margin-top:30px">
+      Use <code>←</code> / <code>→</code> (or the buttons below) to move between slides.
+      Press <code>Home</code> to jump to this title.
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <h2>Contents</h2>
+  <div class="idx">
+    <a href="#" data-go="2"><span class="n">03</span>Before / after tree</a>
+    <a href="#" data-go="3"><span class="n">04</span>Why <code>core/</code></a>
+    <a href="#" data-go="4"><span class="n">05</span>Why one <code>auth_widgets.dart</code></a>
+    <a href="#" data-go="5"><span class="n">06</span>Dead code removed</a>
+    <a href="#" data-go="6"><span class="n">07</span>Deduplication: OrDivider, BottomLinkRow</a>
+    <a href="#" data-go="7"><span class="n">08</span>Architecture: the four layers</a>
+    <a href="#" data-go="8"><span class="n">09</span>Import / dependency graph</a>
+    <a href="#" data-go="9"><span class="n">10</span>Navigation graph</a>
+    <a href="#" data-go="10"><span class="n">11</span>Data flow: password reset</a>
+    <a href="#" data-go="11"><span class="n">12</span>Data flow: form validation</a>
+    <a href="#" data-go="12"><span class="n">13</span>lifecycle: when code runs</a>
+    <a href="#" data-go="13"><span class="n">14</span><code>main.dart</code></a>
+    <a href="#" data-go="14"><span class="n">15</span><code>core/app_colors.dart</code></a>
+    <a href="#" data-go="15"><span class="n">16</span><code>core/app_validators.dart</code></a>
+    <a href="#" data-go="16"><span class="n">17</span><code>core/auth_form_controller.dart</code></a>
+    <a href="#" data-go="17"><span class="n">18</span><code>AuthTopBar</code></a>
+    <a href="#" data-go="18"><span class="n">19</span><code>LabeledTextField</code></a>
+    <a href="#" data-go="19"><span class="n">20</span><code>PrimaryButton</code></a>
+    <a href="#" data-go="20"><span class="n">21</span><code>_SocialButton</code> / <code>SocialButtonsRow</code></a>
+    <a href="#" data-go="21"><span class="n">22</span><code>OrDivider</code></a>
+    <a href="#" data-go="22"><span class="n">23</span><code>BottomLinkRow</code></a>
+    <a href="#" data-go="23"><span class="n">24</span><code>login_screen.dart</code></a>
+    <a href="#" data-go="24"><span class="n">25</span><code>sign_up.dart</code></a>
+    <a href="#" data-go="25"><span class="n">26</span><code>forget_password.dart</code></a>
+    <a href="#" data-go="26"><span class="n">27</span><code>verification_code.dart</code></a>
+    <a href="#" data-go="27"><span class="n">28</span><code>_OtpInputRow</code> deep dive</a>
+    <a href="#" data-go="28"><span class="n">29</span>Assets &amp; the SVG raster trap</a>
+    <a href="#" data-go="29"><span class="n">30</span>Where to add what next</a>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <h2>Before / after — 14 files to 9</h2>
+  <div class="grid2">
+    <div>
+      <h4>Before</h4>
+<pre class="tree"><code>lib/
+  main.dart
+  home.dart                    <span style="color:#ff9d9d">DEAD</span>
+  constants/
+    app_colors.dart            <span style="color:#bdb0ff">1 file in a folder</span>
+  controllers/
+    auth_form_controller.dart  <span style="color:#bdb0ff">1 file in a folder</span>
+  validators/
+    app_validators.dart        <span style="color:#bdb0ff">1 file in a folder</span>
+  widgets/
+    auth_top_bar.dart
+    labeled_text_field.dart
+    primary_button.dart
+    social_buttons_row.dart
+    otp_input_row.dart         <span style="color:#bdb0ff">1 consumer only</span>
+  screens/
+    login_screen.dart
+    sign_up.dart
+    forget_password.dart
+    verification_code.dart</code></pre>
+    </div>
+    <div>
+      <h4>After</h4>
+<pre class="tree"><code>lib/
+  main.dart
+  core/
+    app_colors.dart
+    app_validators.dart
+    auth_form_controller.dart
+  widgets/
+    auth_widgets.dart          <span style="color:#7ee2a8">4 merged + 2 new</span>
+  screens/
+    login_screen.dart
+    sign_up.dart
+    forget_password.dart
+    verification_code.dart     <span style="color:#7ee2a8">OTP inlined</span></code></pre>
+      <div class="card" style="margin-top:14px">
+        <div class="kv">
+          <b>14</b> files &rarr; <b>9</b><br>
+          <b>5</b> widget files &rarr; <b>1</b><br>
+          <b>4</b> folders &rarr; <b>3</b><br>
+          <b>2</b> duplicated UI blocks &rarr; <b>0</b>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <h2>Why <code>core/</code></h2>
+  <p>
+    <span class="pill p-move">moved</span>
+    <span class="pill p-del">folders deleted</span>
+  </p>
+  <p>
+    <code>constants/</code>, <code>controllers/</code> and <code>validators/</code> were each a
+    folder holding exactly <em>one</em> small file.
+  </p>
+
+  <h3>The problem with a one-file folder</h3>
+  <ul>
+    <li><b>It costs a navigation hop.</b> To find "where are the colours", you must first guess the taxonomy — is a colour a <em>constant</em>? a <em>theme</em>? a <em>token</em>?</li>
+    <li><b>It claims a taxonomy the project doesn't have.</b> Three sibling folders implies a rich domain. It was three files.</li>
+    <li><b>It doesn't scale.</b> The moment a fourth "misc shared" file appears, you either invent a fourth folder or break the pattern.</li>
+  </ul>
+
+  <h3>The fix</h3>
+  <p>
+    All three are the same kind of thing: <b>shared, non-visual, app-wide logic and data.</b>
+    That is one concept, so it gets one folder — <code>lib/core/</code>.
+  </p>
+
+  <div class="diagram">      constants/app_colors.dart          ─┐
+      controllers/auth_form_controller.dart ├─►  core/app_colors.dart
+      validators/app_validators.dart     ─┘      core/auth_form_controller.dart
+                                                 core/app_validators.dart
+
+  class bodies: UNCHANGED   ·   only the import path moved</div>
+
+  <div class="note good">
+    <b>Zero behaviour change.</b> The same three classes with byte-identical bodies.
+    The only edit was the path inside each <code>import</code> statement.
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <h2>Why one <code>auth_widgets.dart</code></h2>
+  <p><span class="pill p-move">4 merged</span> <span class="pill p-unit">one inventory</span></p>
+  <p>
+    The four widget files were all "a reusable piece of the auth UI". Each began with the
+    same two or three imports; two of them imported <code>flutter_svg</code> for the same reason.
+  </p>
+
+  <table>
+    <tr><th>File</th><th>Widget</th><th>Why it belonged with the others</th></tr>
+    <tr><td><code>auth_top_bar.dart</code></td><td>AuthTopBar</td><td>Shared chrome for every auth screen</td></tr>
+    <tr><td><code>labeled_text_field.dart</code></td><td>LabeledTextField</td><td>Shared form control</td></tr>
+    <tr><td><code>primary_button.dart</code></td><td>PrimaryButton</td><td>Shared call-to-action</td></tr>
+    <tr><td><code>social_buttons_row.dart</code></td><td>SocialButtonsRow</td><td>Shared alternate-auth row</td></tr>
+  </table>
+
+  <h3>What merging bought</h3>
+  <ul>
+    <li><b>One place to look.</b> The complete widget inventory is now one 313-line scroll with section banners, instead of four files you must open to know what exists.</li>
+    <li><b>Three redundant import blocks removed.</b> <code>material.dart</code> and <code>app_colors.dart</code> were repeated four times.</li>
+    <li><b>A home for new shared widgets.</b> The two new ones (<code>OrDivider</code>, <code>BottomLinkRow</code>) had an obvious place to land.</li>
+    <li><b>Consistent private markers.</b> <code>_SocialButton</code> is private to the file — now visibly so, sitting directly under its only user.</li>
+  </ul>
+
+  <h3>Section banners inside the file</h3>
+<pre><code>// ---- Top bar ----------------------------------------------------------
+class AuthTopBar
+
+// ---- Form controls ----------------------------------------------------
+class LabeledTextField
+class PrimaryButton
+
+// ---- Social logins ----------------------------------------------------
+class _SocialButton
+class SocialButtonsRow
+
+// ---- Shared layout pieces ---------------------------------------------
+class OrDivider
+class BottomLinkRow</code></pre>
+
+  <div class="note">
+    <b>What was deliberately <em>not</em> done:</b> the file was not split back apart later, and
+    it was not merged into a single <code>core/app_theme.dart</code> mega-file. Widgets are
+    visual; core is logic. Keeping that boundary is what stops <code>core/</code> from
+    becoming a junk drawer.
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <h2>Dead code removed</h2>
+
+  <h3>1. <code>lib/home.dart</code> — an entire dead file</h3>
+  <p>
+    Defined <code>class HomePage</code> — a <code>Scaffold</code> with an
+    <code>AppBar('Home Page')</code> and a centred "Welcome to the Home Page!".
+    Nothing in the project imported it. <code>main.dart</code> went straight to
+    <code>LoginScreen</code>.
+  </p>
+<pre><code>// verified before deleting:
+grep -rn "home.dart\|HomePage" lib/    →  only its own definition
+</code></pre>
+
+  <h3>2. <code>PrimaryButton.labelSvg</code> — an unreachable branch</h3>
+  <div class="grid2">
+    <div>
+      <h4>Before</h4>
+<pre><code>final String label;
+final String? labelSvg;   <span style="color:#ff9d9d">// never passed</span>
+final VoidCallback onPressed;
+
+child: labelSvg != null
+    ? SvgPicture.asset(labelSvg!, height: 18)
+    : Text(label, ...),</code></pre>
+    </div>
+    <div>
+      <h4>After</h4>
+<pre><code>final String label;
+final VoidCallback onPressed;
+
+child: Text(
+  label,
+  style: const TextStyle(
+    fontSize: 15, fontWeight: FontWeight.w600),
+),</code></pre>
+    </div>
+  </div>
+  <p>
+    Every call site in the project is
+    <code>PrimaryButton(label: …, onPressed: …)</code>. Since <code>labelSvg</code> was
+    <code>null</code> at every call site, the ternary always took the <code>else</code>
+    branch — the SVG path was unreachable.
+  </p>
+
+  <h3>3. <code>_OtpInputRow</code>'s unused parameters</h3>
+  <table>
+    <tr><th>Parameter</th><th>Why it went</th></tr>
+    <tr><td><code>int length = 5</code></td><td>Never passed by any caller. Once the widget became private and single-use, it became a private <code>static const _length = 5</code>.</td></tr>
+    <tr><td><code>super.key</code></td><td>Never passed. A single-use private widget needs no injection point for a key.</td></tr>
+  </table>
+  <div class="note">
+    These only became <em>detectable</em> after the widget turned private. The analyzer's
+    <code>unused_element_parameter</code> rule needs to know every caller, and a private
+    single-file class gives it that certainty.
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <h2>Deduplication — the change that actually removed logic</h2>
+  <p>
+    Moving files relocates code. <em>This</em> is the part that deleted code: two UI blocks
+    that had been copy-pasted across screens.
+  </p>
+
+  <h3>A. The "OR login with" divider — was in 2 screens</h3>
+  <div class="diagram">  login_screen.dart  ─┐
+                     ├─►  identical 14-line Row, only the label text differed
+  sign_up.dart       ─┘
+
+  BEFORE: 2 copies (~14 lines each)      AFTER: 1 widget, label as a parameter</div>
+<pre><code>class OrDivider extends StatelessWidget {
+  final String label;
+  const OrDivider(this.label, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: AppColors.fieldBorder)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(label,
+            style: const TextStyle(fontSize: 13, color: AppColors.hint)),
+        ),
+        const Expanded(child: Divider(color: AppColors.fieldBorder)),
+      ],
+    );
+  }
+}</code></pre>
+  <p>Call sites became one line each:<br>
+    <code>const OrDivider('OR Login with')</code> &nbsp;·&nbsp;
+    <code>const OrDivider('OR login with')</code>
+  </p>
+
+  <h3>B. The "question + link" bottom row — was in 3 screens</h3>
+  <table>
+    <tr><th>Screen</th><th>question</th><th>actionLabel</th><th>onTap</th></tr>
+    <tr><td>login_screen</td><td>Don't have an account?</td><td>Signup</td><td>push SignUpScreen</td></tr>
+    <tr><td>sign_up</td><td>Already have an account?</td><td>Login</td><td>Navigator.pop</td></tr>
+    <tr><td>verification_code</td><td>Did you don't get code?</td><td>Resend Code</td><td>_onResendPressed</td></tr>
+  </table>
+  <p>
+    All three shared identical structure and styling (14px <code>AppColors.text</code> for the
+    question, 4px gap, 14px <code>AppColors.primary</code> for the link). Only the three
+    values above differed &mdash; so those three became the parameters.
+  </p>
+  <div class="note good">
+    <b>Why this is safe:</b> each extracted widget emits a widget tree byte-identical to the
+    code it replaced. Same <code>Row</code>, same <code>mainAxisAlignment</code>, same
+    <code>SizedBox(width: 4)</code>, same text styles. The screenshot cannot tell the difference.
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <h2>Architecture — four layers, one direction</h2>
+  <div class="diagram">  ┌──────────────────────────────────────────────────────────────┐
+  │  main.dart                                                   │
+  │  runApp(BloodLink) → MaterialApp(home: LoginScreen)          │
+  └───────────────────────────┬──────────────────────────────────┘
+                              │ builds
+  ┌───────────────────────────▼──────────────────────────────────┐
+  │  SCREENS                                    lib/screens/     │
+  │  login_screen · sign_up · forget_password · verification_code │
+  │  Own route-level state, hold controllers, wire callbacks.     │
+  └───────┬─────────────────────────────────────┬────────────────┘
+          │ renders                             │ reads / mutates
+  ┌───────▼──────────────────┐      ┌───────────▼────────────────┐
+  │  WIDGETS    lib/widgets/ │      │  CORE        lib/core/     │
+  │  auth_widgets.dart       │      │  app_colors   (constants)  │
+  │  Stateless-ish, reusable │      │  app_validators (pure fns) │
+  │  Presentational only.    │      │  auth_form_controller      │
+  └───────┬──────────────────┘      └───────────┬────────────────┘
+          │ imports                             │ imports
+          └──────────────┬──────────────────────┘
+                         ▼
+              core/app_colors.dart
+              (the one leaf everything depends on)
+
+  RULE:  screens → widgets → core.   Never the reverse.
+         core never imports widgets or screens.
+         widgets never import screens.</div>
+
+  <h3>Why the direction matters</h3>
+  <ul>
+    <li><b>No cycles.</b> Because dependencies only point one way, there is no possibility of a circular import.</li>
+    <li><b>Core is portable.</b> <code>app_validators.dart</code> is pure Dart with <em>zero</em> Flutter imports — it could be dropped into a Dart CLI or a server as-is.</li>
+    <li><b>Widgets are dumb.</b> No widget knows about navigation or business rules, so each can be reused anywhere a widget fits.</li>
+  </ul>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <h2>Import / dependency graph</h2>
+  <p class="lineref">Who imports whom — the complete, exhaustive list.</p>
+<pre class="tree"><code>main.dart
+  ├─ package:flutter/material.dart
+  └─ screens/login_screen.dart
+
+lib/core/app_colors.dart
+  └─ package:flutter/material.dart          (for the Color type)
+
+lib/core/app_validators.dart
+  └─ (nothing)                              <span style="color:#7ee2a8">pure Dart, no imports</span>
+
+lib/core/auth_form_controller.dart
+  ├─ package:flutter/material.dart          (for TextEditingController)
+  └─ app_validators.dart                    <span style="color:#8fbcfd">same-folder, relative</span>
+
+lib/widgets/auth_widgets.dart
+  ├─ package:flutter/material.dart
+  ├─ package:flutter/services.dart          (TextInputFormatter, KeyEventResult)
+  ├─ package:flutter_svg/flutter_svg.dart   (SvgPicture)
+  └─ ../core/app_colors.dart
+
+lib/screens/login_screen.dart
+  ├─ package:flutter/material.dart
+  ├─ package:flutter/services.dart          (digitsOnly, LengthLimiting)
+  ├─ ../core/app_colors.dart
+  ├─ ../core/auth_form_controller.dart
+  ├─ ../widgets/auth_widgets.dart
+  ├─ forget_password.dart
+  └─ sign_up.dart
+
+lib/screens/sign_up.dart
+  ├─ package:flutter/material.dart
+  ├─ package:flutter/services.dart
+  ├─ ../core/app_colors.dart
+  ├─ ../core/auth_form_controller.dart
+  └─ ../widgets/auth_widgets.dart
+
+lib/screens/forget_password.dart
+  ├─ package:flutter/material.dart
+  ├─ package:flutter/services.dart
+  ├─ ../core/app_colors.dart
+  ├─ ../core/app_validators.dart
+  ├─ ../widgets/auth_widgets.dart
+  └─ verification_code.dart
+
+lib/screens/verification_code.dart
+  ├─ package:flutter/material.dart
+  ├─ package:flutter/services.dart
+  ├─ ../core/app_colors.dart
+  └─ ../widgets/auth_widgets.dart</code></pre>
+  <div class="note good">
+    <b>Note the shape.</b> <code>core/app_colors.dart</code> has no project imports at all — it
+    is a leaf. Screens have the most imports because they are the composition layer. Nothing
+    imports a screen except another screen's navigation.
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <h2>Navigation graph — the four routes</h2>
+  <div class="diagram">                       ┌──────────────┐
+        app start ────► │ LoginScreen  │  (MaterialApp.home)
+                       └──┬────────┬──┘
+                          │        │
+        tap "Signup"      │        │      tap "Forgot Password?"
+        Navigator.push    │        │      Navigator.push
+                          ▼        ▼
+              ┌──────────────┐   ┌─────────────────────┐
+              │ SignUpScreen │   │ ForgetPasswordScreen│
+              └──────┬───────┘   └──────────┬──────────┘
+                     │                      │
+        tap "Login"  │                      │  tap "Send"  (mobile valid)
+        Navigator.pop│                      │  Navigator.push
+                     │                      ▼
+                     │        ┌──────────────────────────┐
+                     │        │ VerificationCodeScreen   │
+                     │        │ (phoneNumber: "...")     │
+                     │        └──────────────────────────┘
+                     │
+                     └──► back to LoginScreen</div>
+
+  <h3>Two different navigation verbs are used — on purpose</h3>
+  <table>
+    <tr><th>Action</th><th>Verb</th><th>Why</th></tr>
+    <tr>
+      <td>Login &rarr; Sign Up</td>
+      <td><code>push(MaterialPageRoute)</code></td>
+      <td>Sign Up is a <em>new destination</em>. The app bar back arrow returns to Login.</td>
+    </tr>
+    <tr>
+      <td>Sign Up &rarr; Login</td>
+      <td><code>Navigator.pop()</code></td>
+      <td>Going <em>back</em> to a screen already in the stack. Pushing would stack a second Login on top and leave a useless route behind.</td>
+    </tr>
+    <tr>
+      <td>Login &rarr; Forget Password</td>
+      <td><code>push(MaterialPageRoute)</code></td>
+      <td>New destination in the reset flow.</td>
+    </tr>
+    <tr>
+      <td>Forget Password &rarr; Verification</td>
+      <td><code>push(MaterialPageRoute)</code></td>
+      <td>Next step of the flow — and the only push that <em>carries data</em>.</td>
+    </tr>
+    <tr>
+      <td>Back arrow (any screen)</td>
+      <td><code>maybePop()</code></td>
+      <td>Safe if the screen is the first route — pops only if there is something to pop.</td>
+    </tr>
+  </table>
+  <div class="note">
+    <b>Every screen can go back.</b> <code>AuthTopBar</code> uses
+    <code>Navigator.of(context).maybePop()</code>, not <code>pop()</code>. On
+    <code>LoginScreen</code> (the root) there is nothing to pop, and <code>maybePop</code>
+    quietly does nothing instead of throwing.
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <h2>Data flow — password reset, step by step</h2>
+  <p>The only place in the app where data crosses a route boundary.</p>
+  <div class="diagram">  ①  User types into the "Mobile Number" field on ForgetPasswordScreen
+      │
+      ▼
+  ②  LabeledTextField's TextField writes into _mobileController
+      (a TextEditingController owned by _ForgetPasswordScreenState)
+      │
+      ▼
+  ③  User taps "Send"  →  _onSendPressed()  fires
+      │
+      ▼
+  ④  AppValidators.mobile(_mobileController.text)   <span style="color:#f7d07a">pure function, returns String? </span>
+      │        ├── length &lt; 11        →  "Mobile number must be 11 digits"
+      │        ├── !startsWith('01')   →  "Invalid number"
+      │        └── otherwise           →  null
+      ▼
+  ⑤  setState(() =&gt; _mobileError = error)      →  rebuild  →  red text appears under the field
+      │
+      ├── error != null  →  return.  <b>Stay on the screen.</b> Nothing navigates.
+      │
+      └── error == null  →  continue
+                 │
+                 ▼
+  ⑥  Navigator.push(MaterialPageRoute(
+        builder: (_) =&gt; VerificationCodeScreen(
+          phoneNumber: _mobileController.text)))    <span style="color:#7ee2a8">◄── THE DATA HANDOFF</span>
+                 │
+                 ▼
+  ⑦  VerificationCodeScreen receives it as a final field on the widget:
+        final String phoneNumber;
+                 │
+                 ▼
+  ⑧  Rendered via Text.rich:
+        const TextSpan(text: 'Please enter verification code, we sent it to your Number : ')
+        TextSpan(text: widget.phoneNumber, style: bold)</div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>How the data is passed</h3>
+      <p class="kv">
+        <b>Constructor injection.</b> <code>phoneNumber</code> is a
+        <code>final</code> field on the <code>VerificationCodeScreen</code> widget, passed as
+        <code>required</code> at construction.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Why this way</h3>
+      <ul class="kv">
+        <li>The pushed screen <b>cannot exist without it</b> — <code>required</code> makes a missing number a compile error.</li>
+        <li>It is <b>immutable</b>. The screen cannot accidentally rewrite its own input.</li>
+        <li>No global state, no service locator, no provider — for one value, a constructor is the simplest correct answer.</li>
+        <li>Read as <code>widget.phoneNumber</code> in the State, which is how a <code>StatefulWidget</code> reaches its widget's fields.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note">
+    <b>Timing detail:</b> <code>_mobileController.text</code> is read <em>inside</em> the
+    <code>builder</code> closure, not before the push. The builder runs later, when Flutter
+    actually needs the new route's widget. The value captured is the text at build time —
+    which is why validation runs first, so the field is known-good before we navigate.
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <h2>Data flow — form validation (Login &amp; Sign Up)</h2>
+  <p>A closed loop: the screen never validates anything itself.</p>
+  <div class="diagram">  ╔═══════════════════════ AuthFormController ═══════════════════════╗
+  ║  nameController      mobileController      passwordController     ║
+  ║  nameError           mobileError           passwordError          ║
+  ║                                                                  ║
+  ║  bool validate({bool requireName = false})                       ║
+  ╚═══════════▲═══════════════════════════════════════▲══════════════╝
+              │ read controllers                      │ call validate()
+              │ write error fields                    │
+  ┌───────────┴───────────────────────────────────────┴─────────────┐
+  │  _LoginScreenState / _SignUpScreenState                         │
+  │                                                                 │
+  │  ① user taps "Login"                                            │
+  │  ② setState(() { isValid = _form.validate(); ... })             │
+  │  ③ controller writes nameError/mobileError/passwordError        │
+  │  ④ setState triggers rebuild                                    │
+  │  ⑤ each LabeledTextField reads errorText: _form.mobileError      │
+  │  ⑥ InputDecoration.errorText shows it under the field           │
+  └─────────────────────────────────────────────────────────────────┘
+              │
+              ▼
+  ┌─────────────────────── AppValidators ───────────────────────────┐
+  │  name()      → 'Name is required'  |  null                      │
+  │  mobile()    → 'Mobile number must be 11 digits'                │
+  │                'Invalid number'    |  null                      │
+  │  password()  → up to 4 messages joined with '\n'  |  null       │
+  └─────────────────────────────────────────────────────────────────┘</div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Why the loop is shaped this way</h3>
+      <ul class="kv">
+        <li><b>Validation lives in one place.</b> The screen's job is only to trigger it and render the result.</li>
+        <li><b>The controller is UI-free.</b> It holds plain <code>String?</code> error fields and a bool — swappable for Provider/Bloc later without touching a single widget.</li>
+        <li><b>Errors are plain data.</b> <code>errorText</code> is just a <code>String?</code>, so any widget can render it.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Timing</h3>
+      <ul class="kv">
+        <li><b>Nothing validates as you type.</b> Errors appear only on button press.</li>
+        <li>On Login, <code>validate()</code> is called with <code>requireName: false</code>.</li>
+        <li>On Sign Up, <code>validate(requireName: true)</code> — this is the <em>only</em> difference between the two screens' validation.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <h2>Lifecycle — when does each piece of code run?</h2>
+  <table>
+    <tr><th>Moment</th><th>What runs</th></tr>
+    <tr>
+      <td>App launch</td>
+      <td><code>main()</code> → <code>runApp(const BloodLink())</code> → <code>MaterialApp</code> builds → <code>home:</code> constructs <code>const LoginScreen()</code></td>
+    </tr>
+    <tr>
+      <td>LoginScreen first shown</td>
+      <td><code>_LoginScreenState</code> constructed → <code>final _form = AuthFormController()</code> field initialiser runs (creates 3 <code>TextEditingController</code>s) → <code>build()</code></td>
+    </tr>
+    <tr>
+      <td>Every frame / rebuild</td>
+      <td><code>build()</code> re-runs, re-creating the widget tree. <code>AuthTopBar</code>, <code>LabeledTextField</code> etc. are rebuilt as cheap descriptions — their <em>state</em> (text, focus) lives outside and survives.</td>
+    </tr>
+    <tr>
+      <td>User taps a button</td>
+      <td>Callback (<code>_onLoginPressed</code> / <code>_onSignUpPressed</code> / <code>_onSendPressed</code>) → <code>setState</code> → marks dirty → rebuild</td>
+    </tr>
+    <tr>
+      <td>Navigation push</td>
+      <td><code>Navigator.push</code> → new route's <code>builder</code> runs → new screen's <code>State</code> constructed → its <code>initState</code> (for <code>_OtpInputRow</code>: creates 5 controllers + 5 focus nodes)</td>
+    </tr>
+    <tr>
+      <td>Screen leaves the tree</td>
+      <td><code>dispose()</code> → <code>_form.dispose()</code> → each <code>TextEditingController.dispose()</code>. For OTP: 5 controllers + 5 <code>FocusNode</code>s disposed.</td>
+    </tr>
+  </table>
+
+  <h3>The dispose rule, and why it matters</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>AuthFormController</h3>
+<pre><code>void dispose() {
+  nameController.dispose();
+  mobileController.dispose();
+  passwordController.dispose();
+}</code></pre>
+    </div>
+    <div class="card">
+      <h3>_OtpInputRowState</h3>
+<pre><code>void dispose() {
+  for (final c in _controllers) { c.dispose(); }
+  for (final f in _focusNodes)   { f.dispose(); }
+  super.dispose();
+}</code></pre>
+    </div>
+  </div>
+  <p>
+    Every object created in <code>initState</code> (or as a field initialiser) that holds a
+    native resource <b>must</b> be disposed. <code>TextEditingController</code> and
+    <code>FocusNode</code> both register listeners with the framework; failing to dispose them
+    leaks the listener for the app's lifetime. That is why the screens call
+    <code>_form.dispose()</code> and the OTP row loops over both lists.
+  </p>
+  <div class="note">
+    <b>Note the ordering:</b> each <code>dispose()</code> calls
+    <code>super.dispose()</code> <em>last</em>. The framework asserts on this — disposing
+    your own resources after the base class has torn itself down is a bug.
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="slide">
+  <h2>main.dart <span class="lineref">— 18 lines</span></h2>
+<pre><code>1  import 'package:flutter/material.dart';
+2  import 'screens/login_screen.dart';
+3
+4  void main() {
+5    runApp(const BloodLink());
+6  }
+7
+8  class BloodLink extends StatelessWidget {
+9    const BloodLink({super.key});
+10
+11   @override
+12   Widget build(BuildContext context) {
+13     return MaterialApp(
+14       debugShowCheckedModeBanner: false,
+15       home: const LoginScreen(),
+16     );
+17   }
+18 }</code></pre>
+
+  <h3>Line by line</h3>
+  <table>
+    <tr><th>Line</th><th>Purpose / why</th></tr>
+    <tr><td><code>1-2</code></td><td>Imports. <code>login_screen.dart</code> uses a <b>relative</b> path because it is in the same library root (<code>lib/</code>) — consistent with every other file in the project.</td></tr>
+    <tr><td><code>4-6</code></td><td><code>main()</code> is the Dart entry point. <code>runApp</code> takes the root widget and attaches it to the engine. <code>const</code> means the widget instance is canonicalised at compile time — Flutter can skip rebuilding it.</td></tr>
+    <tr><td><code>8-9</code></td><td><code>BloodLink</code> is a <code>StatelessWidget</code>: it has no mutable state, so the whole app shell is one immutable object.</td></tr>
+    <tr><td><code>13</code></td><td><code>MaterialApp</code> installs the Material design system: <code>Theme</code>, <code>Directionality</code>, <code>MediaQuery</code>, <code>Navigator</code>, and overlay infrastructure. <b>It is what makes <code>Navigator.of(context)</code> work anywhere below it.</b></td></tr>
+    <tr><td><code>14</code></td><td><code>debugShowCheckedModeBanner: false</code> removes the red "DEBUG" ribbon from the top-right corner.</td></tr>
+    <tr><td><code>15</code></td><td><code>home:</code> sets the initial route — the first screen pushed onto the navigator's stack.</td></tr>
+  </table>
+  <div class="note">
+    <b>Why no <code>routes:</code> table?</b> The project navigates with imperative
+    <code>Navigator.push(MaterialPageRoute(...))</code> at each call site. A
+    <code>routes</code> map would centralise paths, but it cannot pass constructor arguments
+    like <code>phoneNumber</code> without extra plumbing — and the reset flow needs exactly that.
+  </div>
+</section>
+
+<!-- 15 -->
+<section class="slide">
+  <h2>core/app_colors.dart <span class="lineref">— 13 lines</span></h2>
+<pre><code>1   import 'package:flutter/material.dart';
+2
+3   class AppColors {
+4     AppColors._();
+5
+6     static const Color primary            = Color(0xFFFF4747); // red button / links
+7     static const Color fieldBorder        = Color(0xFFE5E7EB);
+8     static const Color socialBackground   = Color(0xFFF5F5F7);
+9     static const Color hint               = Color(0xFF9CA3AF);
+10    static const Color text               = Color(0xFF111111);
+11    static const Color success            = Color(0xFF22C55E); // green border
+12    static const Color successBackground  = Color(0xFFE8F8EE); // light green fill
+13  }</code></pre>
+
+  <h3>Why each line is there</h3>
+  <table>
+    <tr><th>Element</th><th>Reason</th></tr>
+    <tr><td><code>AppColors._();</code></td><td>A <b>private named constructor</b>. It makes the class non-instantiable — you can never write <code>AppColors()</code>. This is the Dart idiom for "a namespace, not an object".</td></tr>
+    <tr><td><code>static const Color</code></td><td><code>static</code> = accessed as <code>AppColors.primary</code> with no instance. <code>const</code> = the value is a compile-time constant, so it costs nothing at runtime and can be used inside other <code>const</code> expressions (e.g. <code>const Divider(color: AppColors.fieldBorder)</code>).</td></tr>
+    <tr><td><code>0xFFFF4747</code></td><td>A 32-bit ARGB literal: <code>FF</code> alpha (opaque) + <code>FF4747</code> red. Written as hex because that is how the design tool exported it.</td></tr>
+  </table>
+
+  <h3>Where each colour is consumed</h3>
+  <table>
+    <tr><th>Colour</th><th>Used by</th></tr>
+    <tr><td><code>primary</code> #FF4747</td><td><code>PrimaryButton</code> background · focused field border · link text in <code>BottomLinkRow</code> · OTP focused border</td></tr>
+    <tr><td><code>fieldBorder</code> #E5E7EB</td><td><code>LabeledTextField</code> idle border · both <code>OrDivider</code> lines · OTP idle border</td></tr>
+    <tr><td><code>socialBackground</code> #F5F5F7</td><td><code>_SocialButton</code> fill</td></tr>
+    <tr><td><code>hint</code> #9CA3AF</td><td>field hint text · <code>OrDivider</code> label · "Resend code in 04:24"</td></tr>
+    <tr><td><code>text</code> #111111</td><td>Every heading, body copy and field label</td></tr>
+    <tr><td><code>success</code> #22C55E</td><td>OTP box border once a digit is entered</td></tr>
+    <tr><td><code>successBackground</code> #E8F8EE</td><td>OTP box fill once a digit is entered</td></tr>
+  </table>
+  <div class="note good">
+    <b>Why centralise?</b> <code>#FF4747</code> appears in four separate widgets. Changing the
+    brand red is a one-line edit here instead of a find-and-replace that might miss one.
+  </div>
+</section>
+
+<!-- 16 -->
+<section class="slide">
+  <h2>core/app_validators.dart <span class="lineref">— 39 lines</span></h2>
+<pre><code>1   /// Centralized validation rules.
+2   /// Each method returns an error message, or null when the value is valid.
+3   /// Pure Dart (no Flutter imports), so it works with any state management later.
+4   class AppValidators {
+5     AppValidators._();
+6
+7     static String? name(String? value) {
+8       if ((value ?? '').trim().isEmpty) return 'Name is required';
+9       return null;
+10    }
+11
+12    static String? mobile(String? value) {
+13      final v = value ?? '';
+14      if (v.length &lt; 11) return 'Mobile number must be 11 digits';
+15      if (!v.startsWith('01')) return 'Invalid number';
+16      return null;
+17    }
+18
+19    /// Returns ONLY the failed rules, one per line.
+20    static String? password(String? value) {
+21      final v = value ?? '';
+22      final errors = &lt;String&gt;[];
+23
+24      if (v.length &lt;= 6) {
+25        errors.add('Password must be longer than 6 characters');
+26      }
+27      if (!RegExp(r'[A-Z]').hasMatch(v)) {
+28        errors.add('Password must contain at least one capital letter');
+29      }
+30      if (!RegExp(r'[0-9]').hasMatch(v)) {
+31        errors.add('Password must contain at least one digit');
+32      }
+33      if (!RegExp(r'[^A-Za-z0-9]').hasMatch(v)) {
+34        errors.add('Password must contain at least one special character (@ # $ ! % &amp; *)');
+35      }
+36
+37      return errors.isEmpty ? null : errors.join('\n');
+38    }
+39  }</code></pre>
+
+  <h3>The contract: <code>String?</code> — null means valid</h3>
+  <p>
+    Every method returns <b>either an error message or <code>null</code></b>. This is the
+    single most important design decision in the file: it means "is this valid?" and
+    "why not?" are answered by <em>one</em> call, and the caller never needs a separate boolean.
+  </p>
+
+  <h3>Line-by-line, the important parts</h3>
+  <table>
+    <tr><th>Line</th><th>What it does / why</th></tr>
+    <tr><td><code>2</code></td><td>The doc comment states the contract — a caller reading only this knows <code>null</code> means success.</td></tr>
+    <tr><td><code>3</code></td><td><b>Pure Dart, no Flutter import.</b> Deliberate: validation is business logic, not UI. It could run on a server or in a test with no Flutter binding.</td></tr>
+    <tr><td><code>7-10</code></td><td><code>name</code>: <code>(value ?? '')</code> handles null-safety, <code>.trim()</code> means whitespace-only input is rejected. Trim is why <code>"   "</code> fails rather than passing.</td></tr>
+    <tr><td><code>12-17</code></td><td><code>mobile</code>: two sequential guards. Length first, then the <code>01</code> prefix. Order matters — a 5-char input gets the length message, not the prefix one.</td></tr>
+    <tr><td><code>20-38</code></td><td><code>password</code>: the only method that <b>accumulates</b>. It collects <em>every</em> failed rule instead of returning on the first, so the user sees all four problems at once.</td></tr>
+    <tr><td><code>24</code></td><td><code>v.length &lt;= 6</code> — "longer than 6" means 7+ is valid, so 6 itself fails. Off-by-one is intentional and matches the message.</td></tr>
+    <tr><td><code>27,30,33</code></td><td>Raw strings (<code>r'...'</code>) so the regex backslashes are literal. <code>[A-Z]</code> capital, <code>[0-9]</code> digit.</td></tr>
+    <tr><td><code>33</code></td><td><code>[^A-Za-z0-9]</code> — a negated class: <em>any</em> character that is not alphanumeric is a special character.</td></tr>
+    <tr><td><code>37</code></td><td><code>join('\n')</code> produces a multi-line message. This is why <code>LabeledTextField</code> sets <code>errorMaxLines: 5</code> — four rules plus wrapping needs the room.</td></tr>
+  </table>
+  <div class="note">
+    <b>Consumed by two different callers:</b> <code>AuthFormController.validate()</code> (Login,
+    Sign Up) and <code>forget_password.dart</code> directly. Reuse without coupling.
+  </div>
+</section>
+
+<!-- 17 -->
+<section class="slide">
+  <h2>core/auth_form_controller.dart <span class="lineref">— 30 lines</span></h2>
+<pre><code>1   import 'package:flutter/material.dart';
+2   import 'app_validators.dart';
+3
+4   /// Holds the text controllers + error messages + validation logic.
+5   /// No UI code here, so later you can replace it with Provider / Bloc / etc.
+6   class AuthFormController {
+7     final nameController     = TextEditingController();
+8     final mobileController   = TextEditingController();
+9     final passwordController = TextEditingController();
+10
+11    String? nameError;
+12    String? mobileError;
+13    String? passwordError;
+14
+15    /// Validates all fields. Returns true only if everything is valid.
+16    /// Set [requireName] to true on the Sign Up screen.
+17    bool validate({bool requireName = false}) {
+18      nameError = requireName ? AppValidators.name(nameController.text) : null;
+19      mobileError = AppValidators.mobile(mobileController.text);
+20      passwordError = AppValidators.password(passwordController.text);
+21
+22      return nameError == null &amp;&amp; mobileError == null &amp;&amp; passwordError == null;
+23    }
+24
+25    void dispose() {
+26      nameController.dispose();
+27      mobileController.dispose();
+28      passwordController.dispose();
+29    }
+30  }</code></pre>
+
+  <h3>Three jobs, deliberately in one object</h3>
+  <ol>
+    <li><b>Owns the text</b> — the three <code>TextEditingController</code>s.</li>
+    <li><b>Owns the error state</b> — the three <code>String?</code> fields.</li>
+    <li><b>Runs validation</b> — <code>validate()</code>, delegating the actual rules to <code>AppValidators</code>.</li>
+  </ol>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Line</th><th>What / why</th></tr>
+    <tr><td><code>4-5</code></td><td>The comment names the intent: <b>no UI code</b>, so the whole class is replaceable by a state-management library later without touching widgets.</td></tr>
+    <tr><td><code>7-9</code></td><td><code>final</code> — the controller <em>instances</em> never change, only their text. Created once when the State object is constructed.</td></tr>
+    <tr><td><code>11-13</code></td><td><b>Not</b> final — these are the mutable error slots that <code>validate()</code> overwrites on every press.</td></tr>
+    <tr><td><code>17</code></td><td><code>{bool requireName = false}</code> — a <b>named optional parameter with a default</b>. Login omits it; Sign Up passes <code>true</code>. One method, two behaviours, no subclassing.</td></tr>
+    <tr><td><code>18</code></td><td>The ternary is the whole Login/Sign Up difference: on Login, <code>nameError</code> is forced to <code>null</code> so an empty unused Name field can't block the button.</td></tr>
+    <tr><td><code>22</code></td><td>Returns true only if <b>all three are null</b>. Because each validator returns <code>null</code> on success, this reads as "no field reported a problem".</td></tr>
+    <tr><td><code>25-29</code></td><td>Disposal, called from the screen's <code>dispose()</code>.</td></tr>
+  </table>
+  <div class="note">
+    <b>Why not a <code>ChangeNotifier</code>/Provider?</b> For two screens with three fields
+    each, <code>setState</code> is the smallest thing that works. The class is already isolated
+    so that upgrading later is a contained change.
+  </div>
+</section>
+
+<!-- 18 -->
+<section class="slide">
+  <h2>AuthTopBar <span class="lineref">auth_widgets.dart:11-69</span></h2>
+  <p><span class="pill p-unit">Stateless</span> used by all four screens</p>
+<pre><code>final String? title;                          // null = no title (Login / Sign Up)
+const AuthTopBar({super.key, this.title});
+
+Column(crossAxisAlignment: start, children: [
+  SizedBox(width: double.infinity, child: Stack(alignment: center, children: [
+      Align(alignment: centerLeft, child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () =&gt; Navigator.of(context).maybePop(),
+            child: Padding(padding: EdgeInsets.all(12),
+              child: SvgPicture.asset('assets/images/Icons/ArrowBack.svg',
+                      width: 24, height: 24, fit: BoxFit.contain)),
+          ))),
+      if (title != null) Text(title!, style: 18/w600/AppColors.text),
+  ])),
+  SvgPicture.asset('assets/images/Icons/DividerTopPages.svg',
+          width: double.infinity, height: 3, fit: BoxFit.fill),
+])</code></pre>
+
+  <h3>Structural breakdown</h3>
+  <table>
+    <tr><th>Element</th><th>What it does &amp; why</th></tr>
+    <tr><td><code>String? title</code></td><td><b>Optional by design.</b> Login and Sign Up show only the arrow; Forget Password and Verification pass a title. One widget serves both layouts instead of two.</td></tr>
+    <tr><td><code>Column</code> + <code>crossAxisAlignment: start</code></td><td>Stacks the bar and the divider. <code>start</code> keeps the divider flush to the left edge.</td></tr>
+    <tr><td><code>SizedBox(width: double.infinity)</code></td><td>Forces the <code>Stack</code> to span the full width — required for the centred title to actually be centred on screen rather than on the arrow.</td></tr>
+    <tr><td><code>Stack(alignment: center)</code></td><td><b>The key trick.</b> Overlays the arrow and the title so the title is centred in the <em>whole</em> bar, not pushed right by the arrow. This is why it isn't a <code>Row</code> with a spacer.</td></tr>
+    <tr><td><code>Align(centerLeft)</code></td><td>Pins the arrow to the left edge inside the Stack.</td></tr>
+    <tr><td>outer <code>Padding(8, 4)</code> + inner <code>Padding(all: 12)</code></td><td>Layout gap (8/4) and <b>touch-target growth</b> (12) are kept separate — the 12px ring makes the 24px icon a 48&times;48 tap target without changing its visual size or the bar's height maths.</td></tr>
+    <tr><td><code>InkWell</code> + <code>borderRadius: 24</code></td><td>Material ripple, clipped to a circle so it doesn't spill square corners.</td></tr>
+    <tr><td><code>maybePop()</code></td><td>Pops if possible. On Login (the root route) there's nothing to pop, so it no-ops instead of throwing.</td></tr>
+    <tr><td><code>if (title != null)</code></td><td>Collection-<code>if</code> inside a children list — conditionally contributes an element with no wrapper widget.</td></tr>
+    <tr><td><code>title!</code></td><td>The <code>!</code> is safe because the nullable field was just proved non-null.</td></tr>
+    <tr><td>divider: <code>width: infinity, height: 3, fit: BoxFit.fill</code></td><td>Fixed 3px height avoids the unbounded-height error; <code>BoxFit.fill</code> stretches the full-width rule.</td></tr>
+  </table>
+
+  <h3>Widget tree</h3>
+  <div class="diagram">Column
+ ├─ SizedBox (w=∞)
+ │   └─ Stack (center)
+ │       ├─ Align (centerLeft) → Padding(8,4) → InkWell → Padding(12) → SvgPicture[ArrowBack] 24×24
+ │       └─ Text(title)                    ← only when title != null
+ └─ SvgPicture[DividerTopPages]  ∞×3, BoxFit.fill</div>
+</section>
+
+<!-- 19 -->
+<section class="slide">
+  <h2>LabeledTextField <span class="lineref">auth_widgets.dart:76-129</span></h2>
+  <p><span class="pill p-unit">Stateless</span> used by Login (×2), Sign Up (×3), Forget Password (×1)</p>
+<pre><code>final String label;                          final String hint;
+final TextEditingController controller;      final String? errorText;
+final bool obscureText;                      final TextInputType? keyboardType;
+final List&lt;TextInputFormatter&gt;? inputFormatters;
+
+Column(crossAxisAlignment: start, children: [
+  Text(label, style: 15/AppColors.text),
+  const SizedBox(height: 8),
+  TextField(
+    controller: controller, obscureText: obscureText,
+    keyboardType: keyboardType, inputFormatters: inputFormatters,
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: AppColors.hint, fontSize: 14),
+      errorText: errorText,               // shows under the field only
+      errorMaxLines: 5,                   // password can show several lines
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      enabledBorder:       _border(AppColors.fieldBorder),
+      focusedBorder:       _border(AppColors.primary),
+      errorBorder:         _border(Colors.red),
+      focusedErrorBorder:  _border(Colors.red),
+    ),
+  ),
+])</code></pre>
+
+  <h3>Why it is "Labeled"</h3>
+  <p>
+    Flutter's <code>InputDecoration.labelText</code> floats the label <em>into</em> the border
+    when focused. This design keeps the label <b>permanently above</b> the box, so the widget
+    renders an actual <code>Text</code> + <code>SizedBox(8)</code> + <code>TextField</code>
+    rather than using the built-in label. Hence the name.
+  </p>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><code>controller</code></td><td><b>Required.</b> The widget is fully controlled — it holds no text of its own; the <code>AuthFormController</code> owns it. This is what lets validation read the value without querying the widget tree.</td></tr>
+    <tr><td><code>errorText</code> (<code>String?</code>)</td><td><b>null = valid.</b> Straight from <code>AuthFormController.mobileError</code> etc. Passed into <code>InputDecoration</code>, which draws it below the field and turns the border red automatically.</td></tr>
+    <tr><td><code>errorMaxLines: 5</code></td><td>Exists because <code>AppValidators.password</code> can return <b>four</b> messages joined by <code>\n</code>. Without this the text would be clipped with an ellipsis.</td></tr>
+    <tr><td><code>_border(Color)</code></td><td>A local helper returning a fresh <code>OutlineInputBorder</code> per colour. Each border needs its own instance because <code>BorderSide</code> is immutable — you cannot mutate one border's colour for four states.</td></tr>
+    <tr><td><code>enabledBorder</code> / <code>focusedBorder</code> / <code>errorBorder</code> / <code>focusedErrorBorder</code></td><td>All four are supplied so the app <b>fully controls appearance</b>. If <code>focusedErrorBorder</code> were omitted, Flutter would silently substitute its own theme colour and the design would drift.</td></tr>
+    <tr><td><code>contentPadding: symmetric(h:12, v:14)</code></td><td>Overrides Material's default padding, which reserves space for a floating label we don't have.</td></tr>
+    <tr><td><code>obscureText</code></td><td>Default <code>false</code>. Passwords pass <code>true</code>. The widget does not toggle it — no eye icon exists in this design.</td></tr>
+    <tr><td><code>inputFormatters</code></td><td>Forwarded verbatim. The screens supply <code>[digitsOnly, LengthLimiting(11)]</code> for mobile; the widget stays agnostic.</td></tr>
+    <tr><td><code>keyboardType</code></td><td>Optional; screens pass <code>TextInputType.number</code> for mobile fields to get the numeric keypad.</td></tr>
+  </table>
+  <div class="note">
+    <b>Stateless, and that is correct.</b> All mutable state lives in the <code>controller</code>
+    and in the parent's <code>errorText</code>. The widget re-renders when the parent calls
+    <code>setState</code> — it has nothing to remember itself.
+  </div>
+</section>
+
+<!-- 20 -->
+<section class="slide">
+  <h2>PrimaryButton <span class="lineref">auth_widgets.dart:132-162</span></h2>
+  <p><span class="pill p-unit">Stateless</span> Login · Sign Up · Send · Verify</p>
+<pre><code>final String label;
+final VoidCallback onPressed;
+
+const PrimaryButton({super.key, required this.label, required this.onPressed});
+
+SizedBox(
+  width: double.infinity, height: 48,
+  child: ElevatedButton(
+    onPressed: onPressed,
+    style: ElevatedButton.styleFrom(
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    ),
+    child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+  ),
+)</code></pre>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><code>VoidCallback onPressed</code></td><td><b>Non-nullable</b> — this button is always enabled. If it were <code>VoidCallback?</code>, passing <code>null</code> would disable it, which is Material's idiom; the design has no disabled state.</td></tr>
+    <tr><td><code>SizedBox(w=∞, h=48)</code></td><td>Full-width, fixed 48px height. <b>48 is a Material minimum touch-target size</b> — this is a11y-motivated, not arbitrary.</td></tr>
+    <tr><td><code>ElevatedButton.styleFrom(...)</code></td><td>The modern, non-deprecated way to style a button. Preferred over the old <code>ButtonStyle</code> map-of-MaterialStateProperty for static styling.</td></tr>
+    <tr><td><code>backgroundColor: primary</code></td><td>The brand red <code>#FF4747</code>.</td></tr>
+    <tr><td><code>foregroundColor: Colors.white</code></td><td>Text colour. Set here rather than on the <code>Text</code> so it also covers any future icon child.</td></tr>
+    <tr><td><code>elevation: 0</code></td><td>Flattens Material's default drop shadow — the design is flat.</td></tr>
+    <tr><td><code>RoundedRectangleBorder(circular(6))</code></td><td>Matches the 6px radius used by every other box in the app (fields, social buttons, OTP boxes).</td></tr>
+    <tr><td><code>fontSize 15 / w600</code></td><td>Consistent with the other body text; <code>w600</code> gives the label button-weight.</td></tr>
+  </table>
+
+  <div class="note bad">
+    <b>Removed during refactor:</b> an optional <code>labelSvg</code> field and a
+    <code>labelSvg != null ? SvgPicture.asset(...) : Text(...)</code> ternary. No call site in
+    the project ever passed it, so the SVG branch was unreachable code. The button is now a
+    plain text button with no dead path.
+  </div>
+</section>
+
+<!-- 21 -->
+<section class="slide">
+  <h2>_SocialButton &amp; SocialButtonsRow <span class="lineref">auth_widgets.dart:169-247</span></h2>
+  <p><span class="pill p-unit">Stateless ×2</span> <span class="pill p-once">_SocialButton is private</span></p>
+<pre><code>// ---- private building block -------------------------------------------
+class _SocialButton {                            <span style="color:#7ee2a8">// leading _ = file-private</span>
+  final String iconAsset;      // e.g. 'assets/images/Icons/Facebook.svg'
+  final String wordAsset;      // e.g. 'assets/images/Icons/FacebookWord.svg'
+  final double wordBoxWidth;   // 84 for Facebook, 52 for Google
+  final VoidCallback onTap;
+
+  Material(
+    color: AppColors.socialBackground,
+    borderRadius: BorderRadius.circular(6),
+    child: InkWell(borderRadius: 6, onTap: onTap,
+      child: SizedBox(height: 44, child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SvgPicture.asset(iconAsset, width: 20, height: 20),
+          const SizedBox(width: 8),
+          SizedBox(width: wordBoxWidth, height: 14,
+            child: SvgPicture.asset(wordAsset, fit: BoxFit.contain)),
+        ]))))
+}
+
+// ---- the public row ----------------------------------------------------
+class SocialButtonsRow {
+  Row(children: [
+    Expanded(child: _SocialButton(Facebook…, FacebookWord…, wordBoxWidth: 84, …)),
+    const SizedBox(width: 16),
+    Expanded(child: _SocialButton(IconGoogle…, GoogleWord…, wordBoxWidth: 52, …)),
+  ])
+}</code></pre>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><code>_SocialButton</code> (underscore)</td><td><b>Private to the file.</b> Only <code>SocialButtonsRow</code> may use it. The public API is one widget, not two.</td></tr>
+    <tr><td><code>Material</code> + <code>InkWell</code></td><td><code>InkWell</code> needs a <code>Material</code> ancestor to paint its ripple. <code>Material</code> supplies both the grey fill and that ancestor.</td></tr>
+    <tr><td><code>borderRadius: 6</code> on <b>both</b></td><td>Must be repeated. <code>Material</code> clips the background; <code>InkWell</code> clips the ripple. Omitting either produces square ripple corners on a rounded button.</td></tr>
+    <tr><td><code>SizedBox(height: 44)</code></td><td>Fixes button height. Width comes from the parent <code>Expanded</code>.</td></tr>
+    <tr><td><code>Row(mainAxisAlignment: center)</code></td><td>Icon and word mark grouped in the middle of the button.</td></tr>
+    <tr><td>icon <code>20×20</code></td><td>Explicit both axes so the icon can never be affected by the asset's own viewBox.</td></tr>
+    <tr><td>gap <code>SizedBox(width: 8)</code></td><td>The spacing between icon and word.</td></tr>
+    <tr><td><b><code>wordBoxWidth</code></b></td><td><b>The subtle one.</b> The word mark sits in a fixed 84×14 (or 52×14) box with <code>BoxFit.contain</code>. <code>contain</code> scales the art to fit <em>without</em> distortion. The two word assets have different aspect ratios (FacebookWord is 64&times;11, GoogleWord is 48&times;14), so a single hard-coded width <em>and</em> height would squash one of them. The box guarantees both render at the same 14px visual height.</td></tr>
+    <tr><td><code>Expanded</code> ×2 + <code>SizedBox(16)</code></td><td>Splits the row into two equal buttons with a 16px gutter — no arithmetic, no overflow.</td></tr>
+    <tr><td>empty <code>onTap</code> bodies</td><td>Intentionally stubbed with a comment. The tap target and ripple already work; only the OAuth call is missing.</td></tr>
+  </table>
+  <div class="note">
+    <b>Note the two-layer asset structure:</b> each brand needs an <em>icon</em> and a
+    <em>word mark</em> (e.g. the "f" glyph plus the word "Facebook"). That is why four SVGs
+    appear across two buttons.
+  </div>
+</section>
+
+<!-- 22 -->
+<section class="slide">
+  <h2>OrDivider <span class="lineref">auth_widgets.dart:255-276</span></h2>
+  <p><span class="pill p-unit">Stateless</span> <span class="pill p-move">extracted from 2 screens</span></p>
+<pre><code>/// `──── label ────` divider, sits between the form and the social buttons.
+/// Was duplicated verbatim in the Login and Sign Up screens.
+class OrDivider extends StatelessWidget {
+  final String label;
+
+  const OrDivider(this.label, {super.key});   <span style="color:#7ee2a8">// positional, not named</span>
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: AppColors.fieldBorder)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(label,
+              style: const TextStyle(fontSize: 13, color: AppColors.hint)),
+        ),
+        const Expanded(child: Divider(color: AppColors.fieldBorder)),
+      ],
+    );
+  }
+}</code></pre>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><code>OrDivider(this.label, …)</code></td><td><b>Positional</b> parameter, not <code>named</code>. For a single required argument, <code>OrDivider('OR Login with')</code> reads better than <code>OrDivider(label: …)</code>. Compare <code>BottomLinkRow</code>, which uses named params because it has three.</td></tr>
+    <tr><td><code>Row</code> with two <code>Expanded</code></td><td>The classic flexible-divider pattern: both <code>Expanded</code> children split all remaining space equally, leaving the label at its natural width in the middle. No <code>Row</code> overflow is possible.</td></tr>
+    <tr><td><code>const Expanded(child: Divider(…))</code></td><td>Can stay <code>const</code> because neither depends on <code>label</code>. Only the <code>Padding</code>/<code>Text</code> subtree must be rebuilt when the label changes.</td></tr>
+    <tr><td><code>horizontal: 8</code></td><td>Breathing room so the label never touches the rules.</td></tr>
+    <tr><td><code>fontSize 13 / AppColors.hint</code></td><td>Smaller and greyer than body text — it is a label, not content.</td></tr>
+  </table>
+
+  <h3>Widget tree</h3>
+  <div class="diagram">Row
+ ├─ Expanded → Divider(color: fieldBorder)      ← flexes to fill leftover space
+ ├─ Padding(h:8) → Text("OR Login with", 13, hint)
+ └─ Expanded → Divider(color: fieldBorder)      ← flexes equally</div>
+
+  <div class="note good">
+    <b>Before:</b> two ~14-line identical <code>Row</code>s, one in <code>login_screen.dart</code>
+    and one in <code>sign_up.dart</code>, differing only in <code>'OR Login with'</code> vs
+    <code>'OR login with'</code>. <b>After:</b> one widget, two one-line call sites.
+  </div>
+</section>
+
+<!-- 23 -->
+<section class="slide">
+  <h2>BottomLinkRow <span class="lineref">auth_widgets.dart:280-312</span></h2>
+  <p><span class="pill p-unit">Stateless</span> <span class="pill p-move">extracted from 3 screens</span></p>
+<pre><code>/// Centered `question  action` row at the bottom of the auth screens.
+/// Was duplicated in the Login, Sign Up and Verification Code screens.
+class BottomLinkRow extends StatelessWidget {
+  final String question;
+  final String actionLabel;
+  final VoidCallback onTap;
+
+  const BottomLinkRow({super.key, required this.question,
+                       required this.actionLabel, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(question, style: const TextStyle(fontSize: 14, color: AppColors.text)),
+        const SizedBox(width: 4),
+        InkWell(
+          onTap: onTap,
+          child: Text(actionLabel,
+              style: const TextStyle(fontSize: 14, color: AppColors.primary)),
+        ),
+      ],
+    );
+  }
+}</code></pre>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><b>three named params</b></td><td>With three arguments, named parameters keep the call sites readable: <code>BottomLinkRow(question: …, actionLabel: …, onTap: …)</code> is self-documenting at the point of use.</td></tr>
+    <tr><td><code>mainAxisAlignment: center</code></td><td>Centres the whole group horizontally. The <code>Row</code> itself is already full-width from the parent <code>Column</code>.</td></tr>
+    <tr><td><code>Text(question)</code></td><td>14px, <code>AppColors.text</code> — the neutral half of the sentence.</td></tr>
+    <tr><td><code>SizedBox(width: 4)</code></td><td>A tight 4px gap; the two halves read as one sentence.</td></tr>
+    <tr><td><code>InkWell</code> + <code>onTap</code></td><td><b>No <code>Material</code> ancestor is added</b> — unlike <code>_SocialButton</code>. The screens are inside a <code>Scaffold</code>, which already provides the <code>Material</code> layer the ripple needs. <code>_SocialButton</code> sits on a coloured surface and so needs its own.</td></tr>
+    <tr><td><code>AppColors.primary</code></td><td>The red link colour, signalling tappability.</td></tr>
+  </table>
+
+  <h3>The three instantiations</h3>
+  <table>
+    <tr><th>Screen</th><th>question</th><th>actionLabel</th><th>onTap</th></tr>
+    <tr><td>login_screen</td><td>Don't have an account?</td><td>Signup</td><td><code>push(SignUpScreen)</code></td></tr>
+    <tr><td>sign_up</td><td>Already have an account?</td><td>Login</td><td><code>Navigator.pop()</code></td></tr>
+    <tr><td>verification_code</td><td>Did you don't get code?</td><td>Resend Code</td><td><code>_onResendPressed</code></td></tr>
+  </table>
+  <div class="note">
+    The <code>onTap</code> is passed as a <b>closure from the screen's scope</b>, so it captures
+    that screen's <code>context</code> and State. The widget itself stays completely ignorant of
+    navigation — it just calls whatever it was handed.
+  </div>
+</section>
+
+<!-- 24 -->
+<section class="slide">
+  <h2>screens/login_screen.dart <span class="lineref">— 128 lines</span></h2>
+<pre><code>class LoginScreen extends StatefulWidget {          <span style="color:#8fbcfd">// the widget: immutable config</span>
+  const LoginScreen({super.key});
+  @override State&lt;LoginScreen&gt; createState() =&gt; _LoginScreenState();
+}
+
+class _LoginScreenState extends State&lt;LoginScreen&gt; { <span style="color:#8fbcfd">// the state: lives across rebuilds</span>
+  final _form = AuthFormController();
+
+  @override void dispose() { _form.dispose(); super.dispose(); }
+
+  void _onLoginPressed() {
+    setState(() {
+      final isValid = _form.validate();          <span style="color:#7ee2a8">// requireName defaults to false</span>
+      if (isValid) { /* action here (login) */ }
+    });
+  }
+
+  Widget build(context) =&gt; Scaffold(
+    backgroundColor: Colors.white,
+    body: SafeArea(child: SingleChildScrollView(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AuthTopBar(),                       <span style="color:#7ee2a8">// no title on Login</span>
+        Padding(padding: const EdgeInsets.all(20), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Welcome to Blood Link!', 24/w700/text),
+            SizedBox(12), Text('Enter your email address and password to login', 14/text),
+            SizedBox(24),
+            LabeledTextField(Mobile, …mobileController, …mobileError, number, digits+11),
+            SizedBox(16),
+            LabeledTextField(Password, …passwordController, …passwordError, obscure: true),
+            Align(centerRight, TextButton → push ForgetPasswordScreen, 'Forgot Password?'),
+            SizedBox(8),
+            PrimaryButton('Login', _onLoginPressed),
+            SizedBox(24),
+            const OrDivider('OR Login with'),
+            SizedBox(24),
+            const SocialButtonsRow(),
+            SizedBox(24),
+            BottomLinkRow("Don't have an account?", 'Signup', → push SignUpScreen),
+          ])),
+      ]))));</code></pre>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><code>StatefulWidget</code></td><td>Needed because the screen <b>owns mutable state</b>: the <code>AuthFormController</code> and the error strings. A <code>StatelessWidget</code> could not hold them across rebuilds.</td></tr>
+    <tr><td><code>createState()</code></td><td>The framework's hook to create the persistent <code>State</code> object. Called once when the route is first built.</td></tr>
+    <tr><td><code>final _form = AuthFormController()</code></td><td>A field initialiser — runs once when the State object is constructed, <b>not</b> on every <code>build()</code>. If it were created inside <code>build()</code>, every rebuild would wipe the typed text.</td></tr>
+    <tr><td><code>dispose()</code></td><td>Releases the three <code>TextEditingController</code>s, then calls <code>super.dispose()</code> last.</td></tr>
+    <tr><td><code>setState(() { … })</code></td><td>Tells Flutter this State is dirty and a rebuild is needed. The <b>whole</b> screen rebuilds — that is how the new <code>errorText</code> reaches the fields.</td></tr>
+    <tr><td><code>_form.validate()</code></td><td>No <code>requireName</code> argument — defaults to <code>false</code>. This single omission is what makes Login ignore the Name field.</td></tr>
+    <tr><td><code>Scaffold(backgroundColor: white)</code></td><td>Page furniture + background. Also what supplies the <code>Material</code> layer for <code>InkWell</code>s.</td></tr>
+    <tr><td><code>SafeArea</code></td><td>Insets the content away from the notch / status bar / home indicator.</td></tr>
+    <tr><td><code>SingleChildScrollView</code></td><td>Makes the form scrollable when the keyboard opens and compresses the viewport. Without it, the content would overflow.</td></tr>
+    <tr><td><code>Column(crossAxisAlignment: start)</code></td><td>Left-aligns everything — the design is left-aligned, unlike the centred bottom link.</td></tr>
+    <tr><td><code>const AuthTopBar()</code></td><td>No <code>title</code>, so the bar renders the back arrow + divider only.</td></tr>
+    <tr><td><code>Padding(all: 20)</code></td><td>The standard 20px page gutter used on every screen.</td></tr>
+    <tr><td>Heading 24/w700 + subtitle 12px below</td><td>The title/subtitle pair, both <code>AppColors.text</code>.</td></tr>
+    <tr><td>Mobile field</td><td><code>keyboardType: number</code> + <code>digitsOnly</code> + <code>LengthLimiting(11)</code> — three layers of mobile-number enforcement at the input level, before any validation runs.</td></tr>
+    <tr><td>Password field</td><td><code>obscureText: true</code> — the only difference from the Mobile field.</td></tr>
+    <tr><td><code>Align(centerRight, TextButton)</code></td><td>Pushes "Forgot Password?" to the right edge, directly under the password field. A hint that it relates to it.</td></tr>
+    <tr><td><code>SizedBox(8)</code> before the button</td><td>Smaller than the usual 16/24 because the <code>TextButton</code> already carries internal padding.</td></tr>
+    <tr><td><code>BottomLinkRow(...)</code></td><td>The extracted shared widget. <code>onTap</code> closes over this screen's <code>context</code> to push <code>SignUpScreen</code>.</td></tr>
+  </table>
+  <div class="note">
+    <b>Notice what is <em>absent</em>:</b> no <code>GestureDetector</code> for keyboard dismissal.
+    <code>sign_up.dart</code> has one; this screen does not. That asymmetry is real and worth a
+    decision — see the final slide.
+  </div>
+</section>
+
+<!-- 25 -->
+<section class="slide">
+  <h2>screens/sign_up.dart <span class="lineref">— 122 lines</span></h2>
+<pre><code>class _SignUpScreenState extends State&lt;SignUpScreen&gt; {
+  final _form = AuthFormController();
+
+  void _onSignUpPressed() {
+    setState(() {
+      final isValid = _form.validate(requireName: true);   <span style="color:#7ee2a8">// ◄ the difference</span>
+      if (isValid) { /* action here (sign up) */ }
+    });
+  }
+
+  Widget build(context) =&gt; Scaffold(
+    backgroundColor: Colors.white,
+    body: SafeArea(child: GestureDetector(                  <span style="color:#f7d07a">// not in login_screen</span>
+      behavior: HitTestBehavior.translucent,
+      onTap: () =&gt; FocusManager.instance.primaryFocus?.unfocus(),
+      child: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const AuthTopBar(),
+          Padding(all: 20, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Create an account', 24/w700/text),
+              SizedBox(12), Text('Create your account and fill in the form below to get started', 14/text),
+              SizedBox(24),
+              LabeledTextField(Name, …nameController, …nameError),          <span style="color:#7ee2a8">// extra vs Login</span>
+              SizedBox(16),
+              LabeledTextField(Mobile Number, … number, digits+11),
+              SizedBox(16),
+              LabeledTextField(Password, … obscure: true),
+              SizedBox(24),
+              PrimaryButton('Sign Up', _onSignUpPressed),
+              SizedBox(24),
+              const OrDivider('OR login with'),                          <span style="color:#7ee2a8">// lowercase 'l'</span>
+              SizedBox(24),
+              const SocialButtonsRow(),
+              SizedBox(24),
+              BottomLinkRow('Already have an account?', 'Login', () =&gt; Navigator.of(context).pop()),
+            ])),
+        ]))));</code></pre>
+
+  <h3>Differences from login_screen — the complete list</h3>
+  <table>
+    <tr><th>#</th><th>Difference</th><th>Why</th></tr>
+    <tr><td>1</td><td><code>validate(requireName: true)</code></td><td>Sign Up has a Name field that must be filled; Login's equivalent field doesn't exist.</td></tr>
+    <tr><td>2</td><td>A third <code>LabeledTextField</code> (Name)</td><td>Registration collects a name.</td></tr>
+    <tr><td>3</td><td>Heading / subtitle copy</td><td>"Create an account" vs "Welcome to Blood Link!".</td></tr>
+    <tr><td>4</td><td>Button label "Sign Up" vs "Login"</td><td>—</td></tr>
+    <tr><td>5</td><td><code>OrDivider('OR login with')</code> vs <code>'OR Login with'</code></td><td>Capital "L" differs between the two designs. Preserved exactly as it was.</td></tr>
+    <tr><td>6</td><td>Bottom link pops instead of pushes</td><td>Login is already on the stack below.</td></tr>
+    <tr><td>7</td><td><b>The <code>GestureDetector</code> wrapper</b></td><td>Tap anywhere to dismiss the keyboard — see below.</td></tr>
+    <tr><td>8</td><td>No "Forgot Password?"</td><td>Not relevant to registration.</td></tr>
+  </table>
+
+  <h3>The keyboard-dismiss wrapper</h3>
+<pre><code>GestureDetector(
+  behavior: HitTestBehavior.translucent,
+  onTap: () =&gt; FocusManager.instance.primaryFocus?.unfocus(),
+  child: SingleChildScrollView(...),
+)</code></pre>
+  <table>
+    <tr><th>Part</th><th>Why</th></tr>
+    <tr><td><code>behavior: translucent</code></td><td>The widget participates in hit-testing <b>and</b> lets the event continue to children. With the default, taps on empty space would be missed; with <code>opaque</code>, child gestures could be shadowed.</td></tr>
+    <tr><td><code>FocusManager.instance.primaryFocus?.unfocus()</code></td><td>Null-safe: if nothing is focused, the chain short-circuits instead of throwing.</td></tr>
+    <tr><td>Order of events</td><td>A tap on a <code>TextField</code> is <b>won by the field</b> (its own recogniser claims the gesture), so the field focuses normally. Only taps landing on non-interactive space dismiss the keyboard.</td></tr>
+  </table>
+</section>
+
+<!-- 26 -->
+<section class="slide">
+  <h2>screens/forget_password.dart <span class="lineref">— 84 lines</span></h2>
+<pre><code>class _ForgetPasswordScreenState extends State&lt;ForgetPasswordScreen&gt; {
+  final _mobileController = TextEditingController();
+  String? _mobileError;
+
+  @override void dispose() { _mobileController.dispose(); super.dispose(); }
+
+  void _onSendPressed() {
+    final error = AppValidators.mobile(_mobileController.text);  <span style="color:#7ee2a8">// validator used directly</span>
+    setState(() =&gt; _mobileError = error);
+    if (error != null) return;                    <span style="color:#f7d07a">// invalid → stay put</span>
+
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =&gt; VerificationCodeScreen(phoneNumber: _mobileController.text),
+    ));
+  }
+
+  Widget build(context) =&gt; Scaffold(backgroundColor: Colors.white, body: SafeArea(
+    child: Column(children: [
+      const AuthTopBar(title: 'Forget Password'),        <span style="color:#8fbcfd">// ◄ title present here</span>
+      Expanded(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Enter your mobile number and we will send you a OTP code to reset your password.', 14/text),
+          SizedBox(24),
+          LabeledTextField(Mobile Number, … digits+11),
+        ]))),
+      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: PrimaryButton('Send', _onSendPressed)),   <span style="color:#f7d07a">// pinned bottom</span>
+    ])));</code></pre>
+
+  <h3>Line-by-line — and what changed structurally</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><b><code>Column(children: [bar, Expanded(scroll), button])</code></b></td><td><b>Different layout from Login/Sign Up.</b> Here the button is a <em>sibling</em> of the scroll view, not inside it. That pins "Send" to the bottom of the screen while only the content above scrolls — matching the design.</td></tr>
+    <tr><td><code>Expanded</code> around the scroll view</td><td>Takes <b>all</b> remaining vertical space after the bar and button have measured. Without it the scroll view would be unbounded and the button would be pushed off-screen.</td></tr>
+    <tr><td><code>AuthTopBar(title: 'Forget Password')</code></td><td>The first screen to actually pass a title — this is what the optional <code>title</code> field was added for.</td></tr>
+    <tr><td><code>AppValidators.mobile(...)</code> <b>directly</b></td><td>No <code>AuthFormController</code>. This screen has <b>one</b> field, so a controller wrapping one controller + one error would be pure ceremony. It calls the validator it shares with Login/Sign Up.</td></tr>
+    <tr><td><code>setState(() =&gt; _mobileError = error)</code></td><td>Arrow-body <code>setState</code> — a one-expression closure. Equivalent to a block body.</td></tr>
+    <tr><td><b><code>if (error != null) return;</code></b></td><td><b>The gate.</b> An early return, so navigation is impossible on invalid input. Note the error is <em>already rendered</em> by the <code>setState</code> above — so the user sees why nothing happened.</td></tr>
+    <tr><td><code>MaterialPageRoute(builder: (_) =&gt; VerificationCodeScreen(phoneNumber: …))</code></td><td>The builder closure is invoked lazily when Flutter needs the new route. <code>_</code> is the builder's <code>BuildContext</code>, unused here.</td></tr>
+    <tr><td><code>EdgeInsets.fromLTRB(20, 0, 20, 20)</code></td><td>Side gutters match the content's 20px, no top gap (the <code>Expanded</code> already separates), 20px bottom margin.</td></tr>
+  </table>
+
+  <h3>Layout comparison</h3>
+  <div class="diagram">Login / Sign Up                    Forget Password / Verification
+─────────────────────────────      ──────────────────────────────────
+SafeArea                           SafeArea
+ └ SingleChildScrollView            └ Column
+    └ Column                           ├ AuthTopBar
+       ├ AuthTopBar                    ├ Expanded → SingleChildScrollView
+       ├ Padding → Column              │              └ Column
+       │   ├ content                    │                 └ content
+       │   └ PrimaryButton  ← scrolls   └ Padding → PrimaryButton  ← PINNED
+       └ (nothing below)                   (always visible at the bottom)</div>
+</section>
+
+<!-- 27 -->
+<section class="slide">
+  <h2>screens/verification_code.dart <span class="lineref">— 217 lines (screen + inlined OTP row)</span></h2>
+<pre><code>class VerificationCodeScreen extends StatefulWidget {
+  final String phoneNumber;                 <span style="color:#7ee2a8">// ◄ passed in from ForgetPasswordScreen</span>
+  const VerificationCodeScreen({super.key, required this.phoneNumber});
+  @override State&lt;VerificationCodeScreen&gt; createState() =&gt; _VerificationCodeScreenState();
+}
+
+class _VerificationCodeScreenState extends State&lt;VerificationCodeScreen&gt; {
+  String _code = '';                        <span style="color:#7ee2a8">// read by _onVerifyPressed</span>
+
+  void _onVerifyPressed() {
+    // action here (send _code + widget.phoneNumber to the API)
+    if (_code.isEmpty) return;              <span style="color:#f7d07a">// reads _code → not dead</span>
+  }
+
+  void _onResendPressed() { /* action here (resend the code) */ }
+
+  Widget build(context) =&gt; Scaffold(backgroundColor: Colors.white, body: SafeArea(
+    child: Column(children: [
+      const AuthTopBar(title: 'Verification Code'),
+      Expanded(child: SingleChildScrollView(padding: EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+          Text.rich(TextSpan(                       <span style="color:#8fbcfd">// mixed-weight sentence</span>
+            style: const TextStyle(fontSize: 14, color: AppColors.text),
+            children: [
+              const TextSpan(text: 'Please enter verification code, we sent it to your Number : '),
+              TextSpan(text: widget.phoneNumber,                 <span style="color:#7ee2a8">// ◄ bold dynamic part</span>
+                       style: const TextStyle(fontWeight: FontWeight.w700)),
+            ])),
+
+          const SizedBox(height: 32),
+          _OtpInputRow(onChanged: (code) =&gt; _code = code),   <span style="color:#7ee2a8">// ◄ callback wiring</span>
+          const SizedBox(height: 16),
+          const Center(child: Text('Resend code in 04:24', 14/hint)),   <span style="color:#f7d07a">// static, no timer</span>
+          const SizedBox(height: 24),
+          BottomLinkRow("Did you don't get code?", 'Resend Code', _onResendPressed),
+        ]))),
+      Padding(fromLTRB(20,0,20,20), child: PrimaryButton('Verify', _onVerifyPressed)),
+    ])));</code></pre>
+
+  <h3>Line-by-line</h3>
+  <table>
+    <tr><th>Element</th><th>What / why</th></tr>
+    <tr><td><code>final String phoneNumber</code></td><td>The only screen that takes constructor data. <code>required</code> makes a missing number a <b>compile error</b>, not a runtime null. <code>final</code> keeps it immutable.</td></tr>
+    <tr><td><code>widget.phoneNumber</code></td><td>A <code>State</code> reaches its widget's fields through <code>widget</code>. Fixing the pattern: <code>_code</code> is State; <code>phoneNumber</code> is widget.</td></tr>
+    <tr><td><b><code>Text.rich(TextSpan(...))</code></b></td><td>Renders <b>two styles in one paragraph</b>. A plain <code>Text</code> cannot mix weights, and stacking two <code>Text</code>s would break line-wrapping when the number is long. The outer <code>TextSpan</code> carries the shared 14px/text style; the inner one overrides only <code>fontWeight</code>.</td></tr>
+    <tr><td><code>TextSpan(text: widget.phoneNumber, w700)</code></td><td>The dynamic, emboldened part — the whole point of passing <code>phoneNumber</code> in.</td></tr>
+    <tr><td><code>SizedBox(height: 32)</code></td><td>A larger gap than the usual 24 — visually separates the sentence from the OTP boxes.</td></tr>
+    <tr><td><code>_OtpInputRow(onChanged: (code) =&gt; _code = code)</code></td><td>The wiring. The child reports the joined code up; the parent stores it. One-way data flow — the child never reads <code>_code</code>.</td></tr>
+    <tr><td><code>'Resend code in 04:24'</code></td><td><b>Static placeholder.</b> No <code>Timer</code>, no countdown — a hard-coded string with a comment saying so. Honest scaffolding, not a fake feature.</td></tr>
+    <tr><td><code>BottomLinkRow(..., _onResendPressed)</code></td><td>Reuses the extracted widget; the third instance of this pattern.</td></tr>
+    <tr><td><code>if (_code.isEmpty) return;</code></td><td>Guards the (still empty) verify action. Deliberately <b>reads</b> <code>_code</code> so the captured value is genuinely used — the analyzer flagged it as an unused field otherwise.</td></tr>
+  </table>
+  <div class="note">
+    <b>Note the two TODOs are gone.</b> They were plain <code>//</code> comments originally,
+    and were briefly <code>// TODO:</code> — which the analyzer reports as info-level
+    <code>todo</code> notes. Now back to plain comments: same intent, no analyzer noise.
+  </div>
+</section>
+
+<!-- 28 -->
+<section class="slide">
+  <h2>_OtpInputRow deep dive <span class="lineref">verification_code.dart:95-217</span></h2>
+  <p><span class="pill p-once">Stateful</span> <span class="pill p-move">inlined &amp; made private</span> <span class="pill p-del">params removed</span></p>
+
+  <h3>The auto-advance behaviour</h3>
+  <div class="diagram">  ┌────┐ ┌────┐ ┌────┐ ┌────┐ ┌────┐
+  │ 1  │ │    │ │    │ │    │ │    │     user types "1"
+  └────┘ └────┘ └────┘ └────┘ └────┘
+   ▲focus   ↑ focus requested on next box  →  movement is automatic
+
+  Filled box  →  filled = true  →  border: AppColors.success  (#22C55E)
+                                   fill:   AppColors.successBackground
+
+  Focused box →  border: AppColors.primary  (only when not filled)
+
+  Empty+idle  →  border: AppColors.fieldBorder</div>
+
+  <table>
+    <tr><th>Member</th><th>What / why</th></tr>
+    <tr><td><code>static const int _length = 5</code></td><td>Was a constructor parameter no caller ever passed. Now a private class constant.</td></tr>
+    <tr><td><code>late final List&lt;TextEditingController&gt; _controllers</code></td><td><code>late</code> lets it be assigned in <code>initState</code> instead of at declaration, so <code>_length</code> is available. <code>final</code> = the list identity never changes (its contents do).</td></tr>
+    <tr><td><code>late final List&lt;FocusNode&gt; _focusNodes</code></td><td>One focus node per box — the mechanism behind auto-advance.</td></tr>
+    <tr><td><b><code>initState()</code></b></td><td>Runs <b>once</b> when the widget is first inserted. <code>List.generate(_length, (_) =&gt; …)</code> creates 5 controllers and 5 nodes. Creating these in <code>build()</code> would leak a new set on every rebuild.</td></tr>
+    <tr><td><code>dispose()</code></td><td>Loops both lists disposing each element, then <code>super.dispose()</code>. Every controller and focus node must be released or their listeners leak.</td></tr>
+    <tr><td><code>_notify()</code></td><td>One-liner that joins all 5 box texts and calls <code>widget.onChanged(...)</code>. Called after every mutation, so the parent's <code>_code</code> is always current.</td></tr>
+    <tr><td><b><code>_onChanged(index, value)</code></b></td><td>The forward/back logic. If a digit was entered and this isn't the last box → focus the <b>next</b>. If the box became empty and isn't the first → focus the <b>previous</b>. Then <code>_notify()</code>.</td></tr>
+    <tr><td><b><code>_onKey(index, event)</code></b></td><td>The backspace fix. <b>Why it exists:</b> when a box is already empty, backspace produces no text change, so <code>onChanged</code> never fires and the cursor would be stuck. This handler detects backspace-on-empty, clears the <em>previous</em> box and focuses it. Returns <code>handled</code> so the event stops; otherwise <code>ignored</code> so normal typing is untouched.</td></tr>
+    <tr><td><code>Focus(canRequestFocus: false, onKeyEvent: …)</code></td><td>A listener-only wrapper. <code>canRequestFocus: false</code> means it never steals focus itself — it just observes key events on its way to the <code>TextField</code> child.</td></tr>
+    <tr><td><b><code>ListenableBuilder</code></b></td><td><b>The performance decision.</b> Listens to that box's controller <b>and</b> focus node. When either changes, <b>only that box rebuilds</b> — not the other four, not the screen. Wrapping the whole row instead would rebuild all five boxes on every keystroke.</td></tr>
+    <tr><td><code>Listenable.merge([...])</code></td><td>Combines two listenables into one, so a single <code>ListenableBuilder</code> can watch both.</td></tr>
+    <tr><td>border colour ternary</td><td>Priority: <code>filled</code> beats <code>focused</code> beats idle. A filled box stays green even while focused.</td></tr>
+    <tr><td><code>autofocus: index == 0</code></td><td>Only the first box grabs focus on entry, so the keyboard opens ready to type.</td></tr>
+    <tr><td><code>textAlign: center</code></td><td>Digit centred in a 44×48 box.</td></tr>
+    <tr><td><code>LengthLimitingTextInputFormatter(1)</code></td><td>Hard limit: exactly one character per box. This is what makes the auto-advance reliable.</td></tr>
+    <tr><td><code>fillColor: filled ? successBackground : Colors.white</code></td><td>The light-green fill once a digit lands.</td></tr>
+    <tr><td><code>enabledBorder</code> &amp; <code>focusedBorder</code> both = <code>border</code></td><td>Deliberate: the same colour in both states, because colour already encodes filled/focused. Using Material's default focused colour would fight the design.</td></tr>
+    <tr><td><code>for (int i = 0; i &lt; _length; i++) …[ if (i &gt; 0) SizedBox(16), _buildBox(i) ]</code></td><td>A collection-<code>for</code> with a spread and a collection-<code>if</code>: builds 5 boxes separated by 16px, with no leading gap. Declarative — no manual list building.</td></tr>
+  </table>
+
+  <div class="note bad">
+    <b>Removed when inlined:</b> the public <code>OtpInputRow</code> became private
+    <code>_OtpInputRow</code> (one consumer), and its <code>length</code> and <code>key</code>
+    parameters were dropped because no caller passed them.
+  </div>
+</section>
+
+<!-- 29 -->
+<section class="slide">
+  <h2>Assets &amp; the SVG raster trap</h2>
+
+  <h3>The asset setup</h3>
+<pre><code>assets/images/Icons/
+  ArrowBack.svg          DividerTopPages.svg
+  Facebook.svg           FacebookWord.svg
+  IconGoogle.svg         GoogleWord.svg
+
+pubspec.yaml
+  flutter:
+    assets:
+      - assets/images/Icons/      <span style="color:#7ee2a8"># whole folder registered</span></code></pre>
+  <p>
+    Six SVGs, one pubspec entry. Adding a file to that folder auto-bundles it — no pubspec
+    edit needed. All references use <b>direct string paths</b>; there is no
+    <code>AppAssets</code> constants class in this project and there never was
+    (<code>git log --all -- '*app_assets*'</code> is empty).
+  </p>
+
+  <h3>What went wrong originally — and the actual fix</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4 style="color:#ff9d9d">Broken (Figma raster export)</h4>
+<pre style="font-size:12px"><code>&lt;svg viewBox="0 0 9 18"&gt;
+  &lt;rect width="9" height="18"
+        fill="url(#pattern0)&"/&gt;
+  &lt;defs&gt;
+    &lt;pattern id="pattern0"&gt;
+      &lt;image xlink:href=
+        "data:image/png;base64,iVBOR…"/&gt;
+    &lt;/pattern&gt;
+  &lt;/defs&gt;
+&lt;/svg&gt;</code></pre>
+    </div>
+    <div class="card">
+      <h4 style="color:#7ee2a8">Fixed (true vector)</h4>
+<pre style="font-size:12px"><code>&lt;svg viewBox="0 0 24 24"&gt;
+  &lt;path d="M15 4.5L7.5 12L15 19.5"
+        stroke="#111111"
+        stroke-width="2"
+        stroke-linecap="round"/&gt;
+&lt;/svg&gt;</code></pre>
+    </div>
+  </div>
+
+  <h3>Why the raster version rendered as nothing</h3>
+  <ul>
+    <li>The layer had been exported from Figma as a <b>raster image wrapped in SVG</b> — the actual artwork was a base64 PNG inside an <code>&lt;image&gt;</code>, filled via a <code>&lt;pattern&gt;</code>.</li>
+    <li><code>flutter_svg</code> implements neither <code>&lt;pattern&gt;</code> nor <code>&lt;image&gt;</code>. An unsupported element draws <b>nothing</b> — it does not error, it renders empty.</li>
+    <li>That is why the word marks showed and the icons didn't: <code>FacebookWord.svg</code> is a genuine <code>&lt;path fill="#5194F3"&gt;</code>, while <code>Facebook.svg</code> was a pattern-wrapped bitmap.</li>
+    <li><b>No <code>width</code>/<code>height</code> value could ever have fixed it.</b> The problem was the file contents, not the layout.</li>
+  </ul>
+
+  <div class="note bad">
+    <b>Trade-off to be aware of:</b> the four fixed files now contain standard, hand-authored
+    vector art (a clean chevron; the official Facebook "f" and four-colour Google "G" paths;
+    a solid 3px rule) — <b>not</b> the exact Figma artwork, which was raster and could not be
+    recovered as vectors. For pixel-exact originals, re-export from Figma with the layer as
+    true vector and drop them in; every call site already uses the right filename and path.
+  </div>
+</section>
+
+<!-- 30 -->
+<section class="slide">
+  <h2>Where to add what next</h2>
+  <table>
+    <tr><th>Task</th><th>Touch this</th></tr>
+    <tr><td>Wire the Login / Sign Up API call</td><td>the empty <code>if (isValid) { }</code> bodies in <code>login_screen.dart</code> / <code>sign_up.dart</code>. <code>_form</code> already holds the text.</td></tr>
+    <tr><td>Build the real password-reset request</td><td><code>_onSendPressed</code> in <code>forget_password.dart</code>. Validation and the phone-number handoff already work.</td></tr>
+    <tr><td>Verify the OTP</td><td><code>_onVerifyPressed</code> in <code>verification_code.dart</code> — <code>_code</code> and <code>widget.phoneNumber</code> are both in scope.</td></tr>
+    <tr><td>Add a resend cooldown timer</td><td>the hard-coded <code>'Resend code in 04:24'</code> text; add a <code>Timer</code> in <code>initState</code> and cancel it in <code>dispose</code>.</td></tr>
+    <tr><td>Add Facebook / Google login</td><td>the two empty <code>onTap</code> bodies in <code>SocialButtonsRow</code>.</td></tr>
+    <tr><td>Change the brand colour</td><td>one line: <code>AppColors.primary</code> in <code>core/app_colors.dart</code>.</td></tr>
+    <tr><td>Change a password rule</td><td><code>AppValidators.password</code> in <code>core/app_validators.dart</code>. Both Login/Sign Up and the reset flow pick it up automatically.</td></tr>
+    <tr><td>Reuse a text field elsewhere</td><td><code>LabeledTextField</code> — it takes a controller, hint, error, keyboard type and formatters, and knows nothing about auth.</td></tr>
+    <tr><td>Add a new auth screen</td><td>drop it in <code>lib/screens/</code>, start with <code>const AuthTopBar(title: …)</code>, and wrap content in <code>Padding(all: 20)</code> to match the others.</td></tr>
+  </table>
+
+  <h3>Two open inconsistencies worth a decision</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>1. Tap-to-dismiss keyboard</h3>
+      <p class="kv">
+        <code>sign_up.dart</code> <b>has</b> the <code>GestureDetector</code> wrapper.
+        <code>login_screen.dart</code>, <code>forget_password.dart</code> and
+        <code>verification_code.dart</code> <b>do not</b>. Three of four screens behave
+        differently on a tap in empty space. Pick one behaviour and make all four match.
+      </p>
+    </div>
+    <div class="card">
+      <h3>2. Two layout patterns</h3>
+      <p class="kv">
+        Login / Sign Up scroll their primary button with the content.
+        Forget Password / Verification <b>pin</b> it to the bottom. Both are legitimate for
+        their designs — just worth knowing the app has two, so a new screen consciously picks one.
+      </p>
+    </div>
+  </div>
+
+  <div class="note good" style="margin-top:22px">
+    <b>The whole app in one line:</b> a <code>MaterialApp</code> routing four screens, three of
+    which are variations on "a form validated by <code>AppValidators</code>", all built from six
+    re-usable widgets, all coloured from one palette, with exactly one piece of data
+    (a phone number) crossing a screen boundary.
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button id="prev">← Prev</button>
+  <button id="next">Next →</button>
+  <span id="counter"></span>
+  <div id="progress"><i></i></div>
+  <button id="home">Home</button>
+</div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var i = 0;
+  var counter = document.getElementById('counter');
+  var bar = document.querySelector('#progress i');
+
+  function show(n) {
+    if (n < 0) n = 0;
+    if (n > slides.length - 1) n = slides.length - 1;
+    slides[i].classList.remove('active');
+    i = n;
+    slides[i].classList.add('active');
+    slides[i].scrollTop = 0;
+    counter.textContent = (i + 1) + ' / ' + slides.length;
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
+    document.getElementById('prev').disabled = (i === 0);
+    document.getElementById('next').disabled = (i === slides.length - 1);
+  }
+
+  document.getElementById('next').addEventListener('click', function () { show(i + 1); });
+  document.getElementById('prev').addEventListener('click', function () { show(i - 1); });
+  document.getElementById('home').addEventListener('click', function () { show(0); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+      e.preventDefault(); show(i + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault(); show(i - 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault(); show(0);
+    } else if (e.key === 'End') {
+      e.preventDefault(); show(slides.length - 1);
+    }
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      show(parseInt(a.getAttribute('data-go'), 10));
+    });
+  });
+
+  show(0);
+})();
+</script>
+</body>
+</html>
