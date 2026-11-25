@@ -10,6 +10,7 @@ import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/verification_code.dart';
+import '../services/auth_service.dart';
 import '../widgets/auth_widgets.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
@@ -23,6 +24,8 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   late final UserProvider _users;
   late final TextEditingController _mobileController;
   String? _mobileError;
+  bool _busy = false;
+  String? _authError;
 
   @override
   void initState() {
@@ -43,10 +46,24 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     super.dispose();
   }
 
-  void _onSendPressed() {
+  Future<void> _onSendPressed() async {
     final error = AppValidators.mobile(_mobileController.text);
-    setState(() => _mobileError = error);
+    setState(() {
+      _mobileError = error;
+      _authError = null;
+    });
     if (error != null) return;
+
+    setState(() => _busy = true);
+    final String? sendError = await AuthService.sendPasswordReset(
+      _mobileController.text,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (sendError != null) {
+      setState(() => _authError = sendError);
+      return;
+    }
 
     // The verification screen reads this number from the shared state.
     _users.updateProfile(mobile: _mobileController.text.trim());
@@ -101,7 +118,26 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                 AppSizes.pagePadding,
                 AppSizes.pagePadding,
               ),
-              child: PrimaryButton(label: t(context, 'Send'), onPressed: _onSendPressed),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_authError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _authError!,
+                        style: AppTextStyles.body.copyWith(
+                          color: Colors.red.shade700,
+                        ),
+                      ),
+                    ),
+                  PrimaryButton(
+                    label: t(context, 'Send'),
+                    onPressed: _onSendPressed,
+                    loading: _busy,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

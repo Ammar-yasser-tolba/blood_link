@@ -25,6 +25,8 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late final UserProvider _users;
   late final AuthFormController _form;
+  bool _busy = false;
+  String? _authError;
 
   @override
   void initState() {
@@ -50,20 +52,28 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _onLoginPressed() {
+  Future<void> _onLoginPressed() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
     var isValid = false;
-    setState(() => isValid = _form.validate());
+    setState(() {
+      isValid = _form.validate();
+      _authError = null;
+    });
     if (!isValid) return;
 
-    final signedIn = AuthSession.signIn(
+    setState(() => _busy = true);
+    final String? error = await AuthSession.signIn(
       mobile: _form.mobileController.text,
       password: _form.passwordController.text,
     );
-    if (!signedIn || !mounted) return;
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error != null) {
+      setState(() => _authError = error);
+      return;
+    }
 
-    // TODO(backend): remove when Firebase is added
     AppNavigator.resetTo(context, const HomeScreen());
   }
 
@@ -130,7 +140,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    PrimaryButton(label: t(context, 'Login'), onPressed: _onLoginPressed),
+                    if (_authError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _authError!,
+                          style: AppTextStyles.body.copyWith(
+                            color: Colors.red.shade700,
+                          ),
+                        ),
+                      ),
+                    PrimaryButton(
+                      label: t(context, 'Login'),
+                      onPressed: _onLoginPressed,
+                      loading: _busy,
+                    ),
                     const SizedBox(height: 24),
 
                     // ----- OR divider + social logins -----

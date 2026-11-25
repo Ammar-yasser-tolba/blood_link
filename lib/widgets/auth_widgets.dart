@@ -364,6 +364,9 @@ class PrimaryButton extends StatelessWidget {
   /// Used for a CTA whose destination screen is not built yet.
   final bool keepDisabledStyle;
 
+  /// When true the button shows a spinner and ignores taps.
+  final bool loading;
+
   const PrimaryButton({
     super.key,
     required this.label,
@@ -371,6 +374,7 @@ class PrimaryButton extends StatelessWidget {
     this.height = 48,
     this.borderRadius = 6,
     this.keepDisabledStyle = false,
+    this.loading = false,
   });
 
   @override
@@ -379,7 +383,7 @@ class PrimaryButton extends StatelessWidget {
       width: double.infinity,
       height: height,
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: keepDisabledStyle
               ? AppColors.primaryDisabled
@@ -392,7 +396,16 @@ class PrimaryButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(borderRadius),
           ),
         ),
-        child: Text(label, style: AppTextStyles.buttonLabel),
+        child: loading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Text(label, style: AppTextStyles.buttonLabel),
       ),
     );
   }
