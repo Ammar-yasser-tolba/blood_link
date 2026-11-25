@@ -1,79 +1,149 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 /// One notification row on the Notification screen (20/21).
 class AppNotification {
   const AppNotification({
-    required this.icon,
-    required this.badgeColor,
-    required this.badgeLabel,
+    required this.id,
+    required this.type,
     required this.title,
     required this.subtitle,
     required this.time,
-    this.linkLabel,
-    this.section = 'Today',
+    this.senderId,
+    this.senderName,
+    this.conversationId,
+    this.requestId,
+    this.createdAt,
   });
 
-  final IconData icon;
-  final Color badgeColor;
-  final String badgeLabel;
+  final String id;
+
+  /// 'message' | 'request' | other.
+  final String type;
   final String title;
   final String subtitle;
   final String time;
-  final String? linkLabel;
+  final String? senderId;
+  final String? senderName;
+  final String? conversationId;
+  final String? requestId;
+  final DateTime? createdAt;
 
-  /// Section header the row belongs to ('Today' or 'Yesterday').
-  final String section;
+  // Presentation derived from the notification type.
+  IconData get icon => type == 'message'
+      ? Icons.chat_bubble_outline
+      : Icons.bloodtype;
+  Color get badgeColor =>
+      type == 'message' ? const Color(0xFFFF4747) : const Color(0xFF4FD08A);
+  String get badgeLabel => type == 'message' ? 'Message' : 'Blood Request';
+  String? get linkLabel => type == 'message' ? 'click here' : null;
 }
 
-/// Mock notification feed. When Firebase is added only this list changes.
+/// Firestore-backed notifications (`notifications` collection, doc per event,
+/// `userId` = recipient).
 class NotificationService {
   NotificationService._();
 
-  static const List<AppNotification> notifications = <AppNotification>[
-    AppNotification(
-      icon: Icons.volunteer_activism,
-      badgeColor: Color(0xFF4FD08A),
-      badgeLabel: 'Blood Camp',
-      title: 'Blood Camp',
-      subtitle: 'Dhaka Center create donation nere you!',
-      time: '12:42 AM',
-    ),
-    AppNotification(
-      icon: Icons.bloodtype,
-      badgeColor: Color(0xFFFF4747),
-      badgeLabel: 'Blood Request',
-      title: 'Blood Request',
-      subtitle: 'Mohmd Search O- Blood',
-      time: '12:42 AM',
-    ),
-    AppNotification(
-      icon: Icons.facebook,
-      badgeColor: Color(0xFF4DB8F5),
-      badgeLabel: 'Facebook live',
-      title: 'Facebook live',
-      subtitle: 'Dhaka blood will live roday @ 9 PM',
-      time: '12:42 AM',
-      section: 'Yesterday',
-    ),
-    AppNotification(
-      icon: Icons.chat_bubble_outline,
-      badgeColor: Color(0xFFFF4747),
-      badgeLabel: 'Message request',
-      title: 'Message request',
-      subtitle: 'Message recive From Dimen. For reply',
-      time: '12:42 AM',
-      linkLabel: 'click here',
-      section: 'Yesterday',
-    ),
-  ];
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
 
-  /// Notifications grouped by section, preserving order.
-  static Map<String, List<AppNotification>> get grouped {
+  static AppNotification _fromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final Map<String, dynamic> m = doc.data();
+    final Object? at = m['createdAt'];
+    DateTime? dt;
+    if (at is Timestamp) dt = at.toDate();
+    String time = '';
+    if (dt != null) {
+      time =
+          '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    }
+    return AppNotification(
+      id: doc.id,
+      type: (m['type'] as String?) ?? 'info',
+      title: (m['title'] as String?) ?? '',
+      subtitle: (m['body'] as String?) ?? (m['subtitle'] as String?) ?? '',
+      time: time,
+      senderId: m['senderId'] as String?,
+      senderName: m['senderName'] as String?,
+      conversationId: m['conversationId'] as String?,
+      requestId: m['requestId'] as String?,
+      createdAt: dt,
+    );
+  }
+
+  /// Live notifications for the current user, newest first.
+  static Stream<List<AppNotification>> notificationsStream() {
+    final String? uid = _myUid;
+    if (uid == null) {
+      return Stream<List<AppNotification>>.value(const []);
+    }
+    return _db
+        .collection('notifications')
+        .where('userId', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) =>
+            snap.docs.map(_fromDoc).toList(growable: false));
+  }
+
+  /// Writes a notification for [userId] (e.g. "your request was posted").
+  static Future<void> notify({
+    required String userId,
+    required String type,
+    required String title,
+    required String body,
+    String? senderId,
+    String? senderName,
+    String? conversationId,
+    String? requestId,
+  }) async {
+    try {
+      await _db.collection('notifications').add(<String, dynamic>{
+        'userId': userId,
+        'type': type,
+        'title': title,
+        'body': body,
+        'senderId': senderId,
+        'senderName': senderName,
+        'conversationId': conversationId,
+        'requestId': requestId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'read': false,
+      });
+    } catch (e) {
+      debugPrint('notify failed: $e');
+    }
+  }
+
+  /// Groups notifications into 'Today' / 'Yesterday' / older by real date.
+  static Map<String, List<AppNotification>> groupByDay(
+      List<AppNotification> items) {
     final Map<String, List<AppNotification>> result =
         <String, List<AppNotification>>{};
-    for (final AppNotification n in notifications) {
-      result.putIfAbsent(n.section, () => <AppNotification>[]).add(n);
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    for (final AppNotification n in items) {
+      final DateTime? dt = n.createdAt;
+      String section = 'Earlier';
+      if (dt != null) {
+        final DateTime day = DateTime(dt.year, dt.month, dt.day);
+        final int diff = today.difference(day).inDays;
+        if (diff <= 0) {
+          section = 'Today';
+        } else if (diff == 1) {
+          section = 'Yesterday';
+        }
+      }
+      result.putIfAbsent(section, () => <AppNotification>[]).add(n);
     }
-    return result;
+    // Keep the flow's section order.
+    final Map<String, List<AppNotification>> ordered =
+        <String, List<AppNotification>>{};
+    for (final String key in <String>['Today', 'Yesterday', 'Earlier']) {
+      if (result.containsKey(key)) ordered[key] = result[key]!;
+    }
+    return ordered;
   }
 }

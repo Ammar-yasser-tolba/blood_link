@@ -1,37 +1,96 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
-import '../models/donor_info_row_model.dart';
-import '../l10n/app_strings.dart';
+import 'package:provider/provider.dart';
 
-class CreateDonorBloodScreen extends StatelessWidget {
+import '../core/app_colors.dart';
+import '../l10n/app_strings.dart';
+import '../models/donor_info_row_model.dart';
+import '../providers/user_provider.dart';
+import '../services/blood_data_provider.dart';
+
+class CreateDonorBloodScreen extends StatefulWidget {
   const CreateDonorBloodScreen({super.key});
 
+  @override
+  State<CreateDonorBloodScreen> createState() =>
+      _CreateDonorBloodScreenState();
+}
+
+class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   static const Color _dividerColor = Color(0xFFF4F4F7);
   static const Color _consentBg = Color(0xFFF8F8FA);
   static const Color _iconCircleBg = Color(0xFFFCE8E8);
   static const Color _subText = Color(0xFF6E6B6B);
-  static const Color _socialBorder = Color(0xFF1E88E5);
 
-  static List<DonorInfoRowModel> _profileRows(BuildContext context) => [
-        DonorInfoRowModel(icon: Icons.person_outline, label: t(context, 'Name'), value: 'Jane Cooper'),
-        DonorInfoRowModel(icon: Icons.favorite_border, label: t(context, 'Blood Group'), value: 'O+'),
-        DonorInfoRowModel(icon: Icons.manage_accounts_outlined, label: t(context, 'Age'), value: '30'),
-        DonorInfoRowModel(icon: Icons.female, label: t(context, 'Gender'), value: 'Male'),
-        DonorInfoRowModel(icon: Icons.near_me_outlined, label: t(context, 'City'), value: t(context, 'Dhaka')),
-        DonorInfoRowModel(icon: Icons.language, label: t(context, 'Country'), value: t(context, 'Bangladesh')),
-        DonorInfoRowModel(icon: Icons.phone_outlined, label: t(context, 'Mobile'), value: '+8801677786190'),
-        DonorInfoRowModel(icon: Icons.chat_bubble_outline, label: t(context, 'Email'), value: 'mial.youremail.com'),
-      ];
+  bool _consent = false;
+  bool _busy = false;
+  String? _error;
 
-  static const List<String> _socialAssets = [
-    'assets/images/Icons/social_facebook.png',
-    'assets/images/Icons/social_twitter.png',
-    'assets/images/Icons/social_telegram.png',
-    'assets/images/Icons/social_linkedin.png',
-  ];
+  List<DonorInfoRowModel> _profileRows(BuildContext context) {
+    final user = context.watch<UserProvider>().user;
+    String v(String? s) => (s == null || s.trim().isEmpty) ? '—' : s;
+    return <DonorInfoRowModel>[
+      DonorInfoRowModel(
+          icon: Icons.person_outline, label: t(context, 'Name'), value: v(user.name)),
+      DonorInfoRowModel(
+          icon: Icons.favorite_border,
+          label: t(context, 'Blood Group'),
+          value: v(user.bloodGroup)),
+      DonorInfoRowModel(
+          icon: Icons.manage_accounts_outlined,
+          label: t(context, 'Age'),
+          value: user.age?.toString() ?? '—'),
+      DonorInfoRowModel(
+          icon: Icons.female,
+          label: t(context, 'Gender'),
+          value: v(user.gender)),
+      DonorInfoRowModel(
+          icon: Icons.near_me_outlined,
+          label: t(context, 'City'),
+          value: v(user.city)),
+      DonorInfoRowModel(
+          icon: Icons.language,
+          label: t(context, 'Country'),
+          value: v(user.country)),
+      DonorInfoRowModel(
+          icon: Icons.phone_outlined,
+          label: t(context, 'Mobile'),
+          value: v(user.mobile)),
+      DonorInfoRowModel(
+          icon: Icons.chat_bubble_outline,
+          label: t(context, 'Email'),
+          value: v(user.email)),
+    ];
+  }
+
+  Future<void> _submit() async {
+    if (!_consent || _busy) return;
+    final user = context.read<UserProvider>().user;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final bool ok = await context.read<BloodDataProvider>().createDonor(
+          name: user.name,
+          bloodGroup: user.bloodGroup ?? 'O+',
+          phone: user.mobile,
+          city: user.city,
+        );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) {
+      setState(() => _error = 'Could not save. Please try again.');
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Thank you! You are now a blood donor.')),
+    );
+    Navigator.of(context).maybePop();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final rows = _profileRows(context);
+    final user = context.watch<UserProvider>().user;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -47,45 +106,67 @@ class CreateDonorBloodScreen extends StatelessWidget {
                   children: [
                     _buildConsentCard(context),
                     const SizedBox(height: 18),
-                    _buildProfileInfoCard(context),
+                    _buildProfileInfoCard(context, rows),
                     const SizedBox(height: 22),
                     Text(
                       t(context, 'About You'),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
                         color: AppColors.text,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus',
-                      style: TextStyle(
+                    Text(
+                      (user.about ?? '').trim().isEmpty
+                          ? '—'
+                          : user.about!,
+                      style: const TextStyle(
                         fontSize: 13,
                         color: _subText,
                         height: 1.45,
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    Text(
-                      t(context, 'Social Media'),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.text,
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.red.shade700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (int i = 0; i < _socialAssets.length; i++) ...[
-                          _SocialSquareButton(assetPath: _socialAssets[i]),
-                          if (i < _socialAssets.length - 1)
-                            const SizedBox(width: 12),
-                        ],
-                      ],
-                    ),
+                    ],
+                    const SizedBox(height: 22),
                   ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: (_consent && !_busy) ? _submit : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.primaryDisabled,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(t(context, 'Create Donot Blood')),
                 ),
               ),
             ),
@@ -115,7 +196,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
           Center(
             child: Text(
               t(context, 'Create Donot Blood'),
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.text,
@@ -142,50 +223,40 @@ class CreateDonorBloodScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t(context, 'Are you sure willing donet blood with below information.'),
-                  style: TextStyle(
+                  t(context,
+                      'Are you sure willing donet blood with below information.'),
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
                     color: AppColors.text,
                     height: 1.35,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
-                  t(context, '(The below information is based on your profile)'),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _subText,
-                  ),
+                  t(context,
+                      '(The below information is based on your profile)'),
+                  style: const TextStyle(fontSize: 11, color: _subText),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          Container(
-            width: 38,
-            height: 22,
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: 18,
-              height: 18,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-            ),
+          Switch(
+            value: _consent,
+            onChanged: (bool v) => setState(() => _consent = v),
+            activeThumbColor: Colors.white,
+            activeTrackColor: AppColors.primary,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: AppColors.primaryDisabled,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildProfileInfoCard(BuildContext context) {
+  Widget _buildProfileInfoCard(
+      BuildContext context, List<DonorInfoRowModel> rows) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -195,7 +266,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         children: [
-          for (int i = 0; i < _profileRows(context).length; i++) ...[
+          for (int i = 0; i < rows.length; i++) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
@@ -207,24 +278,17 @@ class CreateDonorBloodScreen extends StatelessWidget {
                       color: _iconCircleBg,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      _profileRows(context)[i].icon,
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
+                    child: Icon(rows[i].icon, size: 14, color: AppColors.primary),
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    _profileRows(context)[i].label,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: _subText,
-                    ),
+                    rows[i].label,
+                    style: const TextStyle(fontSize: 14, color: _subText),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      _profileRows(context)[i].value,
+                      rows[i].value,
                       textAlign: TextAlign.right,
                       style: const TextStyle(
                         fontSize: 14,
@@ -237,51 +301,10 @@ class CreateDonorBloodScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (i < _profileRows(context).length - 1)
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: _dividerColor,
-              ),
+            if (i < rows.length - 1)
+              const Divider(height: 1, thickness: 1, color: _dividerColor),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _SocialSquareButton extends StatelessWidget {
-  final String assetPath;
-
-  const _SocialSquareButton({required this.assetPath});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {},
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: CreateDonorBloodScreen._socialBorder,
-              width: 1,
-            ),
-          ),
-          child: Center(
-            child: Image.asset(
-              assetPath,
-              width: 24,
-              height: 24,
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
       ),
     );
   }

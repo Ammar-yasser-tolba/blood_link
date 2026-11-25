@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../services/blood_data_service.dart';
+import '../../models/blood_request_model.dart';
+import '../../services/app_prefs.dart';
 
 /// The icon artwork used by the four "Activity As" cards.
 enum ActivityArtwork { bloodDonor, bloodRecipient, createPost, bloodGiven }
@@ -61,25 +62,45 @@ class RecentlyViewedItem {
     required this.bloodGroup,
     required this.hospital,
     required this.date,
+    this.request,
   });
 
   final String title;
   final String bloodGroup;
   final String hospital;
   final String date;
+
+  /// The underlying request so the card can open its Post Details.
+  final BloodRequestModel? request;
 }
 
-/// "Recently Viewed" rows derive from the canonical request list in
-/// [BloodDataService] (first two requests, as in the design).
-List<RecentlyViewedItem> get recentlyViewedItems =>
-    BloodDataService.bloodRequests.take(2).map((request) {
-      return RecentlyViewedItem(
-        title: request.title,
-        bloodGroup: request.bloodType,
-        hospital: request.hospitalName ?? '',
-        date: request.date ?? '',
-      );
-    }).toList(growable: false);
+/// "Recently Viewed" rows = the requests the user actually opened (persisted
+/// ids in [AppPrefs]), resolved against the live request list. Falls back to
+/// the newest requests when nothing was viewed yet.
+List<RecentlyViewedItem> recentlyViewedItems(
+  List<BloodRequestModel> requests,
+) {
+  final Map<String, BloodRequestModel> byId = <String, BloodRequestModel>{
+    for (final BloodRequestModel r in requests)
+      if (r.id != null) r.id!: r,
+  };
+  final List<BloodRequestModel> viewed = AppPrefs.recentlyViewedIds
+      .map((String id) => byId[id])
+      .whereType<BloodRequestModel>()
+      .toList(growable: false);
+  final List<BloodRequestModel> source = viewed.isNotEmpty
+      ? viewed
+      : requests.take(3).toList(growable: false);
+  return source.map((BloodRequestModel request) {
+    return RecentlyViewedItem(
+      title: request.title,
+      bloodGroup: request.bloodType,
+      hospital: request.hospitalName ?? '',
+      date: request.date ?? '',
+      request: request,
+    );
+  }).toList(growable: false);
+}
 
 @immutable
 class ContributionItem {

@@ -8,15 +8,33 @@ import '../../core/theme/app_text_styles.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
+import '../../services/avatar_service.dart';
+import '../../services/user_service.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/dashed_border_box.dart';
+import '../../widgets/user_avatar.dart';
 import '../home/home_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
 import '../../l10n/app_strings.dart';
 
-class ProfileSetupStep3Screen extends StatelessWidget {
+class ProfileSetupStep3Screen extends StatefulWidget {
   const ProfileSetupStep3Screen({super.key});
+
+  @override
+  State<ProfileSetupStep3Screen> createState() =>
+      _ProfileSetupStep3ScreenState();
+}
+
+class _ProfileSetupStep3ScreenState extends State<ProfileSetupStep3Screen> {
+  bool _uploading = false;
+
+  Future<void> _pickPhoto() async {
+    if (_uploading) return;
+    setState(() => _uploading = true);
+    await AvatarService.pickAndUpload(context.read<UserProvider>());
+    if (mounted) setState(() => _uploading = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,23 +67,25 @@ class ProfileSetupStep3Screen extends StatelessWidget {
                   label: t(context, 'Upload your profile photo'),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () {},
+                    onTap: _pickPhoto,
                     child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(
-                            Icons.image_outlined,
-                            size: 34,
-                            color: AppColors.profileUploadIcon,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            t(context, 'Upload your profile photo'),
-                            style: AppTextStyles.uploadCaption,
-                          ),
-                        ],
-                      ),
+                      child: _uploading
+                          ? const CircularProgressIndicator()
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                UserAvatar(
+                                  size: 64,
+                                  avatarUrl: user.avatarUrl,
+                                  avatarPath: user.avatarPath,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  t(context, 'Upload your profile photo'),
+                                  style: AppTextStyles.uploadCaption,
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
@@ -85,6 +105,7 @@ class ProfileSetupStep3Screen extends StatelessWidget {
   }
 
   void _goHome(BuildContext context) {
+    UserService.persistAll(context.read<UserProvider>());
     AppNavigator.resetTo(context, const HomeScreen());
   }
 }

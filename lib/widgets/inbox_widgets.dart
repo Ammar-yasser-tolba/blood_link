@@ -109,6 +109,9 @@ class InboxChatRow extends StatelessWidget {
   /// Semantic label for the small blue dot; meaning unclear in the design.
   final String blueDotSemanticLabel;
 
+  /// Optional avatar widget; defaults to the app's [ProfileAvatar].
+  final Widget? avatar;
+
   const InboxChatRow({
     super.key,
     required this.name,
@@ -117,6 +120,7 @@ class InboxChatRow extends StatelessWidget {
     required this.onTap,
     this.showBlueDot = false,
     this.blueDotSemanticLabel = 'unknown badge',
+    this.avatar,
   });
 
   @override
@@ -134,7 +138,8 @@ class InboxChatRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ProfileAvatar(size: AppSizes.inboxAvatarSize),
+              avatar ??
+                  ProfileAvatar(size: AppSizes.inboxAvatarSize),
               const SizedBox(width: AppSizes.inboxTextGap),
               Expanded(
                 child: Column(

@@ -119,4 +119,10 @@ class UserProvider extends ChangeNotifier {
     _user = _user.copyWith(donateBloodEnabled: value);
     notifyListeners();
   }
+
+  /// Resets to a signed-out empty profile.
+  void clear() {
+    _user = const UserModel(name: '');
+    notifyListeners();
+  }
 }

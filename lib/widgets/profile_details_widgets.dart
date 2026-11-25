@@ -11,7 +11,10 @@ class ProfileDetailsHeader extends StatelessWidget {
   final String name;
   final String bloodGroup;
   final VoidCallback onChat;
-  final VoidCallback onCall;
+  final VoidCallback? onCall;
+
+  /// Optional avatar widget (defaults to the app's [ProfileAvatar]).
+  final Widget? avatar;
 
   const ProfileDetailsHeader({
     super.key,
@@ -19,6 +22,7 @@ class ProfileDetailsHeader extends StatelessWidget {
     required this.bloodGroup,
     required this.onChat,
     required this.onCall,
+    this.avatar,
   });
 
   @override
@@ -32,7 +36,10 @@ class ProfileDetailsHeader extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const ProfileAvatar(size: AppSizes.profileDetailsAvatarSize),
+          avatar ??
+              const ProfileAvatar(
+                size: AppSizes.profileDetailsAvatarSize,
+              ),
           const SizedBox(height: AppSizes.profileDetailsAvatarNameGap),
           Text(
             name,
@@ -56,7 +63,11 @@ class ProfileDetailsHeader extends StatelessWidget {
                 onPressed: onChat,
                 filled: true,
               ),
-              ProfileDetailsActionButton(label: 'Call', onPressed: onCall),
+              ProfileDetailsActionButton(
+                label: 'Call',
+                onPressed: onCall ?? () {},
+                enabled: onCall != null,
+              ),
             ],
           ),
         ],
@@ -70,12 +81,14 @@ class ProfileDetailsActionButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
   final bool filled;
+  final bool enabled;
 
   const ProfileDetailsActionButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.filled = false,
+    this.enabled = true,
   });
 
   @override
@@ -93,7 +106,7 @@ class ProfileDetailsActionButton extends StatelessWidget {
             : const BorderSide(color: AppColors.accent),
       ),
       child: InkWell(
-        onTap: onPressed,
+        onTap: enabled ? onPressed : null,
         child: SizedBox(
           width: AppSizes.profileDetailsActionWidth,
           height: AppSizes.profileDetailsActionHeight,
@@ -171,18 +184,24 @@ class ProfileDetailRow extends StatelessWidget {
   final String label;
   final String value;
 
+  /// Optional tap handler (e.g. phone row opens the dialer).
+  final VoidCallback? onTap;
+
   const ProfileDetailRow({
     super.key,
     required this.icon,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: AppSizes.profileDetailsRowHeight,
-      child: Padding(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
         padding: const EdgeInsets.only(
           left: AppSizes.profileDetailsRowLeftPadding,
           right: AppSizes.profileDetailsRowRightPadding,
@@ -222,6 +241,7 @@ class ProfileDetailRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

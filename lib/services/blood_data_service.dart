@@ -1,12 +1,9 @@
 import '../core/donor_model.dart';
 import '../models/blood_request_model.dart';
 
-/// Central mock-data source for everything blood-related: requests, donors,
-/// blood groups, tags and the compatibility matrix.
-///
-/// Every screen that lists or searches blood requests/donors reads from here
-/// instead of keeping its own copy. When Firebase is added, only the inside
-/// of this class changes — screens keep calling the same getters/methods.
+/// Pure helpers for blood data: blood groups, the compatibility matrix and
+/// list-based queries. Live data lives in `BloodDataProvider` (Firestore);
+/// these functions just filter the lists it hands out.
 class BloodDataService {
   BloodDataService._();
 
@@ -59,224 +56,106 @@ class BloodDataService {
   }
 
   // ---------------------------------------------------------------------------
-  // Tags
+  // List-based queries (operate on whatever list the caller passes)
   // ---------------------------------------------------------------------------
 
-  /// Tags shown as quick chips on the Search screen ("Best Tags").
-  static const List<String> bestTags = <String>['#Baby', '#Oldman', '#Urgents'];
-
-  /// Tags listed on the Tags screen (38) with their request counts.
-  static const List<({String title, String subtitle})> allTags =
-      <({String title, String subtitle})>[
-    (title: '#01d Man', subtitle: '26 glooc Request'),
-    (title: '#Maternal mother', subtitle: '26 glooc Request'),
-    (title: '#Accident', subtitle: '26 glooc Request'),
-    (title: '#BabY', subtitle: '26 glooc Request'),
-    (title: '#Oldman', subtitle: '26 glooc Request'),
-  ];
-
-  // ---------------------------------------------------------------------------
-  // Blood requests (posts)
-  // ---------------------------------------------------------------------------
-
-  /// All blood-request posts. This is the single canonical list; the Blood
-  /// Request screen, Search screen, results screens, tag details and Home
-  /// "Recently Viewed" all derive their rows from it.
-  static const List<BloodRequestModel> bloodRequests = <BloodRequestModel>[
-    BloodRequestModel(
-      title: 'Emergency B+ Blood Needed',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-      city: 'Dhaka',
-      contactName: 'Mohamed Ali',
-      phone: '+20 100 000 0000',
-      bloodType: 'B+',
-      description:
-          'Patient needs B+ blood urgently for surgery. Any donor in the area '
-          'is appreciated. Please contact the hospital or the requester '
-          'directly for details.',
-      tags: <String>['#Baby', '#Oldman', '#Urgents'],
-    ),
-    BloodRequestModel(
-      title: 'Blood Needed for oldman (B+)',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-      city: 'Dhaka',
-      contactName: 'Mohamed Ali',
-      phone: '+20 100 000 0000',
-      bloodType: 'B+',
-      description:
-          'An elderly patient needs B+ blood for ongoing treatment. Donors '
-          'with B+ blood are kindly requested to reach out.',
-      tags: <String>['#Oldman'],
-    ),
-    BloodRequestModel(
-      title: 'Urgent O- Blood Request',
-      hospitalName: 'Hospital Name',
-      date: '10 Feb 2022',
-      city: 'Cairo',
-      contactName: 'Sara Adel',
-      phone: '+20 111 222 3333',
-      bloodType: 'O-',
-      description:
-          'Emergency O- blood needed for a patient in critical condition. '
-          'O- donors are rare — please share if you can help.',
-      tags: <String>['#Urgents'],
-    ),
-  ];
-
-  /// Sample entry used when a screen is opened without a specific request.
-  static BloodRequestModel get fallbackRequest => bloodRequests.first;
-
-  // ---------------------------------------------------------------------------
-  // Donors
-  // ---------------------------------------------------------------------------
-
-  /// All registered donors. Used by the Blood Donar list, donor search
-  /// results and the Search screen's "Recent Blood Donor" row.
-  static const List<DonorModel> donors = <DonorModel>[
-    DonorModel(
-      name: 'Cameron Williamson',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Jenny Wilson',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Robert Fox',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Ronald Richards',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Dianne Russell',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Courtney Henry',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Arlene',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Donor name',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Theresa Webb',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'O+',
-    ),
-    DonorModel(
-      name: 'Kathryn Murphy',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'A+',
-    ),
-    DonorModel(
-      name: 'Marvin McKinney',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'AB+',
-    ),
-    DonorModel(
-      name: 'Guy Hawkins',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'O-',
-    ),
-    DonorModel(
-      name: 'Kristin Watson',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B-',
-    ),
-    DonorModel(
-      name: 'Albert Flores',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'A-',
-    ),
-  ];
-
-  /// Donors rendered as result cards (name + phone), used by the donor
-  /// search results screen.
-  static List<BloodRequestModel> donorResults({String? bloodGroup}) {
-    return donors
-        .where(
-          (DonorModel donor) =>
-              bloodGroup == null || donor.bloodGroup == bloodGroup,
-        )
-        .map(
-          (DonorModel donor) => BloodRequestModel(
-            title: donor.name,
-            phone: donor.phoneNumber,
-            bloodType: donor.bloodGroup,
-          ),
-        )
-        .toList(growable: false);
+  static BloodRequestModel? requestById(
+      List<BloodRequestModel> requests, String? id) {
+    if (id == null) return null;
+    for (final BloodRequestModel r in requests) {
+      if (r.id == id) return r;
+    }
+    return null;
   }
 
-  // ---------------------------------------------------------------------------
-  // Queries
-  // ---------------------------------------------------------------------------
+  /// Fallback used only when Post Details is opened without data (should be
+  /// rare now that requests carry ids).
+  static BloodRequestModel get fallbackRequest => const BloodRequestModel(
+        title: 'Blood request',
+        bloodType: 'O+',
+      );
 
-  /// Requests matching a free-text query (title, hospital, city, blood type
-  /// or tag). Empty query returns all requests.
-  static List<BloodRequestModel> searchRequests(String query) {
+  /// Requests matching a free-text query (title, hospital, city, blood type,
+  /// contact name or tag). Case-insensitive; works with Arabic text.
+  static List<BloodRequestModel> searchRequestsIn(
+      List<BloodRequestModel> requests, String query) {
     final String q = query.trim().toLowerCase();
-    if (q.isEmpty) return bloodRequests;
-    return bloodRequests.where((BloodRequestModel r) {
+    if (q.isEmpty) return requests;
+    return requests.where((BloodRequestModel r) {
       return r.title.toLowerCase().contains(q) ||
           (r.hospitalName ?? '').toLowerCase().contains(q) ||
           (r.city ?? '').toLowerCase().contains(q) ||
+          (r.contactName ?? '').toLowerCase().contains(q) ||
           r.bloodType.toLowerCase() == q ||
           r.tags.any((String t) => t.toLowerCase().contains(q));
     }).toList(growable: false);
   }
 
-  /// Donors matching a free-text query (name, phone or blood group).
-  static List<DonorModel> searchDonors(String query) {
+  /// Donors matching a free-text query (name, phone, city or blood group).
+  static List<DonorModel> searchDonorsIn(
+      List<DonorModel> donors, String query) {
     final String q = query.trim().toLowerCase();
     if (q.isEmpty) return donors;
     return donors.where((DonorModel d) {
       return d.name.toLowerCase().contains(q) ||
           d.phoneNumber.toLowerCase().contains(q) ||
+          (d.city ?? '').toLowerCase().contains(q) ||
           d.bloodGroup.toLowerCase() == q;
     }).toList(growable: false);
   }
 
   /// Combined request + donor hits for the general Search results screen.
-  /// Donor hits are converted to [BloodRequestModel] so they render through
-  /// the same card widget.
-  static List<BloodRequestModel> searchAll(String query) {
+  static List<BloodRequestModel> searchAllIn(
+    List<BloodRequestModel> requests,
+    List<DonorModel> donors,
+    String query,
+  ) {
     final String q = query.trim().toLowerCase();
     final List<BloodRequestModel> results = <BloodRequestModel>[
-      ...searchRequests(q),
-      ...searchDonors(q).map(
-        (DonorModel d) => BloodRequestModel(
-          title: d.name,
-          phone: d.phoneNumber,
-          bloodType: d.bloodGroup,
-        ),
-      ),
+      ...searchRequestsIn(requests, q),
+      ...searchDonorsIn(donors, q).map(_donorToResult),
     ];
     return results;
   }
 
+  static BloodRequestModel _donorToResult(DonorModel d) => BloodRequestModel(
+        title: d.name,
+        phone: d.phoneNumber,
+        bloodType: d.bloodGroup,
+        city: d.city,
+        ownerId: d.ownerId,
+        ownerName: d.name,
+      );
+
+  /// Converts a [DonorModel] into the subject shape [ProfileDetailsScreen]
+  /// expects (identity + embedded fallback fields).
+  static BloodRequestModel donorSubject(DonorModel d) => BloodRequestModel(
+        title: d.name,
+        ownerName: d.name,
+        ownerId: d.ownerId,
+        bloodType: d.bloodGroup,
+        city: d.city,
+        phone: d.phoneNumber,
+      );
+
+  /// Donor cards rendered through the request-card widget.
+  static List<BloodRequestModel> donorResultsFrom(
+    List<DonorModel> donors, {
+    String? bloodGroup,
+  }) {
+    return donors
+        .where((DonorModel d) =>
+            d.available && (bloodGroup == null || d.bloodGroup == bloodGroup))
+        .map(_donorToResult)
+        .toList(growable: false);
+  }
+
   /// Requests tagged with [tag] (matched without the leading '#',
   /// case-insensitive).
-  static List<BloodRequestModel> requestsByTag(String tag) {
+  static List<BloodRequestModel> requestsByTagIn(
+      List<BloodRequestModel> requests, String tag) {
     final String normalized = tag.replaceAll('#', '').toLowerCase();
-    return bloodRequests.where((BloodRequestModel r) {
+    return requests.where((BloodRequestModel r) {
       return r.tags.any(
         (String t) => t.replaceAll('#', '').toLowerCase() == normalized,
       );

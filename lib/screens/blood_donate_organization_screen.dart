@@ -34,8 +34,8 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
                 children: [
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
-                    country: AppPrefs.country ?? 'Banglashesh',
-                    city: AppPrefs.city ?? 'Dhaka',
+                    country: AppPrefs.country ?? 'Egypt',
+                    city: AppPrefs.city ?? 'Cairo',
                     onCountryTap: () => AppNavigator.pushThemed(
                       context,
                       const CountryScreen(),
@@ -47,12 +47,18 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   for (int i = 0; i < _organizations.length; i++) ...[
-                    // Flow: Chat Now -> Chat (36).
+                    // Flow: Chat Now -> Chat (36). Organizations have no
+                    // user account, so the conversation uses a stable
+                    // org_<index> participant id — messages persist and
+                    // appear in the inbox like any other chat.
                     DirectoryListingCard(
                       item: _organizations[i],
                       onActionTap: () => AppNavigator.push(
                         context,
-                        const ChatScreen(),
+                        ChatScreen(
+                          otherUserId: 'org_$i',
+                          otherName: _organizations[i].title,
+                        ),
                       ),
                     ),
                     if (i < _organizations.length - 1)

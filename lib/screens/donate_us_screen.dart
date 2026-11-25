@@ -5,8 +5,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../core/app_colors.dart';
 import '../core/constants/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../navigation/app_navigator.dart';
-import '../services/content_service.dart';
+import '../core/donor_model.dart';
+import '../services/blood_data_provider.dart';
+import '../services/blood_data_service.dart';
+import 'package:provider/provider.dart';
 import 'donate_us/widgets/donation_info_card.dart';
 import 'donate_us/widgets/donor_card.dart';
 import 'profile_details.dart';
@@ -47,9 +52,16 @@ class DonateUsScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 48),
-                const Padding(
-                  padding: EdgeInsetsDirectional.symmetric(horizontal: 20),
-                  child: DonationInfoCard(),
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                  child: DonationInfoCard(
+                    onEmailTap: () => launchUrl(
+                      Uri(scheme: 'mailto', path: 'info@bloodlink.app'),
+                    ),
+                    onPhoneTap: () => launchUrl(
+                      Uri(scheme: 'tel', path: '+2010012345678'),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.donateSectionTopGap),
                 Padding(
@@ -65,13 +77,7 @@ class DonateUsScreen extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: AppSpacing.donateDonorHorizontal,
                   ),
-                  child: _DonorList(
-                    // Flow: a supporter card opens the User Profile (17).
-                    onTap: () => AppNavigator.push(
-                      context,
-                      const ProfileDetailsScreen(),
-                    ),
-                  ),
+                  child: const _DonorList(),
                 ),
               ],
             ),
@@ -122,13 +128,12 @@ class _TopBar extends StatelessWidget {
 }
 
 class _DonorList extends StatelessWidget {
-  const _DonorList({required this.onTap});
-
-  final VoidCallback onTap;
+  const _DonorList();
 
   @override
   Widget build(BuildContext context) {
-    final List<Supporter> donors = ContentService.supporters;
+    final List<DonorModel> donors =
+        context.watch<BloodDataProvider>().donors;
 
     return Column(
       children: <Widget>[
@@ -137,10 +142,21 @@ class _DonorList extends StatelessWidget {
             const SizedBox(height: AppSpacing.donateDonorCardGap),
           DonorCard(
             name: donors[index].name,
-            phone: donors[index].phone,
-            onTap: onTap,
+            phone: donors[index].phoneNumber,
+            // Flow: a supporter card opens THAT donor's User Profile.
+            onTap: () => AppNavigator.push(
+              context,
+              ProfileDetailsScreen(
+                subject: BloodDataService.donorSubject(donors[index]),
+              ),
+            ),
           ),
         ],
+        if (donors.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: Center(child: Text(t(context, 'Sorry nothing found'))),
+          ),
       ],
     );
   }

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
-import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
+import 'package:provider/provider.dart';
 import '../screens/post_details_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/tag_detail_card.dart';
@@ -44,8 +45,9 @@ class TagDetailScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const SizedBox(height: 36),
-                    for (final request
-                        in BloodDataService.requestsByTag(tag)) ...[
+                    for (final request in context
+                        .watch<BloodDataProvider>()
+                        .requestsByTag(tag)) ...[
                       InkWell(
                         // Flow: request card (39) -> Post Details (16).
                         onTap: () => AppNavigator.push(
@@ -60,7 +62,7 @@ class TagDetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppDimens.tagDetailCardGap),
                     ],
-                    if (BloodDataService.requestsByTag(tag).isEmpty)
+                    if (context.watch<BloodDataProvider>().requestsByTag(tag).isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
                         child: Center(

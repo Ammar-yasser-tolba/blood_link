@@ -101,7 +101,7 @@ class _CardCopy extends StatelessWidget {
         const SizedBox(height: 6),
         _ContactRow(
           icon: null,
-          label: '+88123456789',
+          label: '+2010012345678',
           semanticsLabel: 'Phone number',
           onTap: onPhoneTap,
         ),

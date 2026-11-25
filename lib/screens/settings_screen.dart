@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
+import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 import 'country_screen.dart';
 import 'delete_account_screen.dart';
@@ -22,9 +25,77 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  // TODO(backend): persist these settings when backend is added
-  bool _moodEnabled = false;
-  bool _notificationsEnabled = false;
+  late bool _moodEnabled;
+  late bool _notificationsEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _moodEnabled = AppPrefs.mood;
+    _notificationsEnabled = AppPrefs.notificationsEnabled;
+  }
+
+  void _setMood(bool value) {
+    setState(() => _moodEnabled = value);
+    AppPrefs.setMood(value);
+    UserService.updateRaw(<String, Object?>{'mood': value});
+  }
+
+  void _setNotifications(bool value) {
+    setState(() => _notificationsEnabled = value);
+    AppPrefs.setNotificationsEnabled(value);
+    UserService.updateRaw(<String, Object?>{'notificationsEnabled': value});
+  }
+
+  void _shareApp() {
+    SharePlus.instance.share(
+      ShareParams(text: 'Blood Link — find blood donors and requests near you.'),
+    );
+  }
+
+  Future<void> _rateApp() async {
+    int selected = AppPrefs.rating ?? 0;
+    final int? rating = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(t(context, 'Rate Us')),
+          content: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (int i = 1; i <= 5; i++)
+                IconButton(
+                  icon: Icon(
+                    i <= selected ? Icons.star : Icons.star_border,
+                    color: const Color(0xFFF5B82E),
+                    size: 32,
+                  ),
+                  onPressed: () => setDialogState(() => selected = i),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(t(context, 'Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(selected),
+              child: Text(t(context, 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (rating != null && rating > 0) {
+      await AppPrefs.setRating(rating);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Thanks for your rating!')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFF4FD08A),
                       background: const Color(0xFFDDF7E8),
                       switchValue: _moodEnabled,
-                      onSwitchChanged: (v) => setState(() => _moodEnabled = v),
+                      onSwitchChanged: _setMood,
                     ),
                     _Row(
                       label: t(context, 'notification Received'),
@@ -89,8 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFF8B7CF0),
                       background: const Color(0xFFE5E3FB),
                       switchValue: _notificationsEnabled,
-                      onSwitchChanged: (v) =>
-                          setState(() => _notificationsEnabled = v),
+                      onSwitchChanged: _setNotifications,
                     ),
                     _Row(
                       label: t(context, 'Privacy Policy'),
@@ -108,14 +178,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.star,
                       iconColor: const Color(0xFF2E9BF5),
                       background: const Color(0xFFD9EEFC),
-                      onTap: () {},
+                      onTap: _rateApp,
                     ),
                     _Row(
                       label: t(context, 'Share App'),
                       icon: Icons.near_me,
                       iconColor: const Color(0xFF7C6CF2),
                       background: const Color(0xFFE4E2FB),
-                      onTap: () {},
+                      onTap: _shareApp,
                     ),
                     _Row(
                       label: t(context, 'Delete Account'),

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
-import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
+import 'package:provider/provider.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
@@ -26,11 +27,13 @@ class DonorSearchResultsScreen extends StatelessWidget {
 
   String get _query => bloodGroup ?? 'B+';
 
-  List<BloodRequestModel> get _donors =>
-      BloodDataService.donorResults(bloodGroup: bloodGroup);
+  List<BloodRequestModel> _donors(BuildContext context) => context
+      .watch<BloodDataProvider>()
+      .donorResults(bloodGroup: bloodGroup);
 
   @override
   Widget build(BuildContext context) {
+    final donors = _donors(context);
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -52,17 +55,18 @@ class DonorSearchResultsScreen extends StatelessWidget {
                   const SizedBox(height: 28),
                   _ResultHeading(query: '$_query Blood'),
                   const SizedBox(height: 24),
-                  for (int i = 0; i < _donors.length; i++) ...[
+                  for (int i = 0; i < donors.length; i++) ...[
                     BloodRequestCard(
-                      request: _donors[i],
+                      request: donors[i],
+                      // Flow: donor card -> that donor's User Profile.
                       onTap: () => AppNavigator.push(
                         context,
-                        const ProfileDetailsScreen(),
+                        ProfileDetailsScreen(subject: donors[i]),
                       ),
                     ),
-                    if (i < _donors.length - 1) const SizedBox(height: 12),
+                    if (i < donors.length - 1) const SizedBox(height: 12),
                   ],
-                  if (_donors.isEmpty)
+                  if (donors.isEmpty)
                     Padding(
                       padding: EdgeInsets.only(top: 24),
                       child: Center(child: Text(t(context, 'Sorry nothing found'))),

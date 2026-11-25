@@ -1,16 +1,19 @@
+import 'dart:async';
+
 import 'package:blood_link/firebase_options.dart';
 import 'package:blood_link/screens/splash_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
-import 'core/auth_session.dart';
 import 'providers/locale_provider.dart';
 import 'providers/user_provider.dart';
 import 'services/app_prefs.dart';
 import 'services/auth_service.dart';
+import 'services/blood_data_provider.dart';
 import 'services/user_service.dart';
 
 Future<void> main() async {
@@ -19,7 +22,6 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   await AppPrefs.init();
-  AuthSession.restore();
   // Safety: never start "logged in" without a real Firebase user.
   if (AppPrefs.loggedIn && !AuthService.isSignedIn) {
     await AppPrefs.setLoggedIn(false);
@@ -39,40 +41,79 @@ class BloodLink extends StatelessWidget {
         ChangeNotifierProvider<LocaleProvider>(
           create: (_) => LocaleProvider(),
         ),
+        ChangeNotifierProvider<BloodDataProvider>(
+          create: (_) => BloodDataProvider(),
+        ),
       ],
-      child: Consumer<LocaleProvider>(
-        builder: (context, localeProvider, _) {
-          // Load the signed-in user's profile once providers exist.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (AuthService.isSignedIn) {
-              UserService.loadCurrentUser(
-                context.read<UserProvider>(),
-              );
-            }
-          });
-          return MaterialApp(
-            title: 'Blood Link',
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              useMaterial3: true,
-              colorSchemeSeed: const Color(0xFFFF4747),
-            ),
-            // English + Arabic; Arabic resolves to RTL through
-            // GlobalWidgetsLocalizations' text direction.
-            locale: localeProvider.locale,
-            supportedLocales: const <Locale>[
-              Locale('en'),
-              Locale('ar'),
-            ],
-            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            home: const SplashScreen(),
-          );
-        },
+      child: _AuthSync(
+        child: Consumer<LocaleProvider>(
+          builder: (context, localeProvider, _) {
+            return MaterialApp(
+              title: 'Blood Link',
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                useMaterial3: true,
+                colorSchemeSeed: const Color(0xFFFF4747),
+              ),
+              // English + Arabic; Arabic resolves to RTL through
+              // GlobalWidgetsLocalizations' text direction.
+              locale: localeProvider.locale,
+              supportedLocales: const <Locale>[
+                Locale('en'),
+                Locale('ar'),
+              ],
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: const SplashScreen(),
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// Lives below [MultiProvider] so it can read [UserProvider]. Subscribes to
+/// Firebase auth state once: on sign-in loads the profile, on sign-out clears
+/// it, and keeps the persisted logged-in flag in sync.
+class _AuthSync extends StatefulWidget {
+  const _AuthSync({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_AuthSync> createState() => _AuthSyncState();
+}
+
+class _AuthSyncState extends State<_AuthSync> {
+  StreamSubscription<User?>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((User? user) {
+      if (!mounted) return;
+      final UserProvider provider =
+          Provider.of<UserProvider>(context, listen: false);
+      if (user != null) {
+        AppPrefs.setLoggedIn(true);
+        UserService.loadCurrentUser(provider);
+      } else {
+        AppPrefs.setLoggedIn(false);
+        provider.clear();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
