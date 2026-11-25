@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_routes.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
 import '../core/text_controller_sync.dart';
-import '../core/user_provider.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../screens/verification_code.dart';
 import '../widgets/auth_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -28,7 +29,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _users = context.read<UserProvider>();
     _form = AuthFormController(
       initialName: _users.user.name,
-      initialMobile: _users.user.mobileNumber,
+      initialMobile: _users.user.mobile,
     );
     _users.addListener(_syncFromSharedState);
   }
@@ -37,7 +38,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   /// form always shows the shared user record.
   void _syncFromSharedState() {
     syncTextController(_form.nameController, _users.user.name);
-    syncTextController(_form.mobileController, _users.user.mobileNumber);
+    syncTextController(_form.mobileController, _users.user.mobile);
   }
 
   @override
@@ -62,11 +63,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
     if (!signedUp || !mounted) return;
 
-    _users.updateName(_form.nameController.text.trim());
-    _users.updateMobileNumber(_form.mobileController.text.trim());
+    _users.updateProfile(
+      name: _form.nameController.text.trim(),
+      mobile: _form.mobileController.text.trim(),
+    );
 
-    // The next design in the flow is the profile setup screen.
-    Navigator.of(context).pushNamed(AppRoutes.profileSetup);
+    // Flow: Sign Up (06) -> Verification Code (07).
+    AppNavigator.push(context, const VerificationCodeScreen());
   }
 
   @override
@@ -105,7 +108,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         hint: 'Type name',
                         controller: _form.nameController,
                         errorText: _form.nameError,
-                        onChanged: _users.updateName,
+                        onChanged: (value) =>
+                            _users.updateProfile(name: value),
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(
@@ -118,7 +122,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(11),
                         ],
-                        onChanged: _users.updateMobileNumber,
+                        onChanged: (value) =>
+                            _users.updateProfile(mobile: value),
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(

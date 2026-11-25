@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
-import '../navigation/app_flow.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/chat_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
 
@@ -75,9 +76,9 @@ class InboxScreen extends StatelessWidget {
                         message: _sampleChats[i].message,
                         timestamp: _sampleChats[i].timestamp,
                         showBlueDot: _sampleChats[i].showBlueDot,
-                        onTap: () => AppFlow.goNext(
+                        onTap: () => AppNavigator.push(
                           context,
-                          currentIndex: AppFlow.inboxIndex,
+                          const ChatScreen(),
                         ),
                       ),
                     ],

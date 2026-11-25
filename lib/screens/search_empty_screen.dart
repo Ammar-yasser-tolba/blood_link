@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
+import '../navigation/app_navigator.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import '../widgets/empty_state_view.dart';
-import 'search_results_screen.dart';
+import 'search_screen.dart';
 
 class SearchEmptyScreen extends StatelessWidget {
   const SearchEmptyScreen({super.key});
@@ -27,13 +29,11 @@ class SearchEmptyScreen extends StatelessWidget {
                 children: [
                   CustomSearchBar(
                     query: 'B++ Blood',
-                    onTap: () {
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (_) => const SearchResultsScreen(),
-                        ),
-                      );
-                    },
+                    // Tapping the bar returns to Search (24) to edit.
+                    onTap: () => AppNavigator.pushReplacement(
+                      context,
+                      const SearchScreen(),
+                    ),
                   ),
                   const SizedBox(height: 28),
                   const _ResultHeading(query: 'B++ Blood'),

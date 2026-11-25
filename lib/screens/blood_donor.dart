@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
-import '../core/app_routes.dart';
 import '../core/app_sizes.dart';
 import '../core/donor_model.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/profile_details.dart';
+import '../screens/select_city_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 
@@ -82,7 +84,11 @@ class BloodDonorScreen extends StatelessWidget {
               ),
               child: DonorPlaceSelector(
                 place: 'Dhaka',
-                onTap: () {},
+                // Flow: place selector -> Select City (48).
+                onTap: () => AppNavigator.pushThemed(
+                  context,
+                  const SelectCityScreen(),
+                ),
               ),
             ),
             Expanded(
@@ -104,8 +110,10 @@ class BloodDonorScreen extends StatelessWidget {
                     itemBuilder: (context, index) {
                       return BloodDonorCard(
                         donor: _donors[index],
-                        onTap: () => Navigator.of(context).pushNamed(
-                          AppRoutes.profileDetails,
+                        // Flow: donor card (19) -> User Profile (17).
+                        onTap: () => AppNavigator.push(
+                          context,
+                          const ProfileDetailsScreen(),
                         ),
                       );
                     },

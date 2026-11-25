@@ -7,12 +7,13 @@ import '../../core/constants/profile_setup_copy.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../models/user_model.dart';
+import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
-import '../../routes/app_routes.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_picker_field.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/app_text_field.dart';
+import 'profile_setup_step3_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
 
@@ -32,7 +33,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
       showSkip: true,
       onBack: () => Navigator.of(context).maybePop(),
       onSkip: () {
-        Navigator.of(context).pushNamed(AppRoutes.profileSetupStep3);
+        AppNavigator.pushThemed(context, const ProfileSetupStep3Screen());
       },
       content: Padding(
         padding: const EdgeInsets.symmetric(
@@ -107,7 +108,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
         label: 'Next',
         enabled: user.isBasicInfoComplete,
         onPressed: () {
-          Navigator.of(context).pushNamed(AppRoutes.profileSetupStep3);
+          AppNavigator.pushThemed(context, const ProfileSetupStep3Screen());
         },
       ),
     );

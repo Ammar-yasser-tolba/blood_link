@@ -6,10 +6,11 @@ import '../../core/constants/profile_setup_copy.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/user_model.dart';
+import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
-import '../../routes/app_routes.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/dashed_border_box.dart';
+import '../home/home_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
 
@@ -83,9 +84,6 @@ class ProfileSetupStep3Screen extends StatelessWidget {
   }
 
   void _goHome(BuildContext context) {
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.home,
-      (Route<dynamic> route) => false,
-    );
+    AppNavigator.resetTo(context, const HomeScreen());
   }
 }

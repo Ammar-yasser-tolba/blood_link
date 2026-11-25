@@ -1,8 +1,12 @@
 import 'dart:async';
 
-import 'package:blood_link/navigation/app_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
+import '../core/auth_session.dart';
+import 'home/home_screen.dart';
+import '../navigation/app_navigator.dart';
+import 'welcome_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -19,7 +23,13 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     _timer = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
-      AppFlow.replaceWith(context, AppFlow.firstScreen);
+      // Flow 00: already logged in -> Home (14.2); otherwise onboarding,
+      // whose Get Started / Skip leads to Sign In (05).
+      if (AuthSession.isLoggedIn) {
+        AppNavigator.resetTo(context, const HomeScreen());
+      } else {
+        AppNavigator.pushReplacement(context, const Welcome());
+      }
     });
   }
 

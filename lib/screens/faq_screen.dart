@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
-import '../navigation/app_flow.dart';
 import '../widgets/auth_widgets.dart';
 
 /// FAQ screen rebuilt from docs/specs/40_faq.md.
@@ -66,13 +65,8 @@ class FaqScreen extends StatelessWidget {
               ),
               const SizedBox(height: 36),
               for (int i = 0; i < _items.length; i++) ...[
-                InkWell(
-                  onTap: () => AppFlow.goNext(
-                    context,
-                    currentIndex: AppFlow.faqIndex,
-                  ),
-                  child: _FaqEntry(item: _items[i]),
-                ),
+                // FAQ entries expand inline; the flow has no screen after 40.
+                _FaqEntry(item: _items[i]),
                 if (i < _items.length - 1)
                   const Divider(
                     height: 1,

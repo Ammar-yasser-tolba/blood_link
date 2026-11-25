@@ -1,0 +1,164 @@
+# Cleanup notes
+
+## 1. Flow
+
+Source files (in `flow screen/`):
+- `Blood Link - Flow Map (names only).pdf` — text/source-of-truth file (names + arrows). A plain `.txt` was not provided; this PDF is the names-only version.
+- `Blood Link - Application Flow Diagram.pdf` — the "images" file (53 embedded screenshots + same labels/arrows).
+
+NOTE: this model cannot view images, so the diagram PDF could not be opened visually. Its full text layer was extracted instead (every card label, arrow label and note). Both PDFs agree on the flow; no disagreement found. If a visual double-check is needed later, a vision-capable session can re-open the diagram once.
+
+### Screens in the flow (by file number / name)
+
+Section 1 — Launch & onboarding:
+- 00 Splash — auto-advance on first launch; returning user -> 05 Sign In; already logged in -> 14.2 Home; onboarding done -> 05.
+- 02 Onboarding 1/3 "Donate Blood" — Next -> 03; Skip available.
+- 03 Onboarding 2/3 "Save Lives" — Next -> 04; Skip available.
+- 04 Onboarding 3/3 "Get Connect Community" — Get Started -> 05 Sign In; Skip available.
+
+Section 2 — Sign in / sign up / OTP / profile setup:
+- 05 Sign In (mobile + password) — Login -> 14.2 Home; Signup -> 06; Facebook/Google login -> 14.2; Forgot Password? -> 08.
+- 06 Sign Up (name, mobile, password) — Sign Up -> 07 Verification Code; Facebook/Google sign-up -> 09 Profile step 1.
+- 07 Verification Code (OTP) — Verify -> 09 Profile step 1; also used after password reset -> back to 05.
+- 08 Forget Password (enter mobile to get reset OTP) — Send -> 07 Verification Code (verify after password reset) -> 05.
+- 09/10 Profile step 1/3 Personal info — fill fields, Next enabled -> 11.
+- 11/12 Profile step 2/3 Basic info (date of birth + gender) — Next -> 13.
+- 13 Profile step 3/3 upload photo — then Home or Skip -> 14.2 Home (Profile Setup complete -> Home).
+
+Section 4 — Search tab (bottom nav; bottom nav goes to 14.2 Home and 29 More):
+- 24 Search tab (blood groups, best tags, recent items) — "B+ Blood"/"Donor" chip opens filter sheet (stays); Recent Blood Request card -> 16 Post Details; Recent Blood Donor card -> 17 User Profile; Best Tag (#Oldman) -> 26/39 Tag results.
+- 27 Search (Typing "B+ Blood", results found) — Request card -> 16; Donor card -> 17.
+- 28 Search (no result "B++ Blood") — dead end / stays.
+- 25 Blood Search for "B+" (donor results) — Donor card -> 17.
+- 26 Search / Tag results #Oldman (opened from Search tab) — Request card -> 16; tag chips -> tag results.
+
+Section 3 — Home tab (14.2/14.1, main screen after sign in):
+- 14.2 Home top of feed (banner) / 14.1 Home scrolled (Recently Viewed, Recent Post).
+  - "Search Blood" bar -> 24 Search.
+  - edit (pencil) icon -> 09-13 Profile Setup.
+  - avatar -> 29 More (own profile).
+  - Blood Recepent card (blood-group chip) -> 15 Blood Request (filter); city name (Dhaka) -> 47 Country / 48 Select City.
+  - Blood Donor card -> 19 Blood Donar; city -> 47/48.
+  - mail icon -> 22 Inbox; bell icon -> 21 Notification (or 20 empty).
+  - Create Post card -> 23 Create Request.
+  - Recently Viewed card -> 16 Post Details; Recent Post card -> 41 Blog.
+  - "Blood Given" card -> 31 Create Donot Blood (opt-in toggle, stays on screen).
+  - Bottom nav -> 24 Search, 29 More.
+- 15 Blood Request (request list, filter by city/group) — request card -> 16 Post Details; city -> 47/48.
+- 19 Blood Donar (donor list, filter by city/group) — donor card -> 17 User Profile; city -> 47/48.
+- 22/34/35 Inbox (conversations / empty state; opened from Home mail icon or More) — conversation -> 36 Chat.
+- 23/30 Create Request form (via Home > Create Post, or More menu) — Get Started (submit) -> 14.2 Home / 15 Blood Request.
+- 21 Notification (with items) — Blood Request/Camp item -> 16 Post Details; message request item -> 22 Inbox / 36 Chat.
+- 20 Notification empty state.
+- 31 Create Donot Blood — opt-in toggle, stays on screen.
+- 32 Blood Donat Organization — list + chat; Chat Now -> 36 Chat; Country/City dropdowns -> 47/48.
+- 33 Ambulance — list + call; Country/City dropdowns -> 47/48; Call Now -> phone dialer (outside app).
+- 37 Work as volunteer — Join Now -> volunteer form (screen NOT captured).
+
+Section 5 — More tab (29.1/29.2, features & settings; bottom nav -> 14.2 Home, 24 Search):
+- 29 More (profile header + menu, header collapses on scroll) — menu rows -> 15/19/22/30/31/32/33/35/37/38/40/41/42/43/44/45/46...; edit pencil -> 09-13 Profile Setup.
+- 16 Post Details (single blood request) — #tag chips (#Baby, #Oldman, #Urgents) -> 26/39 Tag results; mobile number -> phone dialer.
+- 17/18 User Profile (About tab / Create Ads tab) — View Profile; Call -> phone dialer.
+- 36 Chat (1-to-1 conversation).
+- 38 Tags (list of request tags) — tap a tag -> 39 Tag results.
+- 39 Tag results #Oldman — request card -> 16 Post Details.
+- 40 FAQ; 41 Blog (article card -> blog article page, NOT captured); 42 Settings.
+- 43/44 Compatibility (grid view / table view — switch view).
+- 45 Donate Us (info + supporters).
+- 46 Language (pick one, then Save); 47 Country (pick a country -> Next); 48 Select City (pick city, then Save); 49 Privacy Policy (text); 50 Delete Account (confirm; Yes -> 05 Sign In); 51 Logout (confirm; -> 05 Sign In).
+
+Not captured in screenshots: reset-password screen (after 08/07), blog article page, volunteer form, dark theme (Mood toggle in 42).
+
+### Mapping table (flow screen -> code)
+
+Status: CONFIRMED by user. Decisions:
+- Build ALL missing screens in this task: 15 Blood Request list, 16 Post Details, 43/44 Compatibility, 46 Language, 48 Select City, 49 Privacy Policy.
+- Screen 25: `search_results_screen.dart` covers 27 (mixed results). 25 is donor-results-only -> build a separate screen consistent with 27.
+- Missing screens built from shared widgets, same style; may re-open the diagram PDF once ONLY for these screens' pictures if notes are insufficient.
+- Backend/service buttons (e.g. Call Now) stay as visible placeholders; list in final report.
+- 43/44 Compatibility: fully static. 46 Language: English-only, remember selection only. 49 Privacy Policy: placeholder demo text. 48 Select City: static Egyptian cities list.
+- Duplicates: keep B profile-setup trio, A `create_request.dart`, `more_screen.dart`+`more_card_screen.dart`, `settings_screen.dart`. Delete everything listed under "not in the flow" (approved).
+- User state: keep `providers/user_provider`+`models/user_model`; migrate old screens; `main.dart` provides new pair; delete `core/user_provider`+`core/user_model`.
+- Fix all pre-existing analyze errors incl. `routes/app_routes.dart` phoneNumber.
+- Step 3 fixes: splash -> onboarding, search/tag result cards -> Post Details, chat send -> flow target.
+
+| Flow screen | Code file / class | Notes |
+|---|---|---|
+| 00 Splash | `lib/screens/splash_screen.dart` `SplashScreen` | Auto-advances after 2s, but goes to `AppFlow.firstScreen` = InboxScreen — flow says onboarding/Sign In. Duplicate: `lib/splash_screen.dart` `SplashScreen` (older, -> `lib/welcome_screen.dart`). |
+| 02/03/04 Onboarding 1-3 | `lib/screens/welcome_screen.dart` `Welcome` | One PageView with the 3 pages; Skip + Get Started -> Login. Duplicate: `lib/welcome_screen.dart` `Welcome` (older chain -> `lib/login_screen.dart` placeholder). |
+| 05 Sign In | `lib/screens/login_screen.dart` `LoginScreen` | Login -> `AppFlow.resetTo(AppFlow.inbox())` (Inbox, not Home). Forgot -> ForgetPassword; Signup -> SignUp; social buttons empty. `lib/login_screen.dart` is an unused Placeholder stub. |
+| 06 Sign Up | `lib/screens/sign_up.dart` `SignUpScreen` | Sign Up -> `AppRoutes.profileSetup` (named route, old step-1 screen). |
+| 07 Verification Code | `lib/screens/verification_code.dart` `VerificationCodeScreen` | OTP boxes work; Verify + Resend have empty callbacks (not connected). |
+| 08 Forget Password | `lib/screens/forget_password.dart` `ForgetPasswordScreen` | Send -> VerificationCode. |
+| 09/10 Profile step 1 | DUPLICATE A: `lib/screens/profile_setup.dart` `ProfileSetupScreen` (uses `core/user_provider`) vs DUPLICATE B: `lib/screens/profile_setup/profile_setup_step1_screen.dart` `ProfileSetupStep1Screen` (uses `providers/user_provider`) | Recommend B (newer, cleaner, own widgets). |
+| 11/12 Profile step 2 | DUPLICATE A: `lib/screens/profile_basic_info.dart` `ProfileBasicInfoScreen` vs DUPLICATE B: `lib/screens/profile_setup/profile_setup_step2_screen.dart` `ProfileSetupStep2Screen` | Recommend B. |
+| 13 Profile step 3 | DUPLICATE A: `lib/screens/profile_photo.dart` `ProfilePhotoScreen` (Home button empty) vs DUPLICATE B: `lib/screens/profile_setup/profile_setup_step3_screen.dart` `ProfileSetupStep3Screen` (Skip/Home -> `AppRoutes.home`) | Recommend B. |
+| 14.1/14.2 Home | `lib/screens/home/home_screen.dart` `HomeScreen` (+ `home_content.dart`, `widgets/` x9) | Only implementation. Uses `providers/user_provider` — NOT provided by `main.dart` (which provides `core/user_provider`) => would crash today. All card taps are empty callbacks. |
+| 15 Blood Request (list) | — none — | MISSING: no request-list screen with city/group filter exists. |
+| 16 Post Details | — none — | MISSING: no single-request details screen. |
+| 17/18 User Profile | `lib/screens/profile_details.dart` `ProfileDetailsScreen` | About tab (17) + Create Ads tab (18) in one file. Chat/Call/social buttons empty. |
+| 19 Blood Donar | `lib/screens/blood_donor.dart` `BloodDonorScreen` | Donor list + place selector + B+ filter; card -> ProfileDetails. |
+| 20/21 Notification | `lib/screens/notification_screen.dart` `NotificationScreen` | With-items state only; empty state (20) has no separate file — same screen. All taps empty. |
+| 22/34/35 Inbox | `lib/screens/inbox_screen.dart` `InboxScreen` | One file covers conversations + empty states. Row -> `AppFlow.goNext` (linear preview order, not real targets). `widgets/conversation_tile.dart` + `models/conversation_model.dart` exist but appear UNUSED. |
+| 23/30 Create Request | DUPLICATE A: `lib/screens/create_request.dart` `CreateRequestScreen` (stateful, controllers, spec'd) vs DUPLICATE B: `lib/screens/create_request_screen.dart` `CreateRequestScreen` (stateless, no controllers kept) | Recommend A (`create_request.dart`): keeps field values, matches docs/specs/create_request.md. |
+| 24 Search | `lib/screens/search_screen.dart` `SearchScreen` | Spec'd from 24_Search.png. Bottom nav callbacks all empty; donor card -> ProfileDetails. |
+| 25 Blood Search "B+" donor results | — MISSING, will build — | Donor-results-only variant of 27 (user decision). |
+| 26 Search tag results #Oldman | `lib/screens/search_results_hashtag_screen.dart` `SearchResultsHashtagScreen` | Title '#Oldman', request cards (tap does nothing). |
+| 27 Search typing results | `lib/screens/search_results_screen.dart` `SearchResultsScreen` | "B+ Blood" results list; tapping a card -> SearchResultsHashtagScreen (wrong target vs flow: should be Post Details). |
+| 28 Search no result | `lib/screens/search_empty_screen.dart` `SearchEmptyScreen` | "B++ Blood" -> EmptyStateView. |
+| 29.1/29.2 More | `lib/screens/more_screen.dart` `MoreScreen` (29.1) + `lib/screens/more_card_screen.dart` `MoreCardScreen` (29.2 collapsed header) | `MoreMenuList` navigates: Create Request->create_request_screen.dart(B!), Create Donot Blood->create_donor_blood, Blood Donat Org, Ambulance, Tags->SearchResultsHashtagScreen(wrong: should be TagsScreen). Inbox/Work as volunteer/FAQ/Blog/Settings/Compatibility/Donate Us rows have NO destination. |
+| 31 Create Donot Blood | `lib/screens/create_donor_blood_screen.dart` `CreateDonorBloodScreen` | Opt-in toggle card + profile info; stays on screen per flow. |
+| 32 Blood Donat Organization | `lib/screens/blood_donate_organization_screen.dart` | List + CountryCityFilterRow; Chat Now button does nothing (should -> Chat). |
+| 33 Ambulance | `lib/screens/ambulance_screen.dart` | Same layout; Call Now does nothing (phone dialer = outside app). |
+| 36 Chat | `lib/screens/chat_screen.dart` `ChatScreen` | Static bubbles; send -> `AppFlow.goNext` (wrong). |
+| 37 Work as volunteer | `lib/screens/work_as_volunteer_screen.dart` `WorkAsVolunteerScreen` | Join Now -> empty (volunteer form not captured in flow either). |
+| 38 Tags | `lib/screens/tags_screen.dart` `TagsScreen` | Tag cards -> `AppFlow.goNext` -> TagDetailScreen via linear order. |
+| 39 Tag results | `lib/screens/tag_detail_screen.dart` `TagDetailScreen` | '#01dman' title, 2 request cards -> `AppFlow.goNext` (wrong; should -> Post Details). |
+| 40 FAQ | `lib/screens/faq_screen.dart` `FaqScreen` | Static Q&A; taps -> `AppFlow.goNext` (wrong). |
+| 41 Blog | `lib/screens/blog_screen.dart` `BlogScreen` | Search field + featured card + 3 article rows -> `AppFlow.goNext` (article page not captured). |
+| 42 Settings | `lib/screens/settings_screen.dart` `SettingsScreen` | 9 rows matching flow (Language, Country, Mood, notification, Privacy, Rate, Share, Delete, Logout); all row taps empty. Partial duplicate: `screens/settings/widgets/settings_page_content.dart` (used only inside Delete/Logout screens, fewer rows). |
+| 43/44 Compatibility | — none — | MISSING (only a More menu row, no destination). |
+| 45 Donate Us | `lib/screens/donate_us_screen.dart` `DonateUsScreen` | Info card + donor list; donor taps empty. |
+| 46 Language | — none — | MISSING (Settings row exists, no screen). |
+| 47 Country | `lib/screens/country_screen.dart` `CountryScreen` | Country list + search + Next; selection is local state only. |
+| 48 Select City | — MISSING, will build — | Static Egyptian cities list (user decision). |
+| 49 Privacy Policy | — none — | MISSING. |
+| 50 Delete Account | `lib/screens/delete_account_screen.dart` `DeleteAccountScreen` | Settings page + confirm dialog; wired via named routes in `routes/app_routes.dart` (which has a compile error). |
+| 51 Logout | `lib/screens/logout_screen.dart` `LogoutScreen` | Settings page + confirm dialog; same wiring issue. |
+
+### Files that are NOT screens in the flow (kept, not deleted)
+
+- `lib/app.dart` — unused alternate app entry (`BloodLinkApp`), uses `routes/app_routes.dart`.
+- `lib/all_screens_flow.dart` — dev preview wrapper (PageView of Chat→Tags→Tag→FAQ→Blog→Settings).
+- `lib/main_preview.dart` — leftover preview entry point (AGENTS.md says it should have been deleted).
+- `lib/login_screen.dart` — Placeholder stub.
+- Old onboarding chain (unused by `main.dart`): `lib/splash_screen.dart`, `lib/welcome_screen.dart`, `lib/welcome_model.dart`, `lib/elevated_button_widget.dart`, `lib/colors.dart`.
+- Navigation infra (will be reworked in step 3): `lib/core/app_router.dart`, `lib/core/app_routes.dart`, `lib/navigation/app_flow.dart`, `lib/routes/app_routes.dart`, `lib/routes/app_route_names.dart`.
+- Likely-unused widgets/models: `lib/widgets/app_feedback.dart`, `lib/widgets/app_feedback_widgets.dart`, `lib/widgets/common/app_feedback.dart` (three feedback-widget variants), `lib/widgets/conversation_tile.dart`, `lib/models/conversation_model.dart`, `lib/widgets/settings_row.dart` (old variant), `lib/core/donor_model.dart` vs search usage, `lib/core/profile_options.dart` vs `lib/core/constants/profile_options.dart`.
+- `lib/core/user_model.dart` + `lib/core/user_provider.dart` vs `lib/models/user_model.dart` + `lib/providers/user_provider.dart` — TWO parallel user-state implementations (see below).
+
+### Structural problem found (needs a decision in step 2)
+
+Two parallel "universes" were merged:
+- OLD: `core/user_provider.dart`+`core/user_model.dart` (fields: mobileNumber, wantsToDonateBlood String), `core/app_*` theme/sizes/text styles, `widgets/auth_widgets.dart`, `widgets/profile_widgets.dart`, screens: login/sign_up/forget_password/verification_code/profile_setup.dart/profile_basic_info/profile_photo/profile_details/blood_donor/create_request.dart/search_screen/notification/inbox/chat/tags/tag_detail/faq/blog/settings_screen/work_as_volunteer.
+- NEW (from pull): `providers/user_provider.dart`+`models/user_model.dart` (fields: mobile, donateBloodEnabled bool?, avatarAsset), `core/theme/*`+`core/constants/*`, `widgets/app_*`, `routes/*`, screens: home/*, profile_setup/*, country, delete_account, donate_us, logout, more_*, ambulance, blood_donate_organization, create_donor_blood, create_request_screen, search_results*, search_empty.
+- `main.dart` provides the OLD provider; NEW screens (home, profile_setup steps) require the NEW provider -> ProviderNotFound crash if opened.
+- Pre-existing analyzer error: `lib/routes/app_routes.dart:43` passes `phoneNumber:` to `VerificationCodeScreen` which has no such parameter.
+
+## 2. Progress
+
+- Session 1 started. Safe points created: `before-pull` (641d8ba, pre-pull local main), `after-pull` (8b2ff7e, pulled main). Working branch: `cleanup`.
+- Note: `flow screen/` was untracked before pull; it was left untracked through the pull and will be committed on `cleanup`.
+- Done: TASK_INSTRUCTIONS.md written; flow notes extracted; step 1 mapping table drafted (above); `flutter analyze` baseline = 1 pre-existing error (`routes/app_routes.dart:43` bad `phoneNumber` param).
+- User decisions received (msg): build ALL missing screens (15, 16, 25 as separate donor-results variant, 43/44 static, 46 English-only picker, 48 static Egyptian cities, 49 placeholder text). Keep B profile-setup trio, A create_request.dart, more_screen+more_card_screen, settings_screen.dart. Delete all not-in-flow files listed above. Migrate to providers/user_provider + models/user_model; main.dart provides the new pair.
+- Step 2a DONE: deleted old onboarding chain (root splash/welcome/welcome_model/elevated_button_widget/colors/login_screen/app/all_screens_flow/main_preview), 3 nav systems (core/app_router, core/app_routes, navigation/app_flow, routes/), losing duplicates (profile_setup.dart, profile_basic_info.dart, profile_photo.dart, create_request_screen.dart, search_results_hashtag_screen.dart merged into tag_detail_screen), unused widgets (app_feedback x3, conversation_tile, widgets/settings_row, widgets/search_field) and models/conversation_model.dart, core/user_provider.dart + core/user_model.dart, test/widget_test.dart (tested deleted screens).
+- Step 2b DONE: login/sign_up/forget_password/verification_code/profile_details migrated to providers/user_provider + models/user_model (updateProfile API). main.dart provides UserProvider only. VerificationCodeScreen gained forPasswordReset flag.
+- Step 2c DONE: shared OptionPickerScreen created (widgets/option_picker_screen.dart) used by Language/Select City/Country. CountryScreen refactored onto it. InboxSearchField gained optional onSubmitted.
+- Step 2d DONE: new screens built - blood_request_screen.dart (15), post_details_screen.dart (16), donor_search_results_screen.dart (25), compatibility_screen.dart (43/44), language_screen.dart (46), select_city_screen.dart (48), privacy_policy_screen.dart (49). BloodRequestModel extended (city, contactName, description, tags).
+- Step 3 DONE: all navigation moved to AppNavigator (navigation/app_navigator.dart: push/pushThemed/pushReplacement/resetTo with MaterialPageRoute). Every flow arrow wired: splash->Welcome(or Home if logged in), onboarding->Login, login->Home, signup->Verification->ProfileSetup1->2->3->Home, Home cards/header/bottom-nav, More menu 12 rows, Settings 5 rows, notification rows, inbox->chat, tag rows->tag detail->post details, search chips/cards, blood donor/org/ambulance filters+actions, delete/logout confirmations->Login.
+- flutter analyze: CLEAN (0 issues). test/widget_test.dart deleted (tested removed screens).
+- Step 4 DONE: flutter analyze clean, flutter build apk --debug OK. Device check skipped - phone connected but unauthorized (USB debugging dialog pending).
+- Step 5 DONE: flow screen/APP_DOCUMENTATION.md written (9 sections).
+- TASK COMPLETE on cleanup @ pending commit. Ready for user testing; do NOT push/merge.
+- Next: WAITING for user confirmation of the mapping table + decisions on missing screens (15, 16, 25?, 43/44, 46, 48, 49) and duplicate choices. No code changed yet.
+- Questions for user: see chat message (missing screens: build later or leave for team; which duplicate set to keep).

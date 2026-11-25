@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
-import '../navigation/app_flow.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/post_details_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/tag_detail_card.dart';
 
@@ -10,7 +11,10 @@ import '../widgets/tag_detail_card.dart';
 class TagDetailScreen extends StatelessWidget {
   final VoidCallback? onBack;
 
-  const TagDetailScreen({super.key, this.onBack});
+  /// The tag this results list belongs to (shown in the top bar).
+  final String tag;
+
+  const TagDetailScreen({super.key, this.onBack, this.tag = '#Oldman'});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +26,7 @@ class TagDetailScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: '#01dman',
+                title: tag,
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -39,9 +43,10 @@ class TagDetailScreen extends StatelessWidget {
                   children: [
                     const SizedBox(height: 36),
                     InkWell(
-                      onTap: () => AppFlow.goNext(
+                      // Flow: request card (39) -> Post Details (16).
+                      onTap: () => AppNavigator.push(
                         context,
-                        currentIndex: AppFlow.tagDetailIndex,
+                        const PostDetailsScreen(),
                       ),
                       child: const TagDetailCard(
                         title: 'Emergency Blood Need for oldman',
@@ -51,9 +56,10 @@ class TagDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppDimens.tagDetailCardGap),
                     InkWell(
-                      onTap: () => AppFlow.goNext(
+                      // Flow: request card (39) -> Post Details (16).
+                      onTap: () => AppNavigator.push(
                         context,
-                        currentIndex: AppFlow.tagDetailIndex,
+                        const PostDetailsScreen(),
                       ),
                       child: const TagDetailCard(
                         title: 'Blood Needed for oldman (B*)',

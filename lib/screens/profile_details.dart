@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
-import '../core/user_model.dart';
-import '../core/user_provider.dart';
+import '../models/user_model.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../screens/chat_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/profile_details_widgets.dart';
 
@@ -26,13 +28,13 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
   }
 
   /// Value shown in a detail row, with a safe empty-profile fallback.
-  String _value(String value) {
-    final trimmed = value.trim();
+  String _value(String? value) {
+    final trimmed = (value ?? '').trim();
     return trimmed.isEmpty ? 'Not set' : trimmed;
   }
 
   String _bloodLine(UserModel user) {
-    final group = user.bloodGroup.trim();
+    final group = (user.bloodGroup ?? '').trim();
     return group.isEmpty ? 'Blood group not set' : '$group Blood';
   }
 
@@ -41,7 +43,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
   }
 
   String _about(UserModel user) {
-    final about = user.about.trim();
+    final about = (user.about ?? '').trim();
     return about.isEmpty ? 'No description yet.' : about;
   }
 
@@ -115,7 +117,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                 ProfileDetailRow(
                   icon: Icons.phone_outlined,
                   label: 'Mobile',
-                  value: _value(user.mobileNumber),
+                  value: _value(user.mobile),
                 ),
                 _rowDivider(),
                 ProfileDetailRow(
@@ -216,7 +218,9 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
             ProfileDetailsHeader(
               name: _value(user.name),
               bloodGroup: _bloodLine(user),
-              onChat: () {},
+              // Flow: Chat Now (17) -> Chat (36).
+              onChat: () =>
+                  AppNavigator.push(context, const ChatScreen()),
               onCall: () {},
             ),
             Expanded(

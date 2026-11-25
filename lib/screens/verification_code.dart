@@ -5,11 +5,17 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
-import '../core/user_provider.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
 import '../widgets/auth_widgets.dart';
 
 class VerificationCodeScreen extends StatefulWidget {
-  const VerificationCodeScreen({super.key});
+  const VerificationCodeScreen({super.key, this.forPasswordReset = false});
+
+  /// True when reached from Forget Password: Verify returns to Sign In
+  /// instead of continuing to Profile Setup.
+  final bool forPasswordReset;
 
   @override
   State<VerificationCodeScreen> createState() => _VerificationCodeScreenState();
@@ -22,7 +28,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mobileNumber = context.watch<UserProvider>().user.mobileNumber;
+    final mobileNumber = context.watch<UserProvider>().user.mobile;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -80,7 +86,18 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
               ),
               child: PrimaryButton(
                 label: 'Verify',
-                onPressed: () {},
+                onPressed: () {
+                  // Flow: Verification (07) -> Profile Setup (09) after
+                  // sign-up, or back to Sign In (05) after a password reset.
+                  if (widget.forPasswordReset) {
+                    Navigator.of(context).maybePop();
+                  } else {
+                    AppNavigator.push(
+                      context,
+                      const ProfileSetupStep1Screen(),
+                    );
+                  }
+                },
               ),
             ),
           ],

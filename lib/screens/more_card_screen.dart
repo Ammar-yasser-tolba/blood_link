@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/more_menu_list.dart';
-import 'more_screen.dart';
+import 'profile_setup/profile_setup_step1_screen.dart';
 
 class MoreCardScreen extends StatelessWidget {
   const MoreCardScreen({super.key});
@@ -11,6 +14,9 @@ class MoreCardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<UserProvider>().user;
+    final bloodGroup = (user.bloodGroup ?? '').trim();
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -48,20 +54,24 @@ class MoreCardScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: const EdgeInsets.fromLTRB(16, 54, 16, 20),
-                            child: const Column(
+                            child: Column(
                               children: [
                                 Text(
-                                  'Brooklyn Simmons',
-                                  style: TextStyle(
+                                  user.name.isEmpty
+                                      ? 'User name'
+                                      : user.name,
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white,
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
-                                  'Blood Group: B+',
-                                  style: TextStyle(
+                                  bloodGroup.isEmpty
+                                      ? 'Blood Group: Not set'
+                                      : 'Blood Group: $bloodGroup',
+                                  style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w400,
                                     color: Colors.white,
@@ -74,13 +84,11 @@ class MoreCardScreen extends StatelessWidget {
                             top: 12,
                             right: 12,
                             child: InkWell(
-                              onTap: () {
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) => const MoreScreen(),
-                                  ),
-                                );
-                              },
+                              // Flow: edit (pencil) icon -> Profile Setup (09-13).
+                              onTap: () => AppNavigator.pushThemed(
+                                context,
+                                const ProfileSetupStep1Screen(),
+                              ),
                               borderRadius: BorderRadius.circular(16),
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
@@ -102,10 +110,14 @@ class MoreCardScreen extends StatelessWidget {
                               ),
                               child: ClipOval(
                                 child: Image.asset(
-                                  'assets/images/Icons/profile_avatar.png',
+                                  user.avatarAsset,
                                   width: 76,
                                   height: 76,
                                   fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.person_outline,
+                                    size: 36,
+                                  ),
                                 ),
                               ),
                             ),

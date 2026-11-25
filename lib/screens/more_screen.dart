@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/more_menu_list.dart';
-import 'more_card_screen.dart';
+import 'profile_setup/profile_setup_step1_screen.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
@@ -12,6 +15,9 @@ class MoreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<UserProvider>().user;
+    final bloodGroup = (user.bloodGroup ?? '').trim();
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -44,13 +50,11 @@ class MoreScreen extends StatelessWidget {
                             top: 0,
                             right: 0,
                             child: InkWell(
-                              onTap: () {
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) => const MoreCardScreen(),
-                                  ),
-                                );
-                              },
+                              // Flow: edit (pencil) icon -> Profile Setup (09-13).
+                              onTap: () => AppNavigator.pushThemed(
+                                context,
+                                const ProfileSetupStep1Screen(),
+                              ),
                               borderRadius: BorderRadius.circular(16),
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
@@ -69,25 +73,33 @@ class MoreScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 ClipOval(
                                   child: Image.asset(
-                                    'assets/images/Icons/profile_avatar.png',
+                                    user.avatarAsset,
                                     width: 80,
                                     height: 80,
                                     fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.person_outline,
+                                      size: 40,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                const Text(
-                                  'Brooklyn Simmons',
-                                  style: TextStyle(
+                                Text(
+                                  user.name.isEmpty
+                                      ? 'User name'
+                                      : user.name,
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.text,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
-                                  'Blood Group: B+',
-                                  style: TextStyle(
+                                Text(
+                                  bloodGroup.isEmpty
+                                      ? 'Blood Group: Not set'
+                                      : 'Blood Group: $bloodGroup',
+                                  style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w400,
                                     color: _subTextColor,

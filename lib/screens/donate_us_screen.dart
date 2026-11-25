@@ -5,8 +5,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../core/app_colors.dart';
 import '../core/constants/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
+import '../navigation/app_navigator.dart';
 import 'donate_us/widgets/donation_info_card.dart';
 import 'donate_us/widgets/donor_card.dart';
+import 'profile_details.dart';
 
 /// Donate Us screen: UI only.
 ///
@@ -37,7 +39,10 @@ class DonateUsScreen extends StatelessWidget {
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                  child: _TopBar(onBack: onBack),
+                  child: _TopBar(
+                    // Default: the back arrow pops the screen.
+                    onBack: onBack ?? () => Navigator.of(context).maybePop(),
+                  ),
                 ),
                 const SizedBox(height: 48),
                 const Padding(
@@ -58,7 +63,13 @@ class DonateUsScreen extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: AppSpacing.donateDonorHorizontal,
                   ),
-                  child: _DonorList(onTap: () {}),
+                  child: _DonorList(
+                    // Flow: a supporter card opens the User Profile (17).
+                    onTap: () => AppNavigator.push(
+                      context,
+                      const ProfileDetailsScreen(),
+                    ),
+                  ),
                 ),
               ],
             ),

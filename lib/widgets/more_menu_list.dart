@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../models/more_menu_item_model.dart';
+import '../navigation/app_navigator.dart';
 import '../screens/ambulance_screen.dart';
+import '../screens/blog_screen.dart';
 import '../screens/blood_donate_organization_screen.dart';
+import '../screens/compatibility_screen.dart';
 import '../screens/create_donor_blood_screen.dart';
-import '../screens/create_request_screen.dart';
-import '../screens/search_results_hashtag_screen.dart';
+import '../screens/create_request.dart';
+import '../screens/donate_us_screen.dart';
+import '../screens/faq_screen.dart';
+import '../screens/inbox_screen.dart';
+import '../screens/settings_screen.dart';
+import '../screens/tags_screen.dart';
+import '../screens/work_as_volunteer_screen.dart';
 
 class MoreMenuList extends StatelessWidget {
   final List<MoreMenuItemModel>? items;
@@ -90,29 +98,25 @@ class MoreMenuList extends StatelessWidget {
     );
   }
 
+  /// Every menu row leads to its flow screen (29 More -> 23/31/32/33/22/37/38/40/41/42/43/45).
   void _handleDefaultTap(BuildContext context, String title) {
-    Widget? destination;
-    switch (title) {
-      case 'Create Request Blood':
-        destination = const CreateRequestScreen();
-        break;
-      case 'Create Donot Blood':
-        destination = const CreateDonorBloodScreen();
-        break;
-      case 'Blood Donat Organization':
-        destination = const BloodDonateOrganizationScreen();
-        break;
-      case 'Ambulance':
-        destination = const AmbulanceScreen();
-        break;
-      case 'Tags':
-        destination = const SearchResultsHashtagScreen();
-        break;
-    }
+    final Widget? destination = switch (title) {
+      'Create Request Blood' => const CreateRequestScreen(),
+      'Create Donot Blood' => const CreateDonorBloodScreen(),
+      'Blood Donat Organization' => const BloodDonateOrganizationScreen(),
+      'Ambulance' => const AmbulanceScreen(),
+      'Inbox' => const InboxScreen(),
+      'Work as volunteer' => const WorkAsVolunteerScreen(),
+      'Tags' => const TagsScreen(),
+      'FAQ' => const FaqScreen(),
+      'Blog' => const BlogScreen(),
+      'Settings' => const SettingsScreen(),
+      'Compatibility' => const CompatibilityScreen(),
+      'Donate Us' => const DonateUsScreen(),
+      _ => null,
+    };
     if (destination != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => destination!),
-      );
+      AppNavigator.push(context, destination);
     }
   }
 }
