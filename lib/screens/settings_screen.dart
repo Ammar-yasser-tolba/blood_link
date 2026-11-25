@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+
+import '../core/app_dimens.dart';
+import '../core/app_text_styles.dart';
+import '../widgets/auth_widgets.dart';
+
+/// Settings screen rebuilt from the design (42_settings).
+class SettingsScreen extends StatefulWidget {
+  final VoidCallback? onBack;
+
+  const SettingsScreen({super.key, this.onBack});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  // TODO(backend): persist these settings when backend is added
+  bool _moodEnabled = false;
+  bool _notificationsEnabled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuthTopBar(
+                title: 'Settings',
+                titleStyle: AppTextStyles.listSectionTitle.copyWith(
+                  color: Colors.black,
+                ),
+                showDivider: true,
+                onBack: widget.onBack ??
+                    () {
+                      Navigator.of(context).maybePop();
+                    },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimens.screenPadding,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Row(
+                      label: 'Language',
+                      icon: Icons.language,
+                      iconColor: const Color(0xFFF5B82E),
+                      background: const Color(0xFFFEF1D6),
+                      onTap: () {},
+                    ),
+                    _Row(
+                      label: 'Country',
+                      icon: Icons.location_on,
+                      iconColor: const Color(0xFF4DB8F5),
+                      background: const Color(0xFFDDF0FD),
+                      onTap: () {},
+                    ),
+                    _Row(
+                      label: 'Mood',
+                      icon: Icons.interests,
+                      iconColor: const Color(0xFF4FD08A),
+                      background: const Color(0xFFDDF7E8),
+                      switchValue: _moodEnabled,
+                      onSwitchChanged: (v) => setState(() => _moodEnabled = v),
+                    ),
+                    _Row(
+                      label: 'notification Received',
+                      icon: Icons.notifications,
+                      iconColor: const Color(0xFF8B7CF0),
+                      background: const Color(0xFFE5E3FB),
+                      switchValue: _notificationsEnabled,
+                      onSwitchChanged: (v) =>
+                          setState(() => _notificationsEnabled = v),
+                    ),
+                    _Row(
+                      label: 'Privacy Policy',
+                      icon: Icons.privacy_tip,
+                      iconColor: const Color(0xFFF2708A),
+                      background: const Color(0xFFFFE0E7),
+                      onTap: () {},
+                    ),
+                    _Row(
+                      label: 'Rate Us',
+                      icon: Icons.star,
+                      iconColor: const Color(0xFF2E9BF5),
+                      background: const Color(0xFFD9EEFC),
+                      onTap: () {},
+                    ),
+                    _Row(
+                      label: 'Share App',
+                      icon: Icons.near_me,
+                      iconColor: const Color(0xFF7C6CF2),
+                      background: const Color(0xFFE4E2FB),
+                      onTap: () {},
+                    ),
+                    _Row(
+                      label: 'Delete Account',
+                      icon: Icons.cancel,
+                      iconColor: const Color(0xFFE76BE0),
+                      background: const Color(0xFFFCE3FB),
+                      onTap: () {},
+                    ),
+                    _Row(
+                      label: 'Logout',
+                      icon: Icons.logout,
+                      iconColor: const Color(0xFFF0605E),
+                      background: const Color(0xFFFDE2E2),
+                      onTap: () {},
+                    ),
+                    const SizedBox(height: AppDimens.xl),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color iconColor;
+  final Color background;
+  final VoidCallback? onTap;
+
+  /// If [onSwitchChanged] is set, a Switch is shown instead of the arrow.
+  final bool switchValue;
+  final ValueChanged<bool>? onSwitchChanged;
+
+  const _Row({
+    required this.label,
+    required this.icon,
+    required this.iconColor,
+    required this.background,
+    this.onTap,
+    this.switchValue = false,
+    this.onSwitchChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSwitch = onSwitchChanged != null;
+
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFE8E8EC))),
+      ),
+      child: InkWell(
+        onTap: hasSwitch ? () => onSwitchChanged!(!switchValue) : onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 16, color: iconColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+              if (hasSwitch)
+                Semantics(
+                  label: label,
+                  toggled: switchValue,
+                  child: Switch(
+                    value: switchValue,
+                    onChanged: onSwitchChanged,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    thumbColor: const WidgetStatePropertyAll(Colors.white),
+                    // Design shows the red track with the thumb on the left (off).
+                    inactiveTrackColor: const Color(0xFFFF4B4B),
+                    activeTrackColor: const Color(0xFF34C759),
+                    trackOutlineColor:
+                        const WidgetStatePropertyAll(Colors.transparent),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right,
+                  size: 22,
+                  color: Color(0xFF8A8A8E),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/app_colors.dart';
+import 'package:provider/provider.dart';
+
+import '../core/app_routes.dart';
+import '../core/app_sizes.dart';
+import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
-import '../routes/app_route_names.dart';
+import '../core/auth_session.dart';
+import '../core/text_controller_sync.dart';
+import '../core/user_provider.dart';
 import '../widgets/auth_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -13,20 +19,54 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final _form = AuthFormController();
+  late final UserProvider _users;
+  late final AuthFormController _form;
+
+  @override
+  void initState() {
+    super.initState();
+    _users = context.read<UserProvider>();
+    _form = AuthFormController(
+      initialName: _users.user.name,
+      initialMobile: _users.user.mobileNumber,
+    );
+    _users.addListener(_syncFromSharedState);
+  }
+
+  /// Mirrors values changed elsewhere into this screen's input buffers, so the
+  /// form always shows the shared user record.
+  void _syncFromSharedState() {
+    syncTextController(_form.nameController, _users.user.name);
+    syncTextController(_form.mobileController, _users.user.mobileNumber);
+  }
 
   @override
   void dispose() {
+    _users.removeListener(_syncFromSharedState);
     _form.dispose();
     super.dispose();
   }
 
   void _onSignUpPressed() {
+    FocusManager.instance.primaryFocus?.unfocus();
+
     final isValid = _form.validate(requireName: true);
     setState(() {});
-    if (isValid) {
-      Navigator.of(context).pushNamed(AppRouteNames.profileSetupStep1);
-    }
+
+    if (!isValid) return;
+
+    final signedUp = AuthSession.signUp(
+      name: _form.nameController.text,
+      mobile: _form.mobileController.text,
+      password: _form.passwordController.text,
+    );
+    if (!signedUp || !mounted) return;
+
+    _users.updateName(_form.nameController.text.trim());
+    _users.updateMobileNumber(_form.mobileController.text.trim());
+
+    // The next design in the flow is the profile setup screen.
+    Navigator.of(context).pushNamed(AppRoutes.profileSetup);
   }
 
   @override
@@ -43,23 +83,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
               children: [
                 const AuthTopBar(),
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSizes.pagePadding),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // ----- Title + subtitle -----
                       const Text(
                         'Create an account',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
+                        style: AppTextStyles.screenTitle,
                       ),
                       const SizedBox(height: 12),
                       const Text(
                         'Create your account and fill in the form below to get started',
-                        style: TextStyle(fontSize: 14, color: AppColors.text),
+                        style: AppTextStyles.body,
                       ),
                       const SizedBox(height: 24),
 
@@ -69,6 +105,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         hint: 'Type name',
                         controller: _form.nameController,
                         errorText: _form.nameError,
+                        onChanged: _users.updateName,
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(
@@ -81,6 +118,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(11),
                         ],
+                        onChanged: _users.updateMobileNumber,
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(
@@ -107,7 +145,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       BottomLinkRow(
                         question: 'Already have an account?',
                         actionLabel: 'Login',
-                        onTap: () => Navigator.of(context).pop(),
+                        onTap: () => Navigator.of(context).maybePop(),
                       ),
                     ],
                   ),
