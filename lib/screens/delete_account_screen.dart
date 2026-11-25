@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_colors.dart';
-import '../core/auth_session.dart';
+import '../services/auth_service.dart';
+import '../services/user_service.dart';
 import '../navigation/app_navigator.dart';
 import 'country_screen.dart';
 import 'login_screen.dart';
@@ -86,9 +87,12 @@ class DeleteAccountScreen extends StatelessWidget {
                   rightLabel: t(context, 'No'),
                   // Flow: Yes -> Sign In (05); No -> back to Settings.
                   onLeft: onYes ??
-                      () {
-                        AuthSession.signOut();
-                        AppNavigator.resetTo(context, const LoginScreen());
+                      () async {
+                        await UserService.deleteUserDoc();
+                        await AuthService.deleteAccount();
+                        if (context.mounted) {
+                          AppNavigator.resetTo(context, const LoginScreen());
+                        }
                       },
                   onRight: onNo ?? () => Navigator.of(context).maybePop(),
                 ),

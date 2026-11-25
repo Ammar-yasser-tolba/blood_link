@@ -86,9 +86,11 @@ class LogoutScreen extends StatelessWidget {
                   // Flow: Logout -> Sign In (05); Cancel -> back.
                   onLeft: onCancel ?? () => Navigator.of(context).maybePop(),
                   onRight: onConfirmLogout ??
-                      () {
-                        AuthSession.signOut();
-                        AppNavigator.resetTo(context, const LoginScreen());
+                      () async {
+                        await AuthSession.signOut();
+                        if (context.mounted) {
+                          AppNavigator.resetTo(context, const LoginScreen());
+                        }
                       },
                 ),
               ),

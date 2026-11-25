@@ -23,8 +23,26 @@ class VerificationCodeScreen extends StatefulWidget {
 }
 
 class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
+  String _code = '';
+
   void _onResendPressed() {
-    // action here (resend the code)
+    // Demo pass-through: nothing to resend without a real OTP backend.
+  }
+
+  void _onVerifyPressed() {
+    if (_code.length < 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter all 5 digits')),
+      );
+      return;
+    }
+    // Flow: Verification (07) -> Profile Setup (09) after
+    // sign-up, or back to Sign In (05) after a password reset.
+    if (widget.forPasswordReset) {
+      Navigator.of(context).maybePop();
+    } else {
+      AppNavigator.push(context, const ProfileSetupStep1Screen());
+    }
   }
 
   @override
@@ -59,7 +77,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-                    _OtpInputRow(onChanged: (_) {}),
+                    _OtpInputRow(onChanged: (code) => _code = code),
                     const SizedBox(height: 16),
                     // Static text for now (no timer yet)
                     Center(
@@ -87,18 +105,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
               ),
               child: PrimaryButton(
                 label: t(context, 'Verify'),
-                onPressed: () {
-                  // Flow: Verification (07) -> Profile Setup (09) after
-                  // sign-up, or back to Sign In (05) after a password reset.
-                  if (widget.forPasswordReset) {
-                    Navigator.of(context).maybePop();
-                  } else {
-                    AppNavigator.push(
-                      context,
-                      const ProfileSetupStep1Screen(),
-                    );
-                  }
-                },
+                onPressed: _onVerifyPressed,
               ),
             ),
           ],

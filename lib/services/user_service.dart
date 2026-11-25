@@ -1,0 +1,138 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+import '../models/user_model.dart';
+import '../providers/user_provider.dart';
+import 'app_prefs.dart';
+
+/// Firestore access for the `users` collection (doc id = uid).
+///
+/// ONE WRITE PATTERN (used everywhere): update [UserProvider] first so the
+/// UI changes instantly, then write to Firestore, then persist the cached
+/// copy through [AppPrefs].
+class UserService {
+  UserService._();
+
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection('users');
+
+  static String? get uid => FirebaseAuth.instance.currentUser?.uid;
+
+  static Map<String, dynamic> toMap(UserModel u) => <String, dynamic>{
+        'name': u.name,
+        'email': u.email,
+        'mobile': u.mobile,
+        'bloodGroup': u.bloodGroup,
+        'country': u.country,
+        'city': u.city,
+        'dateOfBirth': u.dateOfBirth?.toIso8601String(),
+        'gender': u.gender,
+        'about': u.about,
+        'avatarUrl': u.avatarUrl,
+        'donateBloodEnabled': u.donateBloodEnabled,
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+
+  /// Creates the user document after sign-up. Partial data allowed.
+  static Future<void> createUserDoc(UserModel user) async {
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      final Map<String, dynamic> data = toMap(user);
+      final String? email = FirebaseAuth.instance.currentUser?.email;
+      if (email != null) data['email'] = email;
+      if ((data['mobile'] as String?)?.isEmpty ?? true) {
+        data['mobile'] = email?.replaceAll('@bloodlink.app', '');
+      }
+      await _col.doc(id).set(data);
+    } catch (e) {
+      debugPrint('createUserDoc failed: $e');
+    }
+  }
+
+  /// Loads the current user's document into [provider]. Falls back to the
+  /// AppPrefs cache for instant start, then refreshes from Firestore.
+  static Future<void> loadCurrentUser(UserProvider provider) async {
+    // Instant start from cache.
+    final Map<String, dynamic>? cache = AppPrefs.profileCache;
+    if (cache != null) {
+      provider.applyProfileCache(cache);
+    }
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc =
+          await _col.doc(id).get();
+      if (doc.exists && doc.data() != null) {
+        provider.applyFirestoreProfile(doc.data()!);
+        await AppPrefs.setProfileCache(doc.data()!);
+      }
+    } catch (e) {
+      debugPrint('loadCurrentUser failed: $e');
+    }
+  }
+
+  /// THE write pattern: provider first, Firestore second, AppPrefs last.
+  static Future<void> updateField(
+    UserProvider provider, {
+    required String field,
+    required Object? value,
+  }) async {
+    provider.updateProfileField(field, value);
+    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      await _col.doc(id).set(<String, dynamic>{
+        field: value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('updateField($field) failed: $e');
+    }
+  }
+
+  /// Writes several fields at once (same pattern).
+  static Future<void> updateFields(
+    UserProvider provider,
+    Map<String, Object?> fields,
+  ) async {
+    provider.updateProfileFields(fields);
+    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      await _col.doc(id).set(<String, dynamic>{
+        ...fields,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('updateFields failed: $e');
+    }
+  }
+
+  /// Fetches any user document (for viewing other profiles).
+  static Future<Map<String, dynamic>?> getUser(String userId) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc =
+          await _col.doc(userId).get();
+      return doc.data();
+    } catch (e) {
+      debugPrint('getUser failed: $e');
+      return null;
+    }
+  }
+
+  /// Best-effort delete of the user document (Delete Account flow).
+  static Future<void> deleteUserDoc() async {
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      await _col.doc(id).delete();
+    } catch (e) {
+      debugPrint('deleteUserDoc failed: $e');
+    }
+  }
+}

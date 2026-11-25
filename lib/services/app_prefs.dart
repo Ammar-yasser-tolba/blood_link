@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Single place for all SharedPreferences access in the app.
@@ -12,6 +14,10 @@ class AppPrefs {
   static const _kCountry = 'selected_country';
   static const _kCity = 'selected_city';
   static const _kLoggedIn = 'auth_logged_in';
+  static const _kMood = 'settings_mood';
+  static const _kNotify = 'settings_notifications';
+  static const _kProfileCache = 'profile_cache';
+  static const _kRecentIds = 'recently_viewed_ids';
 
   static SharedPreferences? _prefs;
 
@@ -41,4 +47,45 @@ class AppPrefs {
   static bool get loggedIn => _prefs?.getBool(_kLoggedIn) ?? false;
   static Future<void> setLoggedIn(bool value) =>
       _prefs?.setBool(_kLoggedIn, value) ?? Future.value();
+
+  // ---- Settings toggles ----
+  static bool get mood => _prefs?.getBool(_kMood) ?? false;
+  static bool get notificationsEnabled =>
+      _prefs?.getBool(_kNotify) ?? true;
+  static Future<void> setMood(bool value) =>
+      _prefs?.setBool(_kMood, value) ?? Future.value();
+  static Future<void> setNotificationsEnabled(bool value) =>
+      _prefs?.setBool(_kNotify, value) ?? Future.value();
+
+  // ---- Cached profile (instant start before Firestore responds) ----
+  static Map<String, dynamic>? get profileCache {
+    final String? raw = _prefs?.getString(_kProfileCache);
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setProfileCache(Map<String, dynamic> profile) =>
+      _prefs?.setString(_kProfileCache, jsonEncode(profile)) ??
+      Future.value();
+
+  static Future<void> clearProfileCache() =>
+      _prefs?.remove(_kProfileCache) ?? Future.value();
+
+  // ---- Recently viewed request ids (Post Details) ----
+  static List<String> get recentlyViewedIds =>
+      (_prefs?.getStringList(_kRecentIds) ?? const <String>[]).reversed.toList();
+
+  static Future<void> addRecentlyViewedId(String id) {
+    final List<String> ids = recentlyViewedIds..remove(id);
+    ids.insert(0, id);
+    if (ids.length > 10) ids.removeRange(10, ids.length);
+    return _prefs?.setStringList(_kRecentIds, ids) ?? Future.value();
+  }
+
+  static Future<void> clearRecentlyViewed() =>
+      _prefs?.remove(_kRecentIds) ?? Future.value();
 }

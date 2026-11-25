@@ -23,6 +23,8 @@ class UserProvider extends ChangeNotifier {
     String? gender,
     String? about,
     String? avatarAsset,
+    String? avatarUrl,
+    String? avatarPath,
   }) {
     _user = _user.copyWith(
       name: name,
@@ -36,9 +38,79 @@ class UserProvider extends ChangeNotifier {
       gender: gender,
       about: about,
       avatarAsset: avatarAsset,
+      avatarUrl: avatarUrl,
+      avatarPath: avatarPath,
     );
     notifyListeners();
   }
+
+  /// Generic single-field update used by [UserService.updateField].
+  void updateProfileField(String field, Object? value) {
+    updateProfile(
+      name: field == 'name' ? value as String? : null,
+      email: field == 'email' ? value as String? : null,
+      mobile: field == 'mobile' ? value as String? : null,
+      donateBloodEnabled:
+          field == 'donateBloodEnabled' ? value as bool? : null,
+      bloodGroup: field == 'bloodGroup' ? value as String? : null,
+      country: field == 'country' ? value as String? : null,
+      city: field == 'city' ? value as String? : null,
+      dateOfBirth:
+          field == 'dateOfBirth' ? value as DateTime? : null,
+      gender: field == 'gender' ? value as String? : null,
+      about: field == 'about' ? value as String? : null,
+      avatarAsset: field == 'avatarAsset' ? value as String? : null,
+      avatarUrl: field == 'avatarUrl' ? value as String? : null,
+      avatarPath: field == 'avatarPath' ? value as String? : null,
+    );
+  }
+
+  /// Multi-field update used by [UserService.updateFields].
+  void updateProfileFields(Map<String, Object?> fields) {
+    for (final MapEntry<String, Object?> e in fields.entries) {
+      updateProfileField(e.key, e.value);
+    }
+  }
+
+  /// Applies the AppPrefs profile cache for instant start.
+  void applyProfileCache(Map<String, dynamic> cache) {
+    updateProfileFields(<String, Object?>{
+      'name': cache['name'] as String?,
+      'email': cache['email'] as String?,
+      'mobile': cache['mobile'] as String?,
+      'bloodGroup': cache['bloodGroup'] as String?,
+      'country': cache['country'] as String?,
+      'city': cache['city'] as String?,
+      'avatarUrl': cache['avatarUrl'] as String?,
+      'avatarPath': cache['avatarPath'] as String?,
+      'donateBloodEnabled': cache['donateBloodEnabled'] as bool?,
+      'gender': cache['gender'] as String?,
+      'about': cache['about'] as String?,
+      if (cache['dateOfBirth'] is String)
+        'dateOfBirth': DateTime.tryParse(cache['dateOfBirth'] as String),
+    });
+  }
+
+  /// Applies a Firestore `users` document.
+  void applyFirestoreProfile(Map<String, dynamic> data) {
+    applyProfileCache(data);
+  }
+
+  /// Map of the cacheable profile fields for AppPrefs.
+  Map<String, dynamic> profileCacheMap() => <String, dynamic>{
+        'name': _user.name,
+        'email': _user.email,
+        'mobile': _user.mobile,
+        'bloodGroup': _user.bloodGroup,
+        'country': _user.country,
+        'city': _user.city,
+        'avatarUrl': _user.avatarUrl,
+        'avatarPath': _user.avatarPath,
+        'donateBloodEnabled': _user.donateBloodEnabled,
+        'gender': _user.gender,
+        'about': _user.about,
+        'dateOfBirth': _user.dateOfBirth?.toIso8601String(),
+      };
 
   void setDonateBloodEnabled(bool value) {
     if (_user.donateBloodEnabled == value) {

@@ -1,61 +1,70 @@
-import '../services/app_prefs.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-/// Minimal local auth state for the current app session.
+import '../services/app_prefs.dart';
+import '../services/auth_service.dart';
+
+/// Auth state facade backed by Firebase Auth.
 ///
-/// No backend is wired yet. Once the form validators accept the entered
-/// credentials, this class holds the signed-in identity so Splash can choose
-/// Home instead of Onboarding/Login. The logged-in flag is persisted through
-/// [AppPrefs] so it survives app restarts.
+/// `isLoggedIn` reflects the real Firebase user (restored from disk by the
+/// SDK on startup) OR the persisted flag for the brief window before the
+/// first auth-state event arrives. All writes go through [AuthService].
 class AuthSession {
   AuthSession._();
 
-  static String? _currentName;
-  static String? _currentMobile;
   static bool _restoredSession = false;
 
-  /// Call once after [AppPrefs.init] to restore the persisted session flag.
+  /// Call once after [AppPrefs.init] + Firebase init.
   static void restore() {
     _restoredSession = AppPrefs.loggedIn;
   }
 
-  static bool get isLoggedIn => _currentMobile != null || _restoredSession;
-  static String? get currentName => _currentName;
-  static String? get currentMobile => _currentMobile;
+  static bool get isLoggedIn =>
+      AuthService.isSignedIn ||
+      (FirebaseAuth.instance.currentUser != null) ||
+      _restoredSession;
 
-  /// Establishes a local session after the login form has been validated.
-  static bool signIn({required String mobile, required String password}) {
-    final cleanedMobile = mobile.trim();
-    if (cleanedMobile.isEmpty || password.isEmpty) return false;
+  static String? get currentMobile => FirebaseAuth.instance.currentUser?.email
+      ?.replaceAll('@bloodlink.app', '');
 
-    _currentMobile = cleanedMobile;
-    _restoredSession = true;
-    AppPrefs.setLoggedIn(true);
-    return true;
+  static String? get currentName => null;
+
+  /// Stream of auth state — screens that need to react subscribe to this.
+  static Stream<User?> authStateChanges() => AuthService.authStateChanges();
+
+  static Future<String?> signIn({
+    required String mobile,
+    required String password,
+  }) async {
+    final String? error = await AuthService.signIn(
+      mobile: mobile,
+      password: password,
+    );
+    if (error == null) {
+      _restoredSession = true;
+      await AppPrefs.setLoggedIn(true);
+    }
+    return error;
   }
 
-  /// Establishes a local session after the sign-up form has been validated.
-  static bool signUp({
+  static Future<String?> signUp({
     required String name,
     required String mobile,
     required String password,
-  }) {
-    final cleanedName = name.trim();
-    final cleanedMobile = mobile.trim();
-    if (cleanedName.isEmpty || cleanedMobile.isEmpty || password.isEmpty) {
-      return false;
+  }) async {
+    final String? error = await AuthService.signUp(
+      name: name,
+      mobile: mobile,
+      password: password,
+    );
+    if (error == null) {
+      _restoredSession = true;
+      await AppPrefs.setLoggedIn(true);
     }
-
-    _currentName = cleanedName;
-    _currentMobile = cleanedMobile;
-    _restoredSession = true;
-    AppPrefs.setLoggedIn(true);
-    return true;
+    return error;
   }
 
-  static void signOut() {
-    _currentName = null;
-    _currentMobile = null;
+  static Future<void> signOut() async {
     _restoredSession = false;
-    AppPrefs.setLoggedIn(false);
+    await AuthService.signOut();
   }
 }
