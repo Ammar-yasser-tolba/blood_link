@@ -32,6 +32,8 @@ class UserService {
         'about': u.about,
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
+        'mood': false,
+        'notificationsEnabled': true,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
@@ -110,6 +112,38 @@ class UserService {
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('updateFields failed: $e');
+    }
+  }
+
+  /// Writes the provider's whole cacheable profile to Firestore + AppPrefs.
+  /// Use after bulk `updateProfile` calls (e.g. profile setup steps).
+  static Future<void> persistAll(UserProvider provider) async {
+    final Map<String, dynamic> map = provider.profileCacheMap();
+    await AppPrefs.setProfileCache(map);
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      await _col.doc(id).set(<String, dynamic>{
+        ...map,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('persistAll failed: $e');
+    }
+  }
+
+  /// Firestore-only merge write for fields not held by UserProvider
+  /// (e.g. settings toggles).
+  static Future<void> updateRaw(Map<String, Object?> fields) async {
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      await _col.doc(id).set(<String, dynamic>{
+        ...fields,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('updateRaw failed: $e');
     }
   }
 

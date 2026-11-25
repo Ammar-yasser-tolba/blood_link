@@ -6,12 +6,18 @@ class FaqEntry {
   final String answer;
 }
 
-/// One blog article row (screen 41).
+/// One blog article (screen 41 + article page).
 class BlogArticle {
-  const BlogArticle({required this.title, required this.date, this.featured = false});
+  const BlogArticle({
+    required this.title,
+    required this.date,
+    required this.body,
+    this.featured = false,
+  });
 
   final String title;
   final String date;
+  final String body;
   final bool featured;
 }
 
@@ -23,69 +29,80 @@ class Volunteer {
   final String role;
 }
 
-/// One supporter row on Donate Us (45).
-class Supporter {
-  const Supporter({required this.name, required this.phone});
-
-  final String name;
-  final String phone;
-}
-
-/// Mock static content: FAQ, blog posts, volunteers and Donate Us
-/// supporters. When real content/backend arrives only this file changes.
+/// Static demo content: FAQ, blog posts and the volunteer wall.
+/// Volunteer sign-ups are stored in Firestore (`volunteers` collection);
+/// only this file's display lists live here.
 class ContentService {
   ContentService._();
 
   static const List<FaqEntry> faqItems = <FaqEntry>[
     FaqEntry(
-      question: '01. Sed ut perspiciatis unde omnis iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est, qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
+      question: 'Who can donate blood?',
+      answer: 'Anyone in good health between 18 and 65 years old, weighing at '
+          'least 50 kg, can usually donate. You should wait at least 3 months '
+          'between donations.',
     ),
     FaqEntry(
-      question: '02. Sed ut perspiciatis unde omnis iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est, qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
+      question: 'Is blood donation safe?',
+      answer: 'Yes. Every donation uses sterile, single-use equipment, so '
+          'there is no risk of infection. The whole process takes about 10 '
+          'minutes and most people feel completely fine afterwards.',
     ),
     FaqEntry(
-      question: '03. Sed ut perspiciatis unde omnis iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Nequa porro\n'
-          'quisquam est, qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
+      question: 'How long does it take to recover?',
+      answer: 'Your body replaces the plasma within 24 hours and the red '
+          'blood cells within a few weeks. Drink plenty of water and avoid '
+          'heavy exercise for the rest of the day.',
     ),
     FaqEntry(
-      question: '04. Sed ut perspiciatis unde omnis iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
+      question: 'What should I eat before donating?',
+      answer: 'Have a healthy meal and drink water before you go. Avoid '
+          'alcohol and fatty foods on the day of donation.',
     ),
     FaqEntry(
-      question: '05. Sed ut perspiciatis unde omnis iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est qui dolorem ipsum quie dolor sit amet\n'
-          'consectetur, adipisci velit',
+      question: 'How do I create a blood request?',
+      answer: 'Open the Create Request screen, fill in the patient\'s blood '
+          'group, amount needed, hospital and contact details, then tap Get '
+          'Started. Your request appears on the Blood Request list '
+          'immediately.',
     ),
   ];
 
   static const List<BlogArticle> blogArticles = <BlogArticle>[
     BlogArticle(
-      title: 'Wh?t&o do after donating blood',
+      title: 'What to do after donating blood',
       date: '@ 02 Aug 2021',
       featured: true,
+      body: 'After you donate blood, rest for a few minutes and have a snack '
+          'and something to drink. Avoid heavy lifting and strenuous exercise '
+          'for the rest of the day. Your body will replace the donated blood '
+          'within a few weeks, and most people feel back to normal within '
+          'hours. If you feel dizzy or unwell, tell the donation staff '
+          'immediately.',
     ),
     BlogArticle(
-      title: 'After your donation -\nGive Blood',
+      title: 'After your donation - Give Blood',
       date: '@ 02 Aug 2021',
+      body: 'Donating blood is one of the simplest ways to save a life. One '
+          'donation can help up to three patients. Book a slot at your nearest '
+          'donation center or blood bank, bring your ID, and take the rest of '
+          'the day easy. Every drop counts.',
     ),
     BlogArticle(
-      title: 'Benifits of blood\ndonating',
+      title: 'Benefits of blood donating',
       date: '@ 02 Aug 2021',
+      body: 'Regular blood donors help maintain a steady supply for '
+          'emergencies, surgeries and cancer treatments. Donating also gives '
+          'you a free mini health check, including blood pressure, pulse and '
+          'hemoglobin screening.',
     ),
     BlogArticle(
-      title: 'After your donation -\nGive Blood',
+      title: 'Who needs blood the most?',
       date: '@ 02 Aug 2021',
+      body: 'Patients undergoing surgery, cancer treatment, chronic illnesses '
+          'like thalassemia, and accident victims all rely on blood '
+          'donations. O- blood is especially valuable because it can be '
+          'given to almost anyone in an emergency.',
     ),
   ];
 
@@ -99,15 +116,8 @@ class ContentService {
   }
 
   static const List<Volunteer> volunteers = <Volunteer>[
-    Volunteer(name: 'Guy Hawkins', role: 'Acts asa blood collector'),
-    Volunteer(name: 'Kristin Watson', role: 'Acts asa social activity'),
-    Volunteer(name: 'Albert Flores', role: 'Acts asa news collector'),
-  ];
-
-  static const List<Supporter> supporters = <Supporter>[
-    Supporter(name: 'Ronald Richards', phone: 'Call : +88123 456 79'),
-    Supporter(name: 'Theresa Webb', phone: 'Call : +88123 456 79'),
-    Supporter(name: 'Kathryn Murphy', phone: 'Call : +88123 456 79'),
-    Supporter(name: 'Marvin McKinney', phone: 'Call : +88123 456 79'),
+    Volunteer(name: 'Mostafa Adel', role: 'Blood collector'),
+    Volunteer(name: 'Sara Nabil', role: 'Social media coordinator'),
+    Volunteer(name: 'Hany Samy', role: 'Event organizer'),
   ];
 }

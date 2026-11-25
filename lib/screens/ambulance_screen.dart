@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../core/app_colors.dart';
 import '../models/directory_listing_model.dart';
 import '../navigation/app_navigator.dart';
@@ -33,8 +35,8 @@ class AmbulanceScreen extends StatelessWidget {
                 children: [
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
-                    country: AppPrefs.country ?? 'Banglashesh',
-                    city: AppPrefs.city ?? t(context, 'Dhaka'),
+                    country: AppPrefs.country ?? 'Egypt',
+                    city: AppPrefs.city ?? 'Cairo',
                     onCountryTap: () => AppNavigator.pushThemed(
                       context,
                       const CountryScreen(),
@@ -46,9 +48,16 @@ class AmbulanceScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   for (int i = 0; i < _ambulances.length; i++) ...[
-                    // Call Now opens the phone dialer (outside the app) —
-                    // kept as a visible placeholder.
-                    DirectoryListingCard(item: _ambulances[i]),
+                    // Call Now opens the phone dialer via url_launcher.
+                    DirectoryListingCard(
+                      item: _ambulances[i],
+                      onActionTap: _ambulances[i].phone == null
+                          ? null
+                          : () => launchUrl(
+                                Uri(scheme: 'tel',
+                                    path: _ambulances[i].phone),
+                              ),
+                    ),
                     if (i < _ambulances.length - 1)
                       const SizedBox(height: 14),
                   ],

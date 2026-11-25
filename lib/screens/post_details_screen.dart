@@ -5,11 +5,13 @@ import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
 import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import 'tag_detail_screen.dart';
 import '../l10n/app_strings.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Post Details — a single blood request (flow screens 16).
 ///
@@ -17,14 +19,30 @@ import '../l10n/app_strings.dart';
 /// description, tappable #tag chips that open the matching tag-results
 /// screen, and the contact mobile number (phone dialer is outside the app,
 /// so the tap stays a placeholder for now).
-class PostDetailsScreen extends StatelessWidget {
+class PostDetailsScreen extends StatefulWidget {
   const PostDetailsScreen({super.key, this.request});
 
   /// The request to display. Falls back to a sample entry so the screen can
   /// be opened without data until the backend provides real records.
   final BloodRequestModel? request;
 
-  BloodRequestModel get _request => request ?? BloodDataService.fallbackRequest;
+  @override
+  State<PostDetailsScreen> createState() => _PostDetailsScreenState();
+}
+
+class _PostDetailsScreenState extends State<PostDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Stage 3.5: remember this request for Home "Recently Viewed".
+    final String? id = widget.request?.id;
+    if (id != null && id.isNotEmpty) {
+      AppPrefs.addRecentlyViewedId(id);
+    }
+  }
+
+  BloodRequestModel get _request =>
+      widget.request ?? BloodDataService.fallbackRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +101,11 @@ class PostDetailsScreen extends StatelessWidget {
                     _ContactRow(
                       icon: Icons.phone_outlined,
                       text: item.phone ?? t(context, 'No phone number'),
-                      onTap: item.phone == null ? null : () {},
+                      onTap: item.phone == null
+                          ? null
+                          : () => launchUrl(
+                                Uri(scheme: 'tel', path: item.phone),
+                              ),
                     ),
                     const SizedBox(height: AppDimens.xl),
                   ],

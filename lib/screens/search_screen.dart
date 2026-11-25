@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
-import '../core/donor_model.dart';
-import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_provider.dart';
 import '../services/blood_data_service.dart';
+import 'package:provider/provider.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
 import '../widgets/search_widgets.dart';
@@ -26,14 +26,6 @@ import '../l10n/app_strings.dart';
 class SearchScreen extends StatelessWidget {
   const SearchScreen({super.key});
 
-  static List<String> get _bloodGroups => BloodDataService.bloodGroups;
-
-  static List<String> get _tags => BloodDataService.bestTags;
-
-  static List<BloodRequestModel> get _requests =>
-      BloodDataService.bloodRequests;
-
-  static DonorModel get _donor => BloodDataService.donors.first;
 
   @override
   Widget build(BuildContext context) {
@@ -100,13 +92,17 @@ class SearchScreen extends StatelessWidget {
               ),
             ),
             SearchBottomNav(
-              // Bottom navigation (24/27/28) -> Home (14.2) / Search / More (29).
-              onHomeTap: () => AppNavigator.push(
+              // Bottom navigation (24/27/28) -> Home (14.2) / Search / More
+              // (29). pushReplacement keeps tabs from stacking duplicates.
+              onHomeTap: () => AppNavigator.pushReplacement(
                 context,
                 const HomeScreen(),
               ),
-              onSearchTap: () {},
-              onMoreTap: () => AppNavigator.push(
+              onSearchTap: () => AppNavigator.pushReplacement(
+                context,
+                const SearchScreen(),
+              ),
+              onMoreTap: () => AppNavigator.pushReplacement(
                 context,
                 const MoreScreen(),
               ),
@@ -155,7 +151,7 @@ class _BloodGroupGrid extends StatelessWidget {
               .toDouble();
           return Column(
             children: [
-              for (var start = 0; start < SearchScreen._bloodGroups.length; start += 4)
+              for (var start = 0; start < BloodDataProvider.bloodGroups.length; start += 4)
                 Padding(
                   padding: EdgeInsets.only(
                     top: start == 0 ? 0 : AppSizes.searchChipGap + 1,
@@ -163,7 +159,7 @@ class _BloodGroupGrid extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      for (final label in SearchScreen._bloodGroups.sublist(start, start + 4))
+                      for (final label in BloodDataProvider.bloodGroups.sublist(start, start + 4))
                         SearchBloodGroupChip(
                           label: label,
                           width: width,
@@ -171,7 +167,7 @@ class _BloodGroupGrid extends StatelessWidget {
                           // list for that group (25).
                           onTap: () => AppNavigator.push(
                             context,
-                            const DonorSearchResultsScreen(),
+                            DonorSearchResultsScreen(bloodGroup: label),
                           ),
                         ),
                     ],
@@ -196,7 +192,7 @@ class _TagRow extends StatelessWidget {
         spacing: AppSizes.searchTagGap,
         runSpacing: 4,
         children: [
-          for (final tag in SearchScreen._tags)
+          for (final tag in context.watch<BloodDataProvider>().bestTags)
             SearchTagChip(
               label: tag,
               // Flow: tag chip -> Tag results (39).
@@ -220,10 +216,16 @@ class _RequestList extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
       child: Column(
         children: [
-          for (final request in SearchScreen._requests)
+          for (final request in context
+              .watch<BloodDataProvider>()
+              .requests
+              .take(3))
             Padding(
               padding: EdgeInsets.only(
-                top: identical(request, SearchScreen._requests.first)
+                top: identical(request, context
+                    .read<BloodDataProvider>()
+                    .requests
+                    .first)
                     ? 0
                     : AppSizes.searchCardGap,
               ),
@@ -251,15 +253,21 @@ class _DonorRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: SearchDonorCard(
-        donor: SearchScreen._donor,
-        onTap: () => AppNavigator.push(
-          context,
-          const ProfileDetailsScreen(),
-        ),
+      child: Builder(
+        builder: (context) {
+          final donors = context.watch<BloodDataProvider>().donors;
+          if (donors.isEmpty) return const SizedBox.shrink();
+          return SearchDonorCard(
+            donor: donors.first,
+            // Flow: donor card -> User Profile (17) of THAT donor.
+            onTap: () => AppNavigator.push(
+              context,
+              ProfileDetailsScreen(subject: BloodDataService.donorSubject(donors.first)),
+            ),
+          );
+        },
       ),
     );
   }
 }
-
 

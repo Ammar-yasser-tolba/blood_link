@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
+import '../services/user_service.dart';
 import '../widgets/option_picker_screen.dart';
 import '../l10n/app_strings.dart';
 
@@ -50,6 +53,11 @@ class SelectCityScreen extends StatelessWidget {
       initialSelection: AppPrefs.city,
       onConfirm: (String city) {
         AppPrefs.setCity(city);
+        UserService.updateField(
+          context.read<UserProvider>(),
+          field: 'city',
+          value: city,
+        );
         Navigator.of(context).maybePop();
       },
     );

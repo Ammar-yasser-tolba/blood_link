@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../models/user_model.dart';
 import '../../../widgets/app_search_field.dart';
+import '../../../widgets/user_avatar.dart';
 import '../../../l10n/app_strings.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -79,7 +80,11 @@ class HomeHeader extends StatelessWidget {
                       key: const Key('home_profile_avatar'),
                       behavior: HitTestBehavior.opaque,
                       onTap: onProfilePressed,
-                      child: _UserAvatar(assetPath: user.avatarAsset),
+                      child: UserAvatar(
+                        size: AppSpacing.headerAvatarSize,
+                        avatarUrl: user.avatarUrl,
+                        avatarPath: user.avatarPath,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.headerAvatarGap),
@@ -142,36 +147,6 @@ class HomeHeader extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _UserAvatar extends StatelessWidget {
-  const _UserAvatar({required this.assetPath});
-
-  final String assetPath;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipOval(
-      child: Image.asset(
-        assetPath,
-        width: AppSpacing.headerAvatarSize,
-        height: AppSpacing.headerAvatarSize,
-        fit: BoxFit.cover,
-        errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-          return Container(
-            width: AppSpacing.headerAvatarSize,
-            height: AppSpacing.headerAvatarSize,
-            color: AppColors.contributionRedSurface,
-            child: const Icon(
-              Icons.person_rounded,
-              color: AppColors.primary,
-              size: 26,
-            ),
-          );
-        },
       ),
     );
   }

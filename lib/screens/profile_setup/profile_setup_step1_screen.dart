@@ -8,6 +8,7 @@ import '../../core/constants/profile_setup_copy.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
+import '../../services/user_service.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -68,6 +69,7 @@ class ProfileSetupStep1Screen extends StatelessWidget {
               onChanged: (String? value) {
                 if (value != null) {
                   provider.updateProfile(bloodGroup: value);
+                  UserService.persistAll(provider);
                 }
               },
             ),
@@ -80,6 +82,7 @@ class ProfileSetupStep1Screen extends StatelessWidget {
               onChanged: (String? value) {
                 if (value != null) {
                   provider.updateProfile(country: value);
+                  UserService.persistAll(provider);
                 }
               },
             ),
@@ -92,6 +95,7 @@ class ProfileSetupStep1Screen extends StatelessWidget {
               onChanged: (String? value) {
                 if (value != null) {
                   provider.updateProfile(city: value);
+                  UserService.persistAll(provider);
                 }
               },
             ),
@@ -102,6 +106,7 @@ class ProfileSetupStep1Screen extends StatelessWidget {
         label: t(context, 'Next'),
         enabled: user.isPersonalInfoComplete,
         onPressed: () {
+          UserService.persistAll(provider);
           AppNavigator.pushThemed(
             context,
             const ProfileSetupStep2Screen(),

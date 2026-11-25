@@ -10,18 +10,22 @@ import '../core/app_text_styles.dart';
 class BlogFeaturedCard extends StatelessWidget {
   final String title;
   final String date;
+  final VoidCallback? onTap;
 
   const BlogFeaturedCard({
     super.key,
     required this.title,
     required this.date,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppDimens.blogCardRadius),
-      child: AspectRatio(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AspectRatio(
         aspectRatio: AppDimens.blogFeaturedAspect,
         child: Stack(
           children: [
@@ -76,6 +80,7 @@ class BlogFeaturedCard extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -85,16 +90,20 @@ class BlogFeaturedCard extends StatelessWidget {
 class BlogArticleRow extends StatelessWidget {
   final String title;
   final String date;
+  final VoidCallback? onTap;
 
   const BlogArticleRow({
     super.key,
     required this.title,
     required this.date,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
       height: AppDimens.blogRowHeight,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -140,6 +149,7 @@ class BlogArticleRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../core/auth_session.dart';
 import '../services/app_prefs.dart';
 import 'home/home_screen.dart';
 import '../navigation/app_navigator.dart';
@@ -23,11 +23,25 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 2), () {
+    // Firebase restores the persisted session asynchronously; wait for the
+    // first auth-state event (with a timeout fallback) so the routing
+    // decision uses the real signed-in state.
+    _timer = Timer(const Duration(seconds: 2), () async {
+      if (!mounted) return;
+      bool signedIn = FirebaseAuth.instance.currentUser != null;
+      try {
+        final User? user = await FirebaseAuth.instance
+            .authStateChanges()
+            .first
+            .timeout(const Duration(seconds: 4));
+        signedIn = user != null;
+      } catch (_) {
+        // Timeout/error: fall back to the synchronous check above.
+      }
       if (!mounted) return;
       // Flow 00: already logged in -> Home (14.2); otherwise onboarding,
       // whose Get Started / Skip leads to Sign In (05).
-      if (AuthSession.isLoggedIn) {
+      if (signedIn) {
         AppNavigator.resetTo(context, const HomeScreen());
       } else if (AppPrefs.onboardingSeen) {
         AppNavigator.pushReplacement(context, const LoginScreen());

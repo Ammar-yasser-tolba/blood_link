@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
+import '../../services/blood_data_provider.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../blog_screen.dart';
@@ -171,10 +172,17 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar: HomeBottomNav(
           onItemSelected: (int index) {
             // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
+            // pushReplacementThemed swaps the tab without stacking dupes.
             if (index == 1) {
-              AppNavigator.pushThemed(context, const SearchScreen());
+              AppNavigator.pushReplacementThemed(
+                context,
+                const SearchScreen(),
+              );
             } else if (index == 2) {
-              AppNavigator.pushThemed(context, const MoreScreen());
+              AppNavigator.pushReplacementThemed(
+                context,
+                const MoreScreen(),
+              );
             }
           },
         ),
@@ -265,19 +273,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildRecentlyViewedList(BuildContext context) {
+    final items = recentlyViewedItems(
+      context.watch<BloodDataProvider>().requests,
+    );
+    if (items.isEmpty) return const SizedBox.shrink();
     return Column(
       children: <Widget>[
-        for (
-          int index = 0;
-          index < recentlyViewedItems.length;
-          index++
-        ) ...<Widget>[
+        for (int index = 0; index < items.length; index++) ...<Widget>[
           if (index > 0) const SizedBox(height: AppSpacing.recentCardGap),
           // Flow: Recently Viewed card -> Post Details (16).
           RecentlyViewedCard(
-            item: recentlyViewedItems[index],
-            onTap: () =>
-                AppNavigator.pushThemed(context, const PostDetailsScreen()),
+            item: items[index],
+            onTap: () => AppNavigator.push(
+              context,
+              PostDetailsScreen(request: items[index].request),
+            ),
           ),
         ],
       ],

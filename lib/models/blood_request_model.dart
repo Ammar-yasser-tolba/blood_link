@@ -1,4 +1,13 @@
 class BloodRequestModel {
+  /// Firestore document id (null for local/sample entries).
+  final String? id;
+
+  /// uid of the user who created this request.
+  final String? ownerId;
+
+  /// Display name of the requester (denormalized for lists/chat).
+  final String? ownerName;
+
   final String title;
   final String? hospitalName;
   final String? date;
@@ -13,6 +22,9 @@ class BloodRequestModel {
   final List<String> tags;
 
   const BloodRequestModel({
+    this.id,
+    this.ownerId,
+    this.ownerName,
     required this.title,
     this.hospitalName,
     this.date,

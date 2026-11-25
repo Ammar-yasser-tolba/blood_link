@@ -175,3 +175,38 @@ Two parallel "universes" were merged:
 - DONE+committed item 1: real en/ar localization — flutter_localizations delegates, LocaleProvider (persisted via AppPrefs), lib/l10n/app_strings.dart en->ar table + t(context,...) helper, Language screen switches locale, Arabic is RTL automatically. Untranslated strings fall back to English; mock content bodies remain English. Arabic wording not professionally reviewed (b0649ff).
 - DONE (this commit): item 10 — CLEANUP_NOTES + APP_DOCUMENTATION updated (language decision now en+ar, SharedPreferences in use, services/ layer documented).
 - ALL 10 ITEMS COMPLETE on cleanup. flutter analyze clean; APK builds. Ready for user retest. Do NOT push/merge.
+
+## Firebase backend integration (stages 0-10)
+
+- Stage 0 DONE (e29c7d8): flutterfire configure for blood-link-5535e (android),
+  firebase_options.dart + google-services.json, Firebase init in main.dart,
+  packages firebase_auth/cloud_firestore/firebase_storage/image_picker/
+  url_launcher/share_plus. loggedIn flag guarded when Firebase has no user.
+- Stage 1 DONE (e29c7d8): real auth. Mobile -> <mobile>@bloodlink.app
+  synthetic email. Login/SignUp/ForgetPassword(real reset email)/Logout/
+  DeleteAccount wired to Firebase Auth; logged-in state driven by
+  authStateChanges; verification code stays demo pass-through.
+- Stage 2 DONE (eefb96e): users collection (doc=uid), profile setup writes
+  partial docs, authStateChanges loads/clears UserProvider, one write
+  pattern (provider -> Firestore -> AppPrefs), language picker = en/ar only,
+  settings toggles persist, AppPrefs profile cache.
+- Stages 3-5 DONE (3f14e93): requests/donors Firestore + empty-only seed
+  (10 demo auth accounts via secondary FirebaseApp, mobiles
+  010000000001-010 password 123456), Create Request/Donor real writes,
+  Donate Us live donors, recently-viewed persisted, case-insensitive
+  search everywhere, live list filters, ProfileDetails shows tapped person.
+- Stages 6+8 DONE (f8051bb, 75c7392): conversations+messages subcollections,
+  live chat + inbox + notifications streams, recipient notifications.
+- Stage 7 DONE (31d3a65, ac6890b): image_picker -> Storage
+  users/{uid}/avatar.jpg -> avatarUrl; UserAvatar/RemoteUserAvatar everywhere.
+- Stage 9 + logic pass DONE (3281974, 306fe02): volunteer form screen,
+  blog article screen, content service real data, social-login notice,
+  bottom-nav dedup via pushReplacementThemed, Call Now tel: dialer,
+  Egyptian directory data, org chat via org_<i> participant id.
+- Deletions this phase: more_card_screen.dart, search_empty_screen.dart.
+- Stage 10 DONE (this commit): APP_DOCUMENTATION.md updated (Firebase
+  section, collections, seed, avatar flow, gaps); this file updated.
+- Remaining placeholders: OTP verify/resend (demo), social login (providers
+  not enabled), Rate Us (local only), org chats have no human reader,
+  static blog/FAQ/compatibility/privacy content.
+- flutter analyze: 0 issues. Nothing pushed; branch cleanup.

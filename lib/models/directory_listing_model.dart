@@ -8,6 +8,7 @@ class DirectoryListingModel {
   final IconData secondRowIcon;
   final String secondRowText;
   final String actionLabel;
+  final String? phone;
 
   const DirectoryListingModel({
     required this.title,
@@ -17,5 +18,6 @@ class DirectoryListingModel {
     required this.secondRowIcon,
     required this.secondRowText,
     required this.actionLabel,
+    this.phone,
   });
 }

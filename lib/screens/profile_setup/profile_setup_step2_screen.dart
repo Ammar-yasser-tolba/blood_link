@@ -9,6 +9,7 @@ import '../../core/utils/date_formatter.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
+import '../../services/user_service.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_picker_field.dart';
 import '../../widgets/app_primary_button.dart';
@@ -74,6 +75,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
               onChanged: (String? value) {
                 if (value != null) {
                   provider.updateProfile(gender: value);
+                  UserService.persistAll(provider);
                 }
               },
             ),
@@ -86,6 +88,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
               onChanged: (String? value) {
                 if (value != null) {
                   provider.updateProfile(donateBloodEnabled: value == 'Yes');
+                  UserService.persistAll(provider);
                 }
               },
             ),
@@ -109,6 +112,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
         label: t(context, 'Next'),
         enabled: user.isBasicInfoComplete,
         onPressed: () {
+          UserService.persistAll(context.read<UserProvider>());
           AppNavigator.pushThemed(context, const ProfileSetupStep3Screen());
         },
       ),
@@ -132,6 +136,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
 
     if (picked != null && context.mounted) {
       provider.updateProfile(dateOfBirth: picked);
+      UserService.persistAll(provider);
     }
   }
 }
