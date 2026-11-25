@@ -44,8 +44,10 @@ class AppFlow {
   static Widget login() => const LoginScreen();
   static Widget signUp() => const SignUpScreen();
   static Widget forgotPassword() => const ForgetPasswordScreen();
-  static Widget verificationCode(String phoneNumber) =>
-      VerificationCodeScreen(phoneNumber: phoneNumber);
+  static Widget verificationCode(String phoneNumber) {
+    // The number is kept in the shared user state; the screen reads it there.
+    return const VerificationCodeScreen();
+  }
 
   /// Advance one step in the numbered flow with a normal push, so Back works.
   static void goNext(BuildContext context, {required int currentIndex}) {
