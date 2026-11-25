@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/auth_session.dart';
+import '../services/app_prefs.dart';
 import 'home/home_screen.dart';
 import '../navigation/app_navigator.dart';
+import 'login_screen.dart';
 import 'welcome_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -27,6 +29,8 @@ class _SplashScreenState extends State<SplashScreen> {
       // whose Get Started / Skip leads to Sign In (05).
       if (AuthSession.isLoggedIn) {
         AppNavigator.resetTo(context, const HomeScreen());
+      } else if (AppPrefs.onboardingSeen) {
+        AppNavigator.pushReplacement(context, const LoginScreen());
       } else {
         AppNavigator.pushReplacement(context, const Welcome());
       }

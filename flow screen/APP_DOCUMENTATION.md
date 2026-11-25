@@ -20,10 +20,13 @@ the code first. Screen numbers (00–51) refer to the flow map in
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
   flutter_svg: ^2.3.0
   smooth_page_indicator: ^3.0.0
   provider: ^6.1.5
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -34,8 +37,15 @@ dev_dependencies:
 - Custom font: `DMSans` (`assets/fonts/DMSans.ttf`), declared in pubspec.
 - Assets: `assets/images/`, `assets/images/Icons/`, `assets/images/photos/`,
   `assets/logo/`, `assets/welcome_images/`.
-- Entry point: `lib/main.dart` → `BloodLink` → `MaterialApp(home: SplashScreen())`
-  wrapped in `ChangeNotifierProvider<UserProvider>`.
+- Entry point: `lib/main.dart` → `BloodLink` → `MaterialApp(home: SplashScreen(),
+  locale: LocaleProvider.locale)` wrapped in `MultiProvider` with
+  `ChangeNotifierProvider<UserProvider>` and `ChangeNotifierProvider<LocaleProvider>`.
+- Localization: `flutter_localizations` delegates + `lib/l10n/app_strings.dart`
+  (English→Arabic table, `t(context, '...')` helper); Arabic runs RTL via
+  `GlobalWidgetsLocalizations`/`GlobalMaterialLocalizations`.
+- Assets: `assets/images/`, `assets/images/Icons/`, `assets/images/photos/`,
+  `assets/logo/`, `assets/welcome_images/`, `assets/recent_post/` (recent-post
+  card images recent1..3.png).
 
 ---
 
@@ -44,6 +54,14 @@ dev_dependencies:
 ```
 lib/
 ├── main.dart                  App entry; provides UserProvider, sets theme, opens SplashScreen
+├── l10n/                      app_strings.dart — en→ar string table + t() helper
+├── services/                  Data-access layer (Firebase-ready; see §7)
+│   ├── app_prefs.dart         SharedPreferences helper (single access point)
+│   ├── blood_data_service.dart Mock blood requests/donors/tags/search
+│   ├── notification_service.dart  Mock notifications
+│   ├── chat_service.dart      Mock conversations/messages
+│   ├── directory_service.dart Mock ambulances + organizations
+│   └── content_service.dart   Mock FAQ/blog/volunteers/supporters
 ├── core/                      Shared non-UI code: two style systems + helpers
 │   ├── app_colors.dart        OLD palette (AppColors) used by most screens
 │   ├── app_sizes.dart         OLD size tokens (AppSizes)
@@ -51,7 +69,7 @@ lib/
 │   ├── app_text_styles.dart   OLD text styles (AppTextStyles)
 │   ├── app_validators.dart    Form validators (mobile, etc.)
 │   ├── auth_form_controller.dart  Shared name/mobile/password controllers + validation for auth screens
-│   ├── auth_session.dart      In-memory "logged in" flag (static; NOT persisted)
+│   ├── auth_session.dart      "logged in" flag, backed by AppPrefs (persisted)
 │   ├── text_controller_sync.dart  Syncs a TextEditingController with provider state
 │   ├── donor_model.dart       DonorModel (name, phoneNumber, bloodGroup)
 │   ├── profile_options.dart   Country/city/blood-group option lists (OLD set)
@@ -59,7 +77,7 @@ lib/
 │   ├── theme/                 NEW theme: app_colors, app_text_styles, app_theme (buildAppTheme)
 │   └── utils/date_formatter.dart  formatProfileDate helper
 ├── models/                    Data classes (see §5)
-├── providers/                 user_provider.dart — the ONLY state provider (ChangeNotifier)
+├── providers/                 user_provider.dart + locale_provider.dart (ChangeNotifiers)
 ├── navigation/                app_navigator.dart — the ONLY navigation helper
 ├── screens/                   One file per screen (see §3); subfolders hold screen-local widgets
 │   ├── home/                  Home screen + its private widgets + static content lists
@@ -255,17 +273,20 @@ Info card + hard-coded supporter `DonorCard`s → `ProfileDetailsScreen`.
 Back arrow → pop (default).
 
 ### 46 Language — `lib/screens/language_screen.dart` `LanguageScreen`
-`OptionPickerScreen` with English-only options (English, العربية, Français —
-display only). Save records `LanguageScreen.selectedLanguage` (static) and
-pops. No real translation.
+`OptionPickerScreen` (English / العربية / Français / Deutsch / Español). Save
+calls `LocaleProvider.setLanguageCode` → persists via `AppPrefs` and switches
+`MaterialApp.locale`; English and Arabic are real locales (Arabic = RTL),
+the other three map to English. All visible UI strings go through
+`t(context, ...)` in `lib/l10n/app_strings.dart` (untranslated strings fall
+back to English).
 
 ### 47 Country — `lib/screens/country_screen.dart` `CountryScreen`
 `OptionPickerScreen` with 5 countries. Next → `SelectCityScreen` (48).
-Selection is local only (not saved to provider).
+Selection is persisted via `AppPrefs.country`.
 
 ### 48 Select City — `lib/screens/select_city_screen.dart` `SelectCityScreen`
 `OptionPickerScreen` with a static list of Egyptian cities/governorates.
-Confirm → pop. Selection is local only.
+Confirm → pop; selection persisted via `AppPrefs.city`.
 
 ### 49 Privacy Policy — `lib/screens/privacy_policy_screen.dart` `PrivacyPolicyScreen`
 Static placeholder privacy-policy text.
@@ -375,8 +396,8 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 - **ChatScreen**: composer TextField; Send = no-op (TODO backend).
 - **SearchScreen / InboxSearchField**: submit-only callbacks → results screens.
 - **OptionPickerScreen** (Language/Select City/Country): searchable list,
-  single selection, confirm button; result is local/static (LanguageScreen
-  keeps a static `selectedLanguage`; city/country selections are NOT saved).
+  single selection, confirm button. Language → `LocaleProvider` (persisted);
+  Country/City → `AppPrefs` (persisted).
 - **SettingsScreen**: Mood + notification switches = local `setState` only.
 
 ---
@@ -389,15 +410,27 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   (`_user`) and exposes `updateProfile({...})` + `setDonateBloodEnabled`.
   Screens use `context.watch`/`context.read`; several auth screens also keep a
   local `AuthFormController` mirrored via `text_controller_sync`.
-- **Auth state**: `lib/core/auth_session.dart` — static in-memory fields
-  (`_currentName`, `_currentMobile`); `isLoggedIn`, `signIn`, `signUp`,
-  `signOut`. NOT persisted — restarting the app always lands on onboarding.
-- **Local storage**: none (no shared_preferences/path_provider).
+- **Auth state**: `lib/core/auth_session.dart` — static fields
+  (`_currentName`, `_currentMobile`) mirrored into `AppPrefs.loggedIn`;
+  `isLoggedIn` is restored on app start, so a logged-in user skips onboarding
+  (Splash → Home).
+- **Local storage**: `shared_preferences` via `lib/services/app_prefs.dart`
+  — the ONLY place SharedPreferences is touched. Keys: `language`, `country`,
+  `city`, `onboardingSeen`, `loggedIn`.
 - **Navigation**: `lib/navigation/app_navigator.dart` — `push`, `pushThemed`,
   `pushReplacement`, `resetTo`, all `MaterialPageRoute`. No named routes,
   no routing package.
 - **Services/helpers**: `AuthFormController` (auth form state+validation),
-  `AppValidators`, `formatProfileDate`, `text_controller_sync`.
+  `AppValidators`, `formatProfileDate`, `text_controller_sync`,
+  `LocaleProvider` (app locale, persisted), and the `lib/services/` data
+  layer: `BloodDataService` (requests, donors, tags, compatibility,
+  search), `NotificationService`, `ChatService`, `DirectoryService`
+  (ambulances/organizations), `ContentService` (FAQ/blog/volunteers/
+  supporters). Screens read through these services instead of owning mock
+  data, so wiring Firebase later only means swapping service internals.
+- **Localization**: `lib/l10n/app_strings.dart` `AppStrings._ar` map +
+  top-level `t(context, text)`; `LocaleProvider` drives `MaterialApp.locale`
+  (en/ar supported; ar is RTL automatically).
 
 ---
 
@@ -429,17 +462,19 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 
 ## 9. GAPS AND TODOs
 
-- `AuthSession` is in-memory only; login accepts ANY credentials
-  (`// TODO(backend)` in login_screen.dart).
+- Login accepts ANY credentials (`// TODO(backend)` in login_screen.dart);
+  the logged-in flag itself IS persisted via AppPrefs.
 - OTP verification/resend are not implemented (Verify just navigates).
-- Chat send does nothing; inbox/search fields don't filter.
+- Chat send does nothing (backend TODO).
 - Profile step 3 avatar upload is a no-op; `hasCustomAvatar` can never be
   true, so the Home button there is effectively Skip-only.
 - Create Request form values are not saved anywhere.
-- Language/City/Country selections are not persisted to the provider.
-- Many lists are hard-coded samples (home_content.dart, _sampleChats,
-  _requests, _donors, _entries, notifications, tags, FAQ, blog, volunteers,
-  ambulances, organizations).
+- Mock data now lives in `lib/services/` (blood_data_service,
+  notification_service, chat_service, directory_service, content_service);
+  screen-local samples were removed. Strings not yet in the ar table fall
+  back to English (mock content like FAQ/blog bodies stays English).
+- Arabic translations were authored without a translator — review wording
+  before release.
 - `MoreCardScreen` (collapsed More header) exists but nothing navigates to
   it now — kept per user decision; the pencil goes to Profile Setup.
 - Social login buttons, Rate Us, Share App, Mood/notification switches,

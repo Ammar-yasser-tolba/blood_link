@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// FAQ screen rebuilt from docs/specs/40_faq.md.
 class FaqScreen extends StatelessWidget {
@@ -11,38 +13,8 @@ class FaqScreen extends StatelessWidget {
 
   const FaqScreen({super.key, this.onBack});
 
-  static const List<_FaqItem> _items = [
-    _FaqItem(
-      question: '01. Sed ut perspiciatis unde omnis iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est, qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
-    ),
-    _FaqItem(
-      question: '02. Sed ut perspiciatis unde iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est, qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
-    ),
-    _FaqItem(
-      question: '03. Sed ut perspiciatis unde iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Nequa porro\n'
-          'quisquam est, qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
-    ),
-    _FaqItem(
-      question: '04. Sed ut perspiciatis unde iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est qui dolorem ipsum quie dolor sit amet\n'
-          'Consectetur, adipisci velit',
-    ),
-    _FaqItem(
-      question: '05. Sed ut perspiciatis unde iste natus?',
-      answer: 'eos qui ratione voluptatem sequi nesciunt_ Neque porro\n'
-          'quisquam est qui dolorem ipsum quie dolor sit amet\n'
-          'consectetur, adipisci velit',
-    ),
-  ];
+  /// FAQ entries come from [ContentService].
+  static List<FaqEntry> get _items => ContentService.faqItems;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +26,7 @@ class FaqScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'FAQ',
+                title: t(context, 'FAQ'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -83,15 +55,8 @@ class FaqScreen extends StatelessWidget {
   }
 }
 
-class _FaqItem {
-  final String question;
-  final String answer;
-
-  const _FaqItem({required this.question, required this.answer});
-}
-
 class _FaqEntry extends StatelessWidget {
-  final _FaqItem item;
+  final FaqEntry item;
 
   const _FaqEntry({required this.item});
 

@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../screens/tag_detail_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/labeled_list_card.dart';
+import '../l10n/app_strings.dart';
 
 /// Tags screen rebuilt from docs/specs/38_tags.md.
 class TagsScreen extends StatelessWidget {
@@ -13,12 +15,8 @@ class TagsScreen extends StatelessWidget {
 
   const TagsScreen({super.key, this.onBack});
 
-  static const List<_TagItem> _items = [
-    _TagItem(title: '#01d Man', subtitle: '26 glooc Request'),
-    _TagItem(title: '#Maternal mother', subtitle: '26 glooc Request'),
-    _TagItem(title: '#Accident', subtitle: '26 glooc Request'),
-    _TagItem(title: '#BabY', subtitle: '26 glooc Request'),
-  ];
+  static List<({String title, String subtitle})> get _items =>
+      BloodDataService.allTags;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +28,7 @@ class TagsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Tags',
+                title: t(context, 'Tags'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -71,9 +69,3 @@ class TagsScreen extends StatelessWidget {
   }
 }
 
-class _TagItem {
-  final String title;
-  final String subtitle;
-
-  const _TagItem({required this.title, required this.subtitle});
-}

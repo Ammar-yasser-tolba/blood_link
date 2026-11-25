@@ -5,9 +5,11 @@ import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import 'tag_detail_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Post Details — a single blood request (flow screens 16).
 ///
@@ -22,22 +24,7 @@ class PostDetailsScreen extends StatelessWidget {
   /// be opened without data until the backend provides real records.
   final BloodRequestModel? request;
 
-  static const BloodRequestModel _fallback = BloodRequestModel(
-    title: 'Emergency B+ Blood Needed',
-    hospitalName: 'Hospital Name',
-    date: '12 Feb 2022',
-    city: 'Dhaka',
-    contactName: 'Mohamed Ali',
-    phone: '+20 100 000 0000',
-    bloodType: 'B+',
-    description:
-        'Patient needs B+ blood urgently for surgery. Any donor in the area '
-        'is appreciated. Please contact the hospital or the requester '
-        'directly for details.',
-    tags: <String>['#Baby', '#Oldman', '#Urgents'],
-  );
-
-  BloodRequestModel get _request => request ?? _fallback;
+  BloodRequestModel get _request => request ?? BloodDataService.fallbackRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +36,7 @@ class PostDetailsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AuthTopBar(title: 'Post Details'),
+            AuthTopBar(title: t(context, 'Post Details')),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
@@ -62,13 +49,13 @@ class PostDetailsScreen extends StatelessWidget {
                     _RequestHeader(item: item),
                     const SizedBox(height: 20),
                     if (item.description != null) ...[
-                      const Text('Description', style: AppTextStyles.sectionTitle),
+                      Text(t(context, 'Description'), style: AppTextStyles.sectionTitle),
                       const SizedBox(height: 8),
                       Text(item.description!, style: AppTextStyles.bodyMutedDark),
                       const SizedBox(height: 20),
                     ],
                     if (item.tags.isNotEmpty) ...[
-                      const Text('Tags', style: AppTextStyles.sectionTitle),
+                      Text(t(context, 'Tags'), style: AppTextStyles.sectionTitle),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
@@ -86,16 +73,16 @@ class PostDetailsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 20),
                     ],
-                    const Text('Contact', style: AppTextStyles.sectionTitle),
+                    Text(t(context, 'Contact'), style: AppTextStyles.sectionTitle),
                     const SizedBox(height: 10),
                     _ContactRow(
                       icon: Icons.person_outline,
-                      text: item.contactName ?? 'Contact person',
+                      text: item.contactName ?? t(context, 'Contact person'),
                     ),
                     const SizedBox(height: 8),
                     _ContactRow(
                       icon: Icons.phone_outlined,
-                      text: item.phone ?? 'No phone number',
+                      text: item.phone ?? t(context, 'No phone number'),
                       onTap: item.phone == null ? null : () {},
                     ),
                     const SizedBox(height: AppDimens.xl),

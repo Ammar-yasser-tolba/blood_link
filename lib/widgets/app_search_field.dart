@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_spacing.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 
 /// The rounded search field that straddles the peach header.
 class AppSearchField extends StatelessWidget {
@@ -23,7 +24,7 @@ class AppSearchField extends StatelessWidget {
         style: AppTextStyles.searchInput,
         cursorColor: AppColors.primary,
         decoration: InputDecoration(
-          hintText: 'Search Blood',
+          hintText: t(context, 'Search Blood'),
           hintStyle: AppTextStyles.searchHint,
           prefixIcon: const Padding(
             padding: EdgeInsets.only(left: 15, right: 12),

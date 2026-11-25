@@ -6,9 +6,11 @@ import '../core/app_colors.dart';
 import '../core/constants/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
+import '../services/content_service.dart';
 import 'donate_us/widgets/donation_info_card.dart';
 import 'donate_us/widgets/donor_card.dart';
 import 'profile_details.dart';
+import '../l10n/app_strings.dart';
 
 /// Donate Us screen: UI only.
 ///
@@ -53,7 +55,7 @@ class DonateUsScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
                   child: Text(
-                    'See who helped us',
+                    t(context, 'See who helped us'),
                     style: AppTextStyles.donateSectionTitle,
                     textAlign: TextAlign.start,
                   ),
@@ -96,7 +98,7 @@ class _TopBar extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Semantics(
               button: true,
-              label: 'Back',
+              label: t(context, 'Back'),
               child: InkWell(
                 onTap: onBack ?? () {},
                 borderRadius: BorderRadius.circular(24),
@@ -112,7 +114,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          Text('Donate Us', style: AppTextStyles.donateTitle),
+          Text(t(context, 'Donate Us'), style: AppTextStyles.donateTitle),
         ],
       ),
     );
@@ -126,12 +128,7 @@ class _DonorList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<(String, String)> donors = <(String, String)>[
-      ('Ronald Richards', 'Call : +88123 456 79'),
-      ('Theresa Webb', 'Call : +88123 456 79'),
-      ('Kathryn Murphy', 'Call : +88123 456 79'),
-      ('Marvin McKinney', 'Call : +88123 456 79'),
-    ];
+    final List<Supporter> donors = ContentService.supporters;
 
     return Column(
       children: <Widget>[
@@ -139,8 +136,8 @@ class _DonorList extends StatelessWidget {
           if (index > 0)
             const SizedBox(height: AppSpacing.donateDonorCardGap),
           DonorCard(
-            name: donors[index].$1,
-            phone: donors[index].$2,
+            name: donors[index].name,
+            phone: donors[index].phone,
             onTap: onTap,
           ),
         ],

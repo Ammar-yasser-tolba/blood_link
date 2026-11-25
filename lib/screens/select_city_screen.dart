@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_prefs.dart';
 import '../widgets/option_picker_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Select City — flow screen 48.
 ///
 /// Static list of Egyptian governorates/cities. Picking one and pressing
-/// Save returns to the previous screen; the choice is not persisted yet.
+/// Save persists the choice through [AppPrefs] and returns to the caller.
 class SelectCityScreen extends StatelessWidget {
   const SelectCityScreen({super.key});
 
@@ -41,10 +43,15 @@ class SelectCityScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const OptionPickerScreen(
-      title: 'Select City',
+    return OptionPickerScreen(
+      title: t(context, 'Select City'),
       options: egyptianCities,
-      confirmLabel: 'Save',
+      confirmLabel: t(context, 'Save'),
+      initialSelection: AppPrefs.city,
+      onConfirm: (String city) {
+        AppPrefs.setCity(city);
+        Navigator.of(context).maybePop();
+      },
     );
   }
 }

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import 'profile_details.dart';
 import 'search_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Blood Search donor results — flow screen 25 ("B+" donor results).
 ///
@@ -14,30 +16,18 @@ import 'search_screen.dart';
 /// only: each card shows the donor name and phone number and opens the
 /// User Profile screen.
 class DonorSearchResultsScreen extends StatelessWidget {
-  const DonorSearchResultsScreen({super.key});
+  const DonorSearchResultsScreen({super.key, this.bloodGroup});
+
+  /// The blood group being searched (e.g. 'B+'). Null shows all donors.
+  final String? bloodGroup;
 
   static const Color _black = Color(0xFF111111);
   static const Color _dividerColor = Color(0xFFF4F4F7);
 
-  static const String _query = 'B+';
+  String get _query => bloodGroup ?? 'B+';
 
-  static const List<BloodRequestModel> _donors = <BloodRequestModel>[
-    BloodRequestModel(
-      title: 'Cameron Williamson',
-      phone: '+88 01818 121212',
-      bloodType: 'B+',
-    ),
-    BloodRequestModel(
-      title: 'Jenny Wilson',
-      phone: '+88 01818 121212',
-      bloodType: 'B+',
-    ),
-    BloodRequestModel(
-      title: 'Robert Fox',
-      phone: '+88 01818 121212',
-      bloodType: 'B+',
-    ),
-  ];
+  List<BloodRequestModel> get _donors =>
+      BloodDataService.donorResults(bloodGroup: bloodGroup);
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +50,7 @@ class DonorSearchResultsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const _ResultHeading(query: '$_query Blood'),
+                  _ResultHeading(query: '$_query Blood'),
                   const SizedBox(height: 24),
                   for (int i = 0; i < _donors.length; i++) ...[
                     BloodRequestCard(
@@ -72,6 +62,11 @@ class DonorSearchResultsScreen extends StatelessWidget {
                     ),
                     if (i < _donors.length - 1) const SizedBox(height: 12),
                   ],
+                  if (_donors.isEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(top: 24),
+                      child: Center(child: Text(t(context, 'Sorry nothing found'))),
+                    ),
                 ],
               ),
             ),
@@ -88,11 +83,11 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 56,
       child: Center(
         child: Text(
-          'Search',
+          t(context, 'Search'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -118,8 +113,8 @@ class _ResultHeading extends StatelessWidget {
           color: DonorSearchResultsScreen._black,
         ),
         children: [
-          const TextSpan(
-            text: 'Search Result for ',
+          TextSpan(
+            text: '${t(context, 'Search Result for')} ',
             style: TextStyle(fontWeight: FontWeight.w400),
           ),
           TextSpan(

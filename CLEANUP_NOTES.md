@@ -162,3 +162,16 @@ Two parallel "universes" were merged:
 - TASK COMPLETE on cleanup @ pending commit. Ready for user testing; do NOT push/merge.
 - Next: WAITING for user confirmation of the mapping table + decisions on missing screens (15, 16, 25?, 43/44, 46, 48, 49) and duplicate choices. No code changed yet.
 - Questions for user: see chat message (missing screens: build later or leave for team; which duplicate set to keep).
+
+## Retest fixes progress (post-cleanup testing round)
+
+- DONE+committed: item 2 SharedPreferences (AppPrefs helper; language/onboarding/country/city/logged-in persisted; splash skips onboarding; commit c05bd62).
+- DONE+committed item 4: home search submits query to SearchResultsScreen; recent posts PageView + tappable dots (324cee4).
+- DONE+committed item 5: assets/recent post/ renamed to assets/recent_post/ (space-in-path avoided); pubspec declares it; RecentPostCard has neutral placeholder on missing file (b03458a).
+- DONE+committed item 6: More screen header rebuilt per Screen/29.2_More.png — red card + overlapping avatar + edit pencil (c676f51).
+- DONE+committed item 7: every search field passes its query to results screens (ed7393b).
+- DONE+committed item 8: all selects fixed — AppDropdownField now PopupMenuButton-based; Create Request 4 dropdowns commit state; Blood Request + Blood Donar blood-group filter styled as blood drop; Country/Select City/Language pickers work (79bb0b5).
+- DONE+committed item 9: eye-icon visibility toggle on all password fields — login, sign up, reset (c00a28a).
+- DONE+committed item 1: real en/ar localization — flutter_localizations delegates, LocaleProvider (persisted via AppPrefs), lib/l10n/app_strings.dart en->ar table + t(context,...) helper, Language screen switches locale, Arabic is RTL automatically. Untranslated strings fall back to English; mock content bodies remain English. Arabic wording not professionally reviewed (b0649ff).
+- DONE (this commit): item 10 — CLEANUP_NOTES + APP_DOCUMENTATION updated (language decision now en+ar, SharedPreferences in use, services/ layer documented).
+- ALL 10 ITEMS COMPLETE on cleanup. flutter analyze clean; APK builds. Ready for user retest. Do NOT push/merge.

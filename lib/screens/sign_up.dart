@@ -7,6 +7,7 @@ import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
 import '../core/text_controller_sync.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/verification_code.dart';
@@ -91,21 +92,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // ----- Title + subtitle -----
-                      const Text(
-                        'Create an account',
+                      Text(
+                        t(context, 'Create an account'),
                         style: AppTextStyles.screenTitle,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Create your account and fill in the form below to get started',
+                      Text(
+                        t(context, 'Create your account and fill in the form below to get started'),
                         style: AppTextStyles.body,
                       ),
                       const SizedBox(height: 24),
 
                       // ----- Fields -----
                       LabeledTextField(
-                        label: 'Name',
-                        hint: 'Type name',
+                        label: t(context, 'Name'),
+                        hint: t(context, 'Type name'),
                         controller: _form.nameController,
                         errorText: _form.nameError,
                         onChanged: (value) =>
@@ -113,7 +114,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(
-                        label: 'Mobile Number',
+                        label: t(context, 'Mobile Number'),
                         hint: 'Type Number',
                         controller: _form.mobileController,
                         errorText: _form.mobileError,
@@ -127,29 +128,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(
-                        label: 'Password',
-                        hint: 'Password',
+                        label: t(context, 'Password'),
+                        hint: t(context, 'Password'),
                         controller: _form.passwordController,
                         errorText: _form.passwordError,
                         obscureText: true,
                       ),
                       const SizedBox(height: 24),
                       PrimaryButton(
-                        label: 'Sign Up',
+                        label: t(context, 'Sign Up'),
                         onPressed: _onSignUpPressed,
                       ),
                       const SizedBox(height: 24),
 
                       // ----- OR divider + social logins -----
-                      const OrDivider('OR login with'),
+                      OrDivider(t(context, 'OR login with')),
                       const SizedBox(height: 24),
                       const SocialButtonsRow(),
                       const SizedBox(height: 24),
 
                       // ----- Bottom link -> back to Login -----
                       BottomLinkRow(
-                        question: 'Already have an account?',
-                        actionLabel: 'Login',
+                        question: t(context, 'Already have an account?'),
+                        actionLabel: t(context, 'Login'),
                         onTap: () => Navigator.of(context).maybePop(),
                       ),
                     ],

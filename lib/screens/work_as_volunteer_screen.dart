@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/volunteer_hero_card.dart';
 import '../widgets/volunteer_tile.dart';
+import '../l10n/app_strings.dart';
 
 /// Work as volunteer — full UI from docs/specs/37_work_as_volunteer.md.
 ///
@@ -26,7 +28,7 @@ class WorkAsVolunteerScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Work as volunteer',
+                title: t(context, 'Work as volunteer'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -45,8 +47,8 @@ class WorkAsVolunteerScreen extends StatelessWidget {
 
                     const SizedBox(height: 54),
                     Text(
-                      'They are all working as our volunteers. They work\n'
-                      'hard to make It a success.',
+                      t(context, 'They are all working as our volunteers. '
+                          'They work\nhard to make It a success.'),
                       style: AppTextStyles.body.copyWith(
                         color: Colors.black,
                         height: 1.15,
@@ -54,20 +56,13 @@ class WorkAsVolunteerScreen extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 22),
-                    const VolunteerTile(
-                      name: 'Guy Hawkins',
-                      role: 'Acts asa blood collector',
-                    ),
-                    const SizedBox(height: 17),
-                    const VolunteerTile(
-                      name: 'Kristin Watson',
-                      role: 'Acts asa social activity',
-                    ),
-                    const SizedBox(height: 17),
-                    const VolunteerTile(
-                      name: 'Albert Flores',
-                      role: 'Acts asa news collector',
-                    ),
+                    for (int i = 0; i < ContentService.volunteers.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 17),
+                      VolunteerTile(
+                        name: ContentService.volunteers[i].name,
+                        role: ContentService.volunteers[i].role,
+                      ),
+                    ],
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),

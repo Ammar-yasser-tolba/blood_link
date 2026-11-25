@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../widgets/auth_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Privacy Policy — flow screen 49.
 ///
@@ -57,7 +58,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AuthTopBar(title: 'Privacy Policy'),
+            AuthTopBar(title: t(context, 'Privacy Policy')),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(

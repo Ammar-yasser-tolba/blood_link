@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
+import '../l10n/app_strings.dart';
 
 /// Chat screen rebuilt from docs/specs/36_chat.md.
 ///
@@ -23,7 +25,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final FocusNode _messageFocus = FocusNode();
 
-  static const String _repeatedMessage = 'Sunt in culpa qui Officia deserunt';
+  /// Bubble spacing preserved from the original layout.
+  static const List<double> _gaps = <double>[36, 26, 42, 30, 42];
 
   @override
   void dispose() {
@@ -55,21 +58,17 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: const [
-                      SizedBox(height: 36),
-                      ChatMessageRow(
-                        text: 'Hi, Kmn acn?',
-                        showAvatar: false,
-                      ),
-                      SizedBox(height: 26),
-                      ChatMessageRow(text: _repeatedMessage),
-                      SizedBox(height: 42),
-                      ChatMessageRow(text: _repeatedMessage, outgoing: true),
-                      SizedBox(height: 30),
-                      ChatMessageRow(text: _repeatedMessage, outgoing: true),
-                      SizedBox(height: 42),
-                      ChatMessageRow(text: _repeatedMessage),
-                      SizedBox(height: AppDimens.xl),
+                    children: [
+                      for (int i = 0; i < ChatService.sampleMessages.length; i++)
+                        ...[
+                          SizedBox(height: _gaps[i]),
+                          ChatMessageRow(
+                            text: ChatService.sampleMessages[i].text,
+                            outgoing: ChatService.sampleMessages[i].outgoing,
+                            showAvatar: i != 0,
+                          ),
+                        ],
+                      const SizedBox(height: AppDimens.xl),
                     ],
                   ),
                 ),
@@ -120,8 +119,8 @@ class _ComposerBar extends StatelessWidget {
                 focusNode: focusNode,
                 textInputAction: TextInputAction.send,
                 keyboardType: TextInputType.text,
-                decoration: const InputDecoration(
-                  hintText: 'Type Message',
+                decoration: InputDecoration(
+                  hintText: t(context, 'Type Message'),
                   hintStyle: AppTextStyles.chatHint,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -135,7 +134,7 @@ class _ComposerBar extends StatelessWidget {
             ),
             Semantics(
               button: true,
-              label: 'Send message',
+              label: t(context, 'Send message'),
               child: InkWell(
                 onTap: onSend,
                 borderRadius: BorderRadius.circular(24),

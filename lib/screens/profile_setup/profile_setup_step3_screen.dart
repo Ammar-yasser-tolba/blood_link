@@ -13,6 +13,7 @@ import '../../widgets/dashed_border_box.dart';
 import '../home/home_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
+import '../../l10n/app_strings.dart';
 
 class ProfileSetupStep3Screen extends StatelessWidget {
   const ProfileSetupStep3Screen({super.key});
@@ -34,9 +35,9 @@ class ProfileSetupStep3Screen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const ProfileSetupAvatarHeader(
+            ProfileSetupAvatarHeader(
               icon: Icons.person_outline_rounded,
-              title: 'Upload Your Image',
+              title: t(context, 'Upload Your Image'),
             ),
             const SizedBox(height: AppSpacing.profileUploadTopGap),
             SizedBox(
@@ -45,7 +46,7 @@ class ProfileSetupStep3Screen extends StatelessWidget {
                 color: AppColors.profileUploadBorder,
                 child: Semantics(
                   button: true,
-                  label: 'Upload your profile photo',
+                  label: t(context, 'Upload your profile photo'),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {},
@@ -60,7 +61,7 @@ class ProfileSetupStep3Screen extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Upload your profile photo',
+                            t(context, 'Upload your profile photo'),
                             style: AppTextStyles.uploadCaption,
                           ),
                         ],
@@ -71,12 +72,12 @@ class ProfileSetupStep3Screen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 9),
-            Text('Upload upto 1MP', style: AppTextStyles.uploadCaption),
+            Text(t(context, 'Upload upto 1MP'), style: AppTextStyles.uploadCaption),
           ],
         ),
       ),
       footer: AppPrimaryButton(
-        label: 'Home',
+        label: t(context, 'Home'),
         enabled: user.hasCustomAvatar,
         onPressed: () => _goHome(context),
       ),

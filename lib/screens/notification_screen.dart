@@ -7,26 +7,47 @@ import '../navigation/app_navigator.dart';
 import '../screens/chat_screen.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/post_details_screen.dart';
+import '../services/blood_data_service.dart';
+import '../services/notification_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/notification_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Notification list with Today / Yesterday groups.
 ///
-/// UI only: every tappable element keeps an empty callback so the later
-/// navigation/backend task can attach the real behaviour without changing the
-/// layout.
+/// Rows come from [NotificationService]; tapping a blood-related item opens
+/// Post Details, a message item opens Chat/Inbox.
 class NotificationScreen extends StatelessWidget {
   const NotificationScreen({super.key});
 
+  void _openNotification(BuildContext context, AppNotification n) {
+    switch (n.badgeLabel) {
+      case 'Blood Camp':
+      case 'Blood Request':
+        // Flow: Blood Request / Camp item -> Post Details (16).
+        AppNavigator.push(
+          context,
+          PostDetailsScreen(request: BloodDataService.fallbackRequest),
+        );
+      case 'Message request':
+        // Flow: message/conversation -> Chat (36).
+        AppNavigator.push(context, const ChatScreen());
+      default:
+        break; // Facebook live etc. stay placeholders until backend exists.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final Map<String, List<AppNotification>> groups =
+        NotificationService.grouped;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(
-              title: 'Notification',
+            AuthTopBar(
+              title: t(context, 'Notification'),
               titleStyle: AppTextStyles.notificationTopBarTitle,
               height: AppSizes.profileDetailsTopBarHeight,
               dividerHeight: AppSizes.notificationDividerHeight,
@@ -44,67 +65,34 @@ class NotificationScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: AppSizes.notificationSectionTopGap),
-                    NotificationSectionLabel('Today'),
-                    SizedBox(height: AppSizes.notificationSectionBottomGap),
-                    NotificationRow(
-                      icon: Icons.volunteer_activism,
-                      badgeColor: AppColors.notificationGreen,
-                      badgeLabel: 'Blood Camp',
-                      title: 'Blood Camp',
-                      subtitle: 'Dhaka Center create donation nere you!',
-                      time: '12:42 AM',
-                      // Flow: Blood Request / Camp item -> Post Details (16).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const PostDetailsScreen(),
-                      ),
-                    ),
-                    SizedBox(height: AppSizes.notificationRowGap),
-                    NotificationRow(
-                      icon: Icons.bloodtype,
-                      badgeColor: AppColors.notificationRed,
-                      badgeLabel: 'Blood Request',
-                      title: 'Blood Request',
-                      subtitle: 'Mohmd Search O- Blood',
-                      time: '12:42 AM',
-                      // Flow: Blood Request item -> Post Details (16).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const PostDetailsScreen(),
-                      ),
-                    ),
-                    SizedBox(height: AppSizes.notificationSectionTopGap),
-                    NotificationSectionLabel('Yesterday'),
-                    SizedBox(height: AppSizes.notificationSectionBottomGap),
-                    NotificationRow(
-                      icon: Icons.facebook,
-                      badgeColor: AppColors.notificationBlue,
-                      badgeLabel: 'Facebook live',
-                      title: 'Facebook live',
-                      subtitle: 'Dhaka blood will live roday @ 9 PM',
-                      time: '12:42 AM',
-                      onTap: () {},
-                    ),
-                    SizedBox(height: AppSizes.notificationRowGap),
-                    NotificationRow(
-                      icon: Icons.chat_bubble_outline,
-                      badgeColor: AppColors.notificationRed,
-                      badgeLabel: 'Message request',
-                      title: 'Message request',
-                      subtitle: 'Message recive From Dimen. For reply',
-                      time: '12:42 AM',
-                      linkLabel: 'click here',
-                      // Flow: message/conversation -> Inbox (22) or Chat (36).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const ChatScreen(),
-                      ),
-                      onLinkTap: () => AppNavigator.push(
-                        context,
-                        const InboxScreen(),
-                      ),
-                    ),
+                    for (final String section in groups.keys) ...[
+                      SizedBox(height: AppSizes.notificationSectionTopGap),
+                      NotificationSectionLabel(section),
+                      SizedBox(height: AppSizes.notificationSectionBottomGap),
+                      for (int i = 0; i < groups[section]!.length; i++) ...[
+                        NotificationRow(
+                          icon: groups[section]![i].icon,
+                          badgeColor: groups[section]![i].badgeColor,
+                          badgeLabel: groups[section]![i].badgeLabel,
+                          title: groups[section]![i].title,
+                          subtitle: groups[section]![i].subtitle,
+                          time: groups[section]![i].time,
+                          linkLabel: groups[section]![i].linkLabel,
+                          onTap: () => _openNotification(
+                            context,
+                            groups[section]![i],
+                          ),
+                          onLinkTap: groups[section]![i].linkLabel != null
+                              ? () => AppNavigator.push(
+                                    context,
+                                    const InboxScreen(),
+                                  )
+                              : null,
+                        ),
+                        if (i < groups[section]!.length - 1)
+                          SizedBox(height: AppSizes.notificationRowGap),
+                      ],
+                    ],
                   ],
                 ),
               ),
