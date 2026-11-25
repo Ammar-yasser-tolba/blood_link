@@ -5,6 +5,7 @@ import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/donor_model.dart';
 import 'blood_donor_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// One bordered blood-group tile containing a filled red drop.
 class SearchBloodGroupChip extends StatelessWidget {
@@ -25,7 +26,7 @@ class SearchBloodGroupChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Blood group $label',
+      label: '${t(context, 'Blood group')} $label',
       child: SizedBox(
         width: width,
         height: height,
@@ -67,7 +68,7 @@ class SearchTagChip extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Tag $label',
+      label: '${t(context, 'Tag')} $label',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -320,19 +321,19 @@ class SearchBottomNav extends StatelessWidget {
         children: [
           _NavItem(
             icon: Icons.home_outlined,
-            label: 'Home',
+            label: t(context, 'Home'),
             selected: false,
             onTap: onHomeTap,
           ),
           _NavItem(
             icon: Icons.search,
-            label: 'Search',
+            label: t(context, 'Search'),
             selected: true,
             onTap: onSearchTap,
           ),
           _NavItem(
             icon: Icons.grid_view,
-            label: 'More',
+            label: t(context, 'More'),
             selected: false,
             onTap: onMoreTap,
           ),

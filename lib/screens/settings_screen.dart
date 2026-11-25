@@ -9,6 +9,7 @@ import 'delete_account_screen.dart';
 import 'language_screen.dart';
 import 'logout_screen.dart';
 import 'privacy_policy_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Settings screen rebuilt from the design (42_settings).
 class SettingsScreen extends StatefulWidget {
@@ -35,7 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Settings',
+                title: t(context, 'Settings'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -53,7 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Row(
-                      label: 'Language',
+                      label: t(context, 'Language'),
                       icon: Icons.language,
                       iconColor: const Color(0xFFF5B82E),
                       background: const Color(0xFFFEF1D6),
@@ -64,7 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     _Row(
-                      label: 'Country',
+                      label: t(context, 'Country'),
                       icon: Icons.location_on,
                       iconColor: const Color(0xFF4DB8F5),
                       background: const Color(0xFFDDF0FD),
@@ -75,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     _Row(
-                      label: 'Mood',
+                      label: t(context, 'Mood'),
                       icon: Icons.interests,
                       iconColor: const Color(0xFF4FD08A),
                       background: const Color(0xFFDDF7E8),
@@ -83,7 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onSwitchChanged: (v) => setState(() => _moodEnabled = v),
                     ),
                     _Row(
-                      label: 'notification Received',
+                      label: t(context, 'notification Received'),
                       icon: Icons.notifications,
                       iconColor: const Color(0xFF8B7CF0),
                       background: const Color(0xFFE5E3FB),
@@ -92,7 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           setState(() => _notificationsEnabled = v),
                     ),
                     _Row(
-                      label: 'Privacy Policy',
+                      label: t(context, 'Privacy Policy'),
                       icon: Icons.privacy_tip,
                       iconColor: const Color(0xFFF2708A),
                       background: const Color(0xFFFFE0E7),
@@ -103,21 +104,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     _Row(
-                      label: 'Rate Us',
+                      label: t(context, 'Rate Us'),
                       icon: Icons.star,
                       iconColor: const Color(0xFF2E9BF5),
                       background: const Color(0xFFD9EEFC),
                       onTap: () {},
                     ),
                     _Row(
-                      label: 'Share App',
+                      label: t(context, 'Share App'),
                       icon: Icons.near_me,
                       iconColor: const Color(0xFF7C6CF2),
                       background: const Color(0xFFE4E2FB),
                       onTap: () {},
                     ),
                     _Row(
-                      label: 'Delete Account',
+                      label: t(context, 'Delete Account'),
                       icon: Icons.cancel,
                       iconColor: const Color(0xFFE76BE0),
                       background: const Color(0xFFFCE3FB),
@@ -128,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     _Row(
-                      label: 'Logout',
+                      label: t(context, 'Logout'),
                       icon: Icons.logout,
                       iconColor: const Color(0xFFF0605E),
                       background: const Color(0xFFFDE2E2),

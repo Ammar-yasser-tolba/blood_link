@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../widgets/blood_activity_icon.dart';
 import '../home_content.dart';
+import '../../../l10n/app_strings.dart';
 
 class ActivityCard extends StatelessWidget {
   const ActivityCard({super.key, required this.item, this.onTap});
@@ -47,14 +48,14 @@ class ActivityCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        item.title,
+                        t(context, item.title),
                         style: AppTextStyles.activityTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        item.subtitle,
+                        t(context, item.subtitle),
                         style: AppTextStyles.activitySubtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

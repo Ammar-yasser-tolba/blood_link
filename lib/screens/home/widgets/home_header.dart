@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../models/user_model.dart';
 import '../../../widgets/app_search_field.dart';
+import '../../../l10n/app_strings.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -88,7 +89,7 @@ class HomeHeader extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          user.name.isEmpty ? 'User name' : user.name,
+                          user.name.isEmpty ? t(context, 'User name') : user.name,
                           style: AppTextStyles.userName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -97,11 +98,11 @@ class HomeHeader extends StatelessWidget {
                         Text.rich(
                           TextSpan(
                             children: <InlineSpan>[
-                              const TextSpan(text: 'Donate Blood : '),
+                              TextSpan(text: '${t(context, 'Donate Blood')} : '),
                               TextSpan(
                                 text: (user.donateBloodEnabled ?? false)
-                                    ? 'On'
-                                    : 'Off',
+                                    ? t(context, 'On')
+                                    : t(context, 'Off'),
                                 style: AppTextStyles.userSubtitle.copyWith(
                                   color: AppColors.primary,
                                 ),

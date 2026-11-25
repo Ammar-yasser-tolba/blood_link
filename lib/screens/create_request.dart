@@ -25,8 +25,29 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   final TextEditingController _contactNameController = TextEditingController();
   final TextEditingController _mobileController = TextEditingController();
 
-  // The design only shows collapsed pickers; these are placeholder catalogues.
-  static const List<String> _dateOptions = <String>['Select Date'];
+  // Dropdown selections are kept in state so the chosen value is committed
+  // and visible on the field.
+  String? _bloodGroup;
+  String? _date;
+  String? _country;
+  String? _city;
+
+  /// Placeholder date catalogue (next occurrences of today).
+  static List<String> get _dateOptions {
+    final DateTime now = DateTime.now();
+    return <String>[
+      for (int i = 0; i < 14; i++)
+        _formatDate(DateTime(now.year, now.month, now.day + i)),
+    ];
+  }
+
+  static String _formatDate(DateTime date) {
+    const List<String> months = <String>[
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
 
   @override
   void dispose() {
@@ -71,14 +92,16 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     required String label,
     required String hint,
     required List<String> items,
+    String? value,
+    required ValueChanged<String> onChanged,
   }) {
     return LabeledDropdownField<String>(
       label: label,
       hint: hint,
-      value: null,
+      value: value,
       items: items,
       itemLabel: (item) => item,
-      onChanged: (_) {},
+      onChanged: onChanged,
       height: AppSizes.createRequestDropdownHeight,
       borderRadius: 6,
       labelStyle: AppTextStyles.formLabel,
@@ -135,6 +158,9 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       label: 'Select Group',
                       hint: 'Blood group',
                       items: ProfileOptions.bloodGroups,
+                      value: _bloodGroup,
+                      onChanged: (String value) =>
+                          setState(() => _bloodGroup = value),
                     ),
                     const SizedBox(
                       height: AppSizes.createRequestFieldGap -
@@ -154,6 +180,9 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       label: 'Date',
                       hint: 'Select Date',
                       items: _dateOptions,
+                      value: _date,
+                      onChanged: (String value) =>
+                          setState(() => _date = value),
                     ),
                     const SizedBox(
                       height: AppSizes.createRequestFieldGap -
@@ -209,6 +238,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       label: 'Country',
                       hint: 'Select country',
                       items: ProfileOptions.countries,
+                      value: _country,
+                      onChanged: (String value) => setState(() {
+                        _country = value;
+                        _city = null;
+                      }),
                     ),
                     const SizedBox(
                       height: AppSizes.createRequestFieldGap -
@@ -218,8 +252,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       label: 'City',
                       hint: 'Select city',
                       items: ProfileOptions.citiesFor(
-                        ProfileOptions.countries.first,
+                        _country ?? ProfileOptions.countries.first,
                       ),
+                      value: _city,
+                      onChanged: (String value) =>
+                          setState(() => _city = value),
                     ),
                     const SizedBox(
                       height: AppSizes.createRequestButtonGap -

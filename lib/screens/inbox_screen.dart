@@ -5,45 +5,38 @@ import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/chat_screen.dart';
+import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Inbox chat list.
 ///
-/// UI only: every tappable element keeps an empty callback so the later
-/// navigation/backend task can attach the real behaviour without changing the
-/// layout. Sample chats mirror the design; no shared user state.
-class InboxScreen extends StatelessWidget {
+/// Conversations come from [ChatService]; the search field filters them by
+/// name. Tapping a row opens the Chat screen.
+class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
 
-  static const List<_InboxChat> _sampleChats = [
-    _InboxChat(
-      name: 'Chat with admin',
-      message: 'saepe eveniet ut et voluptates',
-      timestamp: 'Yesterday',
-    ),
-    _InboxChat(
-      name: 'Jenny Wilson',
-      message: 'saepe eveniet ut et voluptates',
-      timestamp: '12:42 AM',
-      showBlueDot: true,
-    ),
-    _InboxChat(
-      name: 'Robert Fox',
-      message: 'saepe eveniet ut et voluptates',
-      timestamp: '12:42 AM',
-    ),
-  ];
+  @override
+  State<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends State<InboxScreen> {
+  String _query = '';
+
+  List<ChatConversation> get _visibleChats =>
+      ChatService.searchConversations(_query);
 
   @override
   Widget build(BuildContext context) {
+    final List<ChatConversation> chats = _visibleChats;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(
-              title: 'Inbox',
+            AuthTopBar(
+              title: t(context, 'Inbox'),
               titleStyle: AppTextStyles.notificationTopBarTitle,
               height: AppSizes.profileDetailsTopBarHeight,
               dividerHeight: 1,
@@ -66,16 +59,20 @@ class InboxScreen extends StatelessWidget {
                         AppSizes.pagePadding,
                         AppSizes.inboxSearchBottomGap,
                       ),
-                      child: const InboxSearchField(),
+                      child: InboxSearchField(
+                        hintText: t(context, 'Search name'),
+                        onSubmitted: (String value) =>
+                            setState(() => _query = value),
+                      ),
                     ),
-                    for (int i = 0; i < _sampleChats.length; i++) ...[
+                    for (int i = 0; i < chats.length; i++) ...[
                       if (i > 0)
                         const SizedBox(height: AppSizes.inboxRowGap),
                       InboxChatRow(
-                        name: _sampleChats[i].name,
-                        message: _sampleChats[i].message,
-                        timestamp: _sampleChats[i].timestamp,
-                        showBlueDot: _sampleChats[i].showBlueDot,
+                        name: chats[i].name,
+                        message: chats[i].lastMessage,
+                        timestamp: chats[i].timestamp,
+                        showBlueDot: chats[i].unread,
                         onTap: () => AppNavigator.push(
                           context,
                           const ChatScreen(),
@@ -91,18 +88,4 @@ class InboxScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-class _InboxChat {
-  final String name;
-  final String message;
-  final String timestamp;
-  final bool showBlueDot;
-
-  const _InboxChat({
-    required this.name,
-    required this.message,
-    required this.timestamp,
-    this.showBlueDot = false,
-  });
 }

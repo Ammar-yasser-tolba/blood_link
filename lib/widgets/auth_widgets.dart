@@ -178,6 +178,24 @@ class LabeledTextField extends StatefulWidget {
 
 class _LabeledTextFieldState extends State<LabeledTextField> {
   late final FocusNode _focusNode;
+  bool _passwordVisible = false;
+
+  /// Password fields start obscured; the eye icon toggles visibility.
+  bool get _obscured => widget.obscureText && !_passwordVisible;
+
+  Widget? get _effectiveSuffix {
+    if (widget.suffixIcon != null) return widget.suffixIcon;
+    if (!widget.obscureText) return null;
+    return IconButton(
+      icon: Icon(
+        _passwordVisible ? Icons.visibility_off : Icons.visibility,
+        size: 20,
+        color: AppColors.hint,
+      ),
+      tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+      onPressed: () => setState(() => _passwordVisible = !_passwordVisible),
+    );
+  }
 
   @override
   void initState() {
@@ -238,7 +256,7 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
                 height: widget.fieldHeight ?? AppSizes.profileFieldHeight,
                 padding: EdgeInsets.only(
                   left: 14,
-                  right: widget.suffixIcon == null ? 14 : 12,
+                  right: _effectiveSuffix == null ? 14 : 4,
                 ),
                 alignment: Alignment.centerLeft,
                 decoration: BoxDecoration(
@@ -255,7 +273,7 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
                           focusNode: _focusNode,
                           controller: widget.controller,
                           readOnly: widget.readOnly,
-                          obscureText: widget.obscureText,
+                          obscureText: _obscured,
                           keyboardType: widget.keyboardType,
                           textInputAction: widget.textInputAction,
                           autofillHints: widget.autofillHints,
@@ -272,9 +290,8 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
                         ),
                       ),
                     ),
-                    if (widget.suffixIcon != null) ...[
-                      const SizedBox(width: 8),
-                      widget.suffixIcon!,
+                    if (_effectiveSuffix != null) ...[
+                      _effectiveSuffix!,
                     ],
                   ],
                 ),
@@ -306,7 +323,7 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
           controller: widget.controller,
           readOnly: widget.readOnly,
           onTap: widget.onTap,
-          obscureText: widget.obscureText,
+          obscureText: _obscured,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           autofillHints: widget.autofillHints,
@@ -317,7 +334,7 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             hintStyle: hintStyle,
-            suffixIcon: widget.suffixIcon,
+            suffixIcon: _effectiveSuffix,
             errorText: widget.errorText, // shows under the field only
             errorMaxLines: 5, // password can show several lines
             contentPadding: const EdgeInsets.symmetric(

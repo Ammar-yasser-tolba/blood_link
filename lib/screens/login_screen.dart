@@ -7,6 +7,7 @@ import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
 import '../core/text_controller_sync.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/forget_password.dart';
@@ -82,21 +83,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // ----- Title + subtitle -----
-                    const Text(
-                      'Welcome to Blood Link!',
+                    Text(
+                      t(context, 'Welcome to Blood Link!'),
                       style: AppTextStyles.screenTitle,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Enter your email address and password to login',
+                    Text(
+                      t(context, 'Enter your email address and password to login'),
                       style: AppTextStyles.body,
                     ),
                     const SizedBox(height: 24),
 
                     // ----- Fields -----
                     LabeledTextField(
-                      label: 'Mobile',
-                      hint: 'Type Number',
+                      label: t(context, 'Mobile'),
+                      hint: t(context, 'Type Number'),
                       controller: _form.mobileController,
                       errorText: _form.mobileError,
                       keyboardType: TextInputType.number,
@@ -109,8 +110,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     LabeledTextField(
-                      label: 'Password',
-                      hint: 'Password',
+                      label: t(context, 'Password'),
+                      hint: t(context, 'Password'),
                       controller: _form.passwordController,
                       errorText: _form.passwordError,
                       obscureText: true,
@@ -122,18 +123,18 @@ class _LoginScreenState extends State<LoginScreen> {
                           context,
                           const ForgetPasswordScreen(),
                         ),
-                        child: const Text(
-                          'Forgot Password?',
+                        child: Text(
+                          t(context, 'Forgot Password?'),
                           style: AppTextStyles.link,
                         ),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    PrimaryButton(label: 'Login', onPressed: _onLoginPressed),
+                    PrimaryButton(label: t(context, 'Login'), onPressed: _onLoginPressed),
                     const SizedBox(height: 24),
 
                     // ----- OR divider + social logins -----
-                    const OrDivider('OR Login with'),
+                    OrDivider(t(context, 'OR Login with')),
                     const SizedBox(height: 24),
                     const SocialButtonsRow(),
                     const SizedBox(height: 24),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../models/donor_info_row_model.dart';
+import '../l10n/app_strings.dart';
 
 class CreateDonorBloodScreen extends StatelessWidget {
   const CreateDonorBloodScreen({super.key});
@@ -11,16 +12,16 @@ class CreateDonorBloodScreen extends StatelessWidget {
   static const Color _subText = Color(0xFF6E6B6B);
   static const Color _socialBorder = Color(0xFF1E88E5);
 
-  static const List<DonorInfoRowModel> _profileRows = [
-    DonorInfoRowModel(icon: Icons.person_outline, label: 'Name', value: 'Jane Cooper'),
-    DonorInfoRowModel(icon: Icons.favorite_border, label: 'Blood Group', value: 'O+'),
-    DonorInfoRowModel(icon: Icons.manage_accounts_outlined, label: 'Age', value: '30'),
-    DonorInfoRowModel(icon: Icons.female, label: 'Gender', value: 'Male'),
-    DonorInfoRowModel(icon: Icons.near_me_outlined, label: 'City', value: 'Dhaka'),
-    DonorInfoRowModel(icon: Icons.language, label: 'Country', value: 'Bangladesh'),
-    DonorInfoRowModel(icon: Icons.phone_outlined, label: 'Mobile', value: '+8801677786190'),
-    DonorInfoRowModel(icon: Icons.chat_bubble_outline, label: 'Email', value: 'mial.youremail.com'),
-  ];
+  static List<DonorInfoRowModel> _profileRows(BuildContext context) => [
+        DonorInfoRowModel(icon: Icons.person_outline, label: t(context, 'Name'), value: 'Jane Cooper'),
+        DonorInfoRowModel(icon: Icons.favorite_border, label: t(context, 'Blood Group'), value: 'O+'),
+        DonorInfoRowModel(icon: Icons.manage_accounts_outlined, label: t(context, 'Age'), value: '30'),
+        DonorInfoRowModel(icon: Icons.female, label: t(context, 'Gender'), value: 'Male'),
+        DonorInfoRowModel(icon: Icons.near_me_outlined, label: t(context, 'City'), value: t(context, 'Dhaka')),
+        DonorInfoRowModel(icon: Icons.language, label: t(context, 'Country'), value: t(context, 'Bangladesh')),
+        DonorInfoRowModel(icon: Icons.phone_outlined, label: t(context, 'Mobile'), value: '+8801677786190'),
+        DonorInfoRowModel(icon: Icons.chat_bubble_outline, label: t(context, 'Email'), value: 'mial.youremail.com'),
+      ];
 
   static const List<String> _socialAssets = [
     'assets/images/Icons/social_facebook.png',
@@ -44,12 +45,12 @@ class CreateDonorBloodScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildConsentCard(),
+                    _buildConsentCard(context),
                     const SizedBox(height: 18),
-                    _buildProfileInfoCard(),
+                    _buildProfileInfoCard(context),
                     const SizedBox(height: 22),
-                    const Text(
-                      'About You',
+                    Text(
+                      t(context, 'About You'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
@@ -66,8 +67,8 @@ class CreateDonorBloodScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const Text(
-                      'Social Media',
+                    Text(
+                      t(context, 'Social Media'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
@@ -111,9 +112,9 @@ class CreateDonorBloodScreen extends StatelessWidget {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
-          const Center(
+          Center(
             child: Text(
-              'Create Donot Blood',
+              t(context, 'Create Donot Blood'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
@@ -127,7 +128,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildConsentCard() {
+  Widget _buildConsentCard(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: _consentBg,
@@ -136,12 +137,12 @@ class CreateDonorBloodScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Are you sure willing donet blood with below information.',
+                  t(context, 'Are you sure willing donet blood with below information.'),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
@@ -151,7 +152,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  '(The below information is based on your profile)',
+                  t(context, '(The below information is based on your profile)'),
                   style: TextStyle(
                     fontSize: 11,
                     color: _subText,
@@ -184,7 +185,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileInfoCard() {
+  Widget _buildProfileInfoCard(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -194,7 +195,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         children: [
-          for (int i = 0; i < _profileRows.length; i++) ...[
+          for (int i = 0; i < _profileRows(context).length; i++) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
@@ -207,14 +208,14 @@ class CreateDonorBloodScreen extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      _profileRows[i].icon,
+                      _profileRows(context)[i].icon,
                       size: 14,
                       color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    _profileRows[i].label,
+                    _profileRows(context)[i].label,
                     style: const TextStyle(
                       fontSize: 14,
                       color: _subText,
@@ -223,7 +224,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      _profileRows[i].value,
+                      _profileRows(context)[i].value,
                       textAlign: TextAlign.right,
                       style: const TextStyle(
                         fontSize: 14,
@@ -236,7 +237,7 @@ class CreateDonorBloodScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (i < _profileRows.length - 1)
+            if (i < _profileRows(context).length - 1)
               const Divider(
                 height: 1,
                 thickness: 1,

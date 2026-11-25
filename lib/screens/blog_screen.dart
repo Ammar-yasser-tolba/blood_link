@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blog_cards.dart';
+import '../l10n/app_strings.dart';
 
 /// Blog screen rebuilt from docs/specs/41_blog.md.
 ///
@@ -22,6 +24,7 @@ class BlogScreen extends StatefulWidget {
 class _BlogScreenState extends State<BlogScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  String _query = '';
 
   @override
   void dispose() {
@@ -40,7 +43,7 @@ class _BlogScreenState extends State<BlogScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Blog',
+                title: t(context, 'Blog'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -60,27 +63,26 @@ class _BlogScreenState extends State<BlogScreen> {
                     _SearchField(
                       controller: _searchController,
                       focusNode: _searchFocus,
+                      onSubmitted: (String value) =>
+                          setState(() => _query = value),
                     ),
                     const SizedBox(height: 32),
-                    const BlogFeaturedCard(
-                      title: 'Wh?t&o do after donating blood',
-                      date: '@ 02 Aug 2021',
-                    ),
-                    const SizedBox(height: 16),
+                    for (final article
+                        in ContentService.searchArticles(_query)) ...[
+                      if (article.featured)
+                        BlogFeaturedCard(
+                          title: article.title,
+                          date: article.date,
+                        )
+                      else
+                        BlogArticleRow(
+                          title: article.title,
+                          date: article.date,
+                        ),
+                      const SizedBox(height: 16),
+                    ],
                     // The flow has no article-detail screen after 41, so the
                     // rows stay non-navigating until the backend task.
-                    const BlogArticleRow(
-                      title: 'After your donation -\nGive Blood',
-                      date: '@ 02 Aug 2021',
-                    ),
-                    const BlogArticleRow(
-                      title: 'Benifits of blood\ndonating',
-                      date: '@ 02 Aug 2021',
-                    ),
-                    const BlogArticleRow(
-                      title: 'After your donation -\nGive Blood',
-                      date: '@ 02 Aug 2021',
-                    ),
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),
@@ -96,8 +98,13 @@ class _BlogScreenState extends State<BlogScreen> {
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
+  final ValueChanged<String>? onSubmitted;
 
-  const _SearchField({required this.controller, required this.focusNode});
+  const _SearchField({
+    required this.controller,
+    required this.focusNode,
+    this.onSubmitted,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -122,8 +129,8 @@ class _SearchField extends StatelessWidget {
               focusNode: focusNode,
               textInputAction: TextInputAction.search,
               keyboardType: TextInputType.text,
-              decoration: const InputDecoration(
-                hintText: 'Search topics',
+              decoration: InputDecoration(
+                hintText: t(context, 'Search topics'),
                 hintStyle: AppTextStyles.listSubtitle,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -132,6 +139,7 @@ class _SearchField extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
               ),
               style: AppTextStyles.listTitle,
+              onSubmitted: onSubmitted,
             ),
           ),
           const SizedBox(width: 17),

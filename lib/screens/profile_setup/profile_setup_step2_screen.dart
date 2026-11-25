@@ -16,6 +16,7 @@ import '../../widgets/app_text_field.dart';
 import 'profile_setup_step3_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
+import '../../l10n/app_strings.dart';
 
 class ProfileSetupStep2Screen extends StatelessWidget {
   const ProfileSetupStep2Screen({super.key});
@@ -26,7 +27,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
     final UserProvider provider = context.read<UserProvider>();
     final String? donateValue = user.donateBloodEnabled == null
         ? null
-        : (user.donateBloodEnabled! ? 'Yes' : 'No');
+        : (user.donateBloodEnabled! ? t(context, 'Yes') : t(context, 'No'));
 
     return ProfileSetupPage(
       subtitle: profileOptionalDescription,
@@ -42,14 +43,14 @@ class ProfileSetupStep2Screen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const ProfileSetupAvatarHeader(
+            ProfileSetupAvatarHeader(
               icon: Icons.cake_outlined,
-              title: 'Basic Information',
+              title: t(context, 'Basic Information'),
             ),
             const SizedBox(height: AppSpacing.profileBasicFormTopGap),
             AppPickerField(
-              label: 'Date of Birth',
-              hint: 'Select date',
+              label: t(context, 'Date of Birth'),
+              hint: t(context, 'Select date'),
               icon: Icons.calendar_today_outlined,
               value: user.dateOfBirth == null
                   ? null
@@ -66,8 +67,8 @@ class ProfileSetupStep2Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profileAgeBottomGap),
             AppDropdownField<String>(
-              label: 'Gender',
-              hint: 'Select gender',
+              label: t(context, 'Gender'),
+              hint: t(context, 'Select gender'),
               items: profileGenderOptions,
               value: user.gender,
               onChanged: (String? value) {
@@ -78,8 +79,8 @@ class ProfileSetupStep2Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profilePickerGroupGap),
             AppDropdownField<String>(
-              label: 'I Want to donate blood',
-              hint: 'Select',
+              label: t(context, 'I Want to donate blood'),
+              hint: t(context, 'Select'),
               items: profileDonateOptions,
               value: donateValue,
               onChanged: (String? value) {
@@ -90,8 +91,8 @@ class ProfileSetupStep2Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profilePickerGroupGap),
             AppTextField(
-              label: 'About yourself',
-              hint: 'Type about yourself',
+              label: t(context, 'About yourself'),
+              hint: t(context, 'Type about yourself'),
               initialValue: user.about,
               height: AppSpacing.profileAboutFieldHeight,
               maxLines: null,
@@ -105,7 +106,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
         ),
       ),
       footer: AppPrimaryButton(
-        label: 'Next',
+        label: t(context, 'Next'),
         enabled: user.isBasicInfoComplete,
         onPressed: () {
           AppNavigator.pushThemed(context, const ProfileSetupStep3Screen());
@@ -126,7 +127,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
       initialDate: initialDate,
       firstDate: DateTime(1900),
       lastDate: now,
-      helpText: 'Select date',
+      helpText: t(context, 'Select date'),
     );
 
     if (picked != null && context.mounted) {

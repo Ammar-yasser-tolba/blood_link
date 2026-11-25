@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../services/blood_data_service.dart';
 
 /// The icon artwork used by the four "Activity As" cards.
 enum ActivityArtwork { bloodDonor, bloodRecipient, createPost, bloodGiven }
@@ -68,20 +69,17 @@ class RecentlyViewedItem {
   final String date;
 }
 
-const List<RecentlyViewedItem> recentlyViewedItems = <RecentlyViewedItem>[
-  RecentlyViewedItem(
-    title: 'Emergency B+ Blood Needed',
-    bloodGroup: 'B+',
-    hospital: 'Hospital Name',
-    date: '12 Feb 2022',
-  ),
-  RecentlyViewedItem(
-    title: 'Emergency B+ Blood Needed',
-    bloodGroup: 'B+',
-    hospital: 'Hospital Name',
-    date: '12 Feb 2022',
-  ),
-];
+/// "Recently Viewed" rows derive from the canonical request list in
+/// [BloodDataService] (first two requests, as in the design).
+List<RecentlyViewedItem> get recentlyViewedItems =>
+    BloodDataService.bloodRequests.take(2).map((request) {
+      return RecentlyViewedItem(
+        title: request.title,
+        bloodGroup: request.bloodType,
+        hospital: request.hospitalName ?? '',
+        date: request.date ?? '',
+      );
+    }).toList(growable: false);
 
 @immutable
 class ContributionItem {
@@ -150,20 +148,23 @@ class RecentPostItem {
   final BoxFit imageFit;
 }
 
+/// Recent Post cards. Images live in `assets/recent_post/`; swapping a file
+/// with the same name needs no code change. A missing file falls back to the
+/// neutral placeholder in `RecentPostCard`'s errorBuilder.
 const List<RecentPostItem> recentPostItems = <RecentPostItem>[
   RecentPostItem(
     title: 'Who can give blood\n- WHO',
-    imageAsset: 'assets/images/post_1.png',
+    imageAsset: 'assets/recent_post/recent1.png',
   ),
   RecentPostItem(
     title: 'Post-donation\nadvice to blood...',
-    imageAsset: 'assets/images/post_2.png',
+    imageAsset: 'assets/recent_post/recent2.png',
   ),
   RecentPostItem(
     // The design image is cut off by the right edge of the screen; only this
     // part of the title and photo is visible, so nothing was invented.
     title: 'Risks of dee...\nthrombosis:',
-    imageAsset: 'assets/images/post_3.png',
+    imageAsset: 'assets/recent_post/recent3.png',
     imageFit: BoxFit.fill,
   ),
 ];

@@ -46,10 +46,10 @@ class RecentPostCard extends StatelessWidget {
                           return Container(
                             width: 112,
                             height: 80,
-                            color: AppColors.contributionRedSurface,
+                            color: const Color(0xFFF4F4F7),
                             child: const Icon(
                               Icons.image_outlined,
-                              color: AppColors.primary,
+                              color: Color(0xFF9E9E9E),
                             ),
                           );
                         },

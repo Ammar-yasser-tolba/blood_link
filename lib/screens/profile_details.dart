@@ -10,6 +10,7 @@ import '../providers/user_provider.dart';
 import '../screens/chat_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/profile_details_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Public profile screen with two states: About and Create Ads.
 class ProfileDetailsScreen extends StatefulWidget {
@@ -30,16 +31,16 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
   /// Value shown in a detail row, with a safe empty-profile fallback.
   String _value(String? value) {
     final trimmed = (value ?? '').trim();
-    return trimmed.isEmpty ? 'Not set' : trimmed;
+    return trimmed.isEmpty ? t(context, 'Not set') : trimmed;
   }
 
   String _bloodLine(UserModel user) {
     final group = (user.bloodGroup ?? '').trim();
-    return group.isEmpty ? 'Blood group not set' : '$group Blood';
+    return group.isEmpty ? t(context, 'Blood group not set') : '$group Blood';
   }
 
   String _age(UserModel user) {
-    return user.dateOfBirth == null ? 'Not set' : '${user.age}';
+    return user.dateOfBirth == null ? t(context, 'Not set') : '${user.age}';
   }
 
   String _about(UserModel user) {
@@ -92,37 +93,37 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                 const SizedBox(height: AppSizes.profileDetailsTabListGap),
                 ProfileDetailRow(
                   icon: Icons.person_outline,
-                  label: 'Age',
+                  label: t(context, 'Age'),
                   value: _age(user),
                 ),
                 _rowDivider(),
                 ProfileDetailRow(
                   icon: Icons.location_on_outlined,
-                  label: 'Gender',
+                  label: t(context, 'Gender'),
                   value: _value(user.gender),
                 ),
                 _rowDivider(),
                 ProfileDetailRow(
                   icon: Icons.play_arrow_outlined,
-                  label: 'City',
+                  label: t(context, 'City'),
                   value: _value(user.city),
                 ),
                 _rowDivider(),
                 ProfileDetailRow(
                   icon: Icons.public,
-                  label: 'Country',
+                  label: t(context, 'Country'),
                   value: _value(user.country),
                 ),
                 _rowDivider(),
                 ProfileDetailRow(
                   icon: Icons.phone_outlined,
-                  label: 'Mobile',
+                  label: t(context, 'Mobile'),
                   value: _value(user.mobile),
                 ),
                 _rowDivider(),
                 ProfileDetailRow(
                   icon: Icons.email_outlined,
-                  label: 'Email',
+                  label: t(context, 'Email'),
                   value: _value(user.email),
                 ),
                 const SizedBox(
@@ -132,11 +133,11 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
             ),
           ),
           const SizedBox(height: AppSizes.profileDetailsSectionGap),
-          const Text('About User', style: AppTextStyles.sectionTitle),
+          Text(t(context, 'About User'), style: AppTextStyles.sectionTitle),
           const SizedBox(height: AppSizes.profileDetailsParagraphGap),
           Text(_about(user), style: AppTextStyles.bodyMutedDark),
           const SizedBox(height: AppSizes.profileDetailsSectionGap),
-          const Text('Social Media', style: AppTextStyles.sectionTitle),
+          Text(t(context, 'Social Media'), style: AppTextStyles.sectionTitle),
           const SizedBox(height: AppSizes.profileDetailsSocialIconsGap),
           Wrap(
             spacing: AppSizes.profileDetailsSocialItemGap,

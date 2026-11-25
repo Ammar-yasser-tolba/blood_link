@@ -5,9 +5,13 @@ import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import '../widgets/empty_state_view.dart';
 import 'search_screen.dart';
+import '../l10n/app_strings.dart';
 
 class SearchEmptyScreen extends StatelessWidget {
-  const SearchEmptyScreen({super.key});
+  const SearchEmptyScreen({super.key, this.query = 'B++ Blood'});
+
+  /// The query that produced no results; shown in the bar and heading.
+  final String query;
 
   static const Color _black = Color(0xFF111111);
   static const Color _dividerColor = Color(0xFFF4F4F7);
@@ -28,7 +32,7 @@ class SearchEmptyScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CustomSearchBar(
-                    query: 'B++ Blood',
+                    query: query,
                     // Tapping the bar returns to Search (24) to edit.
                     onTap: () => AppNavigator.pushReplacement(
                       context,
@@ -36,12 +40,12 @@ class SearchEmptyScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const _ResultHeading(query: 'B++ Blood'),
+                  _ResultHeading(query: query),
                 ],
               ),
             ),
-            const Expanded(
-              child: EmptyStateView(message: 'Sorry nothing found'),
+            Expanded(
+              child: EmptyStateView(message: t(context, 'Sorry nothing found')),
             ),
           ],
         ),
@@ -56,11 +60,11 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 56,
       child: Center(
         child: Text(
-          'Search',
+          t(context, 'Search'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -86,8 +90,8 @@ class _ResultHeading extends StatelessWidget {
           color: SearchEmptyScreen._black,
         ),
         children: [
-          const TextSpan(
-            text: 'Search Result for ',
+          TextSpan(
+            text: '${t(context, 'Search Result for')} ',
             style: TextStyle(fontWeight: FontWeight.w400),
           ),
           TextSpan(

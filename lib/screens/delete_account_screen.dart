@@ -9,6 +9,7 @@ import 'login_screen.dart';
 import 'logout_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import 'settings/widgets/settings_page_content.dart';
+import '../l10n/app_strings.dart';
 
 /// Delete Account confirmation shown over the Settings page.
 ///
@@ -79,10 +80,10 @@ class DeleteAccountScreen extends StatelessWidget {
               const ModalBarrier(color: AppColors.dialogScrim, dismissible: false),
               Center(
                 child: SettingsConfirmationDialog(
-                  title: 'Delete Account',
+                  title: t(context, 'Delete Account'),
                   message: 'Are you Sure, you want to delete account?',
-                  leftLabel: 'Yes',
-                  rightLabel: 'No',
+                  leftLabel: t(context, 'Yes'),
+                  rightLabel: t(context, 'No'),
                   // Flow: Yes -> Sign In (05); No -> back to Settings.
                   onLeft: onYes ??
                       () {

@@ -5,6 +5,9 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
 
 /// A labelled dropdown used by the profile setup forms.
+///
+/// Implemented with [PopupMenuButton] so it always opens, shows the options
+/// and commits the chosen value through [onChanged].
 class AppDropdownField<T> extends StatelessWidget {
   const AppDropdownField({
     super.key,
@@ -23,60 +26,66 @@ class AppDropdownField<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool hasValue = value != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(label, style: AppTextStyles.formLabel),
         const SizedBox(height: AppSpacing.profileLabelFieldGap),
-        SizedBox(
-          height: AppSpacing.profilePickerHeight,
-          child: DropdownButtonFormField<T>(
-            initialValue: value,
-            isExpanded: true,
-            hint: Text(hint, style: AppTextStyles.fieldHint),
-            items: items.map((T item) {
-              return DropdownMenuItem<T>(
-                value: item,
-                child: Text(
-                  item.toString(),
-                  style: AppTextStyles.fieldText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              );
-            }).toList(),
-            onChanged: onChanged,
-            icon: const Icon(
-              Icons.arrow_drop_down,
-              size: 24,
-              color: AppColors.hintSecondary,
-            ),
-            style: AppTextStyles.fieldText,
-            dropdownColor: AppColors.background,
+        PopupMenuButton<T>(
+          tooltip: '',
+          enabled: items.isNotEmpty,
+          initialValue: value,
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 4),
+          color: AppColors.background,
+          elevation: 3,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppSpacing.profileFieldRadius),
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 11),
-              isDense: true,
-              filled: true,
-              fillColor: AppColors.background,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(
-                  AppSpacing.profileFieldRadius,
+          ),
+          onSelected: (T item) => onChanged?.call(item),
+          itemBuilder: (context) {
+            return [
+              for (final T item in items)
+                PopupMenuItem<T>(
+                  value: item,
+                  child: Text(
+                    item.toString(),
+                    style: AppTextStyles.fieldText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                borderSide: const BorderSide(color: AppColors.border),
+            ];
+          },
+          child: Container(
+            height: AppSpacing.profilePickerHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(
+                AppSpacing.profileFieldRadius,
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(
-                  AppSpacing.profileFieldRadius,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    hasValue ? value.toString() : hint,
+                    style: hasValue
+                        ? AppTextStyles.fieldText
+                        : AppTextStyles.fieldHint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                borderSide: const BorderSide(color: AppColors.primary),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(
-                  AppSpacing.profileFieldRadius,
+                const Icon(
+                  Icons.arrow_drop_down,
+                  size: 24,
+                  color: AppColors.hintSecondary,
                 ),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
+              ],
             ),
           ),
         ),
