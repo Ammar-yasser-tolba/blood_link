@@ -91,7 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await AppPrefs.setRating(rating);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Thanks for your rating!')),
+          SnackBar(content: Text(t(context, 'Thanks for your rating!'))),
         );
       }
     }

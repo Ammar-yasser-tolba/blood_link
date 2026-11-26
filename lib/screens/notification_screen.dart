@@ -19,8 +19,20 @@ import '../l10n/app_strings.dart';
 /// Live stream grouped Today / Yesterday by real dates; empty state when the
 /// user has none. Message rows open that conversation; request rows open the
 /// matching Post Details.
-class NotificationScreen extends StatelessWidget {
+class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
+
+  @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Opening the screen marks everything read — clears the home badge.
+    NotificationService.markAllRead();
+  }
 
   void _openNotification(BuildContext context, AppNotification n) {
     if (n.type == 'message') {

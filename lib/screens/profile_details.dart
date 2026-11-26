@@ -311,13 +311,13 @@ class _OtherUserRequests extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<BloodRequestModel> mine = context
         .watch<BloodDataProvider>()
-        .requests
+        .visibleRequests
         .where((BloodRequestModel r) => r.ownerId == ownerId)
         .toList(growable: false);
     if (mine.isEmpty) {
       return ProfileAdCard(
         bloodType: 'O+',
-        title: 'No posts yet',
+        title: t(context, 'No posts yet'),
         hospital: '',
         date: '',
       );

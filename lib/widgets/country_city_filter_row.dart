@@ -72,7 +72,7 @@ class _FilterDropdownBox extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           child: InkWell(
             borderRadius: BorderRadius.circular(6),
-            onTap: onTap ?? () {},
+            onTap: onTap,
             child: Container(
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 14),

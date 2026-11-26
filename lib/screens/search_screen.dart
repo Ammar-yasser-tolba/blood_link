@@ -24,7 +24,11 @@ import '../l10n/app_strings.dart';
 /// UI only: every tappable element has an empty callback until the navigation
 /// and backend phases attach behaviour.
 class SearchScreen extends StatelessWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.initialQuery});
+
+  /// Prefills the search field — used when returning from a results screen
+  /// so the query is kept.
+  final String? initialQuery;
 
 
   @override
@@ -69,6 +73,7 @@ class SearchScreen extends StatelessWidget {
                           context,
                           SearchResultsScreen(query: query),
                         ),
+                        initialQuery: initialQuery,
                       ),
                     ),
                     const SizedBox(height: AppSizes.searchSectionGap),
@@ -218,13 +223,13 @@ class _RequestList extends StatelessWidget {
         children: [
           for (final request in context
               .watch<BloodDataProvider>()
-              .requests
+              .visibleRequests
               .take(3))
             Padding(
               padding: EdgeInsets.only(
                 top: identical(request, context
                     .read<BloodDataProvider>()
-                    .requests
+                    .visibleRequests
                     .first)
                     ? 0
                     : AppSizes.searchCardGap,

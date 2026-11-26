@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/verification_code.dart';
+import '../services/app_prefs.dart';
 import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 
@@ -33,6 +34,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _users = context.read<UserProvider>();
     _form = AuthFormController(
       initialName: _users.user.name,
+      initialEmail: _users.user.email,
       initialMobile: _users.user.mobile,
     );
     _users.addListener(_syncFromSharedState);
@@ -42,6 +44,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   /// form always shows the shared user record.
   void _syncFromSharedState() {
     syncTextController(_form.nameController, _users.user.name);
+    syncTextController(_form.emailController, _users.user.email);
     syncTextController(_form.mobileController, _users.user.mobile);
   }
 
@@ -55,7 +58,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _onSignUpPressed() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final isValid = _form.validate(requireName: true);
+    final isValid = _form.validate(requireName: true, requireMobile: true);
     setState(() {
       _authError = null;
     });
@@ -65,24 +68,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _busy = true);
     final String? error = await AuthSession.signUp(
       name: _form.nameController.text,
+      email: _form.emailController.text,
       mobile: _form.mobileController.text,
       password: _form.passwordController.text,
     );
     if (!mounted) return;
     setState(() => _busy = false);
     if (error != null) {
-      setState(() => _authError = error);
+      setState(() => _authError = authErrorText(context, error));
       return;
     }
 
     _users.updateProfile(
       name: _form.nameController.text.trim(),
+      email: _form.emailController.text.trim(),
       mobile: _form.mobileController.text.trim(),
     );
+    // Item 6: the users doc must exist the moment the account is created —
+    // write it before the verification gate, then cache the profile locally.
     await UserService.createUserDoc(_users.user);
+    await AppPrefs.setProfileCache(_users.profileCacheMap());
     if (!mounted) return;
 
-    // Flow: Sign Up (06) -> Verification Code (07).
+    // Flow: Sign Up (06) -> Email verification gate (07).
     AppNavigator.push(context, const VerificationCodeScreen());
   }
 
@@ -127,8 +135,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                       const SizedBox(height: 16),
                       LabeledTextField(
+                        label: t(context, 'Email'),
+                        hint: t(context, 'Email'),
+                        controller: _form.emailController,
+                        errorText: _form.emailError,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        onChanged: (value) =>
+                            _users.updateProfile(email: value),
+                      ),
+                      const SizedBox(height: 16),
+                      LabeledTextField(
                         label: t(context, 'Mobile Number'),
-                        hint: 'Type Number',
+                        hint: t(context, 'Type Number'),
                         controller: _form.mobileController,
                         errorText: _form.mobileError,
                         keyboardType: TextInputType.number,

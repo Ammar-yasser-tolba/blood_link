@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
-import '../core/text_controller_sync.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
-import '../providers/user_provider.dart';
 import '../screens/forget_password.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/sign_up.dart';
@@ -23,7 +19,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  late final UserProvider _users;
   late final AuthFormController _form;
   bool _busy = false;
   String? _authError;
@@ -31,23 +26,13 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _users = context.read<UserProvider>();
     _form = AuthFormController(
-      initialName: _users.user.name,
-      initialMobile: _users.user.mobile,
+      initialEmail: AuthSession.currentEmail ?? '',
     );
-    _users.addListener(_syncFromSharedState);
-  }
-
-  /// Keep this screen's editing buffer in step if the number was changed on
-  /// another screen. The shared provider remains the single source of truth.
-  void _syncFromSharedState() {
-    syncTextController(_form.mobileController, _users.user.mobile);
   }
 
   @override
   void dispose() {
-    _users.removeListener(_syncFromSharedState);
     _form.dispose();
     super.dispose();
   }
@@ -55,22 +40,23 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _onLoginPressed() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
-    var isValid = false;
+    if (!_form.validate()) {
+      setState(() => _authError = null);
+      return;
+    }
+
     setState(() {
-      isValid = _form.validate();
+      _busy = true;
       _authError = null;
     });
-    if (!isValid) return;
-
-    setState(() => _busy = true);
     final String? error = await AuthSession.signIn(
-      mobile: _form.mobileController.text,
+      email: _form.emailController.text,
       password: _form.passwordController.text,
     );
     if (!mounted) return;
     setState(() => _busy = false);
     if (error != null) {
-      setState(() => _authError = error);
+      setState(() => _authError = authErrorText(context, error));
       return;
     }
 
@@ -106,17 +92,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // ----- Fields -----
                     LabeledTextField(
-                      label: t(context, 'Mobile'),
-                      hint: t(context, 'Type Number'),
-                      controller: _form.mobileController,
-                      errorText: _form.mobileError,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(11),
-                      ],
-                      onChanged: (value) =>
-                          _users.updateProfile(mobile: value),
+                      label: t(context, 'Email'),
+                      hint: t(context, 'Email'),
+                      controller: _form.emailController,
+                      errorText: _form.emailError,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
                     ),
                     const SizedBox(height: 16),
                     LabeledTextField(

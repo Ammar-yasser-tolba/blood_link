@@ -9,6 +9,15 @@ class AppValidators {
     return null;
   }
 
+  static String? email(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return 'Email is required';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) {
+      return 'Enter a valid email address';
+    }
+    return null;
+  }
+
   static String? mobile(String? value) {
     final v = value ?? '';
     if (v.length < 11) return 'Mobile number must be 11 digits';

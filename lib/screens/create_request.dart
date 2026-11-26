@@ -4,6 +4,7 @@ import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/profile_options.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
@@ -128,7 +129,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     if (_postTitleController.text.trim().isEmpty ||
         _bloodGroup == null ||
         _mobileController.text.trim().isEmpty) {
-      setState(() => _error = 'Please fill the required fields.');
+      setState(() => _error = t(context, 'Please fill the required fields.'));
       return;
     }
     setState(() => _busy = true);
@@ -147,12 +148,13 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (id == null) {
-      setState(() => _error = 'Could not save the request. Try again.');
+      setState(() => _error = t(context, 'Could not save the request. Try again.'));
       return;
     }
     // Flow: submit -> Blood Request list (15); the new request appears at
-    // the top via the live Firestore stream.
-    AppNavigator.push(context, const BloodRequestScreen());
+    // the top via the live Firestore stream. pushReplacement so Back does
+    // not return to the already-submitted form.
+    AppNavigator.pushReplacement(context, const BloodRequestScreen());
   }
 
   static DateTime? _parseDate(String label) {
@@ -171,7 +173,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AuthTopBar(
-              title: 'Create Request',
+              title: t(context, 'Create Request'),
               height: AppSizes.createRequestTopBarHeight,
               dividerHeight: 1,
               dividerColor: AppColors.divider,
@@ -190,8 +192,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _textField(
-                      label: 'post Title',
-                      hint: 'Type title',
+                      label: t(context, 'post Title'),
+                      hint: t(context, 'Type title'),
                       controller: _postTitleController,
                     ),
                     const SizedBox(
@@ -199,8 +201,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestTapPadding,
                     ),
                     _dropdown(
-                      label: 'Select Group',
-                      hint: 'Blood group',
+                      label: t(context, 'Select Group'),
+                      hint: t(context, 'Blood group'),
                       items: ProfileOptions.bloodGroups,
                       value: _bloodGroup,
                       onChanged: (String value) =>
@@ -211,8 +213,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestDropdownTapPadding,
                     ),
                     _textField(
-                      label: 'Amount of Request Blood',
-                      hint: 'Type how much',
+                      label: t(context, 'Amount of Request Blood'),
+                      hint: t(context, 'Type how much'),
                       controller: _amountController,
                       keyboardType: TextInputType.number,
                     ),
@@ -221,8 +223,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestTapPadding,
                     ),
                     _dropdown(
-                      label: 'Date',
-                      hint: 'Select Date',
+                      label: t(context, 'Date'),
+                      hint: t(context, 'Select Date'),
                       items: _dateOptions,
                       value: _date,
                       onChanged: (String value) =>
@@ -233,8 +235,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestDropdownTapPadding,
                     ),
                     _textField(
-                      label: 'Hospital Name',
-                      hint: 'Select Date',
+                      label: t(context, 'Hospital Name'),
+                      hint: t(context, 'Select Date'),
                       controller: _hospitalController,
                     ),
                     const SizedBox(
@@ -242,8 +244,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestTapPadding,
                     ),
                     LabeledTextArea(
-                      label: 'Why do you need blood?',
-                      hint: 'Type why',
+                      label: t(context, 'Why do you need blood?'),
+                      hint: t(context, 'Type why'),
                       controller: _whyController,
                       height: AppSizes.createRequestTextAreaHeight,
                       labelStyle: AppTextStyles.formLabel,
@@ -255,8 +257,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     ),
                     const SizedBox(height: AppSizes.createRequestFieldGap),
                     _textField(
-                      label: 'Contact person Name',
-                      hint: 'Type name',
+                      label: t(context, 'Contact person Name'),
+                      hint: t(context, 'Type name'),
                       controller: _contactNameController,
                       autofillHints: const <String>[AutofillHints.name],
                     ),
@@ -265,8 +267,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestTapPadding,
                     ),
                     _textField(
-                      label: 'Mobile number',
-                      hint: 'Type mobile number',
+                      label: t(context, 'Mobile number'),
+                      hint: t(context, 'Type mobile number'),
                       controller: _mobileController,
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,
@@ -279,8 +281,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestTapPadding,
                     ),
                     _dropdown(
-                      label: 'Country',
-                      hint: 'Select country',
+                      label: t(context, 'Country'),
+                      hint: t(context, 'Select country'),
                       items: ProfileOptions.countries,
                       value: _country,
                       onChanged: (String value) => setState(() {
@@ -293,8 +295,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                           AppSizes.createRequestDropdownTapPadding,
                     ),
                     _dropdown(
-                      label: 'City',
-                      hint: 'Select city',
+                      label: t(context, 'City'),
+                      hint: t(context, 'Select city'),
                       items: ProfileOptions.citiesFor(
                         _country ?? ProfileOptions.countries.first,
                       ),

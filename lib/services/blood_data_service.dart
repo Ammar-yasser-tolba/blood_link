@@ -75,6 +75,26 @@ class BloodDataService {
         bloodType: 'O+',
       );
 
+  /// Egyptian city names in Arabic — lets Arabic queries like 'القاهرة'
+  /// match the English city values stored in Firestore.
+  static const Map<String, String> _cityAr = <String, String>{
+    'cairo': 'القاهرة',
+    'giza': 'الجيزة',
+    'alexandria': 'الإسكندرية',
+    'mansoura': 'المنصورة',
+    'aswan': 'أسوان',
+    'luxor': 'الأقصر',
+    'qalyubia': 'القليوبية',
+    'sharqia': 'الشرقية',
+  };
+
+  /// Returns [value] plus its Arabic alias (when known), lowercased, so a
+  /// single `contains` check matches either language.
+  static String _expand(String value) {
+    final String ar = _cityAr[value.trim().toLowerCase()] ?? '';
+    return ar.isEmpty ? value.toLowerCase() : '${value.toLowerCase()} $ar';
+  }
+
   /// Requests matching a free-text query (title, hospital, city, blood type,
   /// contact name or tag). Case-insensitive; works with Arabic text.
   static List<BloodRequestModel> searchRequestsIn(
@@ -84,7 +104,7 @@ class BloodDataService {
     return requests.where((BloodRequestModel r) {
       return r.title.toLowerCase().contains(q) ||
           (r.hospitalName ?? '').toLowerCase().contains(q) ||
-          (r.city ?? '').toLowerCase().contains(q) ||
+          _expand(r.city ?? '').contains(q) ||
           (r.contactName ?? '').toLowerCase().contains(q) ||
           r.bloodType.toLowerCase() == q ||
           r.tags.any((String t) => t.toLowerCase().contains(q));
@@ -99,7 +119,7 @@ class BloodDataService {
     return donors.where((DonorModel d) {
       return d.name.toLowerCase().contains(q) ||
           d.phoneNumber.toLowerCase().contains(q) ||
-          (d.city ?? '').toLowerCase().contains(q) ||
+          _expand(d.city ?? '').contains(q) ||
           d.bloodGroup.toLowerCase() == q;
     }).toList(growable: false);
   }

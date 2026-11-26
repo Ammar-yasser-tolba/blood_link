@@ -15,6 +15,7 @@ class AppNotification {
     this.conversationId,
     this.requestId,
     this.createdAt,
+    this.read = false,
   });
 
   final String id;
@@ -29,6 +30,7 @@ class AppNotification {
   final String? conversationId;
   final String? requestId;
   final DateTime? createdAt;
+  final bool read;
 
   // Presentation derived from the notification type.
   IconData get icon => type == 'message'
@@ -70,6 +72,7 @@ class NotificationService {
       conversationId: m['conversationId'] as String?,
       requestId: m['requestId'] as String?,
       createdAt: dt,
+      read: m['read'] as bool? ?? false,
     );
   }
 
@@ -114,6 +117,75 @@ class NotificationService {
       });
     } catch (e) {
       debugPrint('notify failed: $e');
+    }
+  }
+
+  /// Live count of unread notifications for the current user — drives the
+  /// badge on the home bell. Reuses [notificationsStream] so no extra
+  /// composite index is needed.
+  static Stream<int> unreadCountStream() => notificationsStream()
+      .map((List<AppNotification> items) =>
+          items.where((AppNotification n) => !n.read).length);
+
+  /// Marks every notification of the current user as read. Called when the
+  /// Notification screen opens.
+  static Future<void> markAllRead() async {
+    final String? uid = _myUid;
+    if (uid == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('notifications')
+          .where('userId', isEqualTo: uid)
+          .where('read', isEqualTo: false)
+          .get();
+      if (snap.docs.isEmpty) return;
+      final WriteBatch batch = _db.batch();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        batch.update(doc.reference, <String, dynamic>{'read': true});
+      }
+      await batch.commit();
+    } catch (e) {
+      debugPrint('markAllRead failed: $e');
+    }
+  }
+
+  /// Demo broadcast: when a new blood request is created, every OTHER user
+  /// gets a notification (per spec — demo behaviour, not per-need matching).
+  static Future<void> notifyNewRequestToAll({
+    required String title,
+    String? requestId,
+    String? excludeUid,
+    String? requesterName,
+  }) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> users =
+          await _db.collection('users').get();
+      WriteBatch batch = _db.batch();
+      int pending = 0;
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in users.docs) {
+        if (doc.id == excludeUid) continue;
+        batch.set(_db.collection('notifications').doc(), <String, dynamic>{
+          'userId': doc.id,
+          'type': 'request',
+          'title': 'New Blood Request',
+          'body': requesterName != null && requesterName.isNotEmpty
+              ? '$requesterName posted: "$title"'
+              : 'New request: "$title"',
+          'requestId': requestId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+        });
+        if (++pending == 400) {
+          await batch.commit();
+          batch = _db.batch();
+          pending = 0;
+        }
+      }
+      if (pending > 0) await batch.commit();
+    } catch (e) {
+      debugPrint('notifyNewRequestToAll failed: $e');
     }
   }
 
