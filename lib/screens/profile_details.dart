@@ -23,7 +23,7 @@ import 'create_request.dart';
 import 'post_details_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import '../l10n/app_strings.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../core/utils/phone_launcher.dart';
 
 /// Public profile screen with two states: About and Create Ads.
 ///
@@ -193,9 +193,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                   label: t(context, 'Mobile'),
                   value: _value(user.mobile),
                   onTap: user.mobile.isNotEmpty
-                      ? () => launchUrl(
-                            Uri(scheme: 'tel', path: user.mobile),
-                          )
+                      ? () => launchPhoneDialer(context, user.mobile)
                       : null,
                 ),
                 _rowDivider(),
@@ -287,7 +285,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                 ),
               ),
               onCall: user.mobile.isNotEmpty
-                  ? () => launchUrl(Uri(scheme: 'tel', path: user.mobile))
+                  ? () => launchPhoneDialer(context, user.mobile)
                   : null,
             ),
             Expanded(

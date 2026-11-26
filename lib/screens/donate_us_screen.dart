@@ -7,6 +7,8 @@ import '../core/constants/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/utils/phone_launcher.dart';
+
 import '../navigation/app_navigator.dart';
 import '../core/donor_model.dart';
 import '../services/blood_data_provider.dart';
@@ -58,9 +60,8 @@ class DonateUsScreen extends StatelessWidget {
                     onEmailTap: () => launchUrl(
                       Uri(scheme: 'mailto', path: 'info@bloodlink.app'),
                     ),
-                    onPhoneTap: () => launchUrl(
-                      Uri(scheme: 'tel', path: '+2010012345678'),
-                    ),
+                    onPhoneTap: () =>
+                        launchPhoneDialer(context, '+2010012345678'),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.donateSectionTopGap),
@@ -110,11 +111,17 @@ class _TopBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(24),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.all(12),
-                  child: SvgPicture.asset(
-                    'assets/images/Icons/ArrowBack.svg',
-                    width: 24,
-                    height: 24,
-                    fit: BoxFit.contain,
+                  child: Transform.scale(
+                    scaleX: Directionality.of(context) == TextDirection.rtl
+                        ? -1
+                        : 1,
+                    alignment: Alignment.center,
+                    child: SvgPicture.asset(
+                      'assets/images/Icons/ArrowBack.svg',
+                      width: 24,
+                      height: 24,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
               ),

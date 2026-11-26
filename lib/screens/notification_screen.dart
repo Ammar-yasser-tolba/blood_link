@@ -54,6 +54,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
       // Flow: Blood Request item -> Post Details (16).
       final request =
           context.read<BloodDataProvider>().requestById(n.requestId);
+      if (request == null) {
+        // The request was deleted — never open a broken screen.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(t(context, 'This request is no longer available')),
+          ),
+        );
+        return;
+      }
       AppNavigator.push(context, PostDetailsScreen(request: request));
     }
   }

@@ -114,6 +114,8 @@ class AppStrings {
     'Search Result for': 'نتائج البحث عن',
     'result': 'نتيجة',
     'results': 'نتائج',
+    'Request': 'طلب',
+    'Requests': 'طلبات',
     'Sorry nothing found': 'عذرًا، لم يتم العثور على شيء',
     'No posts yet': 'لا توجد منشورات بعد',
     'No conversations yet': 'لا توجد محادثات بعد',
@@ -350,6 +352,13 @@ class AppStrings {
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',
     'Something went wrong. Try again.': 'حدث خطأ ما. حاول مرة أخرى.',
+    'This request is no longer available': 'هذا الطلب لم يعد متاحًا',
+    'No volunteers yet.': 'لا يوجد متطوعون بعد.',
+    'Volunteer': 'متطوع',
+    'Blood collector': 'جامع دماء',
+    'Social media coordinator': 'منسق وسائل التواصل',
+    'Event organizer': 'منظم فعاليات',
+    'No dialer app found': 'لا يوجد تطبيق اتصال',
     'Close this request? It will be hidden from other users.':
         'إغلاق هذا الطلب؟ سيُخفى عن باقي المستخدمين.',
     'Reopen this request? It will be visible to everyone again.':

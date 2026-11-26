@@ -63,7 +63,7 @@ class AuthTopBar extends StatelessWidget {
             children: [
               if (showBackButton)
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -77,11 +77,20 @@ class AuthTopBar extends StatelessWidget {
                         onTap: onBack ?? () => Navigator.of(context).maybePop(),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
-                          child: SvgPicture.asset(
-                            'assets/images/Icons/ArrowBack.svg',
-                            width: 24,
-                            height: 24,
-                            fit: BoxFit.contain,
+                          // The arrow asset does not auto-mirror — flip it
+                          // horizontally in RTL so back points the right way.
+                          child: Transform.scale(
+                            scaleX: Directionality.of(context) ==
+                                    TextDirection.rtl
+                                ? -1
+                                : 1,
+                            alignment: Alignment.center,
+                            child: SvgPicture.asset(
+                              'assets/images/Icons/ArrowBack.svg',
+                              width: 24,
+                              height: 24,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                       ),
@@ -259,7 +268,7 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
                   left: 14,
                   right: _effectiveSuffix == null ? 14 : 4,
                 ),
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(widget.borderRadius),

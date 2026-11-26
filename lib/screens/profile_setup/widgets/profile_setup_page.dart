@@ -110,7 +110,7 @@ class _ProfileSetupHeader extends StatelessWidget {
         SizedBox(
           height: AppSpacing.profileTopBarHeight,
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Padding(
               padding: const EdgeInsets.only(left: AppSpacing.screenPadding),
               child: Semantics(
@@ -123,7 +123,7 @@ class _ProfileSetupHeader extends StatelessWidget {
                     width: 40,
                     height: AppSpacing.profileTopBarHeight,
                     child: Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Icon(
                         Icons.arrow_back_ios_new_rounded,
                         size: 20,
@@ -164,7 +164,7 @@ class _ProfileSetupHeader extends StatelessWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: onSkip,
                         child: Padding(
-                          padding: const EdgeInsets.only(left: 16),
+                          padding: const EdgeInsetsDirectional.only(start: 16),
                           child: Text(t(context, 'Skip'), style: AppTextStyles.skipLabel),
                         ),
                       ),

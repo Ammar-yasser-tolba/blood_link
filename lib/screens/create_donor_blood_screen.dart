@@ -211,8 +211,8 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned(
-            left: 8,
+          PositionedDirectional(
+            start: 8,
             child: IconButton(
               icon: const Icon(
                 Icons.arrow_back_ios_new,
@@ -322,7 +322,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
                   Expanded(
                     child: Text(
                       rows[i].value,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.end,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,

@@ -21,7 +21,7 @@ import 'chat_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import 'tag_detail_screen.dart';
 import '../l10n/app_strings.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../core/utils/phone_launcher.dart';
 
 /// Post Details — a single blood request (flow screens 16).
 ///
@@ -242,9 +242,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                       text: item.phone ?? t(context, 'No phone number'),
                       onTap: item.phone == null
                           ? null
-                          : () => launchUrl(
-                                Uri(scheme: 'tel', path: item.phone),
-                              ),
+                          : () => launchPhoneDialer(context, item.phone!),
                     ),
                     if (_isOwner(item)) ...[
                       const SizedBox(height: 20),
