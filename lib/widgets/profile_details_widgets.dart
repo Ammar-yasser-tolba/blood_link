@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 import 'profile_widgets.dart';
 
 /// Centered identity block of the profile details screen: avatar, name, blood
@@ -59,12 +60,12 @@ class ProfileDetailsHeader extends StatelessWidget {
             runSpacing: 12,
             children: [
               ProfileDetailsActionButton(
-                label: 'Chat Now',
+                label: t(context, 'Chat Now'),
                 onPressed: onChat,
                 filled: true,
               ),
               ProfileDetailsActionButton(
-                label: 'Call',
+                label: t(context, 'Call'),
                 onPressed: onCall ?? () {},
                 enabled: onCall != null,
               ),

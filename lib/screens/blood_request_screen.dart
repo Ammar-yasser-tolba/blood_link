@@ -10,6 +10,7 @@ import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
 import '../widgets/search_widgets.dart';
 import 'post_details_screen.dart';
@@ -76,7 +77,9 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                 AppSizes.bloodDonorPlaceBottomPadding,
               ),
               child: DonorPlaceSelector(
-                place: _city.isEmpty ? 'All cities' : _city,
+                place: _city.isEmpty
+                    ? t(context, 'All cities')
+                    : _city,
                 onTap: () async {
                   await AppNavigator.pushThemed(
                     context,
@@ -91,35 +94,55 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
             Expanded(
               child: Stack(
                 children: [
-                  if (requests.isEmpty)
-                    Center(child: Text(t(context, 'Sorry nothing found')))
-                  else
-                    ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSizes.pagePadding,
-                        0,
-                        AppSizes.pagePadding,
-                        AppSizes.bloodDonorListBottomPadding,
-                      ),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      itemCount: requests.length,
-                      separatorBuilder: (_, _) => const SizedBox(
-                        height: AppSizes.bloodDonorCardGap,
-                      ),
-                      itemBuilder: (context, index) {
-                        final BloodRequestModel request = requests[index];
-                        return SearchRequestCard(
-                          title: request.title,
-                          hospital: request.hospitalName ?? '',
-                          date: request.date ?? '',
-                          onTap: () => AppNavigator.push(
-                            context,
-                            PostDetailsScreen(request: request),
-                          ),
-                        );
-                      },
+                  ListStatusView(
+                    loading: data.isLoading,
+                    error: data.hasError,
+                    onRetry: data.retry,
+                    child: RefreshIndicator(
+                      onRefresh: () async => data.retry(),
+                      child: requests.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: <Widget>[
+                                const SizedBox(height: 120),
+                                Center(
+                                  child: Text(t(context, 'Sorry nothing found')),
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSizes.pagePadding,
+                                0,
+                                AppSizes.pagePadding,
+                                AppSizes.bloodDonorListBottomPadding,
+                              ),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              itemCount: requests.length,
+                              separatorBuilder: (_, _) => const SizedBox(
+                                height: AppSizes.bloodDonorCardGap,
+                              ),
+                              itemBuilder: (context, index) {
+                                final BloodRequestModel request = requests[index];
+                                return SearchRequestCard(
+                                  title: request.title,
+                                  hospital: request.hospitalName ?? '',
+                                  date: request.dateLabel(
+                                        Localizations.localeOf(context)
+                                            .languageCode,
+                                      ) ??
+                                      '',
+                                  onTap: () => AppNavigator.push(
+                                    context,
+                                    PostDetailsScreen(request: request),
+                                  ),
+                                );
+                              },
+                            ),
                     ),
+                  ),
                   Positioned(
                     left: AppSizes.pagePadding,
                     right: AppSizes.pagePadding,

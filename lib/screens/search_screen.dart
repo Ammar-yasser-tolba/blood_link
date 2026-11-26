@@ -237,7 +237,10 @@ class _RequestList extends StatelessWidget {
               child: SearchRequestCard(
                 title: request.title,
                 hospital: request.hospitalName ?? '',
-                date: request.date ?? '',
+                date: request.dateLabel(
+                      Localizations.localeOf(context).languageCode,
+                    ) ??
+                    '',
                 // Flow: request card -> Post Details (16).
                 onTap: () => AppNavigator.push(
                   context,

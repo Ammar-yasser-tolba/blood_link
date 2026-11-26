@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../l10n/app_strings.dart';
 import '../models/donor_info_row_model.dart';
+import '../models/user_model.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
+import '../services/user_service.dart';
 
 class CreateDonorBloodScreen extends StatefulWidget {
   const CreateDonorBloodScreen({super.key});
@@ -21,9 +23,35 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   static const Color _iconCircleBg = Color(0xFFFCE8E8);
   static const Color _subText = Color(0xFF6E6B6B);
 
+  // The consent switch IS the donor-availability state — the same single
+  // state the Home header switch controls (donateBloodEnabled + donors doc).
   bool _consent = false;
+  bool _consentDirty = false;
   bool _busy = false;
   String? _error;
+
+  bool _switchValue(UserModel user) =>
+      _consentDirty ? _consent : (user.donateBloodEnabled ?? _consent);
+
+  /// Shared write path: UserProvider + users doc + AppPrefs, then the
+  /// donors doc — identical to the Home header switch.
+  Future<bool> _applyAvailability(bool value) async {
+    final UserProvider users = context.read<UserProvider>();
+    final BloodDataProvider data = context.read<BloodDataProvider>();
+    await UserService.updateField(
+      users,
+      field: 'donateBloodEnabled',
+      value: value,
+    );
+    final user = users.user;
+    return data.setDonorAvailability(
+          available: value,
+          name: user.name,
+          bloodGroup: user.bloodGroup,
+          city: user.city,
+          phone: user.mobile,
+        );
+  }
 
   List<DonorInfoRowModel> _profileRows(BuildContext context) {
     final user = context.watch<UserProvider>().user;
@@ -63,18 +91,13 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_consent || _busy) return;
-    final user = context.read<UserProvider>().user;
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final bool ok = await context.read<BloodDataProvider>().createDonor(
-          name: user.name,
-          bloodGroup: user.bloodGroup ?? 'O+',
-          phone: user.mobile,
-          city: user.city,
-        );
+    final bool value = _switchValue(context.read<UserProvider>().user);
+    final bool ok = await _applyAvailability(value);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) {
@@ -82,7 +105,13 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t(context, 'Thank you! You are now a blood donor.'))),
+      SnackBar(
+        content: Text(
+          value
+              ? t(context, 'Thank you! You are now a blood donor.')
+              : t(context, 'You are no longer listed as a donor.'),
+        ),
+      ),
     );
     Navigator.of(context).maybePop();
   }
@@ -148,7 +177,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: (_consent && !_busy) ? _submit : null,
+                  onPressed: !_busy ? _submit : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -210,6 +239,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   }
 
   Widget _buildConsentCard(BuildContext context) {
+    final UserModel user = context.watch<UserProvider>().user;
     return Container(
       decoration: BoxDecoration(
         color: _consentBg,
@@ -243,8 +273,11 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
           ),
           const SizedBox(width: 12),
           Switch(
-            value: _consent,
-            onChanged: (bool v) => setState(() => _consent = v),
+            value: _switchValue(user),
+            onChanged: (bool v) => setState(() {
+              _consent = v;
+              _consentDirty = true;
+            }),
             activeThumbColor: Colors.white,
             activeTrackColor: AppColors.primary,
             inactiveThumbColor: Colors.white,

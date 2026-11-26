@@ -246,3 +246,42 @@ Two parallel "universes" were merged:
 - Note: real system push while app is closed needs FCM/Cloud Functions
   (Blaze) — out of scope; in-app live notifications cover the open-app case.
 - flutter analyze: 0 issues. flutter build apk --debug: OK. Nothing pushed.
+
+## Follow-up round v2 (Tasks 1-11, all on cleanup, not pushed)
+- Task 1 DONE (9f63f1d): request status field (open/closed/fulfilled),
+  owner-only Close/Reopen + Delete manage row on Post Details with
+  confirmation dialogs, closed requests hidden from all public lists but
+  visible to owner, delete removes from Recently Viewed.
+- Task 2 DONE (28d1472): My Requests tab in Profile Details (Create Ads)
+  lists own live requests newest-first with BloodRequestCard + Close/Delete;
+  empty state with Create Request button.
+- Task 3 DONE (dae994d): Donate Blood header switch is the real donor
+  availability state — ON upserts donors doc (available=true), OFF keeps
+  doc with available=false; donor lists filter available only; Create Donor
+  screen shares the same single state.
+- Task 4 DONE (4eceec4): per-user conversation unread via lastReadBy map,
+  dot clears on open; per-notification read flag, markRead on tap,
+  unread badge counts unread only.
+- Task 5 DONE (075c8c8): requests store neededBy + createdAt Firestore
+  timestamps, lists newest-first, dates render localized (en/ar month names).
+- Task 6 DONE (c8fed71): optional Urgency dropdown (Normal/Urgent) on
+  Create Request; urgent requests show red badge on cards + Post Details.
+- Task 7 DONE (10753d0): Search screen sections verified live
+  (requests/donors/best-tags from provider); best-tags sorted by real
+  counts; results screens show "N results" count line.
+- Task 8 DONE (5121020): Our Contribution tiles show live counts
+  (available donors, requests, users, open, urgent, tags); '—' while
+  loading. Activity As card subtitles also live (donor/request counts).
+- Task 9 DONE (86a5e64): RefreshIndicator + shared ListStatusView
+  (loading spinner / error + Retry) on Blood Request, Blood Donar, both
+  results screens, tag detail, Inbox, Notifications, Blog, My Requests;
+  provider exposes isLoading/hasError/retry (stream resubscribe).
+- Task 10 DONE (532a992): android:label "Blood Link"; launcher icons
+  generated from assets/logo/logo_small_hq.png (flutter_launcher_icons
+  dev dep + manual adaptive icon for build.gradle.kts projects).
+- Task 11 DONE (this commit): market pass — Activity As fake '120 post'
+  subtitles replaced with live counts; localized missing strings
+  (Chat Now/Call buttons, All cities, dialog messages, chat/volunteer
+  empty+error texts, ~15 new Arabic entries); verified no empty
+  callbacks or lorem/dummy content remain.
+- flutter analyze: 0 issues. flutter build apk --debug: OK. Nothing pushed.

@@ -40,8 +40,13 @@ class _BlogScreenState extends State<BlogScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
+        child: RefreshIndicator(
+          // Articles are bundled demo content; pull still gives feedback.
+          onRefresh: () =>
+              Future<void>.delayed(const Duration(milliseconds: 300)),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
@@ -96,6 +101,7 @@ class _BlogScreenState extends State<BlogScreen> {
                 ),
               ),
             ],
+            ),
           ),
         ),
       ),

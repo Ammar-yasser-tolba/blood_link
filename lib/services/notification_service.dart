@@ -127,6 +127,18 @@ class NotificationService {
       .map((List<AppNotification> items) =>
           items.where((AppNotification n) => !n.read).length);
 
+  /// Marks a single notification read (called when it is tapped/opened).
+  static Future<void> markRead(String notificationId) async {
+    try {
+      await _db
+          .collection('notifications')
+          .doc(notificationId)
+          .update(<String, dynamic>{'read': true});
+    } catch (e) {
+      debugPrint('markRead failed: $e');
+    }
+  }
+
   /// Marks every notification of the current user as read. Called when the
   /// Notification screen opens.
   static Future<void> markAllRead() async {

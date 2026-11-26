@@ -78,8 +78,10 @@ class ChatService {
     }
     final Object? lastAt = m['lastMessageAt'];
     String timestamp = '';
+    DateTime? lastAtDate;
     if (lastAt is Timestamp) {
-      final DateTime dt = lastAt.toDate();
+      lastAtDate = lastAt.toDate();
+      final DateTime dt = lastAtDate;
       final DateTime now = DateTime.now();
       if (dt.year == now.year &&
           dt.month == now.month &&
@@ -90,15 +92,45 @@ class ChatService {
         timestamp = '${dt.day}/${dt.month}/${dt.year}';
       }
     }
+    // Real read state: `lastReadBy` maps uid -> Timestamp of when they last
+    // opened the conversation. Unread = last message is newer than my read
+    // marker (or I never read it and it isn't mine).
+    final Map<String, dynamic> readBy =
+        (m['lastReadBy'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+    final Object? myRead = readBy[myUid];
+    DateTime? myReadAt;
+    if (myRead is Timestamp) myReadAt = myRead.toDate();
+    final bool lastFromOther =
+        (m['lastSenderId'] as String?) != null &&
+            m['lastSenderId'] != myUid;
+    final bool unread = lastFromOther &&
+        (myReadAt == null ||
+            (lastAtDate != null && lastAtDate.isAfter(myReadAt)));
     return ChatConversation(
       id: doc.id,
       otherUserId: otherId,
       name: otherName,
       lastMessage: (m['lastMessage'] as String?) ?? '',
       timestamp: timestamp,
-      unread: (m['lastSenderId'] as String?) != null &&
-          m['lastSenderId'] != myUid,
+      unread: unread,
     );
+  }
+
+  /// Marks the conversation read for the current user — clears the inbox
+  /// unread dot live through [conversationsStream].
+  static Future<void> markConversationRead(String conversationId) async {
+    final String? myUid = _myUid;
+    if (myUid == null || conversationId.isEmpty) return;
+    try {
+      await _conversations.doc(conversationId).set(<String, dynamic>{
+        'lastReadBy': <String, dynamic>{
+          myUid: FieldValue.serverTimestamp(),
+        },
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('markConversationRead failed: $e');
+    }
   }
 
   /// Live list of my conversations, newest activity first.
