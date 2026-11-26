@@ -5,6 +5,7 @@ import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/donor_model.dart';
 import 'profile_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// "Select place  •  [city]" row above the donor list.
 ///
@@ -38,7 +39,7 @@ class DonorPlaceSelector extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Text('Select place', style: AppTextStyles.listHeader),
+                  Text(t(context, 'Select place'), style: AppTextStyles.listHeader),
                   const SizedBox(width: 8),
                   const Icon(
                     Icons.location_on,

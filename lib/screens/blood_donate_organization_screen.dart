@@ -11,8 +11,30 @@ import 'country_screen.dart';
 import 'select_city_screen.dart';
 import '../l10n/app_strings.dart';
 
-class BloodDonateOrganizationScreen extends StatelessWidget {
+class BloodDonateOrganizationScreen extends StatefulWidget {
   const BloodDonateOrganizationScreen({super.key});
+
+  @override
+  State<BloodDonateOrganizationScreen> createState() => _BloodDonateOrganizationScreenState();
+}
+
+class _BloodDonateOrganizationScreenState extends State<BloodDonateOrganizationScreen> {
+  late String _country = AppPrefs.country ?? 'Egypt';
+  late String _city = AppPrefs.city ?? 'Cairo';
+
+  Future<void> _pickCountry() async {
+    await AppNavigator.pushThemed(context, const CountryScreen());
+    if (mounted) {
+      setState(() => _country = AppPrefs.country ?? 'Egypt');
+    }
+  }
+
+  Future<void> _pickCity() async {
+    await AppNavigator.pushThemed(context, const SelectCityScreen());
+    if (mounted) {
+      setState(() => _city = AppPrefs.city ?? 'Cairo');
+    }
+  }
 
   static const Color _dividerColor = Color(0xFFF4F4F7);
 
@@ -34,16 +56,10 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
                 children: [
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
-                    country: AppPrefs.country ?? 'Egypt',
-                    city: AppPrefs.city ?? 'Cairo',
-                    onCountryTap: () => AppNavigator.pushThemed(
-                      context,
-                      const CountryScreen(),
-                    ),
-                    onCityTap: () => AppNavigator.pushThemed(
-                      context,
-                      const SelectCityScreen(),
-                    ),
+                    country: _country,
+                    city: _city,
+                    onCountryTap: _pickCountry,
+                    onCityTap: _pickCity,
                   ),
                   const SizedBox(height: 20),
                   for (int i = 0; i < _organizations.length; i++) ...[

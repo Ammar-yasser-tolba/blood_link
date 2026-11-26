@@ -519,7 +519,13 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 
 ## 9. GAPS AND TODOs
 
-- OTP verification/resend are demo pass-throughs (no real OTP service).
+- Auth uses REAL emails + password with Firebase email verification
+  (sendEmailVerification gate after sign-up; login does not require it).
+  Forget Password sends a real reset email. Delete Account re-authenticates
+  with the password, then deletes avatar/users doc/owned content/auth user.
+- New-request notifications are broadcast to ALL other users (demo); unread
+  badge + in-app banner work while the app is open. Push while closed needs
+  FCM/Cloud Functions (Blaze) — not configured.
 - Social login (Facebook/Google) shows an informational notice — providers
   are not enabled in the Firebase console.
 - Directory "organizations" are demo listings without accounts; their Chat

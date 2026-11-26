@@ -17,6 +17,7 @@ class HomeHeader extends StatelessWidget {
     this.onMessagesPressed,
     this.onNotificationsPressed,
     this.onProfilePressed,
+    this.notificationBadgeCount = 0,
   });
 
   final UserModel user;
@@ -25,6 +26,9 @@ class HomeHeader extends StatelessWidget {
   final VoidCallback? onMessagesPressed;
   final VoidCallback? onNotificationsPressed;
   final VoidCallback? onProfilePressed;
+
+  /// Unread notification count shown as a badge on the bell icon.
+  final int notificationBadgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +135,7 @@ class HomeHeader extends StatelessWidget {
                   _HeaderIconButton(
                     icon: Icons.notifications_none_rounded,
                     label: 'Notifications',
+                    badgeCount: notificationBadgeCount,
                     onPressed: onNotificationsPressed,
                   ),
                 ],
@@ -156,11 +161,13 @@ class _HeaderIconButton extends StatelessWidget {
   const _HeaderIconButton({
     required this.icon,
     required this.label,
+    this.badgeCount = 0,
     this.onPressed,
   });
 
   final IconData icon;
   final String label;
+  final int badgeCount;
   final VoidCallback? onPressed;
 
   @override
@@ -174,7 +181,36 @@ class _HeaderIconButton extends StatelessWidget {
         child: SizedBox(
           width: 24,
           height: 24,
-          child: Icon(icon, size: 24, color: AppColors.textPrimary),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Icon(icon, size: 24, color: AppColors.textPrimary),
+              if (badgeCount > 0)
+                Positioned(
+                  top: -4,
+                  right: -6,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    constraints:
+                        const BoxConstraints(minWidth: 14, minHeight: 14),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFF4747),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      badgeCount > 9 ? '9+' : '$badgeCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

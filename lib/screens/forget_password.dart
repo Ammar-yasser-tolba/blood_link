@@ -1,15 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/app_validators.dart';
-import '../core/text_controller_sync.dart';
 import '../l10n/app_strings.dart';
-import '../navigation/app_navigator.dart';
-import '../providers/user_provider.dart';
-import '../screens/verification_code.dart';
 import '../services/auth_service.dart';
 import '../widgets/auth_widgets.dart';
 
@@ -21,57 +15,47 @@ class ForgetPasswordScreen extends StatefulWidget {
 }
 
 class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
-  late final UserProvider _users;
-  late final TextEditingController _mobileController;
-  String? _mobileError;
+  late final TextEditingController _emailController;
+  String? _emailError;
   bool _busy = false;
   String? _authError;
 
   @override
   void initState() {
     super.initState();
-    _users = context.read<UserProvider>();
-    _mobileController = TextEditingController(text: _users.user.mobile);
-    _users.addListener(_syncFromSharedState);
-  }
-
-  void _syncFromSharedState() {
-    syncTextController(_mobileController, _users.user.mobile);
+    _emailController = TextEditingController();
   }
 
   @override
   void dispose() {
-    _users.removeListener(_syncFromSharedState);
-    _mobileController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
   Future<void> _onSendPressed() async {
-    final error = AppValidators.mobile(_mobileController.text);
+    final error = AppValidators.email(_emailController.text);
     setState(() {
-      _mobileError = error;
+      _emailError = error;
       _authError = null;
     });
     if (error != null) return;
 
     setState(() => _busy = true);
     final String? sendError = await AuthService.sendPasswordReset(
-      _mobileController.text,
+      _emailController.text,
     );
     if (!mounted) return;
     setState(() => _busy = false);
     if (sendError != null) {
-      setState(() => _authError = sendError);
+      setState(() => _authError = authErrorText(context, sendError));
       return;
     }
 
-    // The verification screen reads this number from the shared state.
-    _users.updateProfile(mobile: _mobileController.text.trim());
-    // Flow: Forget Password (08) -> Verification Code (07) -> back to Sign In.
-    AppNavigator.push(
-      context,
-      const VerificationCodeScreen(forPasswordReset: true),
+    // Real reset email sent — back to Sign In (flow: 08 -> 05).
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(t(context, 'Reset link sent! Check your email.'))),
     );
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   @override
@@ -88,23 +72,21 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Enter your mobile number and we will send you a OTP code to reset your password.',
+                    Text(
+                      t(
+                        context,
+                        'Enter your email address and we will send you a link to reset your password.',
+                      ),
                       style: AppTextStyles.body,
                     ),
                     const SizedBox(height: 24),
                     LabeledTextField(
-                      label: t(context, 'Mobile Number'),
-                      hint: t(context, 'Type Number'),
-                      controller: _mobileController,
-                      errorText: _mobileError,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(11),
-                      ],
-                      onChanged: (value) =>
-                          _users.updateProfile(mobile: value),
+                      label: t(context, 'Email'),
+                      hint: t(context, 'Email'),
+                      controller: _emailController,
+                      errorText: _emailError,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
                     ),
                   ],
                 ),

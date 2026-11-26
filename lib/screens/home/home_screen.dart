@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/blood_groups.dart';
 import '../../core/theme/app_colors.dart';
+import '../../models/blood_request_model.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/blood_data_provider.dart';
+import '../../services/notification_service.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../blog_screen.dart';
@@ -43,8 +47,46 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _postsController = PageController();
   int _currentPostPage = 0;
 
+  StreamSubscription<List<AppNotification>>? _notifSub;
+  final Set<String> _seenNotificationIds = <String>{};
+  bool _notifPrimed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // In-app banner: while Home is open, a newly arrived unread notification
+    // shows a SnackBar (real push while closed needs FCM/Blaze — out of scope).
+    _notifSub = NotificationService.notificationsStream().listen(
+      _onNotifications,
+      onError: (Object e) => debugPrint('notifications listener: $e'),
+    );
+  }
+
+  void _onNotifications(List<AppNotification> items) {
+    final List<AppNotification> fresh = items
+        .where((AppNotification n) =>
+            !n.read && !_seenNotificationIds.contains(n.id))
+        .toList();
+    for (final AppNotification n in items) {
+      _seenNotificationIds.add(n.id);
+    }
+    if (!_notifPrimed) {
+      _notifPrimed = true;
+      return; // don't banner notifications that already existed
+    }
+    if (fresh.isEmpty || !mounted) return;
+    final AppNotification n = fresh.first;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${n.title} — ${n.subtitle}'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _notifSub?.cancel();
     _postsController.dispose();
     super.dispose();
   }
@@ -69,7 +111,11 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              HomeHeader(
+              StreamBuilder<int>(
+                stream: NotificationService.unreadCountStream(),
+                initialData: 0,
+                builder: (BuildContext context, AsyncSnapshot<int> snap) {
+                  return HomeHeader(
                 user: user,
                 // Flow: "Search Blood" bar -> Search (24); a submitted query
                 // opens the results list (27) filtered by that query.
@@ -92,6 +138,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   const MoreScreen(),
                 ),
+                notificationBadgeCount: snap.data ?? 0,
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.contentTopGap),
               const Padding(
@@ -274,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildRecentlyViewedList(BuildContext context) {
     final items = recentlyViewedItems(
-      context.watch<BloodDataProvider>().requests,
+      context.watch<BloodDataProvider>().visibleRequests,
     );
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -318,18 +367,54 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Neutral image for request cards — requests have no photo, so the
+  /// blood-drop asset stands in (spec: posts need no image).
+  static const String _postFallbackImage =
+      'assets/images/Icons/blood_drop_avatar.png';
+
   Widget _buildRecentPosts(BuildContext context) {
+    // "Recent Post" shows the newest REAL requests from Firestore (visible
+    // to every user). When there are none yet, the promo cards remain.
+    final List<BloodRequestModel> posts = context
+        .watch<BloodDataProvider>()
+        .visibleRequests
+        .take(5)
+        .toList(growable: false);
+    final bool usePosts = posts.isNotEmpty;
+    final int count = usePosts ? posts.length : recentPostItems.length;
     return Column(
       children: <Widget>[
         SizedBox(
           height: AppSpacing.postCardHeight,
           child: PageView.builder(
             controller: _postsController,
-            itemCount: recentPostItems.length,
+            itemCount: count,
             onPageChanged: (int index) {
               setState(() => _currentPostPage = index);
             },
             itemBuilder: (BuildContext context, int index) {
+              if (usePosts) {
+                final BloodRequestModel post = posts[index];
+                // Flow: a request card -> Post Details (16).
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenPadding,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: RecentPostCard(
+                      item: RecentPostItem(
+                        title: post.title,
+                        imageAsset: _postFallbackImage,
+                      ),
+                      onTap: () => AppNavigator.push(
+                        context,
+                        PostDetailsScreen(request: post),
+                      ),
+                    ),
+                  ),
+                );
+              }
               // Flow: Recent Post card -> Blog (41).
               return Padding(
                 padding: const EdgeInsets.symmetric(
@@ -352,7 +437,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            for (int i = 0; i < recentPostItems.length; i++) ...<Widget>[
+            for (int i = 0; i < count; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: 6),
               GestureDetector(
                 onTap: () => _postsController.animateToPage(

@@ -23,6 +23,9 @@ class InboxSearchField extends StatefulWidget {
   /// Called with the typed text when the user submits the search.
   final ValueChanged<String>? onSubmitted;
 
+  /// Prefills the field (e.g. when returning to Search with the query kept).
+  final String? initialQuery;
+
   const InboxSearchField({
     super.key,
     this.hintText = 'Search name',
@@ -33,6 +36,7 @@ class InboxSearchField extends StatefulWidget {
     this.borderColor,
     this.autofillHints = const [AutofillHints.name],
     this.onSubmitted,
+    this.initialQuery,
   });
 
   @override
@@ -42,6 +46,14 @@ class InboxSearchField extends StatefulWidget {
 class _InboxSearchFieldState extends State<InboxSearchField> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery != null) {
+      _controller.text = widget.initialQuery!;
+    }
+  }
 
   @override
   void dispose() {

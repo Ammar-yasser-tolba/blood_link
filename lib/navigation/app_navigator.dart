@@ -11,12 +11,35 @@ import '../core/theme/app_theme.dart';
 /// [pushThemed] additionally wraps the screen in the app theme used by the
 /// newer screens (same wrapper the old named-route table applied).
 abstract final class AppNavigator {
+  // Double-tap guard: pushing the SAME screen type twice within 500ms is a
+  // duplicate tap, not two intentional navigations — drop the second push.
+  static DateTime _lastPushAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static String? _lastPushScreen;
+
+  static bool _isDuplicatePush(Widget screen) {
+    final DateTime now = DateTime.now();
+    final String key = screen.runtimeType.toString();
+    final bool dup = key == _lastPushScreen &&
+        now.difference(_lastPushAt) < const Duration(milliseconds: 500);
+    if (!dup) {
+      _lastPushScreen = key;
+      _lastPushAt = now;
+    }
+    return dup;
+  }
+
   static Future<T?> push<T>(BuildContext context, Widget screen) {
+    if (_isDuplicatePush(screen)) {
+      return Future<T?>.value();
+    }
     return Navigator.of(context)
         .push<T>(MaterialPageRoute<T>(builder: (_) => screen));
   }
 
   static Future<T?> pushThemed<T>(BuildContext context, Widget screen) {
+    if (_isDuplicatePush(screen)) {
+      return Future<T?>.value();
+    }
     return Navigator.of(context).push<T>(
       MaterialPageRoute<T>(
         builder: (_) => Theme(data: buildAppTheme(), child: screen),

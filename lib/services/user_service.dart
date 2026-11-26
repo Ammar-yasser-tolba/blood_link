@@ -46,7 +46,10 @@ class UserService {
       final String? email = FirebaseAuth.instance.currentUser?.email;
       if (email != null) data['email'] = email;
       if ((data['mobile'] as String?)?.isEmpty ?? true) {
-        data['mobile'] = email?.replaceAll('@bloodlink.app', '');
+        final String? mail = email;
+        data['mobile'] = (mail != null && mail.endsWith('@bloodlink.app'))
+            ? mail.replaceAll('@bloodlink.app', '')
+            : '';
       }
       await _col.doc(id).set(data);
     } catch (e) {

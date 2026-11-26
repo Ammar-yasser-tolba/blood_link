@@ -21,6 +21,10 @@ class BloodRequestModel {
   final String? description;
   final List<String> tags;
 
+  /// Lifecycle status: 'open' (default), 'fulfilled' or 'closed'.
+  /// Closed/fulfilled requests are hidden from everyone except the owner.
+  final String status;
+
   const BloodRequestModel({
     this.id,
     this.ownerId,
@@ -34,7 +38,15 @@ class BloodRequestModel {
     this.contactName,
     this.description,
     this.tags = const <String>[],
+    this.status = 'open',
   });
 
   bool get isDonor => phone != null;
+
+  /// True while the request is publicly visible (open).
+  bool get isOpen => status == 'open';
+
+  /// Visible to [viewerUid] when open, or always to the owner.
+  bool visibleTo(String? viewerUid) =>
+      isOpen || (ownerId != null && ownerId == viewerUid);
 }

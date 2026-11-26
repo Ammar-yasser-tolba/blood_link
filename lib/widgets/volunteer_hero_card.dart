@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 
 /// Red hero card on the Work as volunteer screen.
 ///
@@ -63,13 +64,13 @@ class VolunteerHeroCard extends StatelessWidget {
                       constraints: BoxConstraints(
                         maxWidth: constraints.maxWidth * 0.55,
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('If you wish, you can join',
+                          Text(t(context, 'If you wish, you can join'),
                               style: AppTextStyles.onPrimary),
                           SizedBox(height: 4),
-                          Text('with us as volunteer',
+                          Text(t(context, 'with us as volunteer'),
                               style: AppTextStyles.onPrimary),
                         ],
                       ),
@@ -126,7 +127,7 @@ class _JoinNowButtonVisual extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppDimens.fieldRadius),
         ),
       ),
-      child: const Text('Join Now', style: AppTextStyles.onPrimaryButtonLabel),
+      child: Text(t(context, 'Join Now'), style: AppTextStyles.onPrimaryButtonLabel),
     );
   }
 }

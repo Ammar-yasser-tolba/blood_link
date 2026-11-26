@@ -12,7 +12,11 @@ import '../l10n/app_strings.dart';
 /// Static list of Egyptian governorates/cities. Picking one and pressing
 /// Save persists the choice through [AppPrefs] and returns to the caller.
 class SelectCityScreen extends StatelessWidget {
-  const SelectCityScreen({super.key});
+  const SelectCityScreen({super.key, this.onSaved});
+
+  /// Called instead of the default `maybePop` after the city is persisted.
+  /// Used by the Country -> City flow to pop both picker screens at once.
+  final VoidCallback? onSaved;
 
   static const List<String> egyptianCities = <String>[
     'Cairo',
@@ -58,7 +62,11 @@ class SelectCityScreen extends StatelessWidget {
           field: 'city',
           value: city,
         );
-        Navigator.of(context).maybePop();
+        if (onSaved != null) {
+          onSaved!();
+        } else {
+          Navigator.of(context).maybePop();
+        }
       },
     );
   }

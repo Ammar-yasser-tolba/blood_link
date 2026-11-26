@@ -4,6 +4,7 @@ import '../../../core/constants/app_spacing.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../widgets/blood_drop.dart';
+import '../../../l10n/app_strings.dart';
 
 /// The red donation information card on the Donate Us screen.
 ///
@@ -82,13 +83,13 @@ class _CardCopy extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
-          'You can help us by donating if you want to',
+          t(context, 'You can help us by donating if you want to'),
           style: AppTextStyles.donateCardBody,
         ),
-        Text('help our activities', style: AppTextStyles.donateCardBody),
+        Text(t(context, 'help our activities'), style: AppTextStyles.donateCardBody),
         const SizedBox(height: 30),
         Text(
-          'For donate pleas contact us:',
+          t(context, 'For donate pleas contact us:'),
           style: AppTextStyles.donateCardBody,
         ),
         const SizedBox(height: 6),

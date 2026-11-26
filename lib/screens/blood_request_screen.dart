@@ -33,7 +33,9 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
   String _bloodGroup = 'B+';
   late String _city = AppPrefs.city ?? '';
 
-  List<BloodRequestModel> _requests(BloodDataProvider data) => data.requests
+  // Public list = open requests + own closed ones (provider.visibleRequests).
+  List<BloodRequestModel> _requests(BloodDataProvider data) =>
+      data.visibleRequests
       .where((BloodRequestModel r) =>
           r.bloodType == _bloodGroup &&
           (_city.isEmpty ||

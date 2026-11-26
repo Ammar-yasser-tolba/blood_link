@@ -48,7 +48,7 @@ class SearchResultsScreen extends StatelessWidget {
                           query: displayQuery,
                           onTap: () => AppNavigator.pushReplacement(
                             context,
-                            const SearchScreen(),
+                            SearchScreen(initialQuery: displayQuery),
                           ),
                         ),
                         const SizedBox(height: 28),
@@ -63,7 +63,7 @@ class SearchResultsScreen extends StatelessWidget {
                           query: displayQuery,
                           onTap: () => AppNavigator.pushReplacement(
                             context,
-                            const SearchScreen(),
+                            SearchScreen(initialQuery: displayQuery),
                           ),
                         ),
                         const SizedBox(height: 28),

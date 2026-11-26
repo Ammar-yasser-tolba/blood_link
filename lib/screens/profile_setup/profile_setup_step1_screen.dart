@@ -12,6 +12,7 @@ import '../../services/user_service.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/app_text_field.dart';
+import '../home/home_screen.dart';
 import 'profile_setup_step2_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
@@ -27,7 +28,8 @@ class ProfileSetupStep1Screen extends StatelessWidget {
 
     return ProfileSetupPage(
       subtitle: profileSetupDescription,
-      onBack: () => Navigator.of(context).maybePop(),
+      // Back exits setup to Home — never returns to auth screens.
+      onBack: () => AppNavigator.resetTo(context, const HomeScreen()),
       content: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.screenPadding,

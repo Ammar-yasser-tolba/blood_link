@@ -23,20 +23,19 @@ class AuthSession {
       (FirebaseAuth.instance.currentUser != null) ||
       _restoredSession;
 
-  static String? get currentMobile => FirebaseAuth.instance.currentUser?.email
-      ?.replaceAll('@bloodlink.app', '');
-
-  static String? get currentName => null;
+  /// The signed-in account's real email (null when signed out).
+  static String? get currentEmail =>
+      FirebaseAuth.instance.currentUser?.email;
 
   /// Stream of auth state — screens that need to react subscribe to this.
   static Stream<User?> authStateChanges() => AuthService.authStateChanges();
 
   static Future<String?> signIn({
-    required String mobile,
+    required String email,
     required String password,
   }) async {
     final String? error = await AuthService.signIn(
-      mobile: mobile,
+      email: email,
       password: password,
     );
     if (error == null) {
@@ -48,11 +47,13 @@ class AuthSession {
 
   static Future<String?> signUp({
     required String name,
+    required String email,
     required String mobile,
     required String password,
   }) async {
     final String? error = await AuthService.signUp(
       name: name,
+      email: email,
       mobile: mobile,
       password: password,
     );

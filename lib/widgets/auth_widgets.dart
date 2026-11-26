@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 
 // ---------------------------------------------------------------------------
 // Top bar
@@ -475,7 +476,7 @@ class SocialButtonsRow extends StatelessWidget {
 
   static void _socialLoginUnavailable(BuildContext context, String provider) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$provider login is not available yet')),
+      SnackBar(content: Text(t(context, '$provider login is not available yet'))),
     );
   }
 

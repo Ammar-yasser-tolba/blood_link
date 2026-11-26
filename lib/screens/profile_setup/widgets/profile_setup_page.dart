@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../l10n/app_strings.dart';
 
 /// Shared page layout for the three profile setup steps.
 class ProfileSetupPage extends StatelessWidget {
@@ -164,7 +165,7 @@ class _ProfileSetupHeader extends StatelessWidget {
                         onTap: onSkip,
                         child: Padding(
                           padding: const EdgeInsets.only(left: 16),
-                          child: Text('Skip', style: AppTextStyles.skipLabel),
+                          child: Text(t(context, 'Skip'), style: AppTextStyles.skipLabel),
                         ),
                       ),
                     ),

@@ -87,6 +87,13 @@ class AppPrefs {
     return _prefs?.setStringList(_kRecentIds, ids) ?? Future.value();
   }
 
+  /// Removes a request id (e.g. when the request is deleted).
+  static Future<void> removeRecentlyViewedId(String id) {
+    final List<String> ids = recentlyViewedIds..remove(id);
+    return _prefs?.setStringList(_kRecentIds, ids.reversed.toList()) ??
+        Future.value();
+  }
+
   static Future<void> clearRecentlyViewed() =>
       _prefs?.remove(_kRecentIds) ?? Future.value();
 
