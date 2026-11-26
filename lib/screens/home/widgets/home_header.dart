@@ -54,9 +54,9 @@ class HomeHeader extends StatelessWidget {
                 color: AppColors.headerBackground,
                 child: Stack(
                   children: <Widget>[
-                    Positioned(
+                    PositionedDirectional(
                       top: -146,
-                      right: -141,
+                      end: -141,
                       child: Container(
                         width: 272,
                         height: 272,
@@ -198,9 +198,9 @@ class _HeaderIconButton extends StatelessWidget {
             children: <Widget>[
               Icon(icon, size: 24, color: AppColors.textPrimary),
               if (badgeCount > 0)
-                Positioned(
+                PositionedDirectional(
                   top: -4,
-                  right: -6,
+                  end: -6,
                   child: Container(
                     padding: const EdgeInsets.all(3),
                     constraints:

@@ -90,7 +90,7 @@ class _MetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 9),
+      padding: const EdgeInsetsDirectional.only(start: 9),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 12, color: AppColors.primary),

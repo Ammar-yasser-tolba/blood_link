@@ -4,6 +4,7 @@ import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
 import '../services/content_service.dart';
+import '../services/volunteer_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/volunteer_hero_card.dart';
 import '../widgets/volunteer_tile.dart';
@@ -64,13 +65,43 @@ class WorkAsVolunteerScreen extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 22),
-                    for (int i = 0; i < ContentService.volunteers.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 17),
-                      VolunteerTile(
-                        name: ContentService.volunteers[i].name,
-                        role: ContentService.volunteers[i].role,
-                      ),
-                    ],
+                    // Live volunteers from Firestore; the static demo list
+                    // shows only until the first snapshot arrives.
+                    StreamBuilder<List<Volunteer>>(
+                      stream: VolunteerService.volunteersStream(),
+                      builder: (BuildContext context,
+                          AsyncSnapshot<List<Volunteer>> snap) {
+                        final List<Volunteer> volunteers = snap.hasData
+                            ? snap.data!
+                            : ContentService.volunteers;
+                        if (volunteers.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: Text(
+                                t(context, 'No volunteers yet.'),
+                                style: AppTextStyles.body.copyWith(
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        return Column(
+                          children: <Widget>[
+                            for (int i = 0;
+                                i < volunteers.length;
+                                i++) ...[
+                              if (i > 0) const SizedBox(height: 17),
+                              VolunteerTile(
+                                name: volunteers[i].name,
+                                role: t(context, volunteers[i].role),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),

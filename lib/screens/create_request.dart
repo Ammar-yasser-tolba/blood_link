@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
-import '../core/profile_options.dart';
+import '../core/constants/blood_groups.dart';
+import '../core/constants/profile_options.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
@@ -205,7 +206,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     _dropdown(
                       label: t(context, 'Select Group'),
                       hint: t(context, 'Blood group'),
-                      items: ProfileOptions.bloodGroups,
+                      items: bloodGroups,
                       value: _bloodGroup,
                       onChanged: (String value) =>
                           setState(() => _bloodGroup = value),
@@ -297,7 +298,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     _dropdown(
                       label: t(context, 'Country'),
                       hint: t(context, 'Select country'),
-                      items: ProfileOptions.countries,
+                      items: profileCountryOptions,
                       value: _country,
                       onChanged: (String value) => setState(() {
                         _country = value;
@@ -311,8 +312,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     _dropdown(
                       label: t(context, 'City'),
                       hint: t(context, 'Select city'),
-                      items: ProfileOptions.citiesFor(
-                        _country ?? ProfileOptions.countries.first,
+                      items: profileCitiesFor(
+                        _country ?? profileCountryOptions.first,
                       ),
                       value: _city,
                       onChanged: (String value) =>

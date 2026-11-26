@@ -84,9 +84,9 @@ class MoreScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Positioned(
+                          PositionedDirectional(
                             top: 12,
-                            right: 12,
+                            end: 12,
                             child: InkWell(
                               // Flow: edit (pencil) icon -> Profile Setup (09-13).
                               onTap: () => AppNavigator.pushThemed(

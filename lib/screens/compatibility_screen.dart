@@ -62,8 +62,8 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned(
-            left: 8,
+          PositionedDirectional(
+            start: 8,
             child: IconButton(
               icon: const Icon(
                 Icons.arrow_back_ios_new,
@@ -84,8 +84,8 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
               ),
             ),
           ),
-          Positioned(
-            right: 8,
+          PositionedDirectional(
+            end: 8,
             child: IconButton(
               tooltip: _tableView ? t(context, 'Grid view') : t(context, 'Table view'),
               icon: Icon(

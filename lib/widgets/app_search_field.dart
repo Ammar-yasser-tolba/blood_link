@@ -27,7 +27,7 @@ class AppSearchField extends StatelessWidget {
           hintText: t(context, 'Search Blood'),
           hintStyle: AppTextStyles.searchHint,
           prefixIcon: const Padding(
-            padding: EdgeInsets.only(left: 15, right: 12),
+            padding: EdgeInsetsDirectional.only(start: 15, end: 12),
             child: Icon(
               Icons.search_rounded,
               size: 22,
@@ -38,7 +38,7 @@ class AppSearchField extends StatelessWidget {
             minWidth: 49,
             minHeight: AppSpacing.searchHeight,
           ),
-          contentPadding: const EdgeInsets.only(right: 16),
+          contentPadding: const EdgeInsetsDirectional.only(end: 16),
           isDense: true,
           filled: true,
           fillColor: AppColors.background,

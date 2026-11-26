@@ -101,6 +101,7 @@ class NotificationService {
     String? senderName,
     String? conversationId,
     String? requestId,
+    String? requestOwnerId,
   }) async {
     try {
       await _db.collection('notifications').add(<String, dynamic>{
@@ -112,6 +113,7 @@ class NotificationService {
         'senderName': senderName,
         'conversationId': conversationId,
         'requestId': requestId,
+        'requestOwnerId': requestOwnerId,
         'createdAt': FieldValue.serverTimestamp(),
         'read': false,
       });
@@ -167,6 +169,7 @@ class NotificationService {
   static Future<void> notifyNewRequestToAll({
     required String title,
     String? requestId,
+    String? requestOwnerId,
     String? excludeUid,
     String? requesterName,
   }) async {
@@ -186,6 +189,7 @@ class NotificationService {
               ? '$requesterName posted: "$title"'
               : 'New request: "$title"',
           'requestId': requestId,
+          'requestOwnerId': requestOwnerId,
           'createdAt': FieldValue.serverTimestamp(),
           'read': false,
         });

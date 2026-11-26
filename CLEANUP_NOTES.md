@@ -285,3 +285,47 @@ Two parallel "universes" were merged:
   empty+error texts, ~15 new Arabic entries); verified no empty
   callbacks or lorem/dummy content remain.
 - flutter analyze: 0 issues. flutter build apk --debug: OK. Nothing pushed.
+
+## Round 3 (follow-up round v2)
+- Task 1 DONE: firestore.rules + storage.rules written and DEPLOYED via
+  Firebase CLI (project blood-link-5535e). Signed-in reads on
+  requests/donors/users; owner-only writes; conversations+messages
+  participant-scoped; notifications target-user only. NOTE: Firebase
+  Storage was never provisioned — storage.rules file exists but CANNOT be
+  deployed until Storage is enabled in the console (avatar uploads will
+  fail until then). gcloud not installed, so bucket creation needs the
+  Firebase console "Get Started" click.
+- Task 2 DONE (44c4172): bestTags subtitle localized via t(), allTags
+  returns raw counts (numeric sort verified).
+- Task 3 DONE (e613f8a): seed runs ONCE EVER via settings/seeded marker;
+  seeded requests get future staggered neededBy + createdAt; seed writes
+  go through a secondary FirebaseApp (rules-compliant); createDonor
+  upserts by ownerId.
+- Task 4 DONE (6a7d08e): ONE country/city catalogue in
+  core/constants/profile_options.dart (profileCitiesByCountry +
+  profileCitiesFor); deleted core/profile_options.dart; Create Request,
+  profile step 1 and Select City picker all share it; Egypt list is the
+  full 27-governorate set; step-1 City shows only the selected country's
+  cities and resets on country change; Mobile hint fixed + AppValidators
+  .mobile inline error (AppTextField gained optional errorText).
+- Task 5 DONE (4d8c89b): request notifications carry requestOwnerId;
+  deleteRequest removes the owner's own notifications for that request
+  (rules limit cleanup to own docs — other recipients' copies remain but
+  tapping shows "This request is no longer available" snackbar instead of
+  a broken screen).
+- Task 6 DONE (c239dac): Work-as-volunteer reads live from Firestore
+  volunteers collection (VolunteerService.volunteersStream); demo
+  volunteers seeded once via settings/volunteers_seeded marker (rules
+  redeployed to allow it); sign-ups appear live for everyone.
+- Task 7 DONE (73067c5): all tel: launches go through
+  core/utils/phone_launcher.dart — tries launchUrl, shows localized
+  snackbar with the number when no dialer exists (ambulance, Post Details,
+  profile mobile + call button, Donate Us).
+- Task 8 DONE (04b6716): RTL pass — asymmetric EdgeInsets ->
+  EdgeInsetsDirectional, Alignment.centerLeft/Right ->
+  AlignmentDirectional.centerStart/End, Positioned ->
+  PositionedDirectional, TextAlign.right -> TextAlign.end on old-style
+  screens; ArrowBack.svg flips horizontally in RTL (AuthTopBar + Donate
+  Us). Material arrow/chevron icons auto-mirror.
+- flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
+  Nothing pushed.

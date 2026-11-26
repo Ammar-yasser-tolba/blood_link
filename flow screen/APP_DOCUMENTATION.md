@@ -257,7 +257,9 @@ opening with `otherUserId`/`otherName` creates-or-opens the deterministic
 ### 37 Work as volunteer — `lib/screens/work_as_volunteer_screen.dart` `WorkAsVolunteerScreen`
 Hero card + "Join Now" → `VolunteerFormScreen`
 (`lib/screens/volunteer_form_screen.dart`), a prefilled sign-up form that
-writes a `volunteers` Firestore document; hard-coded volunteer tiles below.
+writes a `volunteers` Firestore document; the volunteer tiles below read
+the same collection live (`VolunteerService.volunteersStream`), with a
+one-time demo backfill (settings/volunteers_seeded marker).
 
 ### 38 Tags — `lib/screens/tags_screen.dart` `TagsScreen`
 Tag rows from `BloodDataProvider.allTags` (seeded catalogue) →
@@ -480,7 +482,10 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   Account deletes the `users` doc best-effort then signs out. Verification
   Code is a demo pass-through (no real OTP). Social login buttons show an
   "unavailable" notice (providers not enabled in Firebase console).
-- **Firestore collections** (all in test mode):
+- **Firestore collections** (security rules DEPLOYED — see
+  `firestore.rules`; Storage rules file exists but Storage is not yet
+  provisioned in the project, so avatar uploads need the console
+  "Get Started" step first):
   - `users` — doc id = uid: name, email, mobile, bloodGroup, country, city,
     dateOfBirth, gender, about, avatarUrl, donateBloodEnabled, mood,
     notificationsEnabled, createdAt.
@@ -492,12 +497,12 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
     participantNames, lastMessage, lastSenderId, lastMessageAt;
     `messages` subcollection (text, senderId, createdAt).
   - `notifications` — userId, type, title, body, senderId, senderName,
-    conversationId, requestId, createdAt, read.
+    conversationId, requestId, requestOwnerId, createdAt, read.
   - `volunteers` — sign-up form submissions (prefilled from profile).
-- **Seed data**: `BloodDataProvider._seed()` runs ONLY when `users`,
-  `requests` and `donors` are all empty. It creates 10 demo Firebase Auth
-  accounts (mobiles `010000000001`–`010000000010`, password `123456`,
-  synthetic emails `<mobile>@bloodlink.app`) using a SECONDARY
+- **Seed data**: `BloodDataProvider._seed()` runs AT MOST ONCE per project
+  (settings/seeded marker), and only while `users`, `requests` and `donors`
+  are all empty. It creates 10 demo Firebase Auth accounts (emails
+  `user01@bloodlink.app`–`user10@bloodlink.app`, password `123456`) using a SECONDARY
   `FirebaseApp`'s auth so the current session is never touched, plus their
   `users` docs, 8 requests, 10 donors and a tag catalogue — all Egyptian
   names/cities/blood groups.

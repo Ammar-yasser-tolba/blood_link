@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/profile_options.dart';
 import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/user_service.dart';
@@ -9,8 +10,9 @@ import '../l10n/app_strings.dart';
 
 /// Select City — flow screen 48.
 ///
-/// Static list of Egyptian governorates/cities. Picking one and pressing
-/// Save persists the choice through [AppPrefs] and returns to the caller.
+/// Cities come from the shared [profileCitiesFor] catalogue for the
+/// currently selected country. Picking one and pressing Save persists the
+/// choice through [AppPrefs] and returns to the caller.
 class SelectCityScreen extends StatelessWidget {
   const SelectCityScreen({super.key, this.onSaved});
 
@@ -18,41 +20,13 @@ class SelectCityScreen extends StatelessWidget {
   /// Used by the Country -> City flow to pop both picker screens at once.
   final VoidCallback? onSaved;
 
-  static const List<String> egyptianCities = <String>[
-    'Cairo',
-    'Giza',
-    'Alexandria',
-    'Qalyubia',
-    'Sharqia',
-    'Dakahlia',
-    'Gharbia',
-    'Monufia',
-    'Beheira',
-    'Kafr El Sheikh',
-    'Damietta',
-    'Port Said',
-    'Ismailia',
-    'Suez',
-    'Faiyum',
-    'Beni Suef',
-    'Minya',
-    'Asyut',
-    'Sohag',
-    'Qena',
-    'Luxor',
-    'Aswan',
-    'Red Sea',
-    'New Valley',
-    'Matrouh',
-    'North Sinai',
-    'South Sinai',
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final String? country = context.watch<UserProvider>().user.country ??
+        AppPrefs.country;
     return OptionPickerScreen(
       title: t(context, 'Select City'),
-      options: egyptianCities,
+      options: profileCitiesFor(country),
       confirmLabel: t(context, 'Save'),
       initialSelection: AppPrefs.city,
       onConfirm: (String city) {
