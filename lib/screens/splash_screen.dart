@@ -39,6 +39,24 @@ class _SplashScreenState extends State<SplashScreen> {
         // Timeout/error: fall back to the synchronous check above.
       }
       if (!mounted) return;
+      // Zombie-session guard: force a token refresh. If the account was
+      // deleted/disabled server-side the refresh throws — drop the stale
+      // session and route to Login instead of letting the app act
+      // logged-in with a dead account.
+      if (signedIn) {
+        try {
+          await FirebaseAuth.instance.currentUser
+              ?.getIdToken(true);
+        } catch (_) {
+          try {
+            await FirebaseAuth.instance.signOut();
+          } catch (_) {}
+          if (!mounted) return;
+          AppNavigator.pushReplacement(context, const LoginScreen());
+          return;
+        }
+      }
+      if (!mounted) return;
       // Flow 00: already logged in -> Home (14.2); otherwise onboarding,
       // whose Get Started / Skip leads to Sign In (05).
       if (signedIn) {

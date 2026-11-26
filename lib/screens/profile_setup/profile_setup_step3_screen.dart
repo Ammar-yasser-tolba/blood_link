@@ -19,7 +19,11 @@ import 'widgets/profile_setup_page.dart';
 import '../../l10n/app_strings.dart';
 
 class ProfileSetupStep3Screen extends StatefulWidget {
-  const ProfileSetupStep3Screen({super.key});
+  const ProfileSetupStep3Screen({super.key, this.isEdit = false});
+
+  /// True when opened from More's edit pencil: finishing pops back through
+  /// the setup screens to the caller instead of resetting to Home.
+  final bool isEdit;
 
   @override
   State<ProfileSetupStep3Screen> createState() =>
@@ -97,8 +101,10 @@ class _ProfileSetupStep3ScreenState extends State<ProfileSetupStep3Screen> {
         ),
       ),
       footer: AppPrimaryButton(
-        label: t(context, 'Home'),
-        enabled: user.hasCustomAvatar,
+        label: t(context, widget.isEdit ? 'Done' : 'Home'),
+        // Edit mode must not force a photo upload — the button is the way
+        // out of the flow.
+        enabled: widget.isEdit || user.hasCustomAvatar,
         onPressed: () => _goHome(context),
       ),
     );
@@ -106,6 +112,15 @@ class _ProfileSetupStep3ScreenState extends State<ProfileSetupStep3Screen> {
 
   void _goHome(BuildContext context) {
     UserService.persistAll(context.read<UserProvider>());
+    if (widget.isEdit) {
+      // Stack is [caller, step1, step2, step3] — pop the three setup
+      // screens to land back on the screen editing started from.
+      final NavigatorState nav = Navigator.of(context);
+      nav.pop();
+      nav.pop();
+      nav.pop();
+      return;
+    }
     AppNavigator.resetTo(context, const HomeScreen());
   }
 }

@@ -90,10 +90,29 @@ class _ChatScreenState extends State<ChatScreen> {
     if (id != null) ChatService.markConversationRead(id);
   }
 
+  void _showSendError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(t(context, 'Message failed to send. Try again.')),
+      ),
+    );
+  }
+
   Future<void> _send() async {
     final String text = _messageController.text;
-    final String? convId = _conversationId;
-    if (convId == null || text.trim().isEmpty) return;
+    if (text.trim().isEmpty) return;
+    // Never a silent no-op: if the conversation id is still unresolved,
+    // retry the lookup once before giving up with a visible error.
+    String? convId = _conversationId;
+    if (convId == null && widget.otherUserId != null) {
+      await _resolveConversation();
+      convId = _conversationId;
+    }
+    if (!mounted) return;
+    if (convId == null) {
+      _showSendError();
+      return;
+    }
     _messageController.clear();
     String? otherId = _otherUserId ?? widget.otherUserId;
     if (otherId == null || otherId.isEmpty) {
@@ -103,12 +122,19 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
     if (!mounted) return;
-    await ChatService.sendMessage(
+    final bool sent = await ChatService.sendMessage(
       convId,
       text,
       otherUserId: otherId ?? '',
       myName: context.read<UserProvider>().user.name,
     );
+    if (!mounted) return;
+    if (!sent) {
+      // Restore the draft so the user does not lose what they typed.
+      _messageController.text = text;
+      _showSendError();
+      return;
+    }
     _scrollToEnd();
   }
 

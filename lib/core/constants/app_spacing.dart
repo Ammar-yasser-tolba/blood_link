@@ -33,7 +33,9 @@ abstract final class AppSpacing {
   static const double contributionGap = 12;
 
   static const double postCardWidth = 128;
-  static const double postCardHeight = 140;
+  // Tall enough for padding + 80px image + gap + a TWO-line title in both
+  // languages — the old 140 clipped Arabic titles by ~3px.
+  static const double postCardHeight = 152;
   static const double postCardGap = 12;
 
   static const double bottomNavHeight = 72;

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/utils/debouncer.dart';
+
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
@@ -27,9 +29,11 @@ class _BlogScreenState extends State<BlogScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   String _query = '';
+  final Debouncer _debouncer = Debouncer();
 
   @override
   void dispose() {
+    _debouncer.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -70,8 +74,13 @@ class _BlogScreenState extends State<BlogScreen> {
                     _SearchField(
                       controller: _searchController,
                       focusNode: _searchFocus,
-                      onSubmitted: (String value) =>
-                          setState(() => _query = value),
+                      onChanged: (String value) => _debouncer.run(() {
+                        if (mounted) setState(() => _query = value);
+                      }),
+                      onSubmitted: (String value) {
+                        _debouncer.cancel();
+                        setState(() => _query = value);
+                      },
                     ),
                     const SizedBox(height: 32),
                     for (final article
@@ -112,11 +121,13 @@ class _BlogScreenState extends State<BlogScreen> {
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
   const _SearchField({
     required this.controller,
     required this.focusNode,
+    this.onChanged,
     this.onSubmitted,
   });
 
@@ -153,6 +164,7 @@ class _SearchField extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
               ),
               style: AppTextStyles.listTitle,
+              onChanged: onChanged,
               onSubmitted: onSubmitted,
             ),
           ),

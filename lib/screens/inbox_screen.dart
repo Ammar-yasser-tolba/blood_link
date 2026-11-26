@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/utils/debouncer.dart';
+
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
@@ -26,6 +28,19 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   String _query = '';
+  final Debouncer _debouncer = Debouncer();
+
+  @override
+  void dispose() {
+    _debouncer.dispose();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debouncer.run(() {
+      if (mounted) setState(() => _query = value);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +85,7 @@ class _InboxScreenState extends State<InboxScreen> {
                       ),
                       child: InboxSearchField(
                         hintText: t(context, 'Search name'),
+                        onChanged: _onQueryChanged,
                         onSubmitted: (String value) =>
                             setState(() => _query = value),
                       ),

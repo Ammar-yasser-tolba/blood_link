@@ -250,18 +250,25 @@ class ChatService {
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      // Notification for the recipient (Stage 8).
-      await _db.collection('notifications').add(<String, dynamic>{
-        'userId': otherUserId,
-        'senderId': myUid,
-        'type': 'message',
-        'title': 'New message',
-        'body': trimmed,
-        'senderName': myName.isEmpty ? 'Someone' : myName,
-        'conversationId': conversationId,
-        'createdAt': FieldValue.serverTimestamp(),
-        'read': false,
-      });
+      // Notification for the recipient (Stage 8) — best-effort: a
+      // notification failure must never fail the message send itself.
+      if (otherUserId.isNotEmpty) {
+        try {
+          await _db.collection('notifications').add(<String, dynamic>{
+            'userId': otherUserId,
+            'senderId': myUid,
+            'type': 'message',
+            'title': 'New message',
+            'body': trimmed,
+            'senderName': myName.isEmpty ? 'Someone' : myName,
+            'conversationId': conversationId,
+            'createdAt': FieldValue.serverTimestamp(),
+            'read': false,
+          });
+        } catch (e) {
+          debugPrint('chat notification failed: $e');
+        }
+      }
       return true;
     } catch (e) {
       debugPrint('sendMessage failed: $e');
