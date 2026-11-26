@@ -34,8 +34,8 @@ class VolunteerHeroCard extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              Positioned(
-                right: 19,
+              PositionedDirectional(
+                end: 19,
                 top: 24,
                 child: SizedBox(
                   width: imageWidth,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/utils/debouncer.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../services/blood_data_provider.dart';
@@ -11,15 +12,15 @@ import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import 'post_details_screen.dart';
 import 'profile_details.dart';
-import 'search_screen.dart';
 import '../l10n/app_strings.dart';
 
 /// General search results — flow screen 27.
 ///
 /// [query] is the text the user submitted; results come from
-/// [BloodDataService.searchAll] (requests + donors). An empty result set
-/// shows the empty state (28).
-class SearchResultsScreen extends StatelessWidget {
+/// [BloodDataService.searchAll] (requests + donors). The search bar is a
+/// live field — results update on every keystroke after a short debounce.
+/// An empty result set shows the empty state (28).
+class SearchResultsScreen extends StatefulWidget {
   const SearchResultsScreen({super.key, this.query = ''});
 
   final String query;
@@ -28,10 +29,51 @@ class SearchResultsScreen extends StatelessWidget {
   static const Color _dividerColor = Color(0xFFF4F4F7);
 
   @override
+  State<SearchResultsScreen> createState() => _SearchResultsScreenState();
+}
+
+class _SearchResultsScreenState extends State<SearchResultsScreen> {
+  late final TextEditingController _controller;
+  final Debouncer _debouncer = Debouncer();
+  late String _query;
+
+  @override
+  void initState() {
+    super.initState();
+    _query = widget.query;
+    _controller = TextEditingController(text: widget.query);
+  }
+
+  @override
+  void dispose() {
+    _debouncer.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debouncer.run(() {
+      if (mounted) setState(() => _query = value);
+    });
+  }
+
+  Widget _searchBar(BuildContext context, String displayQuery) {
+    return CustomSearchBar(
+      query: displayQuery,
+      controller: _controller,
+      onChanged: _onQueryChanged,
+      onSubmitted: (String value) {
+        _debouncer.cancel();
+        setState(() => _query = value);
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final BloodDataProvider data = context.watch<BloodDataProvider>();
-    final List<BloodRequestModel> entries = data.searchAll(query);
-    final String displayQuery = query.isEmpty ? 'B+ Blood' : query;
+    final List<BloodRequestModel> entries = data.searchAll(_query);
+    final String displayQuery = _query.isEmpty ? 'B+ Blood' : _query;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -39,7 +81,11 @@ class SearchResultsScreen extends StatelessWidget {
         child: Column(
           children: [
             const _Header(),
-            const Divider(height: 1, thickness: 1, color: _dividerColor),
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: SearchResultsScreen._dividerColor,
+            ),
             Expanded(
               child: ListStatusView(
                 loading: data.isLoading,
@@ -52,13 +98,7 @@ class SearchResultsScreen extends StatelessWidget {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
                           children: [
-                            CustomSearchBar(
-                              query: displayQuery,
-                              onTap: () => AppNavigator.pushReplacement(
-                                context,
-                                SearchScreen(initialQuery: displayQuery),
-                              ),
-                            ),
+                            _searchBar(context, displayQuery),
                             const SizedBox(height: 28),
                             _ResultHeading(query: displayQuery),
                             _ResultCount(count: entries.length),
@@ -70,13 +110,7 @@ class SearchResultsScreen extends StatelessWidget {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
                           children: [
-                            CustomSearchBar(
-                              query: displayQuery,
-                              onTap: () => AppNavigator.pushReplacement(
-                                context,
-                                SearchScreen(initialQuery: displayQuery),
-                              ),
-                            ),
+                            _searchBar(context, displayQuery),
                             const SizedBox(height: 28),
                             _ResultHeading(query: displayQuery),
                             _ResultCount(count: entries.length),

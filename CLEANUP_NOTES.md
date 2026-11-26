@@ -329,3 +329,36 @@ Two parallel "universes" were merged:
   Us). Material arrow/chevron icons auto-mirror.
 - flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
   Nothing pushed.
+
+## Emergency round (cluster fixes)
+- Task 1 DONE (9ce164b): service-account key pattern gitignored
+  (*firebase-adminsdk*.json, fire/, node_modules/); scripts/cleanup-firebase.js
+  (firebase-admin v14 modular API) wiped ALL auth users (17), all docs in
+  users/requests/donors/conversations+messages/notifications/volunteers/
+  settings, and Storage users/ — verified 0 remaining. Storage bucket does
+  NOT exist (avatars still need console provisioning).
+- Task 2 DONE (8f247b3): splash forces getIdToken(true) after auth settles;
+  deleted/disabled accounts sign out -> Login.
+- Task 3 DONE (8a18344): audited every Firestore query — only two needed
+  composite indexes (notifications userId+createdAt desc; conversations
+  participantIds arrayContains + lastMessageAt desc). firestore.indexes.json
+  created + DEPLOYED via CLI. Equality-only compound queries need no index.
+- Task 4 DONE (b54c059): chat _send retries conversation lookup once, shows
+  localized error snackbar on any failure and restores the draft; sendMessage
+  notification write is best-effort so it can't fail a send. Root cause of
+  silent sends: convId null / ignored bool + missing composite index breaking
+  the conversations stream. Two-device verify still needs two installs.
+- Task 5 DONE (18f227a): Debouncer (300ms) — Search screen typing opens
+  results, results screen bar is now a live editable CustomSearchBar,
+  Inbox + Blog filter live, Home header field auto-opens results.
+- Task 6 DONE (f1f0766): isEdit mode threaded Step1->2->3; pencil opens
+  prefilled setup, Done pops back to More (no loop, no forced photo, Next
+  ungated in edit). Settings Country->City->Save verified pops to Settings.
+- Task 7 DONE (ef833c1): own avatar on Home + More opens Change photo /
+  Cancel dialog (SettingsConfirmationDialog style) -> AvatarService upload.
+- Task 8 DONE (7218316): postCardHeight 140->152 fixes 3px bottom overflow
+  on two-line/Arabic titles; audited other fixed-height home widgets.
+- Task 9 DONE (654c691): remaining physical left/right padding + hero-card
+  Positioned made directional; verified arrow/chevron icons auto-mirror.
+- flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
+  Nothing pushed.

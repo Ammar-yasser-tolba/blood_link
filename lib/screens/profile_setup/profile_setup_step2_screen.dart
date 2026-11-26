@@ -20,7 +20,10 @@ import 'widgets/profile_setup_page.dart';
 import '../../l10n/app_strings.dart';
 
 class ProfileSetupStep2Screen extends StatelessWidget {
-  const ProfileSetupStep2Screen({super.key});
+  const ProfileSetupStep2Screen({super.key, this.isEdit = false});
+
+  /// Forwarded to step 3 — see [ProfileSetupStep1Screen.isEdit].
+  final bool isEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +38,8 @@ class ProfileSetupStep2Screen extends StatelessWidget {
       showSkip: true,
       onBack: () => Navigator.of(context).maybePop(),
       onSkip: () {
-        AppNavigator.pushThemed(context, const ProfileSetupStep3Screen());
+        AppNavigator.pushThemed(
+            context, ProfileSetupStep3Screen(isEdit: isEdit));
       },
       content: Padding(
         padding: const EdgeInsets.symmetric(
@@ -110,10 +114,12 @@ class ProfileSetupStep2Screen extends StatelessWidget {
       ),
       footer: AppPrimaryButton(
         label: t(context, 'Next'),
-        enabled: user.isBasicInfoComplete,
+        // Edit mode does not require completing optional fields.
+        enabled: isEdit || user.isBasicInfoComplete,
         onPressed: () {
           UserService.persistAll(context.read<UserProvider>());
-          AppNavigator.pushThemed(context, const ProfileSetupStep3Screen());
+          AppNavigator.pushThemed(
+              context, ProfileSetupStep3Screen(isEdit: isEdit));
         },
       ),
     );

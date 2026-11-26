@@ -499,6 +499,10 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   - `notifications` — userId, type, title, body, senderId, senderName,
     conversationId, requestId, requestOwnerId, createdAt, read.
   - `volunteers` — sign-up form submissions (prefilled from profile).
+- **Security rules + indexes**: `firestore.rules` DEPLOYED;
+  `firestore.indexes.json` DEPLOYED (notifications userId+createdAt,
+  conversations participantIds+lastMessageAt). `scripts/cleanup-firebase.js`
+  is a one-off admin wipe (key stays outside the repo, gitignored).
 - **Seed data**: `BloodDataProvider._seed()` runs AT MOST ONCE per project
   (settings/seeded marker), and only while `users`, `requests` and `donors`
   are all empty. It creates 10 demo Firebase Auth accounts (emails

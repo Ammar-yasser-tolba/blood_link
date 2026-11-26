@@ -112,7 +112,9 @@ class _ProfileSetupHeader extends StatelessWidget {
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.screenPadding),
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.screenPadding,
+              ),
               child: Semantics(
                 button: true,
                 label: 'Back',
