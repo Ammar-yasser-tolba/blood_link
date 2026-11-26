@@ -1,0 +1,6 @@
+flutter_icons:
+  android: true
+  ios: false
+  image_path: "assets/logo/logo_small_hq.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/logo/logo_small_hq.png"

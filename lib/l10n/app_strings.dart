@@ -34,10 +34,14 @@ class AppStrings {
     'Select City': 'اختر المدينة',
     'Privacy Policy': 'سياسة الخصوصية',
     'Delete Account': 'حذف الحساب',
+    'Are you Sure, you want to delete account?':
+        'هل أنت متأكد أنك تريد حذف الحساب؟',
+    'Are you Sure, you want to logout?': 'هل أنت متأكد أنك تريد تسجيل الخروج؟',
     'Delete': 'حذف',
     'Logout': 'تسجيل الخروج',
     'Confirm': 'تأكيد',
     'Loading': 'جارٍ التحميل',
+    'Retry': 'إعادة المحاولة',
 
     // --- Onboarding / auth ---
     'Get Started': 'ابدأ الآن',
@@ -97,20 +101,48 @@ class AppStrings {
     'Blood Given': 'دم متبرع به',
     'Blood Donar': 'المتبرعون بالدم',
     'Blood Request': 'طلبات الدم',
+    'Available Donors': 'المتبرعون المتاحون',
+    'Registered Users': 'المستخدمون المسجلون',
+    'Open Requests': 'الطلبات المفتوحة',
+    'Urgent Requests': 'الطلبات العاجلة',
+    'Blood Requests': 'طلبات الدم',
 
     // --- Search / results ---
     'Best Tags': 'أفضل الوسوم',
     'Recent Blood Request': 'أحدث طلبات الدم',
     'Recent Blood Donor': 'أحدث المتبرعين',
     'Search Result for': 'نتائج البحث عن',
+    'result': 'نتيجة',
+    'results': 'نتائج',
     'Sorry nothing found': 'عذرًا، لم يتم العثور على شيء',
+    'No posts yet': 'لا توجد منشورات بعد',
+    'No conversations yet': 'لا توجد محادثات بعد',
+    'No notifications yet': 'لا توجد إشعارات بعد',
+    'Could not load chats': 'تعذر تحميل المحادثات',
+    'Could not load notifications': 'تعذر تحميل الإشعارات',
+    'No description yet.': 'لا يوجد وصف بعد.',
+    'Donation offer': 'عرض تبرع',
+    'Chat': 'محادثة',
+    'Could not open chat': 'تعذر فتح المحادثة',
+    'Could not load messages': 'تعذر تحميل الرسائل',
+    'No messages yet. Say hello!': 'لا توجد رسائل بعد. قل مرحبًا!',
+    'Could not open mail app': 'تعذر فتح تطبيق البريد',
+    'Join our volunteer team': 'انضم إلى فريق المتطوعين',
+    'Fill in your details and we will contact you about volunteer opportunities.':
+        'املأ بياناتك وسنتواصل معك بخصوص فرص التطوع.',
+    'Anything we should know?': 'هل هناك أي شيء يجب أن نعرفه؟',
+    'Type here': 'اكتب هنا',
     'Search topics': 'ابحث في المواضيع',
 
     // --- Post details ---
     'Post Details': 'تفاصيل المنشور',
     'Hospital': 'المستشفى',
     'Date': 'التاريخ',
+    'Urgency': 'الأولوية',
+    'Normal': 'عادي',
+    'Urgent': 'عاجل',
     'City': 'المدينة',
+    'All cities': 'كل المدن',
     'Contact': 'جهة الاتصال',
     'Description': 'الوصف',
     'Tags': 'الوسوم',
@@ -153,6 +185,7 @@ class AppStrings {
     'They are all working as our volunteers. They work\nhard to make It a success.':
         'كلهم يعملون كمتطوعين لدينا. يعملون بجد\nلنجعلها نجاحًا.',
     'Call Now': 'اتصل الآن',
+    'Call': 'اتصال',
     'Chat Now': 'تحدث الآن',
     'Join Now': 'انضم الآن',
     'Rate Us': 'قيّمنا',
@@ -323,6 +356,8 @@ class AppStrings {
         'إعادة فتح هذا الطلب؟ سيظهر للجميع مرة أخرى.',
     'Delete this request permanently? This cannot be undone.':
         'حذف هذا الطلب نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.',
+    'No requests yet': 'لا توجد طلبات بعد',
+    'You are no longer listed as a donor.': 'لم تعد مدرجًا كمتبرع.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

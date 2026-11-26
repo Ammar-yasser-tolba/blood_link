@@ -80,7 +80,10 @@ class LogoutScreen extends StatelessWidget {
                 child: SettingsConfirmationDialog(
                   title: t(context, 'Logout'),
                   titleStyle: AppTextStyles.settingsTitle,
-                  message: 'Are you Sure, you want to logout?',
+                  message: t(
+                    context,
+                    'Are you Sure, you want to logout?',
+                  ),
                   leftLabel: t(context, 'Cancel'),
                   rightLabel: t(context, 'Logout'),
                   // Flow: Logout -> Sign In (05); Cancel -> back.

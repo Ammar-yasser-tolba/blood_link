@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,10 +11,17 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/chat_screen.dart';
 import '../services/user_service.dart';
+import '../widgets/app_primary_button.dart';
 import '../widgets/auth_widgets.dart';
+import '../widgets/blood_request_card.dart';
+import '../widgets/empty_state_view.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/profile_details_widgets.dart';
 import '../widgets/user_avatar.dart';
 import '../services/blood_data_provider.dart';
+import 'create_request.dart';
+import 'post_details_screen.dart';
+import 'settings/widgets/confirmation_dialog.dart';
 import '../l10n/app_strings.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -227,9 +235,11 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
             onChanged: _onTabChanged,
           ),
           const SizedBox(height: AppSizes.profileDetailsAdCardGap),
-          // "Create Ads" shows the viewed person's own requests when we know
-          // their uid; falls back to a hint when there are none.
-          if (widget.subject?.ownerId != null)
+          // Viewing YOURSELF: live own requests with Close/Delete actions.
+          // Viewing someone else: their public requests.
+          if (widget.subject == null)
+            const _MyRequestsTab()
+          else if (widget.subject?.ownerId != null)
             _OtherUserRequests(ownerId: widget.subject!.ownerId!)
           else
             ProfileAdCard(
@@ -285,16 +295,195 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : ColoredBox(
                       color: AppColors.profileBodyBackground,
-                      child: SingleChildScrollView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        child: _selectedTab == 0
-                            ? _buildAboutTab(user)
-                            : _buildCreateAdsTab(user),
+                      child: RefreshIndicator(
+                        onRefresh: () async {
+                          context.read<BloodDataProvider>().retry();
+                          await Future<void>.delayed(
+                            const Duration(milliseconds: 300),
+                          );
+                        },
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          child: _selectedTab == 0
+                              ? _buildAboutTab(user)
+                              : _buildCreateAdsTab(user),
+                        ),
                       ),
                     ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Create Ads" tab on the user's OWN profile: every request they created,
+/// live from Firestore (newest first — the provider stream is already
+/// ordered), each with small Close/Reopen and Delete actions.
+class _MyRequestsTab extends StatelessWidget {
+  const _MyRequestsTab();
+
+  Future<void> _confirm(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Future<bool> Function() action,
+  }) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => SettingsConfirmationDialog(
+        title: t(dialogContext, title),
+        message: t(dialogContext, message),
+        leftLabel: t(dialogContext, 'Cancel'),
+        rightLabel: t(dialogContext, confirmLabel),
+        onLeft: () => Navigator.of(dialogContext).pop(false),
+        onRight: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final bool done = await action();
+    if (!context.mounted) return;
+    if (!done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Something went wrong. Try again.'))),
+      );
+    }
+  }
+
+  void _toggleStatus(BuildContext context, BloodRequestModel r) {
+    final bool closing = r.isOpen;
+    _confirm(
+      context,
+      title: closing ? 'Close request' : 'Reopen request',
+      message: closing
+          ? 'Close this request? It will be hidden from other users.'
+          : 'Reopen this request? It will be visible to everyone again.',
+      confirmLabel: closing ? 'Close' : 'Reopen',
+      action: () => context.read<BloodDataProvider>().setRequestStatus(
+            r.id ?? '',
+            closing ? 'closed' : 'open',
+          ),
+    );
+  }
+
+  void _delete(BuildContext context, BloodRequestModel r) {
+    _confirm(
+      context,
+      title: 'Delete request',
+      message: 'Delete this request permanently? This cannot be undone.',
+      confirmLabel: 'Delete',
+      action: () => context.read<BloodDataProvider>().deleteRequest(r),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final List<BloodRequestModel> mine = data.requests
+        .where((BloodRequestModel r) => r.ownerId == myUid)
+        .toList(growable: false);
+    if (data.isLoading) {
+      return const ListStatusView(
+        loading: true,
+        child: SizedBox(height: 120),
+      );
+    }
+    if (data.hasError) {
+      return ListStatusView(
+        error: true,
+        onRetry: data.retry,
+        child: const SizedBox(height: 120),
+      );
+    }
+    if (mine.isEmpty) {
+      return Column(
+        children: [
+          EmptyStateView(message: t(context, 'No requests yet')),
+          const SizedBox(height: 12),
+          AppPrimaryButton(
+            label: t(context, 'Create Request'),
+            enabled: true,
+            onPressed: () => AppNavigator.pushThemed(
+              context,
+              const CreateRequestScreen(),
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        for (final BloodRequestModel r in mine)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BloodRequestCard(
+                  request: r,
+                  onTap: () => AppNavigator.push(
+                    context,
+                    PostDetailsScreen(request: r),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _MiniAction(
+                      label: r.isOpen
+                          ? t(context, 'Close request')
+                          : t(context, 'Reopen'),
+                      onTap: () => _toggleStatus(context, r),
+                    ),
+                    const SizedBox(width: 8),
+                    _MiniAction(
+                      label: t(context, 'Delete request'),
+                      danger: true,
+                      onTap: () => _delete(context, r),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Small text action used on each "My Requests" row.
+class _MiniAction extends StatelessWidget {
+  const _MiniAction({
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = danger ? const Color(0xFFFF4747) : AppColors.primary;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
         ),
       ),
     );
@@ -331,7 +520,10 @@ class _OtherUserRequests extends StatelessWidget {
               bloodType: r.bloodType,
               title: r.title,
               hospital: r.hospitalName ?? '',
-              date: r.date ?? '',
+              date: r.dateLabel(
+                    Localizations.localeOf(context).languageCode,
+                  ) ??
+                  '',
             ),
           ),
       ],

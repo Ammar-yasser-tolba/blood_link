@@ -26,10 +26,49 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> _requests = const <BloodRequestModel>[];
   List<DonorModel> _donors = const <DonorModel>[];
+  int _usersCount = 0;
   bool _seeded = false;
+  bool _requestsLoaded = false;
+  bool _donorsLoaded = false;
+  bool _usersLoaded = false;
+  bool _hasError = false;
+  final List<StreamSubscription<dynamic>> _subs =
+      <StreamSubscription<dynamic>>[];
 
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
+
+  /// True once the first snapshots for requests, donors and users arrived —
+  /// stats tiles show a neutral placeholder until then.
+  bool get statsReady =>
+      _requestsLoaded && _donorsLoaded && _usersLoaded;
+
+  int get usersCount => _usersCount;
+  int get availableDonorsCount =>
+      _donors.where((DonorModel d) => d.available).length;
+  int get openRequestsCount =>
+      _requests.where((BloodRequestModel r) => r.isOpen).length;
+  int get urgentRequestsCount =>
+      _requests.where((BloodRequestModel r) => r.isUrgent).length;
+
+  /// True until the first requests+donors snapshots arrive.
+  bool get isLoading => !_requestsLoaded || !_donorsLoaded;
+
+  /// True when a Firestore stream failed; lists show a Retry state.
+  bool get hasError => _hasError;
+
+  /// Re-subscribes all streams (Retry button on error states).
+  void retry() {
+    for (final StreamSubscription<dynamic> s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+    _hasError = false;
+    _requestsLoaded = false;
+    _donorsLoaded = false;
+    _subscribe();
+    notifyListeners();
+  }
 
   /// Requests visible to the CURRENT user: all open ones plus their own
   /// closed/fulfilled ones. Every public list must use this.
@@ -47,27 +86,57 @@ class BloodDataProvider extends ChangeNotifier {
   static bool canDonate(String d, String r) => BloodDataService.canDonate(d, r);
 
   void _subscribe() {
-    _db.collection('requests').orderBy('createdAt', descending: true).snapshots().listen(
+    _subs.add(_db.collection('requests').orderBy('createdAt', descending: true).snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _requests = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                 _requestFromDoc(d))
             .toList();
+        _requestsLoaded = true;
+        _hasError = false;
         notifyListeners();
         _maybeSeed();
       },
-      onError: (Object e) => debugPrint('requests stream error: $e'),
-    );
-    _db.collection('donors').snapshots().listen(
+      onError: (Object e) {
+        debugPrint('requests stream error: $e');
+        _hasError = true;
+        _requestsLoaded = true;
+        notifyListeners();
+      },
+    ));
+    _subs.add(_db.collection('donors').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _donors = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                 _donorFromDoc(d))
             .toList();
+        _donorsLoaded = true;
+        _hasError = false;
         notifyListeners();
       },
-      onError: (Object e) => debugPrint('donors stream error: $e'),
-    );
+      onError: (Object e) {
+        debugPrint('donors stream error: $e');
+        _hasError = true;
+        _donorsLoaded = true;
+        notifyListeners();
+      },
+    ));
+    _subs.add(_db.collection('users').snapshots().listen(
+      (QuerySnapshot<Map<String, dynamic>> snap) {
+        _usersCount = snap.size;
+        _usersLoaded = true;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('users stream error: $e'),
+    ));
+  }
+
+  @override
+  void dispose() {
+    for (final StreamSubscription<dynamic> s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
   }
 
   static BloodRequestModel _requestFromDoc(
@@ -78,6 +147,8 @@ class BloodDataProvider extends ChangeNotifier {
       title: (m['title'] as String?) ?? '',
       hospitalName: m['hospitalName'] as String?,
       date: _fmtDate(m['date']),
+      neededBy: _tsDate(m['neededBy'] ?? m['date']),
+      createdAt: _tsDate(m['createdAt']),
       city: m['city'] as String?,
       contactName: m['contactName'] as String?,
       phone: m['phone'] as String?,
@@ -87,6 +158,7 @@ class BloodDataProvider extends ChangeNotifier {
       ownerId: m['ownerId'] as String?,
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
+      urgency: (m['urgency'] as String?) ?? 'normal',
     );
   }
 
@@ -112,6 +184,9 @@ class BloodDataProvider extends ChangeNotifier {
     return v as String?;
   }
 
+  static DateTime? _tsDate(Object? v) =>
+      v is Timestamp ? v.toDate() : null;
+
   static const List<String> _months = <String>[
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -136,15 +211,20 @@ class BloodDataProvider extends ChangeNotifier {
   List<BloodRequestModel> donorResults({String? bloodGroup}) =>
       BloodDataService.donorResultsFrom(donors, bloodGroup: bloodGroup);
 
-  /// Tag catalogue with counts computed from REAL requests.
-  List<({String title, String subtitle})> get allTags {
+  /// Real per-tag request counts.
+  Map<String, int> get _tagCounts {
     final Map<String, int> counts = <String, int>{};
     for (final BloodRequestModel r in requests) {
       for (final String tag in r.tags) {
         counts[tag] = (counts[tag] ?? 0) + 1;
       }
     }
-    return counts.entries
+    return counts;
+  }
+
+  /// Tag catalogue with counts computed from REAL requests.
+  List<({String title, String subtitle})> get allTags {
+    return _tagCounts.entries
         .map((MapEntry<String, int> e) => (
               title: e.key,
               subtitle: '${e.value} Requests',
@@ -152,10 +232,12 @@ class BloodDataProvider extends ChangeNotifier {
         .toList();
   }
 
+  /// The most-used tags by real request count.
   List<String> get bestTags {
-    final List<({String title, String subtitle})> tags = allTags;
-    tags.sort((a, b) => b.subtitle.compareTo(a.subtitle));
-    return tags.take(3).map((t) => t.title).toList();
+    final List<MapEntry<String, int>> entries =
+        _tagCounts.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+    return entries.take(3).map((e) => e.key).toList();
   }
 
   BloodRequestModel? requestById(String? id) {
@@ -182,6 +264,7 @@ class BloodDataProvider extends ChangeNotifier {
     String? description,
     String? ownerName,
     List<String> tags = const <String>[],
+    String? urgency,
   }) async {
     final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
     try {
@@ -191,7 +274,7 @@ class BloodDataProvider extends ChangeNotifier {
         'bloodType': bloodType,
         'amount': amount,
         'hospitalName': hospitalName,
-        'date': date != null ? Timestamp.fromDate(date) : null,
+        'neededBy': date != null ? Timestamp.fromDate(date) : null,
         'city': city,
         'contactName': contactName,
         'phone': phone,
@@ -200,6 +283,7 @@ class BloodDataProvider extends ChangeNotifier {
         'ownerId': ownerId,
         'ownerName': ownerName,
         'status': 'open',
+        'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
         'createdAt': FieldValue.serverTimestamp(),
       });
       // Notification for the owner: their request was posted (Stage 8).
@@ -277,6 +361,49 @@ class BloodDataProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('createDonor failed: $e');
+      return false;
+    }
+  }
+
+  /// Single source of truth for donor availability: upserts the donors
+  /// document owned by the current user. ON creates/updates it with the
+  /// profile data; OFF keeps the doc but sets `available=false`.
+  Future<bool> setDonorAvailability({
+    required bool available,
+    required String name,
+    String? bloodGroup,
+    String? city,
+    String? phone,
+  }) async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: uid)
+          .limit(1)
+          .get();
+      final Map<String, dynamic> data = <String, dynamic>{
+        'name': name,
+        'bloodGroup': bloodGroup ?? 'O+',
+        'phone': phone ?? '',
+        'city': city,
+        'available': available,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (snap.docs.isNotEmpty) {
+        await snap.docs.first.reference
+            .set(data, SetOptions(merge: true));
+      } else {
+        await _db.collection('donors').add(<String, dynamic>{
+          ...data,
+          'ownerId': uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return true;
+    } catch (e) {
+      debugPrint('setDonorAvailability failed: $e');
       return false;
     }
   }
@@ -425,6 +552,8 @@ class BloodDataProvider extends ChangeNotifier {
             'ownerId': uids[i % names.length],
             'ownerName': names[i % names.length],
             'status': 'open',
+            // A few seeded requests demo the urgent badge.
+            'urgency': i == 4 || i == 6 ? 'urgent' : 'normal',
             'createdAt': FieldValue.serverTimestamp(),
           });
     }

@@ -539,3 +539,38 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   building the missing screens; not part of the app.
 - Two style systems (`core/app_*` vs `core/theme`+`core/constants`) still
   coexist; consolidation was intentionally not done to avoid visual changes.
+
+---
+
+## 10. FOLLOW-UP v2 ADDITIONS
+
+- **Request lifecycle**: `requests.status` = open/closed/fulfilled;
+  `BloodRequestModel.isOpen`/`visibleTo(uid)`; provider `visibleRequests`
+  = open + own non-open; `setRequestStatus`/`deleteRequest` (owner-only,
+  delete also removes the id from `AppPrefs.recentlyViewedIds`).
+- **My Requests**: Profile Details > Create Ads tab (self view) lists own
+  requests live with per-card Close/Reopen + Delete actions.
+- **Donate toggle**: `donors.available` is the single source — Home header
+  Switch and Create Donor consent switch both call
+  `BloodDataProvider.setDonorAvailability` (upsert, keeps doc when off);
+  `BloodDataService.searchDonorsIn` filters `available` only.
+- **Read states**: `ChatConversation.unread` derives from
+  `lastReadBy[uid]` vs `lastMessageAt`; `ChatService.markConversationRead`
+  merges a server timestamp on open. `AppNotification.read` flag;
+  `markRead(id)`/`markAllRead()`; home badge counts unread only.
+- **Dates**: `requests.neededBy` + `createdAt` are Firestore Timestamps;
+  `BloodRequestModel.dateLabel(lang)` renders localized `d MMM y`
+  (English/Arabic month names via `formatDateLocalized`).
+- **Urgency**: `requests.urgency` normal|urgent; red badge on
+  BloodRequestCard + Post Details when urgent.
+- **Stats**: provider streams `users` too; `statsReady`, `usersCount`,
+  `availableDonorsCount`, `openRequestsCount`, `urgentRequestsCount`,
+  `_tagCounts`/`bestTags` (sorted by real count). Home "Our Contribution"
+  and "Activity As" subtitles render these live ('—' while loading).
+- **List states**: `ListStatusView` (loading/error+Retry) +
+  `RefreshIndicator` on all list screens; `BloodDataProvider.isLoading`,
+  `hasError`, `retry()` (cancels + resubscribes streams).
+- **App identity**: `android:label="Blood Link"`; launcher icons from
+  `assets/logo/logo_small_hq.png` via flutter_launcher_icons (dev dep,
+  `flutter_launcher_icons.yaml`) + hand-written `mipmap-anydpi-v26`
+  adaptive icon (tool crashes on build.gradle.kts projects).

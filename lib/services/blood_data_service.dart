@@ -115,8 +115,12 @@ class BloodDataService {
   static List<DonorModel> searchDonorsIn(
       List<DonorModel> donors, String query) {
     final String q = query.trim().toLowerCase();
-    if (q.isEmpty) return donors;
-    return donors.where((DonorModel d) {
+    // Only AVAILABLE donors are publicly searchable (even with no query).
+    final List<DonorModel> pool = donors
+        .where((DonorModel d) => d.available)
+        .toList(growable: false);
+    if (q.isEmpty) return pool;
+    return pool.where((DonorModel d) {
       return d.name.toLowerCase().contains(q) ||
           d.phoneNumber.toLowerCase().contains(q) ||
           _expand(d.city ?? '').contains(q) ||

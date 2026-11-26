@@ -13,6 +13,8 @@ import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/notification_service.dart';
+import '../../l10n/app_strings.dart';
+import '../../services/user_service.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../blog_screen.dart';
@@ -84,6 +86,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Donate Blood switch: the ONE write pattern — UserProvider + users doc +
+  /// AppPrefs via UserService, then the donors doc via BloodDataProvider.
+  Future<void> _setDonateAvailability(bool value) async {
+    final UserProvider users = context.read<UserProvider>();
+    final BloodDataProvider data = context.read<BloodDataProvider>();
+    await UserService.updateField(
+      users,
+      field: 'donateBloodEnabled',
+      value: value,
+    );
+    final UserModel u = users.user;
+    await data.setDonorAvailability(
+          available: value,
+          name: u.name,
+          bloodGroup: u.bloodGroup,
+          city: u.city,
+          phone: u.mobile,
+        );
+  }
+
   @override
   void dispose() {
     _notifSub?.cancel();
@@ -139,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const MoreScreen(),
                 ),
                 notificationBadgeCount: snap.data ?? 0,
+                onDonateChanged: _setDonateAvailability,
                   );
                 },
               ),
@@ -203,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding,
                 ),
-                child: _buildContributionGrid(),
+                child: _buildContributionGrid(context),
               ),
               const SizedBox(height: 32),
               const Padding(
@@ -242,6 +265,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// "Activity As" cards in design order:
   /// Blood Donor -> 19, Blood Recepent -> 15, Create Post -> 23, Blood Given -> 31.
   Widget _buildActivityGrid(BuildContext context) {
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final bool ready = data.statsReady;
+    final List<ActivityItem> items = activityItemsFor(<String>[
+      ready ? '${data.availableDonorsCount}' : '—',
+      ready ? '${data.openRequestsCount}' : '—',
+      t(context, "It's Easy! 3 Step"),
+      t(context, "It's Easy! 1 Step"),
+    ]);
     final List<VoidCallback> destinations = <VoidCallback>[
       () => AppNavigator.pushThemed(context, const BloodDonorScreen()),
       () => AppNavigator.pushThemed(context, const BloodRequestScreen()),
@@ -255,14 +286,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             Expanded(
               child: ActivityCard(
-                item: activityItems[0],
+                item: items[0],
                 onTap: destinations[0],
               ),
             ),
             const SizedBox(width: AppSpacing.activityGridGap),
             Expanded(
               child: ActivityCard(
-                item: activityItems[1],
+                item: items[1],
                 onTap: destinations[1],
               ),
             ),
@@ -273,14 +304,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             Expanded(
               child: ActivityCard(
-                item: activityItems[2],
+                item: items[2],
                 onTap: destinations[2],
               ),
             ),
             const SizedBox(width: AppSpacing.activityGridGap),
             Expanded(
               child: ActivityCard(
-                item: activityItems[3],
+                item: items[3],
                 onTap: destinations[3],
               ),
             ),
@@ -324,6 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildRecentlyViewedList(BuildContext context) {
     final items = recentlyViewedItems(
       context.watch<BloodDataProvider>().visibleRequests,
+      languageCode: Localizations.localeOf(context).languageCode,
     );
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -343,14 +375,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildContributionGrid() {
+  Widget _buildContributionGrid(BuildContext context) {
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final bool ready = data.statsReady;
+    final List<ContributionItem> items = contributionItemsFor(
+      <String>[
+        t(context, 'Available Donors'),
+        t(context, 'Blood Requests'),
+        t(context, 'Registered Users'),
+        t(context, 'Open Requests'),
+        t(context, 'Urgent Requests'),
+        t(context, 'Tags'),
+      ],
+      ready
+          ? <int>[
+              data.availableDonorsCount,
+              data.requests.length,
+              data.usersCount,
+              data.openRequestsCount,
+              data.urgentRequestsCount,
+              data.allTags.length,
+            ]
+          : const <int>[],
+      '—',
+    );
     return Column(
       children: <Widget>[
         Row(
           children: <Widget>[
             for (int index = 0; index < 3; index++) ...<Widget>[
               if (index > 0) const SizedBox(width: AppSpacing.contributionGap),
-              Expanded(child: ContributionTile(item: contributionItems[index])),
+              Expanded(child: ContributionTile(item: items[index])),
             ],
           ],
         ),
@@ -359,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             for (int index = 3; index < 6; index++) ...<Widget>[
               if (index > 3) const SizedBox(width: AppSpacing.contributionGap),
-              Expanded(child: ContributionTile(item: contributionItems[index])),
+              Expanded(child: ContributionTile(item: items[index])),
             ],
           ],
         ),

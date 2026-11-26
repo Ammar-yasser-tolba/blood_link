@@ -7,6 +7,7 @@ import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
 import '../screens/post_details_screen.dart';
 import '../widgets/auth_widgets.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/tag_detail_card.dart';
 import '../l10n/app_strings.dart';
 
@@ -24,8 +25,14 @@ class TagDetailScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            context.read<BloodDataProvider>().retry();
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
@@ -45,6 +52,18 @@ class TagDetailScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const SizedBox(height: 36),
+                    if (context.watch<BloodDataProvider>().isLoading)
+                      const ListStatusView(
+                        loading: true,
+                        child: SizedBox(height: 120),
+                      )
+                    else if (context.watch<BloodDataProvider>().hasError)
+                      ListStatusView(
+                        error: true,
+                        onRetry: context.read<BloodDataProvider>().retry,
+                        child: const SizedBox(height: 120),
+                      )
+                    else ...[
                     for (final request in context
                         .watch<BloodDataProvider>()
                         .requestsByTag(tag)) ...[
@@ -57,23 +76,31 @@ class TagDetailScreen extends StatelessWidget {
                         child: TagDetailCard(
                           title: request.title,
                           hospital: request.hospitalName ?? '',
-                          date: request.date ?? '',
+                          date: request.dateLabel(
+                                Localizations.localeOf(context)
+                                    .languageCode,
+                              ) ??
+                              '',
                         ),
                       ),
                       const SizedBox(height: AppDimens.tagDetailCardGap),
                     ],
-                    if (context.watch<BloodDataProvider>().requestsByTag(tag).isEmpty)
+                    if (!context.watch<BloodDataProvider>().isLoading &&
+                        !context.watch<BloodDataProvider>().hasError &&
+                        context.watch<BloodDataProvider>().requestsByTag(tag).isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
                         child: Center(
                           child: Text(t(context, 'Sorry nothing found')),
                         ),
                       ),
+                    ],
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),
               ),
             ],
+            ),
           ),
         ),
       ),

@@ -96,7 +96,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               Center(
                 child: SettingsConfirmationDialog(
                   title: t(context, 'Delete Account'),
-                  message: 'Are you Sure, you want to delete account?',
+                  message: t(
+                    context,
+                    'Are you Sure, you want to delete account?',
+                  ),
                   leftLabel: t(context, 'Yes'),
                   rightLabel: t(context, 'No'),
                   // Flow: Yes -> password dialog -> Sign In (05);

@@ -24,36 +24,34 @@ class ActivityItem {
   final double iconGap;
 }
 
-const List<ActivityItem> activityItems = <ActivityItem>[
-  ActivityItem(
-    title: 'Blood Donor',
-    subtitle: '120 post',
-    artwork: ActivityArtwork.bloodDonor,
-    iconWidth: 36,
-    iconGap: 7,
-  ),
-  ActivityItem(
-    title: 'Blood Recepent',
-    subtitle: '120 post',
-    artwork: ActivityArtwork.bloodRecipient,
-    iconWidth: 20,
-    iconGap: 10,
-  ),
-  ActivityItem(
-    title: 'Create Post',
-    subtitle: "It's Easy! 3 Step",
-    artwork: ActivityArtwork.createPost,
-    iconWidth: 30,
-    iconGap: 12,
-  ),
-  ActivityItem(
-    title: 'Blood Given',
-    subtitle: "It's Easy! 1 Step",
-    artwork: ActivityArtwork.bloodGiven,
-    iconWidth: 20,
-    iconGap: 10,
-  ),
-];
+/// "Activity As" cards. Subtitles 0/1 are live Firestore counts supplied by
+/// the caller; 2/3 are static hints.
+List<ActivityItem> activityItemsFor(List<String> subtitles) {
+  const List<ActivityArtwork> artworks = <ActivityArtwork>[
+    ActivityArtwork.bloodDonor,
+    ActivityArtwork.bloodRecipient,
+    ActivityArtwork.createPost,
+    ActivityArtwork.bloodGiven,
+  ];
+  const List<String> titles = <String>[
+    'Blood Donor',
+    'Blood Recepent',
+    'Create Post',
+    'Blood Given',
+  ];
+  const List<double> iconWidths = <double>[36, 20, 30, 20];
+  const List<double> iconGaps = <double>[7, 10, 12, 10];
+  return <ActivityItem>[
+    for (int i = 0; i < titles.length; i++)
+      ActivityItem(
+        title: titles[i],
+        subtitle: subtitles[i],
+        artwork: artworks[i],
+        iconWidth: iconWidths[i],
+        iconGap: iconGaps[i],
+      ),
+  ];
+}
 
 @immutable
 class RecentlyViewedItem {
@@ -78,8 +76,9 @@ class RecentlyViewedItem {
 /// ids in [AppPrefs]), resolved against the live request list. Falls back to
 /// the newest requests when nothing was viewed yet.
 List<RecentlyViewedItem> recentlyViewedItems(
-  List<BloodRequestModel> requests,
-) {
+  List<BloodRequestModel> requests, {
+  String languageCode = 'en',
+}) {
   final Map<String, BloodRequestModel> byId = <String, BloodRequestModel>{
     for (final BloodRequestModel r in requests)
       if (r.id != null) r.id!: r,
@@ -96,7 +95,7 @@ List<RecentlyViewedItem> recentlyViewedItems(
       title: request.title,
       bloodGroup: request.bloodType,
       hospital: request.hospitalName ?? '',
-      date: request.date ?? '',
+      date: request.dateLabel(languageCode) ?? '',
       request: request,
     );
   }).toList(growable: false);
@@ -117,44 +116,39 @@ class ContributionItem {
   final Color valueColor;
 }
 
-const List<ContributionItem> contributionItems = <ContributionItem>[
-  ContributionItem(
-    value: '1K+',
-    label: 'Blood Donner',
-    surfaceColor: AppColors.contributionBlueSurface,
-    valueColor: AppColors.contributionBlueValue,
-  ),
-  ContributionItem(
-    value: '20',
-    label: 'Post everyday',
-    surfaceColor: AppColors.contributionGreenSurface,
-    valueColor: AppColors.contributionGreenValue,
-  ),
-  ContributionItem(
-    value: '20',
-    label: 'Post everyday',
-    surfaceColor: AppColors.contributionPurpleSurface,
-    valueColor: AppColors.contributionPurpleValue,
-  ),
-  ContributionItem(
-    value: '1K+',
-    label: 'Blood Donner',
-    surfaceColor: AppColors.contributionPinkSurface,
-    valueColor: AppColors.contributionPinkValue,
-  ),
-  ContributionItem(
-    value: '20',
-    label: 'Post everyday',
-    surfaceColor: AppColors.contributionRedSurface,
-    valueColor: AppColors.contributionRedValue,
-  ),
-  ContributionItem(
-    value: '20',
-    label: 'Post everyday',
-    surfaceColor: AppColors.contributionYellowSurface,
-    valueColor: AppColors.contributionYellowValue,
-  ),
-];
+/// Live "Our Contribution" tiles. [values] are the real Firestore counts in
+/// display order; [placeholder] is shown while the first snapshots load.
+List<ContributionItem> contributionItemsFor(
+  List<String> labels,
+  List<int> values,
+  String placeholder,
+) {
+  const List<Color> surfaces = <Color>[
+    AppColors.contributionBlueSurface,
+    AppColors.contributionGreenSurface,
+    AppColors.contributionPurpleSurface,
+    AppColors.contributionPinkSurface,
+    AppColors.contributionRedSurface,
+    AppColors.contributionYellowSurface,
+  ];
+  const List<Color> valueColors = <Color>[
+    AppColors.contributionBlueValue,
+    AppColors.contributionGreenValue,
+    AppColors.contributionPurpleValue,
+    AppColors.contributionPinkValue,
+    AppColors.contributionRedValue,
+    AppColors.contributionYellowValue,
+  ];
+  return <ContributionItem>[
+    for (int i = 0; i < labels.length; i++)
+      ContributionItem(
+        value: i < values.length ? '${values[i]}' : placeholder,
+        label: labels[i],
+        surfaceColor: surfaces[i % surfaces.length],
+        valueColor: valueColors[i % valueColors.length],
+      ),
+  ];
+}
 
 @immutable
 class RecentPostItem {

@@ -18,6 +18,7 @@ class HomeHeader extends StatelessWidget {
     this.onNotificationsPressed,
     this.onProfilePressed,
     this.notificationBadgeCount = 0,
+    this.onDonateChanged,
   });
 
   final UserModel user;
@@ -29,6 +30,10 @@ class HomeHeader extends StatelessWidget {
 
   /// Unread notification count shown as a badge on the bell icon.
   final int notificationBadgeCount;
+
+  /// Called when the Donate Blood switch toggles — drives the real donor
+  /// availability state.
+  final ValueChanged<bool>? onDonateChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -104,23 +109,30 @@ class HomeHeader extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 7),
-                        Text.rich(
-                          TextSpan(
-                            children: <InlineSpan>[
-                              TextSpan(text: '${t(context, 'Donate Blood')} : '),
-                              TextSpan(
-                                text: (user.donateBloodEnabled ?? false)
-                                    ? t(context, 'On')
-                                    : t(context, 'Off'),
-                                style: AppTextStyles.userSubtitle.copyWith(
-                                  color: AppColors.primary,
-                                ),
+                        // Donate Blood is a REAL switch: its state is the
+                        // user's donor availability.
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                '${t(context, 'Donate Blood')} :',
+                                style: AppTextStyles.userSubtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ],
-                          ),
-                          style: AppTextStyles.userSubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                            ),
+                            Transform.scale(
+                              scale: 0.7,
+                              child: Switch(
+                                value: user.donateBloodEnabled ?? false,
+                                onChanged: onDonateChanged,
+                                activeThumbColor: Colors.white,
+                                activeTrackColor: AppColors.primary,
+                                inactiveThumbColor: Colors.white,
+                                inactiveTrackColor: AppColors.primaryDisabled,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
