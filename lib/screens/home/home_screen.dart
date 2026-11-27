@@ -31,8 +31,22 @@ import 'widgets/home_section_header.dart';
 import 'widgets/recent_post_card.dart';
 import 'widgets/recently_viewed_card.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final PageController _postsController = PageController();
+  int _currentPostPage = 0;
+
+  @override
+  void dispose() {
+    _postsController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,12 +70,12 @@ class HomeScreen extends StatelessWidget {
             children: <Widget>[
               HomeHeader(
                 user: user,
-                onSearchChanged: (_) {},
                 // Flow: "Search Blood" bar -> Search (24); a submitted query
-                // opens the results list (27).
-                onSearchSubmitted: (_) => AppNavigator.pushThemed(
+                // opens the results list (27) filtered by that query.
+                onSearchSubmitted: (String query) =>
+                    AppNavigator.pushThemed(
                   context,
-                  const SearchResultsScreen(),
+                  SearchResultsScreen(query: query),
                 ),
                 // Flow: mail icon -> Inbox (22), bell icon -> Notification (21).
                 onMessagesPressed: () => AppNavigator.push(
@@ -295,27 +309,62 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildRecentPosts(BuildContext context) {
-    return SizedBox(
-      height: AppSpacing.postCardHeight,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(
-          left: AppSpacing.screenPadding,
-          right: AppSpacing.screenPadding,
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: AppSpacing.postCardHeight,
+          child: PageView.builder(
+            controller: _postsController,
+            itemCount: recentPostItems.length,
+            onPageChanged: (int index) {
+              setState(() => _currentPostPage = index);
+            },
+            itemBuilder: (BuildContext context, int index) {
+              // Flow: Recent Post card -> Blog (41).
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: RecentPostCard(
+                    item: recentPostItems[index],
+                    onTap: () =>
+                        AppNavigator.pushThemed(context, const BlogScreen()),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
-        itemCount: recentPostItems.length,
-        separatorBuilder: (BuildContext context, int index) {
-          return const SizedBox(width: AppSpacing.postCardGap);
-        },
-        itemBuilder: (BuildContext context, int index) {
-          // Flow: Recent Post card -> Blog (41).
-          return RecentPostCard(
-            item: recentPostItems[index],
-            onTap: () =>
-                AppNavigator.pushThemed(context, const BlogScreen()),
-          );
-        },
-      ),
+        const SizedBox(height: 10),
+        // Page indicator: updates while scrolling and jumps on tap.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            for (int i = 0; i < recentPostItems.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 6),
+              GestureDetector(
+                onTap: () => _postsController.animateToPage(
+                  i,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                ),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i == _currentPostPage
+                        ? AppColors.primary
+                        : AppColors.bannerDotInactive,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }
