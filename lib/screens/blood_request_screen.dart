@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
+import '../core/app_text_styles.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
+import '../widgets/option_picker_screen.dart';
 import '../widgets/search_widgets.dart';
 import 'post_details_screen.dart';
 import 'select_city_screen.dart';
@@ -14,17 +17,44 @@ import 'select_city_screen.dart';
 /// Blood Request — request list with city / blood-group filter (flow 15).
 ///
 /// Mirrors the Blood Donar list layout: place selector on top, request cards
-/// in the middle and a floating blood-group filter chip at the bottom.
-/// Tapping a card opens Post Details.
-class BloodRequestScreen extends StatelessWidget {
+/// in the middle and a floating blood-group selector at the bottom. The
+/// selector is styled as a blood drop and opens the shared option picker;
+/// the chosen group filters the list. Tapping a card opens Post Details.
+class BloodRequestScreen extends StatefulWidget {
   const BloodRequestScreen({super.key});
+
+  @override
+  State<BloodRequestScreen> createState() => _BloodRequestScreenState();
+}
+
+class _BloodRequestScreenState extends State<BloodRequestScreen> {
+  String _bloodGroup = 'B+';
 
   String get _city => AppPrefs.city ?? 'Dhaka';
 
-  List<BloodRequestModel> get _requests => BloodDataService.bloodRequests;
+  List<BloodRequestModel> get _requests => BloodDataService.bloodRequests
+      .where((BloodRequestModel r) => r.bloodType == _bloodGroup)
+      .toList(growable: false);
+
+  void _pickBloodGroup() {
+    AppNavigator.pushThemed(
+      context,
+      OptionPickerScreen(
+        title: 'Blood Group',
+        options: BloodDataService.bloodGroups,
+        confirmLabel: 'Select',
+        initialSelection: _bloodGroup,
+        onConfirm: (String group) {
+          setState(() => _bloodGroup = group);
+          Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final List<BloodRequestModel> requests = _requests;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -49,47 +79,119 @@ class BloodRequestScreen extends StatelessWidget {
             Expanded(
               child: Stack(
                 children: [
-                  ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSizes.pagePadding,
-                      0,
-                      AppSizes.pagePadding,
-                      AppSizes.bloodDonorListBottomPadding,
+                  if (requests.isEmpty)
+                    const Center(child: Text('Sorry nothing found'))
+                  else
+                    ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.pagePadding,
+                        0,
+                        AppSizes.pagePadding,
+                        AppSizes.bloodDonorListBottomPadding,
+                      ),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      itemCount: requests.length,
+                      separatorBuilder: (_, _) => const SizedBox(
+                        height: AppSizes.bloodDonorCardGap,
+                      ),
+                      itemBuilder: (context, index) {
+                        final BloodRequestModel request = requests[index];
+                        return SearchRequestCard(
+                          title: request.title,
+                          hospital: request.hospitalName ?? '',
+                          date: request.date ?? '',
+                          onTap: () => AppNavigator.push(
+                            context,
+                            PostDetailsScreen(request: request),
+                          ),
+                        );
+                      },
                     ),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    itemCount: _requests.length,
-                    separatorBuilder: (_, _) => const SizedBox(
-                      height: AppSizes.bloodDonorCardGap,
-                    ),
-                    itemBuilder: (context, index) {
-                      final BloodRequestModel request = _requests[index];
-                      return SearchRequestCard(
-                        title: request.title,
-                        hospital: request.hospitalName ?? '',
-                        date: request.date ?? '',
-                        onTap: () => AppNavigator.push(
-                          context,
-                          PostDetailsScreen(request: request),
-                        ),
-                      );
-                    },
-                  ),
                   Positioned(
                     left: AppSizes.pagePadding,
                     right: AppSizes.pagePadding,
                     bottom: AppSizes.bloodDonorFilterBottom,
-                    child: Center(
-                      child: BloodFilterChip(
-                        label: 'B+ Blood',
-                        onTap: () {},
-                      ),
-                    ),
+                    child: Center(child: _BloodGroupFilterButton(
+                      bloodGroup: _bloodGroup,
+                      onTap: _pickBloodGroup,
+                    )),
                   ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating blood-group selector: a pill containing a filled blood drop and
+/// the current group. Tapping opens the shared option picker.
+class _BloodGroupFilterButton extends StatelessWidget {
+  final String bloodGroup;
+  final VoidCallback onTap;
+
+  const _BloodGroupFilterButton({
+    required this.bloodGroup,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppSizes.bloodDonorFilterRadius);
+    return Semantics(
+      button: true,
+      label: 'Filter by blood group, $bloodGroup',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSizes.bloodDonorFilterTapPadding,
+          ),
+          child: Container(
+            height: AppSizes.bloodDonorFilterHeight,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.bloodDonorFilterHorizontalPadding,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: radius,
+              border: Border.all(color: AppColors.primary),
+              boxShadow: const [
+                BoxShadow(
+                  color: AppColors.cardShadow,
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BloodGroupDrop(
+                  bloodGroup: bloodGroup,
+                  width: 20,
+                  height: 24,
+                  filled: true,
+                  color: AppColors.primary,
+                  textColor: Colors.white,
+                  textSize: 9,
+                ),
+                const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
+                Text('$bloodGroup Blood', style: AppTextStyles.filterLabel),
+                const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
+                const Icon(
+                  Icons.keyboard_arrow_down,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
