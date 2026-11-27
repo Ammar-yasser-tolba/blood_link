@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
+import '../providers/locale_provider.dart';
 import '../services/app_prefs.dart';
 import '../widgets/option_picker_screen.dart';
 
 /// Language picker — flow screen 46.
 ///
-/// The app is currently English-only; the screen still persists the chosen
-/// language code through [AppPrefs] so real translation can pick it up.
+/// English and Arabic are fully supported; the choice is applied live through
+/// [LocaleProvider] and persisted via [AppPrefs]. Other listed languages are
+/// remembered but fall back to English until translations exist.
 class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
@@ -30,9 +34,9 @@ class LanguageScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptionPickerScreen(
-      title: 'Language',
+      title: t(context, 'Language'),
       options: languages,
-      confirmLabel: 'Save',
+      confirmLabel: t(context, 'Save'),
       initialSelection: _languageCodes.entries
           .firstWhere(
             (entry) => entry.value == (AppPrefs.language ?? 'en'),
@@ -40,7 +44,12 @@ class LanguageScreen extends StatelessWidget {
           )
           .key,
       onConfirm: (String language) {
-        AppPrefs.setLanguage(_languageCodes[language] ?? 'en');
+        final String code = _languageCodes[language] ?? 'en';
+        AppPrefs.setLanguage(code);
+        // Only en/ar have translations; anything else falls back to English.
+        context.read<LocaleProvider>().setLanguageCode(
+              code == 'ar' ? 'ar' : 'en',
+            );
         Navigator.of(context).maybePop();
       },
     );

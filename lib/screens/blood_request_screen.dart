@@ -13,6 +13,7 @@ import '../widgets/option_picker_screen.dart';
 import '../widgets/search_widgets.dart';
 import 'post_details_screen.dart';
 import 'select_city_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Blood Request — request list with city / blood-group filter (flow 15).
 ///
@@ -40,9 +41,9 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
     AppNavigator.pushThemed(
       context,
       OptionPickerScreen(
-        title: 'Blood Group',
+        title: t(context, 'Blood Group'),
         options: BloodDataService.bloodGroups,
-        confirmLabel: 'Select',
+        confirmLabel: t(context, 'Select'),
         initialSelection: _bloodGroup,
         onConfirm: (String group) {
           setState(() => _bloodGroup = group);
@@ -60,7 +61,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(title: 'Blood Request'),
+            AuthTopBar(title: t(context, 'Blood Request')),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSizes.pagePadding,
@@ -80,7 +81,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
               child: Stack(
                 children: [
                   if (requests.isEmpty)
-                    const Center(child: Text('Sorry nothing found'))
+                    Center(child: Text(t(context, 'Sorry nothing found')))
                   else
                     ListView.separated(
                       padding: const EdgeInsets.fromLTRB(
@@ -143,7 +144,7 @@ class _BloodGroupFilterButton extends StatelessWidget {
     final radius = BorderRadius.circular(AppSizes.bloodDonorFilterRadius);
     return Semantics(
       button: true,
-      label: 'Filter by blood group, $bloodGroup',
+      label: t(context, 'Filter by blood group, $bloodGroup'),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -182,7 +183,7 @@ class _BloodGroupFilterButton extends StatelessWidget {
                   textSize: 9,
                 ),
                 const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
-                Text('$bloodGroup Blood', style: AppTextStyles.filterLabel),
+                Text('${t(context, bloodGroup)} Blood', style: AppTextStyles.filterLabel),
                 const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
                 const Icon(
                   Icons.keyboard_arrow_down,

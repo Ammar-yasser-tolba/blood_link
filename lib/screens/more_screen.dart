@@ -6,6 +6,7 @@ import '../providers/user_provider.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/more_menu_list.dart';
 import 'profile_setup/profile_setup_step1_screen.dart';
+import '../l10n/app_strings.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
@@ -22,11 +23,11 @@ class MoreScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(
+            SizedBox(
               height: 56,
               child: Center(
                 child: Text(
-                  'More',
+                  t(context, 'More'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -60,7 +61,7 @@ class MoreScreen extends StatelessWidget {
                               children: [
                                 Text(
                                   user.name.isEmpty
-                                      ? 'User name'
+                                      ? t(context, 'User name')
                                       : user.name,
                                   style: const TextStyle(
                                     fontSize: 18,

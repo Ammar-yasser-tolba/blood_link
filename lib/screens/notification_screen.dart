@@ -11,6 +11,7 @@ import '../services/blood_data_service.dart';
 import '../services/notification_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/notification_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Notification list with Today / Yesterday groups.
 ///
@@ -45,8 +46,8 @@ class NotificationScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(
-              title: 'Notification',
+            AuthTopBar(
+              title: t(context, 'Notification'),
               titleStyle: AppTextStyles.notificationTopBarTitle,
               height: AppSizes.profileDetailsTopBarHeight,
               dividerHeight: AppSizes.notificationDividerHeight,

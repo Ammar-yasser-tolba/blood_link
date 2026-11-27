@@ -6,6 +6,7 @@ import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/volunteer_hero_card.dart';
 import '../widgets/volunteer_tile.dart';
+import '../l10n/app_strings.dart';
 
 /// Work as volunteer — full UI from docs/specs/37_work_as_volunteer.md.
 ///
@@ -27,7 +28,7 @@ class WorkAsVolunteerScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Work as volunteer',
+                title: t(context, 'Work as volunteer'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -46,8 +47,8 @@ class WorkAsVolunteerScreen extends StatelessWidget {
 
                     const SizedBox(height: 54),
                     Text(
-                      'They are all working as our volunteers. They work\n'
-                      'hard to make It a success.',
+                      t(context, 'They are all working as our volunteers. '
+                          'They work\nhard to make It a success.'),
                       style: AppTextStyles.body.copyWith(
                         color: Colors.black,
                         height: 1.15,

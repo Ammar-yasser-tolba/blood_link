@@ -9,6 +9,7 @@ import '../widgets/directory_listing_card.dart';
 import 'chat_screen.dart';
 import 'country_screen.dart';
 import 'select_city_screen.dart';
+import '../l10n/app_strings.dart';
 
 class BloodDonateOrganizationScreen extends StatelessWidget {
   const BloodDonateOrganizationScreen({super.key});
@@ -83,9 +84,9 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
-          const Center(
+          Center(
             child: Text(
-              'Blood Donat Organization',
+              t(context, 'Blood Donat Organization'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,

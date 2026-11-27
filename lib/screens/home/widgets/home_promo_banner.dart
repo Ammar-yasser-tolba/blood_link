@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../l10n/app_strings.dart';
 
 class HomePromoBanner extends StatelessWidget {
   const HomePromoBanner({super.key});
@@ -51,7 +52,7 @@ class HomePromoBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Save a life\nGive Blood',
+                      t(context, 'Save a life\nGive Blood'),
                       style: AppTextStyles.bannerTitle,
                     ),
                     const SizedBox(height: 15),

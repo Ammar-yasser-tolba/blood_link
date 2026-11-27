@@ -7,6 +7,7 @@ import '../services/blood_data_service.dart';
 import '../screens/post_details_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/tag_detail_card.dart';
+import '../l10n/app_strings.dart';
 
 /// Tag detail screen rebuilt from docs/specs/39_tag.md.
 class TagDetailScreen extends StatelessWidget {
@@ -60,9 +61,11 @@ class TagDetailScreen extends StatelessWidget {
                       const SizedBox(height: AppDimens.tagDetailCardGap),
                     ],
                     if (BloodDataService.requestsByTag(tag).isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 24),
-                        child: Center(child: Text('Sorry nothing found')),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Center(
+                          child: Text(t(context, 'Sorry nothing found')),
+                        ),
                       ),
                     const SizedBox(height: AppDimens.xl),
                   ],

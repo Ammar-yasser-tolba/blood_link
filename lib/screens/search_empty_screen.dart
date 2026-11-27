@@ -5,6 +5,7 @@ import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import '../widgets/empty_state_view.dart';
 import 'search_screen.dart';
+import '../l10n/app_strings.dart';
 
 class SearchEmptyScreen extends StatelessWidget {
   const SearchEmptyScreen({super.key, this.query = 'B++ Blood'});
@@ -43,8 +44,8 @@ class SearchEmptyScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const Expanded(
-              child: EmptyStateView(message: 'Sorry nothing found'),
+            Expanded(
+              child: EmptyStateView(message: t(context, 'Sorry nothing found')),
             ),
           ],
         ),
@@ -59,11 +60,11 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 56,
       child: Center(
         child: Text(
-          'Search',
+          t(context, 'Search'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -89,8 +90,8 @@ class _ResultHeading extends StatelessWidget {
           color: SearchEmptyScreen._black,
         ),
         children: [
-          const TextSpan(
-            text: 'Search Result for ',
+          TextSpan(
+            text: '${t(context, 'Search Result for')} ',
             style: TextStyle(fontWeight: FontWeight.w400),
           ),
           TextSpan(

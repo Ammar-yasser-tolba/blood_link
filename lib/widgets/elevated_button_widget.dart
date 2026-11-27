@@ -1,4 +1,5 @@
 import 'package:blood_link/core/app_colors.dart';
+import 'package:blood_link/l10n/app_strings.dart';
 import 'package:blood_link/navigation/app_navigator.dart';
 import 'package:blood_link/screens/login_screen.dart';
 import 'package:blood_link/services/app_prefs.dart';
@@ -50,7 +51,7 @@ class CustomElevatedButton extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: screenHeight * 0.015),
           child: Text(
-            buttonText,
+            t(context, buttonText),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 18,

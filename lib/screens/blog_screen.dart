@@ -6,6 +6,7 @@ import '../core/app_text_styles.dart';
 import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blog_cards.dart';
+import '../l10n/app_strings.dart';
 
 /// Blog screen rebuilt from docs/specs/41_blog.md.
 ///
@@ -42,7 +43,7 @@ class _BlogScreenState extends State<BlogScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Blog',
+                title: t(context, 'Blog'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),
@@ -128,8 +129,8 @@ class _SearchField extends StatelessWidget {
               focusNode: focusNode,
               textInputAction: TextInputAction.search,
               keyboardType: TextInputType.text,
-              decoration: const InputDecoration(
-                hintText: 'Search topics',
+              decoration: InputDecoration(
+                hintText: t(context, 'Search topics'),
                 hintStyle: AppTextStyles.listSubtitle,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,

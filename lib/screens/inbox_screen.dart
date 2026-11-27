@@ -8,6 +8,7 @@ import '../screens/chat_screen.dart';
 import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Inbox chat list.
 ///
@@ -34,8 +35,8 @@ class _InboxScreenState extends State<InboxScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(
-              title: 'Inbox',
+            AuthTopBar(
+              title: t(context, 'Inbox'),
               titleStyle: AppTextStyles.notificationTopBarTitle,
               height: AppSizes.profileDetailsTopBarHeight,
               dividerHeight: 1,
@@ -59,6 +60,7 @@ class _InboxScreenState extends State<InboxScreen> {
                         AppSizes.inboxSearchBottomGap,
                       ),
                       child: InboxSearchField(
+                        hintText: t(context, 'Search name'),
                         onSubmitted: (String value) =>
                             setState(() => _query = value),
                       ),

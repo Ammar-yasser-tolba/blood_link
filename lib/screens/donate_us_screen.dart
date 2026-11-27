@@ -10,6 +10,7 @@ import '../services/content_service.dart';
 import 'donate_us/widgets/donation_info_card.dart';
 import 'donate_us/widgets/donor_card.dart';
 import 'profile_details.dart';
+import '../l10n/app_strings.dart';
 
 /// Donate Us screen: UI only.
 ///
@@ -54,7 +55,7 @@ class DonateUsScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
                   child: Text(
-                    'See who helped us',
+                    t(context, 'See who helped us'),
                     style: AppTextStyles.donateSectionTitle,
                     textAlign: TextAlign.start,
                   ),
@@ -97,7 +98,7 @@ class _TopBar extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Semantics(
               button: true,
-              label: 'Back',
+              label: t(context, 'Back'),
               child: InkWell(
                 onTap: onBack ?? () {},
                 borderRadius: BorderRadius.circular(24),
@@ -113,7 +114,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          Text('Donate Us', style: AppTextStyles.donateTitle),
+          Text(t(context, 'Donate Us'), style: AppTextStyles.donateTitle),
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
 import '../screens/country/widgets/country_option_tile.dart';
+import '../l10n/app_strings.dart';
 
 /// Searchable single-choice picker used by the Language, Country and
 /// Select City screens: a titled list with a search field and a confirm
@@ -112,9 +113,9 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
                         ),
                       ],
                       if (options.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.all(24),
-                          child: Center(child: Text('No matches')),
+                          child: Center(child: Text(t(context, 'No matches'))),
                         ),
                     ],
                   ),
@@ -189,7 +190,7 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
                   padding: const EdgeInsetsDirectional.only(start: 14),
                   child: Semantics(
                     button: true,
-                    label: 'Back',
+                    label: t(context, 'Back'),
                     child: InkWell(
                       onTap: widget.onBack ?? () => Navigator.of(context).maybePop(),
                       borderRadius: BorderRadius.circular(24),
@@ -239,7 +240,7 @@ class _SearchField extends StatelessWidget {
         style: AppTextStyles.countrySearchText,
         cursorColor: AppColors.primary,
         decoration: InputDecoration(
-          hintText: 'Search',
+          hintText: t(context, 'Search'),
           hintStyle: AppTextStyles.countrySearchText,
           prefixIcon: const Padding(
             padding: EdgeInsetsDirectional.only(start: 16),

@@ -1,0 +1,269 @@
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/locale_provider.dart';
+
+/// English -> Arabic string table.
+///
+/// Usage: `tr(context, 'Login')` returns the Arabic translation when the app
+/// locale is Arabic, otherwise the original English text. Strings missing
+/// from the table fall back to English, so coverage can grow incrementally.
+class AppStrings {
+  AppStrings._();
+
+  static const Map<String, String> _ar = <String, String>{
+    // --- Common / navigation ---
+    'Back': 'رجوع',
+    'Next': 'التالي',
+    'Save': 'حفظ',
+    'Select': 'اختيار',
+    'Search': 'بحث',
+    'See All': 'عرض الكل',
+    'Skip': 'تخطي',
+    'Done': 'تم',
+    'Cancel': 'إلغاء',
+    'Yes': 'نعم',
+    'No': 'لا',
+    'Home': 'الرئيسية',
+    'More': 'المزيد',
+    'Inbox': 'البريد',
+    'Notification': 'الإشعارات',
+    'Settings': 'الإعدادات',
+    'Language': 'اللغة',
+    'Country': 'الدولة',
+    'Select City': 'اختر المدينة',
+    'Privacy Policy': 'سياسة الخصوصية',
+    'Delete Account': 'حذف الحساب',
+    'Logout': 'تسجيل الخروج',
+    'Confirm': 'تأكيد',
+    'Loading': 'جارٍ التحميل',
+
+    // --- Onboarding / auth ---
+    'Get Started': 'ابدأ الآن',
+    'Login': 'تسجيل الدخول',
+    'Sign In': 'تسجيل الدخول',
+    'Sign Up': 'إنشاء حساب',
+    'Sign Up Now': 'سجّل الآن',
+    'Already have an account?': 'لديك حساب بالفعل؟',
+    'Don\'t have an account?': 'ليس لديك حساب؟',
+    'Email Address': 'البريد الإلكتروني',
+    'Mobile Number': 'رقم الهاتف',
+    'Password': 'كلمة المرور',
+    'Confirm Password': 'تأكيد كلمة المرور',
+    'Forgot Password?': 'نسيت كلمة المرور؟',
+    'Forget Password': 'نسيت كلمة المرور',
+    'Verification Code': 'رمز التحقق',
+    'Verify': 'تحقق',
+    'Resend Code': 'إعادة إرسال الرمز',
+    'Enter your email address and password to login':
+        'أدخل بريدك الإلكتروني وكلمة المرور لتسجيل الدخول',
+    'Create your account to get started': 'أنشئ حسابك للبدء',
+    'We sent a verification code to your mobile':
+        'أرسلنا رمز تحقق إلى هاتفك',
+    'Enter the 4-digit code we sent you': 'أدخل الرمز المكون من 4 أرقام',
+    'Enter your mobile number and we will send you a OTP code to reset your password.':
+        'أدخل رقم هاتفك وسنرسل لك رمز OTP لإعادة تعيين كلمة المرور.',
+
+    // --- Profile setup ---
+    'Personal Information': 'المعلومات الشخصية',
+    'Basic Information': 'المعلومات الأساسية',
+    'Your Name': 'اسمك',
+    'Select Group': 'اختر فصيلة الدم',
+    'Blood group': 'فصيلة الدم',
+    'Select country': 'اختر الدولة',
+    'Select city': 'اختر المدينة',
+    'Date of Birth': 'تاريخ الميلاد',
+    'Select date': 'اختر التاريخ',
+    'Gender': 'النوع',
+    'Select gender': 'اختر النوع',
+    'I Want to donate blood': 'أريد التبرع بالدم',
+    'About yourself': 'عن نفسك',
+    'Type about yourself': 'اكتب عن نفسك',
+    'Add Photo': 'إضافة صورة',
+    'Upload Photo': 'رفع صورة',
+    'Your age': 'عمرك',
+
+    // --- Home ---
+    'Search Blood': 'ابحث عن دم',
+    'Activity As': 'نشاطك كـ',
+    'Blood Group': 'فصيلة الدم',
+    'Recently Viewed': 'شوهدت مؤخرًا',
+    'Our Contribution': 'مساهمتنا',
+    'Recent Post': 'أحدث المنشورات',
+    'Blood Donor': 'متبرع بالدم',
+    'Blood Recepent': 'محتاج للدم',
+    'Create Post': 'إنشاء منشور',
+    'Blood Given': 'دم متبرع به',
+    'Blood Donar': 'المتبرعون بالدم',
+    'Blood Request': 'طلبات الدم',
+
+    // --- Search / results ---
+    'Best Tags': 'أفضل الوسوم',
+    'Recent Blood Request': 'أحدث طلبات الدم',
+    'Recent Blood Donor': 'أحدث المتبرعين',
+    'Search Result for': 'نتائج البحث عن',
+    'Sorry nothing found': 'عذرًا، لم يتم العثور على شيء',
+    'Search topics': 'ابحث في المواضيع',
+
+    // --- Post details ---
+    'Post Details': 'تفاصيل المنشور',
+    'Hospital': 'المستشفى',
+    'Date': 'التاريخ',
+    'City': 'المدينة',
+    'Contact': 'جهة الاتصال',
+    'Description': 'الوصف',
+    'Tags': 'الوسوم',
+
+    // --- Inbox / chat / notifications ---
+    'Type Message': 'اكتب رسالة',
+    'Send message': 'إرسال رسالة',
+    'Message request': 'طلب رسالة',
+    'Blood Camp': 'معسكر تبرع بالدم',
+    'Facebook live': 'بث مباشر على فيسبوك',
+    'Today': 'اليوم',
+    'Yesterday': 'أمس',
+
+    // --- More menu ---
+    'Compatibility': 'توافق فصائل الدم',
+    'FAQ': 'الأسئلة الشائعة',
+    'Blog': 'المدونة',
+    'Work as volunteer': 'تطوع معنا',
+    'Ambulance': 'سيارة إسعاف',
+    'Blood Donate Organization': 'منظمات التبرع بالدم',
+    'Donate Us': 'تبرع لنا',
+    'Create Donor': 'إنشاء متبرع',
+    'Create Request': 'إنشاء طلب',
+
+    // --- Create request ---
+    'post Title': 'عنوان المنشور',
+    'Type title': 'اكتب العنوان',
+    'Amount of Request Blood': 'كمية الدم المطلوبة',
+    'Type how much': 'اكتب الكمية',
+    'Hospital Name': 'اسم المستشفى',
+    'Why do you need blood?': 'لماذا تحتاج الدم؟',
+    'Type why': 'اكتب السبب',
+    'Contact person Name': 'اسم جهة الاتصال',
+    'Type name': 'اكتب الاسم',
+    'Type mobile number': 'اكتب رقم الهاتف',
+    'Mobile number': 'رقم الهاتف',
+
+    // --- Misc screens ---
+    'See who helped us': 'شاهد من ساعدنا',
+    'They are all working as our volunteers. They work\nhard to make It a success.':
+        'كلهم يعملون كمتطوعين لدينا. يعملون بجد\nلنجعلها نجاحًا.',
+    'Call Now': 'اتصل الآن',
+    'Chat Now': 'تحدث الآن',
+    'Join Now': 'انضم الآن',
+    'Rate Us': 'قيّمنا',
+    'Share App': 'مشاركة التطبيق',
+    'Are you sure willing donet blood with below information.':
+        'هل أنت مستعد للتبرع بالدم بالمعلومات التالية؟',
+    '(The below information is based on your profile)':
+        '(المعلومات التالية مبنية على ملفك الشخصي)',
+    'About You': 'عنك',
+    'Social Media': 'وسائل التواصل',
+    'Create Donot Blood': 'إنشاء متبرع بالدم',
+    'Blood Donat Organization': 'منظمات التبرع بالدم',
+
+    // --- Auth extras ---
+    'Welcome to Blood Link!': 'مرحبًا بك في Blood Link!',
+    'Mobile': 'الهاتف',
+    'Type Number': 'اكتب الرقم',
+    'Name': 'الاسم',
+    'Create an account': 'إنشاء حساب',
+    'Create your account and fill in the form below to get started':
+        'أنشئ حسابك واملأ النموذج أدناه للبدء',
+    'OR Login with': 'أو سجّل الدخول عبر',
+    'OR login with': 'أو سجّل الدخول عبر',
+    'Send': 'إرسال',
+    'Please enter verification code, we sent it to your Number : ':
+        'يرجى إدخال رمز التحقق، أرسلناه إلى رقمك: ',
+    'Login to your account': 'سجّل الدخول إلى حسابك',
+    'Don\'t have an account? Sign Up': 'ليس لديك حساب؟ سجّل الآن',
+
+    // --- Onboarding ---
+    'Donate Blood': 'تبرع بالدم',
+    'Save Lifes': 'أنقذ الأرواح',
+    'Get Connect Community': 'انضم إلى المجتمع',
+    "Your blood donation makes a real difference in someone's life.\n"
+            'Join us today and help save lives with just a simple step.':
+        'تبرعك بالدم يصنع فرقًا حقيقيًا في حياة شخص ما.\n'
+            'انضم إلينا اليوم وساعد في إنقاذ الأرواح بخطوة بسيطة.',
+    'A single blood donation can give a second chance at life to patients\n'
+            'and emergency cases in urgent need.':
+        'تبرع واحد بالدم يمكن أن يمنح فرصة حياة ثانية للمرضى\n'
+            'والحالات الطارئة التي تحتاجه بشدة.',
+    'Become part of a connected community that links donors with those\n'
+            'in urgent need of blood quickly and easily.':
+        'كن جزءًا من مجتمع متصل يربط المتبرعين بمن\n'
+            'يحتاجون الدم بشكل عاجل وسريع.',
+    'Resend code in 04:24': 'إعادة إرسال الرمز خلال 04:24',
+    "Did you don't get code?": 'لم يصلك الرمز؟',
+
+    // --- Home extras ---
+    'Save a life\nGive Blood': 'أنقذ حياة\nتبرع بالدم',
+    'User name': 'اسم المستخدم',
+    'On': 'مفعّل',
+    'Off': 'معطّل',
+    'Messages': 'الرسائل',
+    'Notifications': 'الإشعارات',
+    'Edit profile': 'تعديل الملف',
+    '120 post': '120 منشور',
+    "It's Easy! 3 Step": 'سهل! 3 خطوات',
+    "It's Easy! 1 Step": 'سهل! خطوة واحدة',
+    'Blood Donner': 'متبرع بالدم',
+    'Post everyday': 'منشور يوميًا',
+    'Blood Needed for oldman (B*)': 'دم مطلوب لكبير في السن (B*)',
+    'Emergency Blood Need for oldman': 'حاجة عاجلة للدم لكبير في السن',
+    'Select place': 'اختر المكان',
+    'Dhaka': 'القاهرة',
+    'Bangladesh': 'بنغلاديش',
+    'Egypt': 'مصر',
+    'Blood Group: Not set': 'فصيلة الدم: غير محدد',
+    'Blood group not set': 'فصيلة الدم غير محددة',
+    'Not set': 'غير محدد',
+    'No phone number': 'لا يوجد رقم هاتف',
+    'Contact person': 'جهة الاتصال',
+    'Select Date': 'اختر التاريخ',
+    'Mood': 'المزاج',
+    'notification Received': 'استلام الإشعارات',
+    'Welcome': 'مرحبًا',
+    'About User': 'عن المستخدم',
+    'Age': 'العمر',
+    'Email': 'البريد الإلكتروني',
+    'Recipient can receive from': 'يمكن للمستقبل أن يتلقى من',
+    'Grid view': 'عرض شبكي',
+    'Table view': 'عرض جدولي',
+    'No matches': 'لا توجد نتائج',
+    'Search name': 'ابحث بالاسم',
+    'Tag': 'وسم',
+    'Select group': 'اختر المجموعة',
+    'Upload Your Image': 'ارفع صورتك',
+    'Upload your profile photo': 'ارفع صورة ملفك الشخصي',
+    'Upload upto 1MP': 'ارفع حتى 1 ميجابكسل',
+    'Create Request Blood': 'إنشاء طلب دم',
+  };
+
+  /// Returns the Arabic translation for [text] when the locale is Arabic,
+  /// otherwise [text] itself.
+  static String tr(BuildContext context, String text) {
+    try {
+      final bool isAr =
+          context.watch<LocaleProvider>().locale.languageCode == 'ar';
+      if (!isAr) return text;
+      return _ar[text] ?? text;
+    } catch (_) {
+      return text;
+    }
+  }
+
+  /// Same as [tr] but safe outside the widget tree (e.g. for non-const
+  /// top-level calls). Prefer [tr] inside build methods.
+  static String translate(Locale locale, String text) {
+    if (locale.languageCode != 'ar') return text;
+    return _ar[text] ?? text;
+  }
+}
+
+/// Short alias: `t(context, 'Login')`.
+String t(BuildContext context, String text) => AppStrings.tr(context, text);

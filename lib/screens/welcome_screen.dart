@@ -1,5 +1,6 @@
 import 'package:blood_link/core/app_colors.dart';
 import 'package:blood_link/models/welcome_model.dart';
+import 'package:blood_link/l10n/app_strings.dart';
 import 'package:blood_link/navigation/app_navigator.dart';
 import 'package:blood_link/screens/login_screen.dart';
 import 'package:blood_link/services/app_prefs.dart';
@@ -74,8 +75,8 @@ class _WelcomeState extends State<Welcome> {
                       const Spacer(),
                       TextButton(
                         onPressed: _goToLogin,
-                        child: const Text(
-                          'Skip',
+                        child: Text(
+                          t(context, 'Skip'),
                           style: TextStyle(color: Colors.black, fontSize: 17),
                         ),
                       ),
@@ -107,7 +108,7 @@ class _WelcomeState extends State<Welcome> {
                           ),
                           SizedBox(height: screenHeight * 0.02),
                           Text(
-                            item.title,
+                            t(context, item.title),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.black,
@@ -117,7 +118,7 @@ class _WelcomeState extends State<Welcome> {
                           ),
                           SizedBox(height: screenHeight * 0.01),
                           Text(
-                            item.description,
+                            t(context, item.description),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.grey,

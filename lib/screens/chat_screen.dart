@@ -6,6 +6,7 @@ import '../core/app_text_styles.dart';
 import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
+import '../l10n/app_strings.dart';
 
 /// Chat screen rebuilt from docs/specs/36_chat.md.
 ///
@@ -118,8 +119,8 @@ class _ComposerBar extends StatelessWidget {
                 focusNode: focusNode,
                 textInputAction: TextInputAction.send,
                 keyboardType: TextInputType.text,
-                decoration: const InputDecoration(
-                  hintText: 'Type Message',
+                decoration: InputDecoration(
+                  hintText: t(context, 'Type Message'),
                   hintStyle: AppTextStyles.chatHint,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -133,7 +134,7 @@ class _ComposerBar extends StatelessWidget {
             ),
             Semantics(
               button: true,
-              label: 'Send message',
+              label: t(context, 'Send message'),
               child: InkWell(
                 onTap: onSend,
                 borderRadius: BorderRadius.circular(24),

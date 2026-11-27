@@ -17,6 +17,7 @@ import 'post_details_screen.dart';
 import 'profile_details.dart';
 import 'search_results_screen.dart';
 import 'tag_detail_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Search screen rebuilt from `Screen/24_Search.png`.
 ///
@@ -41,8 +42,8 @@ class SearchScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(
-              title: 'Search',
+            AuthTopBar(
+              title: t(context, 'Search'),
               height: AppSizes.searchTopBarHeight,
               dividerHeight: 1,
               dividerColor: AppColors.divider,
@@ -63,7 +64,7 @@ class SearchScreen extends StatelessWidget {
                         horizontal: AppSizes.pagePadding,
                       ),
                       child: InboxSearchField(
-                        hintText: 'Search Blood',
+                        hintText: t(context, 'Search Blood'),
                         height: AppSizes.searchFieldHeight,
                         radius: AppSizes.searchFieldRadius,
                         iconColor: AppColors.searchNavInactive,
@@ -79,19 +80,19 @@ class SearchScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSizes.searchSectionGap),
-                    const _SectionTitle('Blood Group'),
+                    _SectionTitle(t(context, 'Blood Group')),
                     const SizedBox(height: AppSizes.searchSectionContentGap),
                     const _BloodGroupGrid(),
                     const SizedBox(height: AppSizes.searchSectionGap),
-                    const _SectionTitle('Best Tags'),
+                    _SectionTitle(t(context, 'Best Tags')),
                     const SizedBox(height: AppSizes.searchTagsTopGap),
                     const _TagRow(),
                     const SizedBox(height: AppSizes.searchRequestTopGap),
-                    const _SectionTitle('Recent Blood Request'),
+                    _SectionTitle(t(context, 'Recent Blood Request')),
                     const SizedBox(height: AppSizes.searchSectionContentGap),
                     const _RequestList(),
                     const SizedBox(height: AppSizes.searchDonorTopGap),
-                    const _SectionTitle('Recent Blood Donor'),
+                    _SectionTitle(t(context, 'Recent Blood Donor')),
                     const SizedBox(height: AppSizes.searchSectionContentGap),
                     const _DonorRow(),
                   ],

@@ -8,6 +8,7 @@ import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import 'profile_details.dart';
 import 'search_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Blood Search donor results — flow screen 25 ("B+" donor results).
 ///
@@ -62,9 +63,9 @@ class DonorSearchResultsScreen extends StatelessWidget {
                     if (i < _donors.length - 1) const SizedBox(height: 12),
                   ],
                   if (_donors.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 24),
-                      child: Center(child: Text('Sorry nothing found')),
+                      child: Center(child: Text(t(context, 'Sorry nothing found'))),
                     ),
                 ],
               ),
@@ -82,11 +83,11 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 56,
       child: Center(
         child: Text(
-          'Search',
+          t(context, 'Search'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -112,8 +113,8 @@ class _ResultHeading extends StatelessWidget {
           color: DonorSearchResultsScreen._black,
         ),
         children: [
-          const TextSpan(
-            text: 'Search Result for ',
+          TextSpan(
+            text: '${t(context, 'Search Result for')} ',
             style: TextStyle(fontWeight: FontWeight.w400),
           ),
           TextSpan(

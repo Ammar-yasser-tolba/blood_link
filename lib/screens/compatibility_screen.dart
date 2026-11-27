@@ -5,6 +5,7 @@ import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../services/blood_data_service.dart';
 import '../widgets/blood_donor_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// Compatibility — flow screens 43 (grid view) and 44 (table view).
 ///
@@ -72,9 +73,9 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
-          const Center(
+          Center(
             child: Text(
-              'Compatibility',
+              t(context, 'Compatibility'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
@@ -86,7 +87,7 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
           Positioned(
             right: 8,
             child: IconButton(
-              tooltip: _tableView ? 'Grid view' : 'Table view',
+              tooltip: _tableView ? t(context, 'Grid view') : t(context, 'Table view'),
               icon: Icon(
                 _tableView ? Icons.grid_view_rounded : Icons.table_chart_outlined,
                 size: 22,
@@ -107,8 +108,8 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 16),
-        const Text(
-          'Recipient can receive from',
+        Text(
+          t(context, 'Recipient can receive from'),
           style: AppTextStyles.bodyMuted,
         ),
         const SizedBox(height: 14),

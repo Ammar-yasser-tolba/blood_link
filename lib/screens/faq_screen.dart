@@ -5,6 +5,7 @@ import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
+import '../l10n/app_strings.dart';
 
 /// FAQ screen rebuilt from docs/specs/40_faq.md.
 class FaqScreen extends StatelessWidget {
@@ -25,7 +26,7 @@ class FaqScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'FAQ',
+                title: t(context, 'FAQ'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),

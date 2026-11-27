@@ -6,6 +6,7 @@ import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/app_validators.dart';
 import '../core/text_controller_sync.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/verification_code.dart';
@@ -63,7 +64,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(title: 'Forget Password'),
+            AuthTopBar(title: t(context, 'Forget Password')),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSizes.pagePadding),
@@ -76,8 +77,8 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                     ),
                     const SizedBox(height: 24),
                     LabeledTextField(
-                      label: 'Mobile Number',
-                      hint: 'Type Number',
+                      label: t(context, 'Mobile Number'),
+                      hint: t(context, 'Type Number'),
                       controller: _mobileController,
                       errorText: _mobileError,
                       keyboardType: TextInputType.number,
@@ -100,7 +101,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                 AppSizes.pagePadding,
                 AppSizes.pagePadding,
               ),
-              child: PrimaryButton(label: 'Send', onPressed: _onSendPressed),
+              child: PrimaryButton(label: t(context, 'Send'), onPressed: _onSendPressed),
             ),
           ],
         ),

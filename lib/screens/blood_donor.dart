@@ -11,6 +11,7 @@ import '../screens/select_city_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import '../widgets/option_picker_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Blood donor list reached from the Home / search flow.
 ///
@@ -36,9 +37,9 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
     AppNavigator.pushThemed(
       context,
       OptionPickerScreen(
-        title: 'Blood Group',
+        title: t(context, 'Blood Group'),
         options: BloodDataService.bloodGroups,
-        confirmLabel: 'Select',
+        confirmLabel: t(context, 'Select'),
         initialSelection: _bloodGroup,
         onConfirm: (String group) {
           setState(() => _bloodGroup = group);
@@ -56,8 +57,8 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(
-              title: 'Blood Donar',
+            AuthTopBar(
+              title: t(context, 'Blood Donar'),
               height: AppSizes.profileDetailsTopBarHeight,
               dividerHeight: 1,
               dividerColor: AppColors.divider,
@@ -82,7 +83,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
               child: Stack(
                 children: [
                   if (donors.isEmpty)
-                    const Center(child: Text('Sorry nothing found'))
+                    Center(child: Text(t(context, 'Sorry nothing found')))
                   else
                     ListView.separated(
                       padding: const EdgeInsets.fromLTRB(
@@ -114,7 +115,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                     bottom: AppSizes.bloodDonorFilterBottom,
                     child: Center(
                       child: BloodFilterChip(
-                        label: '$_bloodGroup Blood',
+                        label: '${t(context, _bloodGroup)} Blood',
                         onTap: _pickBloodGroup,
                       ),
                     ),

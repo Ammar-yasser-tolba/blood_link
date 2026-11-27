@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../home_content.dart';
+import '../../../l10n/app_strings.dart';
 
 class ContributionTile extends StatelessWidget {
   const ContributionTile({super.key, required this.item});
@@ -28,7 +29,7 @@ class ContributionTile extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            item.label,
+            t(context, item.label),
             style: AppTextStyles.contributionLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

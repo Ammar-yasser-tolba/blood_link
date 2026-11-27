@@ -8,6 +8,7 @@ import '../widgets/country_city_filter_row.dart';
 import '../widgets/directory_listing_card.dart';
 import 'country_screen.dart';
 import 'select_city_screen.dart';
+import '../l10n/app_strings.dart';
 
 class AmbulanceScreen extends StatelessWidget {
   const AmbulanceScreen({super.key});
@@ -33,7 +34,7 @@ class AmbulanceScreen extends StatelessWidget {
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
                     country: AppPrefs.country ?? 'Banglashesh',
-                    city: AppPrefs.city ?? 'Dhaka',
+                    city: AppPrefs.city ?? t(context, 'Dhaka'),
                     onCountryTap: () => AppNavigator.pushThemed(
                       context,
                       const CountryScreen(),
@@ -77,9 +78,9 @@ class AmbulanceScreen extends StatelessWidget {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
-          const Center(
+          Center(
             child: Text(
-              'Ambulance',
+              t(context, 'Ambulance'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,

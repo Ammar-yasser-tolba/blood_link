@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
+import '../l10n/app_strings.dart';
 import '../models/more_menu_item_model.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/ambulance_screen.dart';
@@ -77,7 +78,9 @@ class MoreMenuList extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    item.title,
+                    // Titles stay English keys for routing; only the
+                    // displayed text is translated.
+                    t(context, item.title),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w400,

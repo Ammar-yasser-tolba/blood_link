@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/app_prefs.dart';
 import '../widgets/option_picker_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Select City — flow screen 48.
 ///
@@ -43,9 +44,9 @@ class SelectCityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptionPickerScreen(
-      title: 'Select City',
+      title: t(context, 'Select City'),
       options: egyptianCities,
-      confirmLabel: 'Save',
+      confirmLabel: t(context, 'Save'),
       initialSelection: AppPrefs.city,
       onConfirm: (String city) {
         AppPrefs.setCity(city);

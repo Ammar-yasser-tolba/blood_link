@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
@@ -35,7 +36,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const AuthTopBar(title: 'Verification Code'),
+            AuthTopBar(title: t(context, 'Verification Code')),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSizes.pagePadding),
@@ -47,8 +48,8 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
                       TextSpan(
                         style: AppTextStyles.body,
                         children: [
-                          const TextSpan(
-                            text: 'Please enter verification code, we sent it to your Number : ',
+                          TextSpan(
+                            text: t(context, 'Please enter verification code, we sent it to your Number : '),
                           ),
                           TextSpan(
                             text: mobileNumber,
@@ -61,16 +62,16 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
                     _OtpInputRow(onChanged: (_) {}),
                     const SizedBox(height: 16),
                     // Static text for now (no timer yet)
-                    const Center(
+                    Center(
                       child: Text(
-                        'Resend code in 04:24',
+                        t(context, 'Resend code in 04:24'),
                         style: AppTextStyles.bodyMuted,
                       ),
                     ),
                     const SizedBox(height: 24),
                     BottomLinkRow(
-                      question: "Did you don't get code?",
-                      actionLabel: 'Resend Code',
+                      question: t(context, "Did you don't get code?"),
+                      actionLabel: t(context, 'Resend Code'),
                       onTap: _onResendPressed,
                     ),
                   ],
@@ -85,7 +86,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
                 AppSizes.pagePadding,
               ),
               child: PrimaryButton(
-                label: 'Verify',
+                label: t(context, 'Verify'),
                 onPressed: () {
                   // Flow: Verification (07) -> Profile Setup (09) after
                   // sign-up, or back to Sign In (05) after a password reset.

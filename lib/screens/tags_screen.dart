@@ -7,6 +7,7 @@ import '../services/blood_data_service.dart';
 import '../screens/tag_detail_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/labeled_list_card.dart';
+import '../l10n/app_strings.dart';
 
 /// Tags screen rebuilt from docs/specs/38_tags.md.
 class TagsScreen extends StatelessWidget {
@@ -27,7 +28,7 @@ class TagsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AuthTopBar(
-                title: 'Tags',
+                title: t(context, 'Tags'),
                 titleStyle: AppTextStyles.listSectionTitle.copyWith(
                   color: Colors.black,
                 ),

@@ -14,6 +14,7 @@ import '../../widgets/app_text_field.dart';
 import 'profile_setup_step2_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
+import '../../l10n/app_strings.dart';
 
 class ProfileSetupStep1Screen extends StatelessWidget {
   const ProfileSetupStep1Screen({super.key});
@@ -33,14 +34,14 @@ class ProfileSetupStep1Screen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const ProfileSetupAvatarHeader(
+            ProfileSetupAvatarHeader(
               icon: Icons.person_outline_rounded,
-              title: 'Personal Information',
+              title: t(context, 'Personal Information'),
             ),
             const SizedBox(height: AppSpacing.profileFormTopGap),
             AppTextField(
-              label: 'Your Name',
-              hint: 'User name',
+              label: t(context, 'Your Name'),
+              hint: t(context, 'User name'),
               initialValue: user.name,
               textInputAction: TextInputAction.next,
               onChanged: (String value) {
@@ -49,8 +50,8 @@ class ProfileSetupStep1Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profileGroupGap),
             AppTextField(
-              label: 'Mobile Number',
-              hint: 'User name',
+              label: t(context, 'Mobile Number'),
+              hint: t(context, 'User name'),
               initialValue: user.mobile,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
@@ -60,8 +61,8 @@ class ProfileSetupStep1Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profileGroupGap),
             AppDropdownField<String>(
-              label: 'Select Group',
-              hint: 'Blood group',
+              label: t(context, 'Select Group'),
+              hint: t(context, 'Blood group'),
               items: bloodGroups,
               value: user.bloodGroup,
               onChanged: (String? value) {
@@ -72,8 +73,8 @@ class ProfileSetupStep1Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profilePickerGroupGap),
             AppDropdownField<String>(
-              label: 'Country',
-              hint: 'Select country',
+              label: t(context, 'Country'),
+              hint: t(context, 'Select country'),
               items: profileCountryOptions,
               value: user.country,
               onChanged: (String? value) {
@@ -84,8 +85,8 @@ class ProfileSetupStep1Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profilePickerGroupGap),
             AppDropdownField<String>(
-              label: 'City',
-              hint: 'Select city',
+              label: t(context, 'City'),
+              hint: t(context, 'Select city'),
               items: profileCityOptions,
               value: user.city,
               onChanged: (String? value) {
@@ -98,7 +99,7 @@ class ProfileSetupStep1Screen extends StatelessWidget {
         ),
       ),
       footer: AppPrimaryButton(
-        label: 'Next',
+        label: t(context, 'Next'),
         enabled: user.isPersonalInfoComplete,
         onPressed: () {
           AppNavigator.pushThemed(

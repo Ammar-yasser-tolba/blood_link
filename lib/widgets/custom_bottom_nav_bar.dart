@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/more_screen.dart';
@@ -105,7 +106,7 @@ class CustomBottomNavBar extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                label,
+                t(context, label),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,

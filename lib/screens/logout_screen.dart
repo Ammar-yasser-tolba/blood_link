@@ -10,6 +10,7 @@ import 'delete_account_screen.dart';
 import 'login_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import 'settings/widgets/settings_page_content.dart';
+import '../l10n/app_strings.dart';
 
 /// Logout confirmation shown over the Settings page.
 ///
@@ -77,11 +78,11 @@ class LogoutScreen extends StatelessWidget {
               const ModalBarrier(color: AppColors.dialogScrim, dismissible: false),
               Center(
                 child: SettingsConfirmationDialog(
-                  title: 'Logout',
+                  title: t(context, 'Logout'),
                   titleStyle: AppTextStyles.settingsTitle,
                   message: 'Are you Sure, you want to logout?',
-                  leftLabel: 'Cancel',
-                  rightLabel: 'Logout',
+                  leftLabel: t(context, 'Cancel'),
+                  rightLabel: t(context, 'Logout'),
                   // Flow: Logout -> Sign In (05); Cancel -> back.
                   onLeft: onCancel ?? () => Navigator.of(context).maybePop(),
                   onRight: onConfirmLogout ??

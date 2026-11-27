@@ -4,6 +4,7 @@ import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
 import '../widgets/option_picker_screen.dart';
 import 'select_city_screen.dart';
+import '../l10n/app_strings.dart';
 
 /// Country selection screen — flow screen 47.
 ///
@@ -26,9 +27,9 @@ class CountryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptionPickerScreen(
-      title: 'Country',
+      title: t(context, 'Country'),
       options: _countries,
-      confirmLabel: 'Next',
+      confirmLabel: t(context, 'Next'),
       onBack: onBack,
       initialSelection: AppPrefs.country,
       onConfirm: (String country) {
