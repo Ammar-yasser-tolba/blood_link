@@ -70,10 +70,11 @@ class SearchScreen extends StatelessWidget {
                         hintStyle: AppTextStyles.searchFieldHint,
                         borderColor: AppColors.searchFieldBorder,
                         autofillHints: <String>[AutofillHints.name],
-                        // Flow: submitting a search opens the results list.
-                        onSubmitted: (_) => AppNavigator.push(
+                        // Flow: submitting a search opens the results list
+                        // filtered by the typed query.
+                        onSubmitted: (String query) => AppNavigator.push(
                           context,
-                          const SearchResultsScreen(),
+                          SearchResultsScreen(query: query),
                         ),
                       ),
                     ),
