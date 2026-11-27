@@ -71,7 +71,16 @@ Not captured in screenshots: reset-password screen (after 08/07), blog article p
 
 ### Mapping table (flow screen -> code)
 
-Status: DRAFT sent to user for confirmation. `?` = uncertain.
+Status: CONFIRMED by user. Decisions:
+- Build ALL missing screens in this task: 15 Blood Request list, 16 Post Details, 43/44 Compatibility, 46 Language, 48 Select City, 49 Privacy Policy.
+- Screen 25: `search_results_screen.dart` covers 27 (mixed results). 25 is donor-results-only -> build a separate screen consistent with 27.
+- Missing screens built from shared widgets, same style; may re-open the diagram PDF once ONLY for these screens' pictures if notes are insufficient.
+- Backend/service buttons (e.g. Call Now) stay as visible placeholders; list in final report.
+- 43/44 Compatibility: fully static. 46 Language: English-only, remember selection only. 49 Privacy Policy: placeholder demo text. 48 Select City: static Egyptian cities list.
+- Duplicates: keep B profile-setup trio, A `create_request.dart`, `more_screen.dart`+`more_card_screen.dart`, `settings_screen.dart`. Delete everything listed under "not in the flow" (approved).
+- User state: keep `providers/user_provider`+`models/user_model`; migrate old screens; `main.dart` provides new pair; delete `core/user_provider`+`core/user_model`.
+- Fix all pre-existing analyze errors incl. `routes/app_routes.dart` phoneNumber.
+- Step 3 fixes: splash -> onboarding, search/tag result cards -> Post Details, chat send -> flow target.
 
 | Flow screen | Code file / class | Notes |
 |---|---|---|
@@ -93,7 +102,7 @@ Status: DRAFT sent to user for confirmation. `?` = uncertain.
 | 22/34/35 Inbox | `lib/screens/inbox_screen.dart` `InboxScreen` | One file covers conversations + empty states. Row -> `AppFlow.goNext` (linear preview order, not real targets). `widgets/conversation_tile.dart` + `models/conversation_model.dart` exist but appear UNUSED. |
 | 23/30 Create Request | DUPLICATE A: `lib/screens/create_request.dart` `CreateRequestScreen` (stateful, controllers, spec'd) vs DUPLICATE B: `lib/screens/create_request_screen.dart` `CreateRequestScreen` (stateless, no controllers kept) | Recommend A (`create_request.dart`): keeps field values, matches docs/specs/create_request.md. |
 | 24 Search | `lib/screens/search_screen.dart` `SearchScreen` | Spec'd from 24_Search.png. Bottom nav callbacks all empty; donor card -> ProfileDetails. |
-| 25 Blood Search "B+" donor results | ? possibly `lib/screens/search_results_screen.dart` `SearchResultsScreen` | Uncertain: SearchResultsScreen shows mixed request+donor results for "B+ Blood" — looks more like 27. 25 may be MISSING. |
+| 25 Blood Search "B+" donor results | — MISSING, will build — | Donor-results-only variant of 27 (user decision). |
 | 26 Search tag results #Oldman | `lib/screens/search_results_hashtag_screen.dart` `SearchResultsHashtagScreen` | Title '#Oldman', request cards (tap does nothing). |
 | 27 Search typing results | `lib/screens/search_results_screen.dart` `SearchResultsScreen` | "B+ Blood" results list; tapping a card -> SearchResultsHashtagScreen (wrong target vs flow: should be Post Details). |
 | 28 Search no result | `lib/screens/search_empty_screen.dart` `SearchEmptyScreen` | "B++ Blood" -> EmptyStateView. |
@@ -112,7 +121,7 @@ Status: DRAFT sent to user for confirmation. `?` = uncertain.
 | 45 Donate Us | `lib/screens/donate_us_screen.dart` `DonateUsScreen` | Info card + donor list; donor taps empty. |
 | 46 Language | — none — | MISSING (Settings row exists, no screen). |
 | 47 Country | `lib/screens/country_screen.dart` `CountryScreen` | Country list + search + Next; selection is local state only. |
-| 48 Select City | — none — | MISSING: no city-selection screen (only dropdowns inside other screens). ? maybe intended to reuse CountryScreen pattern. |
+| 48 Select City | — MISSING, will build — | Static Egyptian cities list (user decision). |
 | 49 Privacy Policy | — none — | MISSING. |
 | 50 Delete Account | `lib/screens/delete_account_screen.dart` `DeleteAccountScreen` | Settings page + confirm dialog; wired via named routes in `routes/app_routes.dart` (which has a compile error). |
 | 51 Logout | `lib/screens/logout_screen.dart` `LogoutScreen` | Settings page + confirm dialog; same wiring issue. |
