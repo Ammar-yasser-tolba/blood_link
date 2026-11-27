@@ -71,12 +71,75 @@ Not captured in screenshots: reset-password screen (after 08/07), blog article p
 
 ### Mapping table (flow screen -> code)
 
-Pending — filled in after reading all of lib/ (step 1).
+Status: DRAFT sent to user for confirmation. `?` = uncertain.
+
+| Flow screen | Code file / class | Notes |
+|---|---|---|
+| 00 Splash | `lib/screens/splash_screen.dart` `SplashScreen` | Auto-advances after 2s, but goes to `AppFlow.firstScreen` = InboxScreen — flow says onboarding/Sign In. Duplicate: `lib/splash_screen.dart` `SplashScreen` (older, -> `lib/welcome_screen.dart`). |
+| 02/03/04 Onboarding 1-3 | `lib/screens/welcome_screen.dart` `Welcome` | One PageView with the 3 pages; Skip + Get Started -> Login. Duplicate: `lib/welcome_screen.dart` `Welcome` (older chain -> `lib/login_screen.dart` placeholder). |
+| 05 Sign In | `lib/screens/login_screen.dart` `LoginScreen` | Login -> `AppFlow.resetTo(AppFlow.inbox())` (Inbox, not Home). Forgot -> ForgetPassword; Signup -> SignUp; social buttons empty. `lib/login_screen.dart` is an unused Placeholder stub. |
+| 06 Sign Up | `lib/screens/sign_up.dart` `SignUpScreen` | Sign Up -> `AppRoutes.profileSetup` (named route, old step-1 screen). |
+| 07 Verification Code | `lib/screens/verification_code.dart` `VerificationCodeScreen` | OTP boxes work; Verify + Resend have empty callbacks (not connected). |
+| 08 Forget Password | `lib/screens/forget_password.dart` `ForgetPasswordScreen` | Send -> VerificationCode. |
+| 09/10 Profile step 1 | DUPLICATE A: `lib/screens/profile_setup.dart` `ProfileSetupScreen` (uses `core/user_provider`) vs DUPLICATE B: `lib/screens/profile_setup/profile_setup_step1_screen.dart` `ProfileSetupStep1Screen` (uses `providers/user_provider`) | Recommend B (newer, cleaner, own widgets). |
+| 11/12 Profile step 2 | DUPLICATE A: `lib/screens/profile_basic_info.dart` `ProfileBasicInfoScreen` vs DUPLICATE B: `lib/screens/profile_setup/profile_setup_step2_screen.dart` `ProfileSetupStep2Screen` | Recommend B. |
+| 13 Profile step 3 | DUPLICATE A: `lib/screens/profile_photo.dart` `ProfilePhotoScreen` (Home button empty) vs DUPLICATE B: `lib/screens/profile_setup/profile_setup_step3_screen.dart` `ProfileSetupStep3Screen` (Skip/Home -> `AppRoutes.home`) | Recommend B. |
+| 14.1/14.2 Home | `lib/screens/home/home_screen.dart` `HomeScreen` (+ `home_content.dart`, `widgets/` x9) | Only implementation. Uses `providers/user_provider` — NOT provided by `main.dart` (which provides `core/user_provider`) => would crash today. All card taps are empty callbacks. |
+| 15 Blood Request (list) | — none — | MISSING: no request-list screen with city/group filter exists. |
+| 16 Post Details | — none — | MISSING: no single-request details screen. |
+| 17/18 User Profile | `lib/screens/profile_details.dart` `ProfileDetailsScreen` | About tab (17) + Create Ads tab (18) in one file. Chat/Call/social buttons empty. |
+| 19 Blood Donar | `lib/screens/blood_donor.dart` `BloodDonorScreen` | Donor list + place selector + B+ filter; card -> ProfileDetails. |
+| 20/21 Notification | `lib/screens/notification_screen.dart` `NotificationScreen` | With-items state only; empty state (20) has no separate file — same screen. All taps empty. |
+| 22/34/35 Inbox | `lib/screens/inbox_screen.dart` `InboxScreen` | One file covers conversations + empty states. Row -> `AppFlow.goNext` (linear preview order, not real targets). `widgets/conversation_tile.dart` + `models/conversation_model.dart` exist but appear UNUSED. |
+| 23/30 Create Request | DUPLICATE A: `lib/screens/create_request.dart` `CreateRequestScreen` (stateful, controllers, spec'd) vs DUPLICATE B: `lib/screens/create_request_screen.dart` `CreateRequestScreen` (stateless, no controllers kept) | Recommend A (`create_request.dart`): keeps field values, matches docs/specs/create_request.md. |
+| 24 Search | `lib/screens/search_screen.dart` `SearchScreen` | Spec'd from 24_Search.png. Bottom nav callbacks all empty; donor card -> ProfileDetails. |
+| 25 Blood Search "B+" donor results | ? possibly `lib/screens/search_results_screen.dart` `SearchResultsScreen` | Uncertain: SearchResultsScreen shows mixed request+donor results for "B+ Blood" — looks more like 27. 25 may be MISSING. |
+| 26 Search tag results #Oldman | `lib/screens/search_results_hashtag_screen.dart` `SearchResultsHashtagScreen` | Title '#Oldman', request cards (tap does nothing). |
+| 27 Search typing results | `lib/screens/search_results_screen.dart` `SearchResultsScreen` | "B+ Blood" results list; tapping a card -> SearchResultsHashtagScreen (wrong target vs flow: should be Post Details). |
+| 28 Search no result | `lib/screens/search_empty_screen.dart` `SearchEmptyScreen` | "B++ Blood" -> EmptyStateView. |
+| 29.1/29.2 More | `lib/screens/more_screen.dart` `MoreScreen` (29.1) + `lib/screens/more_card_screen.dart` `MoreCardScreen` (29.2 collapsed header) | `MoreMenuList` navigates: Create Request->create_request_screen.dart(B!), Create Donot Blood->create_donor_blood, Blood Donat Org, Ambulance, Tags->SearchResultsHashtagScreen(wrong: should be TagsScreen). Inbox/Work as volunteer/FAQ/Blog/Settings/Compatibility/Donate Us rows have NO destination. |
+| 31 Create Donot Blood | `lib/screens/create_donor_blood_screen.dart` `CreateDonorBloodScreen` | Opt-in toggle card + profile info; stays on screen per flow. |
+| 32 Blood Donat Organization | `lib/screens/blood_donate_organization_screen.dart` | List + CountryCityFilterRow; Chat Now button does nothing (should -> Chat). |
+| 33 Ambulance | `lib/screens/ambulance_screen.dart` | Same layout; Call Now does nothing (phone dialer = outside app). |
+| 36 Chat | `lib/screens/chat_screen.dart` `ChatScreen` | Static bubbles; send -> `AppFlow.goNext` (wrong). |
+| 37 Work as volunteer | `lib/screens/work_as_volunteer_screen.dart` `WorkAsVolunteerScreen` | Join Now -> empty (volunteer form not captured in flow either). |
+| 38 Tags | `lib/screens/tags_screen.dart` `TagsScreen` | Tag cards -> `AppFlow.goNext` -> TagDetailScreen via linear order. |
+| 39 Tag results | `lib/screens/tag_detail_screen.dart` `TagDetailScreen` | '#01dman' title, 2 request cards -> `AppFlow.goNext` (wrong; should -> Post Details). |
+| 40 FAQ | `lib/screens/faq_screen.dart` `FaqScreen` | Static Q&A; taps -> `AppFlow.goNext` (wrong). |
+| 41 Blog | `lib/screens/blog_screen.dart` `BlogScreen` | Search field + featured card + 3 article rows -> `AppFlow.goNext` (article page not captured). |
+| 42 Settings | `lib/screens/settings_screen.dart` `SettingsScreen` | 9 rows matching flow (Language, Country, Mood, notification, Privacy, Rate, Share, Delete, Logout); all row taps empty. Partial duplicate: `screens/settings/widgets/settings_page_content.dart` (used only inside Delete/Logout screens, fewer rows). |
+| 43/44 Compatibility | — none — | MISSING (only a More menu row, no destination). |
+| 45 Donate Us | `lib/screens/donate_us_screen.dart` `DonateUsScreen` | Info card + donor list; donor taps empty. |
+| 46 Language | — none — | MISSING (Settings row exists, no screen). |
+| 47 Country | `lib/screens/country_screen.dart` `CountryScreen` | Country list + search + Next; selection is local state only. |
+| 48 Select City | — none — | MISSING: no city-selection screen (only dropdowns inside other screens). ? maybe intended to reuse CountryScreen pattern. |
+| 49 Privacy Policy | — none — | MISSING. |
+| 50 Delete Account | `lib/screens/delete_account_screen.dart` `DeleteAccountScreen` | Settings page + confirm dialog; wired via named routes in `routes/app_routes.dart` (which has a compile error). |
+| 51 Logout | `lib/screens/logout_screen.dart` `LogoutScreen` | Settings page + confirm dialog; same wiring issue. |
+
+### Files that are NOT screens in the flow (kept, not deleted)
+
+- `lib/app.dart` — unused alternate app entry (`BloodLinkApp`), uses `routes/app_routes.dart`.
+- `lib/all_screens_flow.dart` — dev preview wrapper (PageView of Chat→Tags→Tag→FAQ→Blog→Settings).
+- `lib/main_preview.dart` — leftover preview entry point (AGENTS.md says it should have been deleted).
+- `lib/login_screen.dart` — Placeholder stub.
+- Old onboarding chain (unused by `main.dart`): `lib/splash_screen.dart`, `lib/welcome_screen.dart`, `lib/welcome_model.dart`, `lib/elevated_button_widget.dart`, `lib/colors.dart`.
+- Navigation infra (will be reworked in step 3): `lib/core/app_router.dart`, `lib/core/app_routes.dart`, `lib/navigation/app_flow.dart`, `lib/routes/app_routes.dart`, `lib/routes/app_route_names.dart`.
+- Likely-unused widgets/models: `lib/widgets/app_feedback.dart`, `lib/widgets/app_feedback_widgets.dart`, `lib/widgets/common/app_feedback.dart` (three feedback-widget variants), `lib/widgets/conversation_tile.dart`, `lib/models/conversation_model.dart`, `lib/widgets/settings_row.dart` (old variant), `lib/core/donor_model.dart` vs search usage, `lib/core/profile_options.dart` vs `lib/core/constants/profile_options.dart`.
+- `lib/core/user_model.dart` + `lib/core/user_provider.dart` vs `lib/models/user_model.dart` + `lib/providers/user_provider.dart` — TWO parallel user-state implementations (see below).
+
+### Structural problem found (needs a decision in step 2)
+
+Two parallel "universes" were merged:
+- OLD: `core/user_provider.dart`+`core/user_model.dart` (fields: mobileNumber, wantsToDonateBlood String), `core/app_*` theme/sizes/text styles, `widgets/auth_widgets.dart`, `widgets/profile_widgets.dart`, screens: login/sign_up/forget_password/verification_code/profile_setup.dart/profile_basic_info/profile_photo/profile_details/blood_donor/create_request.dart/search_screen/notification/inbox/chat/tags/tag_detail/faq/blog/settings_screen/work_as_volunteer.
+- NEW (from pull): `providers/user_provider.dart`+`models/user_model.dart` (fields: mobile, donateBloodEnabled bool?, avatarAsset), `core/theme/*`+`core/constants/*`, `widgets/app_*`, `routes/*`, screens: home/*, profile_setup/*, country, delete_account, donate_us, logout, more_*, ambulance, blood_donate_organization, create_donor_blood, create_request_screen, search_results*, search_empty.
+- `main.dart` provides the OLD provider; NEW screens (home, profile_setup steps) require the NEW provider -> ProviderNotFound crash if opened.
+- Pre-existing analyzer error: `lib/routes/app_routes.dart:43` passes `phoneNumber:` to `VerificationCodeScreen` which has no such parameter.
 
 ## 2. Progress
 
 - Session 1 started. Safe points created: `before-pull` (641d8ba, pre-pull local main), `after-pull` (8b2ff7e, pulled main). Working branch: `cleanup`.
 - Note: `flow screen/` was untracked before pull; it was left untracked through the pull and will be committed on `cleanup`.
-- Done: TASK_INSTRUCTIONS.md written; flow notes extracted (see above).
-- Next: step 1 — read every Dart file under lib/, produce the mapping table, send to user, WAIT for confirmation before changing code.
-- Questions for user: none yet.
+- Done: TASK_INSTRUCTIONS.md written; flow notes extracted; step 1 mapping table drafted (above); `flutter analyze` baseline = 1 pre-existing error (`routes/app_routes.dart:43` bad `phoneNumber` param).
+- Next: WAITING for user confirmation of the mapping table + decisions on missing screens (15, 16, 25?, 43/44, 46, 48, 49) and duplicate choices. No code changed yet.
+- Questions for user: see chat message (missing screens: build later or leave for team; which duplicate set to keep).
