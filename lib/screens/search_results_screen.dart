@@ -2,43 +2,33 @@ import 'package:flutter/material.dart';
 
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
+import '../widgets/empty_state_view.dart';
 import 'post_details_screen.dart';
 import 'profile_details.dart';
 import 'search_screen.dart';
 
+/// General search results — flow screen 27.
+///
+/// [query] is the text the user submitted; results come from
+/// [BloodDataService.searchAll] (requests + donors). An empty result set
+/// shows the empty state (28).
 class SearchResultsScreen extends StatelessWidget {
-  const SearchResultsScreen({super.key});
+  const SearchResultsScreen({super.key, this.query = ''});
+
+  final String query;
 
   static const Color _black = Color(0xFF111111);
   static const Color _dividerColor = Color(0xFFF4F4F7);
 
-  static const List<BloodRequestModel> _entries = [
-    BloodRequestModel(
-      title: 'Emergency B+ Blood Needed',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-    ),
-    BloodRequestModel(
-      title: 'Emergency B+ Blood Needed',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-    ),
-    BloodRequestModel(
-      title: 'Emergency B+ Blood Needed',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-    ),
-    BloodRequestModel(
-      title: 'Cameron Williamson',
-      phone: '+88 01818 121212',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final List<BloodRequestModel> entries = BloodDataService.searchAll(query);
+    final String displayQuery = query.isEmpty ? 'B+ Blood' : query;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -47,43 +37,60 @@ class SearchResultsScreen extends StatelessWidget {
             const _Header(),
             const Divider(height: 1, thickness: 1, color: _dividerColor),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
-                children: [
-                  CustomSearchBar(
-                    query: 'B+ Blood',
-                    onTap: () => AppNavigator.pushReplacement(
-                      context,
-                      const SearchScreen(),
+              child: entries.isEmpty
+                  ? ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
+                      children: [
+                        CustomSearchBar(
+                          query: displayQuery,
+                          onTap: () => AppNavigator.pushReplacement(
+                            context,
+                            const SearchScreen(),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        _ResultHeading(query: displayQuery),
+                        const Expanded(child: EmptyStateView()),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
+                      children: [
+                        CustomSearchBar(
+                          query: displayQuery,
+                          onTap: () => AppNavigator.pushReplacement(
+                            context,
+                            const SearchScreen(),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        _ResultHeading(query: displayQuery),
+                        const SizedBox(height: 24),
+                        for (int i = 0; i < entries.length; i++) ...[
+                          Builder(
+                            builder: (context) {
+                              final BloodRequestModel entry = entries[i];
+                              // Flow: request card -> Post Details (16);
+                              // donor card -> User Profile (17).
+                              return BloodRequestCard(
+                                request: entry,
+                                onTap: () => entry.isDonor
+                                    ? AppNavigator.push(
+                                        context,
+                                        const ProfileDetailsScreen(),
+                                      )
+                                    : AppNavigator.push(
+                                        context,
+                                        PostDetailsScreen(request: entry),
+                                      ),
+                              );
+                            },
+                          ),
+                          if (i < entries.length - 1)
+                            const SizedBox(height: 12),
+                        ],
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 28),
-                  const _ResultHeading(query: 'B+ Blood'),
-                  const SizedBox(height: 24),
-                  for (int i = 0; i < _entries.length; i++) ...[
-                    Builder(
-                      builder: (context) {
-                        final BloodRequestModel entry = _entries[i];
-                        // Flow: request card -> Post Details (16);
-                        // donor card -> User Profile (17).
-                        return BloodRequestCard(
-                          request: entry,
-                          onTap: () => entry.isDonor
-                              ? AppNavigator.push(
-                                  context,
-                                  const ProfileDetailsScreen(),
-                                )
-                              : AppNavigator.push(
-                                  context,
-                                  PostDetailsScreen(request: entry),
-                                ),
-                        );
-                      },
-                    ),
-                    if (i < _entries.length - 1) const SizedBox(height: 12),
-                  ],
-                ],
-              ),
             ),
           ],
         ),
@@ -133,7 +140,7 @@ class _ResultHeading extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w400),
           ),
           TextSpan(
-            text: '\u201C$query\u201D',
+            text: '“$query”',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ],

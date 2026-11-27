@@ -4,6 +4,8 @@ import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/donor_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
+import '../services/blood_data_service.dart';
 import '../screens/profile_details.dart';
 import '../screens/select_city_screen.dart';
 import '../widgets/auth_widgets.dart';
@@ -16,51 +18,8 @@ import '../widgets/blood_donor_widgets.dart';
 class BloodDonorScreen extends StatelessWidget {
   const BloodDonorScreen({super.key});
 
-  static const List<DonorModel> _donors = [
-    DonorModel(
-      name: 'Cameron Williamson',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Jenny Wilson',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Robert Fox',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Ronald Richards',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Dianne Russell',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    DonorModel(
-      name: 'Courtney Henry',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    // Only "Arlene" is visible in the design; the surname is covered by the
-    // floating filter chip.
-    DonorModel(
-      name: 'Arlene',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-    // Only the top edge of this card is visible in the design.
-    DonorModel(
-      name: 'Donor name',
-      phoneNumber: '+88 01818 121212',
-      bloodGroup: 'B+',
-    ),
-  ];
+  List<DonorModel> get _donors => BloodDataService.donors;
+  String get _city => AppPrefs.city ?? 'Dhaka';
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +42,7 @@ class BloodDonorScreen extends StatelessWidget {
                 AppSizes.bloodDonorPlaceBottomPadding,
               ),
               child: DonorPlaceSelector(
-                place: 'Dhaka',
+                place: _city,
                 // Flow: place selector -> Select City (48).
                 onTap: () => AppNavigator.pushThemed(
                   context,

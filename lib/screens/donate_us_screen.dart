@@ -6,6 +6,7 @@ import '../core/app_colors.dart';
 import '../core/constants/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
+import '../services/content_service.dart';
 import 'donate_us/widgets/donation_info_card.dart';
 import 'donate_us/widgets/donor_card.dart';
 import 'profile_details.dart';
@@ -126,12 +127,7 @@ class _DonorList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<(String, String)> donors = <(String, String)>[
-      ('Ronald Richards', 'Call : +88123 456 79'),
-      ('Theresa Webb', 'Call : +88123 456 79'),
-      ('Kathryn Murphy', 'Call : +88123 456 79'),
-      ('Marvin McKinney', 'Call : +88123 456 79'),
-    ];
+    final List<Supporter> donors = ContentService.supporters;
 
     return Column(
       children: <Widget>[
@@ -139,8 +135,8 @@ class _DonorList extends StatelessWidget {
           if (index > 0)
             const SizedBox(height: AppSpacing.donateDonorCardGap),
           DonorCard(
-            name: donors[index].$1,
-            phone: donors[index].$2,
+            name: donors[index].name,
+            phone: donors[index].phone,
             onTap: onTap,
           ),
         ],

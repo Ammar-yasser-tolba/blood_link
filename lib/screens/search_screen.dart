@@ -4,7 +4,9 @@ import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/donor_model.dart';
+import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
 import '../widgets/search_widgets.dart';
@@ -23,31 +25,14 @@ import 'tag_detail_screen.dart';
 class SearchScreen extends StatelessWidget {
   const SearchScreen({super.key});
 
-  static const List<String> _bloodGroups = [
-    'A+',
-    'B+',
-    'AB+',
-    'O+',
-    'A-',
-    'B-',
-    'AB-',
-    'O-',
-  ];
+  static List<String> get _bloodGroups => BloodDataService.bloodGroups;
 
-  static const List<String> _tags = ['#Baby', '#01dman', '#Urgents'];
+  static List<String> get _tags => BloodDataService.bestTags;
 
-  static const List<_RequestData> _requests = [
-    _RequestData('Emergency B+ Blood Need for oldman', 'Hospital Name',
-        '12 Feb 2022'),
-    _RequestData('Blood Needed for oldman (B+)', 'Hospital Name',
-        '12 Feb 2022'),
-  ];
+  static List<BloodRequestModel> get _requests =>
+      BloodDataService.bloodRequests;
 
-  static const DonorModel _donor = DonorModel(
-    name: 'Cameron Williamson',
-    phoneNumber: '+8801818121212',
-    bloodGroup: 'B+',
-  );
+  static DonorModel get _donor => BloodDataService.donors.first;
 
   @override
   Widget build(BuildContext context) {
@@ -236,18 +221,18 @@ class _RequestList extends StatelessWidget {
           for (final request in SearchScreen._requests)
             Padding(
               padding: EdgeInsets.only(
-                top: request == SearchScreen._requests.first
+                top: identical(request, SearchScreen._requests.first)
                     ? 0
                     : AppSizes.searchCardGap,
               ),
               child: SearchRequestCard(
                 title: request.title,
-                hospital: request.hospital,
-                date: request.date,
+                hospital: request.hospitalName ?? '',
+                date: request.date ?? '',
                 // Flow: request card -> Post Details (16).
                 onTap: () => AppNavigator.push(
                   context,
-                  const PostDetailsScreen(),
+                  PostDetailsScreen(request: request),
                 ),
               ),
             ),
@@ -275,10 +260,4 @@ class _DonorRow extends StatelessWidget {
   }
 }
 
-class _RequestData {
-  const _RequestData(this.title, this.hospital, this.date);
 
-  final String title;
-  final String hospital;
-  final String date;
-}

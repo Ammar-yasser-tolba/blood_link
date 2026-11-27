@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../models/directory_listing_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
+import '../services/directory_service.dart';
 import '../widgets/country_city_filter_row.dart';
 import '../widgets/directory_listing_card.dart';
 import 'chat_screen.dart';
@@ -13,35 +15,8 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
 
   static const Color _dividerColor = Color(0xFFF4F4F7);
 
-  static const List<DirectoryListingModel> _organizations = [
-    DirectoryListingModel(
-      title: 'Organization name',
-      imageAsset: 'assets/images/Icons/org_1.png',
-      firstRowIcon: Icons.location_on_outlined,
-      firstRowText: '6391 Elgin St. Celina, Delaware 10299',
-      secondRowIcon: Icons.phone_outlined,
-      secondRowText: '(406) 555-0120',
-      actionLabel: 'Chat Now',
-    ),
-    DirectoryListingModel(
-      title: 'Organization name',
-      imageAsset: 'assets/images/Icons/org_2.png',
-      firstRowIcon: Icons.location_on_outlined,
-      firstRowText: '2464 Royal Ln. Mesa, New Jersey',
-      secondRowIcon: Icons.phone_outlined,
-      secondRowText: '(239) 555-0108',
-      actionLabel: 'Chat Now',
-    ),
-    DirectoryListingModel(
-      title: 'Organization name',
-      imageAsset: 'assets/images/Icons/org_3.png',
-      firstRowIcon: Icons.location_on_outlined,
-      firstRowText: '2464 Royal Ln. Mesa, New Jersey',
-      secondRowIcon: Icons.phone_outlined,
-      secondRowText: '(219) 555-0114',
-      actionLabel: 'Chat Now',
-    ),
-  ];
+  List<DirectoryListingModel> get _organizations =>
+      DirectoryService.organizations;
 
   @override
   Widget build(BuildContext context) {
@@ -58,8 +33,8 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
                 children: [
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
-                    country: 'Banglashesh',
-                    city: 'Dhaka',
+                    country: AppPrefs.country ?? 'Banglashesh',
+                    city: AppPrefs.city ?? 'Dhaka',
                     onCountryTap: () => AppNavigator.pushThemed(
                       context,
                       const CountryScreen(),

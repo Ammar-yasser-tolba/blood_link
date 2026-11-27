@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../services/blood_data_service.dart';
 
 /// The icon artwork used by the four "Activity As" cards.
 enum ActivityArtwork { bloodDonor, bloodRecipient, createPost, bloodGiven }
@@ -68,20 +69,17 @@ class RecentlyViewedItem {
   final String date;
 }
 
-const List<RecentlyViewedItem> recentlyViewedItems = <RecentlyViewedItem>[
-  RecentlyViewedItem(
-    title: 'Emergency B+ Blood Needed',
-    bloodGroup: 'B+',
-    hospital: 'Hospital Name',
-    date: '12 Feb 2022',
-  ),
-  RecentlyViewedItem(
-    title: 'Emergency B+ Blood Needed',
-    bloodGroup: 'B+',
-    hospital: 'Hospital Name',
-    date: '12 Feb 2022',
-  ),
-];
+/// "Recently Viewed" rows derive from the canonical request list in
+/// [BloodDataService] (first two requests, as in the design).
+List<RecentlyViewedItem> get recentlyViewedItems =>
+    BloodDataService.bloodRequests.take(2).map((request) {
+      return RecentlyViewedItem(
+        title: request.title,
+        bloodGroup: request.bloodType,
+        hospital: request.hospitalName ?? '',
+        date: request.date ?? '',
+      );
+    }).toList(growable: false);
 
 @immutable
 class ContributionItem {

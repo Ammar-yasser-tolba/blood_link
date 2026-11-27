@@ -162,3 +162,9 @@ Two parallel "universes" were merged:
 - TASK COMPLETE on cleanup @ pending commit. Ready for user testing; do NOT push/merge.
 - Next: WAITING for user confirmation of the mapping table + decisions on missing screens (15, 16, 25?, 43/44, 46, 48, 49) and duplicate choices. No code changed yet.
 - Questions for user: see chat message (missing screens: build later or leave for team; which duplicate set to keep).
+
+## Retest fixes progress (post-cleanup testing round)
+
+- DONE+committed: item 2 SharedPreferences (AppPrefs helper; language/onboarding/country/city/logged-in persisted; splash skips onboarding; commit c05bd62).
+- DONE (this commit): item 3 service layer — services/: blood_data_service (requests, donors, tags, compatibility, search), notification_service, chat_service, directory_service, content_service (FAQ/blog/volunteers/supporters), app_prefs. Screens now read from services; results screens take query/bloodGroup params. Also added kotlin.incremental=false to android/gradle.properties to fix Kotlin incremental-cache build failure on this machine.
+- NEXT: item 4 home search + dots + header icons; item 5 recent post images; item 6 More header; item 7 search everywhere; item 8 selects; item 9 password eye; item 1 localization; item 10 docs.

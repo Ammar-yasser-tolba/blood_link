@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
@@ -14,30 +15,18 @@ import 'search_screen.dart';
 /// only: each card shows the donor name and phone number and opens the
 /// User Profile screen.
 class DonorSearchResultsScreen extends StatelessWidget {
-  const DonorSearchResultsScreen({super.key});
+  const DonorSearchResultsScreen({super.key, this.bloodGroup});
+
+  /// The blood group being searched (e.g. 'B+'). Null shows all donors.
+  final String? bloodGroup;
 
   static const Color _black = Color(0xFF111111);
   static const Color _dividerColor = Color(0xFFF4F4F7);
 
-  static const String _query = 'B+';
+  String get _query => bloodGroup ?? 'B+';
 
-  static const List<BloodRequestModel> _donors = <BloodRequestModel>[
-    BloodRequestModel(
-      title: 'Cameron Williamson',
-      phone: '+88 01818 121212',
-      bloodType: 'B+',
-    ),
-    BloodRequestModel(
-      title: 'Jenny Wilson',
-      phone: '+88 01818 121212',
-      bloodType: 'B+',
-    ),
-    BloodRequestModel(
-      title: 'Robert Fox',
-      phone: '+88 01818 121212',
-      bloodType: 'B+',
-    ),
-  ];
+  List<BloodRequestModel> get _donors =>
+      BloodDataService.donorResults(bloodGroup: bloodGroup);
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +49,7 @@ class DonorSearchResultsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const _ResultHeading(query: '$_query Blood'),
+                  _ResultHeading(query: '$_query Blood'),
                   const SizedBox(height: 24),
                   for (int i = 0; i < _donors.length; i++) ...[
                     BloodRequestCard(
@@ -72,6 +61,11 @@ class DonorSearchResultsScreen extends StatelessWidget {
                     ),
                     if (i < _donors.length - 1) const SizedBox(height: 12),
                   ],
+                  if (_donors.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 24),
+                      child: Center(child: Text('Sorry nothing found')),
+                    ),
                 ],
               ),
             ),

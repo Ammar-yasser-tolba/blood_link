@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/app_sizes.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import '../widgets/search_widgets.dart';
@@ -17,31 +19,9 @@ import 'select_city_screen.dart';
 class BloodRequestScreen extends StatelessWidget {
   const BloodRequestScreen({super.key});
 
-  static const String _city = 'Dhaka';
+  String get _city => AppPrefs.city ?? 'Dhaka';
 
-  static const List<BloodRequestModel> _requests = <BloodRequestModel>[
-    BloodRequestModel(
-      title: 'Emergency B+ Blood Needed',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-      city: 'Dhaka',
-      bloodType: 'B+',
-    ),
-    BloodRequestModel(
-      title: 'Blood Needed for oldman (B+)',
-      hospitalName: 'Hospital Name',
-      date: '12 Feb 2022',
-      city: 'Dhaka',
-      bloodType: 'B+',
-    ),
-    BloodRequestModel(
-      title: 'Urgent O- Blood Request',
-      hospitalName: 'Hospital Name',
-      date: '10 Feb 2022',
-      city: 'Cairo',
-      bloodType: 'O-',
-    ),
-  ];
+  List<BloodRequestModel> get _requests => BloodDataService.bloodRequests;
 
   @override
   Widget build(BuildContext context) {

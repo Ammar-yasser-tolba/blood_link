@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/blood_donor_widgets.dart';
 
 /// Compatibility — flow screens 43 (grid view) and 44 (table view).
@@ -20,29 +21,10 @@ class CompatibilityScreen extends StatefulWidget {
 class _CompatibilityScreenState extends State<CompatibilityScreen> {
   bool _tableView = false;
 
-  /// Donor groups compatible with each recipient group (index = recipient,
-  /// order matches [_groups]).
-  static const List<List<String>> _compatibleDonors = <List<String>>[
-    <String>['O-'], // O-
-    <String>['O-', 'O+'], // O+
-    <String>['O-', 'A-'], // A-
-    <String>['O-', 'O+', 'A-', 'A+'], // A+
-    <String>['O-', 'B-'], // B-
-    <String>['O-', 'O+', 'B-', 'B+'], // B+
-    <String>['O-', 'A-', 'B-', 'AB-'], // AB-
-    <String>['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'], // AB+
-  ];
-
-  static const List<String> _groups = <String>[
-    'O-',
-    'O+',
-    'A-',
-    'A+',
-    'B-',
-    'B+',
-    'AB-',
-    'AB+',
-  ];
+  /// Compatibility data comes from [BloodDataService].
+  static List<List<String>> get _compatibleDonors =>
+      BloodDataService.compatibleDonors;
+  static List<String> get _groups => BloodDataService.compatibilityGroups;
 
   bool _canDonate(String donor, String recipient) {
     final int recipientIndex = _groups.indexOf(recipient);

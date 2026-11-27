@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../screens/post_details_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/tag_detail_card.dart';
@@ -42,31 +43,27 @@ class TagDetailScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const SizedBox(height: 36),
-                    InkWell(
-                      // Flow: request card (39) -> Post Details (16).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const PostDetailsScreen(),
+                    for (final request
+                        in BloodDataService.requestsByTag(tag)) ...[
+                      InkWell(
+                        // Flow: request card (39) -> Post Details (16).
+                        onTap: () => AppNavigator.push(
+                          context,
+                          PostDetailsScreen(request: request),
+                        ),
+                        child: TagDetailCard(
+                          title: request.title,
+                          hospital: request.hospitalName ?? '',
+                          date: request.date ?? '',
+                        ),
                       ),
-                      child: const TagDetailCard(
-                        title: 'Emergency Blood Need for oldman',
-                        hospital: 'Hospital Name',
-                        date: '@ 12Feb2022',
+                      const SizedBox(height: AppDimens.tagDetailCardGap),
+                    ],
+                    if (BloodDataService.requestsByTag(tag).isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 24),
+                        child: Center(child: Text('Sorry nothing found')),
                       ),
-                    ),
-                    const SizedBox(height: AppDimens.tagDetailCardGap),
-                    InkWell(
-                      // Flow: request card (39) -> Post Details (16).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const PostDetailsScreen(),
-                      ),
-                      child: const TagDetailCard(
-                        title: 'Blood Needed for oldman (B*)',
-                        hospital: 'Hospital Name',
-                        date: '@ 12Feb2022',
-                      ),
-                    ),
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),

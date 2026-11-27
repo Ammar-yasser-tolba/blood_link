@@ -5,6 +5,7 @@ import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import 'tag_detail_screen.dart';
@@ -22,22 +23,7 @@ class PostDetailsScreen extends StatelessWidget {
   /// be opened without data until the backend provides real records.
   final BloodRequestModel? request;
 
-  static const BloodRequestModel _fallback = BloodRequestModel(
-    title: 'Emergency B+ Blood Needed',
-    hospitalName: 'Hospital Name',
-    date: '12 Feb 2022',
-    city: 'Dhaka',
-    contactName: 'Mohamed Ali',
-    phone: '+20 100 000 0000',
-    bloodType: 'B+',
-    description:
-        'Patient needs B+ blood urgently for surgery. Any donor in the area '
-        'is appreciated. Please contact the hospital or the requester '
-        'directly for details.',
-    tags: <String>['#Baby', '#Oldman', '#Urgents'],
-  );
-
-  BloodRequestModel get _request => request ?? _fallback;
+  BloodRequestModel get _request => request ?? BloodDataService.fallbackRequest;
 
   @override
   Widget build(BuildContext context) {
