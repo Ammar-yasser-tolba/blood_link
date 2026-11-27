@@ -11,7 +11,6 @@ class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
   static const Color _dividerColor = Color(0xFFF4F4F7);
-  static const Color _subTextColor = Color(0xFF6E6B6B);
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +41,50 @@ class MoreScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   children: [
+                    // Header per Screen/29.2_More.png: circle avatar
+                    // overlapping a red container.
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                      padding: const EdgeInsets.fromLTRB(20, 56, 20, 12),
                       child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.topCenter,
                         children: [
+                          Container(
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(16, 54, 16, 20),
+                            child: Column(
+                              children: [
+                                Text(
+                                  user.name.isEmpty
+                                      ? 'User name'
+                                      : user.name,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  bloodGroup.isEmpty
+                                      ? 'Blood Group: Not set'
+                                      : 'Blood Group: $bloodGroup',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w400,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                           Positioned(
-                            top: 0,
-                            right: 0,
+                            top: 12,
+                            right: 12,
                             child: InkWell(
                               // Flow: edit (pencil) icon -> Profile Setup (09-13).
                               onTap: () => AppNavigator.pushThemed(
@@ -60,52 +96,32 @@ class MoreScreen extends StatelessWidget {
                                 padding: EdgeInsets.all(4),
                                 child: Icon(
                                   Icons.edit_outlined,
-                                  size: 22,
-                                  color: _subTextColor,
+                                  size: 20,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
                           ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: Column(
-                              children: [
-                                const SizedBox(height: 4),
-                                ClipOval(
-                                  child: Image.asset(
-                                    user.avatarAsset,
-                                    width: 80,
-                                    height: 80,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Icon(
-                                      Icons.person_outline,
-                                      size: 40,
-                                    ),
+                          Positioned(
+                            top: -40,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: ClipOval(
+                                child: Image.asset(
+                                  user.avatarAsset,
+                                  width: 76,
+                                  height: 76,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.person_outline,
+                                    size: 36,
                                   ),
                                 ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  user.name.isEmpty
-                                      ? 'User name'
-                                      : user.name,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.text,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  bloodGroup.isEmpty
-                                      ? 'Blood Group: Not set'
-                                      : 'Blood Group: $bloodGroup',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w400,
-                                    color: _subTextColor,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ],
