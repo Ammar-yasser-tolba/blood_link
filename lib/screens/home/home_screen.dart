@@ -6,8 +6,20 @@ import '../../core/constants/app_spacing.dart';
 import '../../core/constants/blood_groups.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/user_model.dart';
+import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
-import '../../routes/app_routes.dart';
+import '../blood_donor.dart';
+import '../blood_request_screen.dart';
+import '../blog_screen.dart';
+import '../create_donor_blood_screen.dart';
+import '../create_request.dart';
+import '../donor_search_results_screen.dart';
+import '../inbox_screen.dart';
+import '../more_screen.dart';
+import '../notification_screen.dart';
+import '../post_details_screen.dart';
+import '../search_results_screen.dart';
+import '../search_screen.dart';
 import 'home_content.dart';
 import 'widgets/activity_card.dart';
 import 'widgets/blood_group_chip.dart';
@@ -45,12 +57,26 @@ class HomeScreen extends StatelessWidget {
               HomeHeader(
                 user: user,
                 onSearchChanged: (_) {},
-                onSearchSubmitted: (_) {},
-                onMessagesPressed: () {},
-                onNotificationsPressed: () {},
-                onProfilePressed: () {
-                  Navigator.of(context).pushNamed(AppRoutes.profileSetupStep1);
-                },
+                // Flow: "Search Blood" bar -> Search (24); a submitted query
+                // opens the results list (27).
+                onSearchSubmitted: (_) => AppNavigator.pushThemed(
+                  context,
+                  const SearchResultsScreen(),
+                ),
+                // Flow: mail icon -> Inbox (22), bell icon -> Notification (21).
+                onMessagesPressed: () => AppNavigator.push(
+                  context,
+                  const InboxScreen(),
+                ),
+                onNotificationsPressed: () => AppNavigator.push(
+                  context,
+                  const NotificationScreen(),
+                ),
+                // Flow: avatar -> More tab (29, own profile).
+                onProfilePressed: () => AppNavigator.pushThemed(
+                  context,
+                  const MoreScreen(),
+                ),
               ),
               const SizedBox(height: AppSpacing.contentTopGap),
               const Padding(
@@ -71,7 +97,7 @@ class HomeScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding,
                 ),
-                child: _buildActivityGrid(),
+                child: _buildActivityGrid(context),
               ),
               const SizedBox(height: AppSpacing.sectionTopGap),
               const Padding(
@@ -85,7 +111,7 @@ class HomeScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding,
                 ),
-                child: _buildBloodGroupGrid(),
+                child: _buildBloodGroupGrid(context),
               ),
               const SizedBox(height: AppSpacing.sectionTopGap),
               const Padding(
@@ -99,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding,
                 ),
-                child: _buildRecentlyViewedList(),
+                child: _buildRecentlyViewedList(context),
               ),
               const SizedBox(height: AppSpacing.sectionTopGap),
               const Padding(
@@ -123,31 +149,51 @@ class HomeScreen extends StatelessWidget {
                 child: HomeSectionHeader(title: 'Recent Post'),
               ),
               const SizedBox(height: AppSpacing.sectionHeaderGap),
-              _buildRecentPosts(),
+              _buildRecentPosts(context),
               const SizedBox(height: AppSpacing.contentTopGap),
             ],
           ),
         ),
-        bottomNavigationBar: HomeBottomNav(onItemSelected: (int index) {
-          if (index == 2) {
-            Navigator.of(context).pushNamed(AppRoutes.donateUs);
-          }
-        }),
+        bottomNavigationBar: HomeBottomNav(
+          onItemSelected: (int index) {
+            // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
+            if (index == 1) {
+              AppNavigator.pushThemed(context, const SearchScreen());
+            } else if (index == 2) {
+              AppNavigator.pushThemed(context, const MoreScreen());
+            }
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildActivityGrid() {
+  /// "Activity As" cards in design order:
+  /// Blood Donor -> 19, Blood Recepent -> 15, Create Post -> 23, Blood Given -> 31.
+  Widget _buildActivityGrid(BuildContext context) {
+    final List<VoidCallback> destinations = <VoidCallback>[
+      () => AppNavigator.pushThemed(context, const BloodDonorScreen()),
+      () => AppNavigator.pushThemed(context, const BloodRequestScreen()),
+      () => AppNavigator.pushThemed(context, const CreateRequestScreen()),
+      () =>
+          AppNavigator.pushThemed(context, const CreateDonorBloodScreen()),
+    ];
     return Column(
       children: <Widget>[
         Row(
           children: <Widget>[
             Expanded(
-              child: ActivityCard(item: activityItems[0], onTap: () {}),
+              child: ActivityCard(
+                item: activityItems[0],
+                onTap: destinations[0],
+              ),
             ),
             const SizedBox(width: AppSpacing.activityGridGap),
             Expanded(
-              child: ActivityCard(item: activityItems[1], onTap: () {}),
+              child: ActivityCard(
+                item: activityItems[1],
+                onTap: destinations[1],
+              ),
             ),
           ],
         ),
@@ -155,11 +201,17 @@ class HomeScreen extends StatelessWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: ActivityCard(item: activityItems[2], onTap: () {}),
+              child: ActivityCard(
+                item: activityItems[2],
+                onTap: destinations[2],
+              ),
             ),
             const SizedBox(width: AppSpacing.activityGridGap),
             Expanded(
-              child: ActivityCard(item: activityItems[3], onTap: () {}),
+              child: ActivityCard(
+                item: activityItems[3],
+                onTap: destinations[3],
+              ),
             ),
           ],
         ),
@@ -167,30 +219,38 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBloodGroupGrid() {
+  Widget _buildBloodGroupGrid(BuildContext context) {
     return Column(
       children: <Widget>[
-        _buildBloodGroupRow(bloodGroups.sublist(0, 4)),
+        _buildBloodGroupRow(context, bloodGroups.sublist(0, 4)),
         const SizedBox(height: AppSpacing.bloodChipGap),
-        _buildBloodGroupRow(bloodGroups.sublist(4, 8)),
+        _buildBloodGroupRow(context, bloodGroups.sublist(4, 8)),
       ],
     );
   }
 
-  Widget _buildBloodGroupRow(List<String> groups) {
+  Widget _buildBloodGroupRow(BuildContext context, List<String> groups) {
     return Row(
       children: <Widget>[
         for (int index = 0; index < groups.length; index++) ...<Widget>[
           if (index > 0) const SizedBox(width: AppSpacing.bloodChipGap),
           Expanded(
-            child: BloodGroupChip(label: groups[index], onTap: () {}),
+            // Flow: a blood-group chip opens the donor results for that
+            // group (25 Blood Search).
+            child: BloodGroupChip(
+              label: groups[index],
+              onTap: () => AppNavigator.pushThemed(
+                context,
+                const DonorSearchResultsScreen(),
+              ),
+            ),
           ),
         ],
       ],
     );
   }
 
-  Widget _buildRecentlyViewedList() {
+  Widget _buildRecentlyViewedList(BuildContext context) {
     return Column(
       children: <Widget>[
         for (
@@ -199,7 +259,12 @@ class HomeScreen extends StatelessWidget {
           index++
         ) ...<Widget>[
           if (index > 0) const SizedBox(height: AppSpacing.recentCardGap),
-          RecentlyViewedCard(item: recentlyViewedItems[index], onTap: () {}),
+          // Flow: Recently Viewed card -> Post Details (16).
+          RecentlyViewedCard(
+            item: recentlyViewedItems[index],
+            onTap: () =>
+                AppNavigator.pushThemed(context, const PostDetailsScreen()),
+          ),
         ],
       ],
     );
@@ -229,7 +294,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRecentPosts() {
+  Widget _buildRecentPosts(BuildContext context) {
     return SizedBox(
       height: AppSpacing.postCardHeight,
       child: ListView.separated(
@@ -243,7 +308,12 @@ class HomeScreen extends StatelessWidget {
           return const SizedBox(width: AppSpacing.postCardGap);
         },
         itemBuilder: (BuildContext context, int index) {
-          return RecentPostCard(item: recentPostItems[index], onTap: () {});
+          // Flow: Recent Post card -> Blog (41).
+          return RecentPostCard(
+            item: recentPostItems[index],
+            onTap: () =>
+                AppNavigator.pushThemed(context, const BlogScreen()),
+          );
         },
       ),
     );

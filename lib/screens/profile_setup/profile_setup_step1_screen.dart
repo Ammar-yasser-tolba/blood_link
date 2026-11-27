@@ -6,11 +6,12 @@ import '../../core/constants/blood_groups.dart';
 import '../../core/constants/profile_options.dart';
 import '../../core/constants/profile_setup_copy.dart';
 import '../../models/user_model.dart';
+import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
-import '../../routes/app_routes.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/app_text_field.dart';
+import 'profile_setup_step2_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
 
@@ -100,7 +101,10 @@ class ProfileSetupStep1Screen extends StatelessWidget {
         label: 'Next',
         enabled: user.isPersonalInfoComplete,
         onPressed: () {
-          Navigator.of(context).pushNamed(AppRoutes.profileSetupStep2);
+          AppNavigator.pushThemed(
+            context,
+            const ProfileSetupStep2Screen(),
+          );
         },
       ),
     );

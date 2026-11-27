@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_colors.dart';
+import '../core/auth_session.dart';
+import '../navigation/app_navigator.dart';
+import 'country_screen.dart';
+import 'login_screen.dart';
+import 'logout_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import 'settings/widgets/settings_page_content.dart';
 
@@ -51,13 +56,24 @@ class DeleteAccountScreen extends StatelessWidget {
               SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 child: SettingsPageContent(
-                  onBack: onBack,
+                  // Defaults follow the flow: back/No close the dialog, the
+                  // embedded Settings rows keep working, and Logout swaps to
+                  // the Logout confirmation.
+                  onBack: onBack ?? () => Navigator.of(context).maybePop(),
                   onLanguageTap: onLanguageTap,
-                  onCountryTap: onCountryTap,
+                  onCountryTap: onCountryTap ??
+                      () => AppNavigator.pushThemed(
+                        context,
+                        const CountryScreen(),
+                      ),
                   onMoodTap: onMoodTap,
                   onShareAppTap: onShareAppTap,
                   onDeleteAccountTap: onDeleteAccountTap,
-                  onLogoutTap: onLogoutTap,
+                  onLogoutTap: onLogoutTap ??
+                      () => AppNavigator.pushReplacement(
+                        context,
+                        const LogoutScreen(),
+                      ),
                 ),
               ),
               const ModalBarrier(color: AppColors.dialogScrim, dismissible: false),
@@ -67,8 +83,13 @@ class DeleteAccountScreen extends StatelessWidget {
                   message: 'Are you Sure, you want to delete account?',
                   leftLabel: 'Yes',
                   rightLabel: 'No',
-                  onLeft: onYes,
-                  onRight: onNo,
+                  // Flow: Yes -> Sign In (05); No -> back to Settings.
+                  onLeft: onYes ??
+                      () {
+                        AuthSession.signOut();
+                        AppNavigator.resetTo(context, const LoginScreen());
+                      },
+                  onRight: onNo ?? () => Navigator.of(context).maybePop(),
                 ),
               ),
             ],

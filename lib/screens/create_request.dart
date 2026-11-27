@@ -4,8 +4,10 @@ import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/profile_options.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/profile_widgets.dart';
+import 'blood_request_screen.dart';
 
 /// Blood request form. UI only: all actions stay empty until the backend task.
 class CreateRequestScreen extends StatefulWidget {
@@ -225,7 +227,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     ),
                     PrimaryButton(
                       label: 'Get Started',
-                      onPressed: () {},
+                      // Flow: submit -> Blood Request list (15).
+                      onPressed: () => AppNavigator.push(
+                        context,
+                        const BloodRequestScreen(),
+                      ),
                       height: AppSizes.createRequestButtonHeight,
                       borderRadius: 6,
                     ),

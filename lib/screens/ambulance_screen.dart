@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../models/directory_listing_model.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/country_city_filter_row.dart';
 import '../widgets/directory_listing_card.dart';
+import 'country_screen.dart';
+import 'select_city_screen.dart';
 
 class AmbulanceScreen extends StatelessWidget {
   const AmbulanceScreen({super.key});
@@ -52,12 +55,23 @@ class AmbulanceScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 children: [
-                  const CountryCityFilterRow(
+                  // Flow: Country dropdown -> 47, City dropdown -> 48.
+                  CountryCityFilterRow(
                     country: 'Banglashesh',
                     city: 'Dhaka',
+                    onCountryTap: () => AppNavigator.pushThemed(
+                      context,
+                      const CountryScreen(),
+                    ),
+                    onCityTap: () => AppNavigator.pushThemed(
+                      context,
+                      const SelectCityScreen(),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   for (int i = 0; i < _ambulances.length; i++) ...[
+                    // Call Now opens the phone dialer (outside the app) —
+                    // kept as a visible placeholder.
                     DirectoryListingCard(item: _ambulances[i]),
                     if (i < _ambulances.length - 1)
                       const SizedBox(height: 14),

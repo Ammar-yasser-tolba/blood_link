@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/chat_screen.dart';
+import '../screens/inbox_screen.dart';
+import '../screens/post_details_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/notification_widgets.dart';
 
@@ -50,7 +54,11 @@ class NotificationScreen extends StatelessWidget {
                       title: 'Blood Camp',
                       subtitle: 'Dhaka Center create donation nere you!',
                       time: '12:42 AM',
-                      onTap: () {},
+                      // Flow: Blood Request / Camp item -> Post Details (16).
+                      onTap: () => AppNavigator.push(
+                        context,
+                        const PostDetailsScreen(),
+                      ),
                     ),
                     SizedBox(height: AppSizes.notificationRowGap),
                     NotificationRow(
@@ -60,7 +68,11 @@ class NotificationScreen extends StatelessWidget {
                       title: 'Blood Request',
                       subtitle: 'Mohmd Search O- Blood',
                       time: '12:42 AM',
-                      onTap: () {},
+                      // Flow: Blood Request item -> Post Details (16).
+                      onTap: () => AppNavigator.push(
+                        context,
+                        const PostDetailsScreen(),
+                      ),
                     ),
                     SizedBox(height: AppSizes.notificationSectionTopGap),
                     NotificationSectionLabel('Yesterday'),
@@ -83,8 +95,15 @@ class NotificationScreen extends StatelessWidget {
                       subtitle: 'Message recive From Dimen. For reply',
                       time: '12:42 AM',
                       linkLabel: 'click here',
-                      onTap: () {},
-                      onLinkTap: () {},
+                      // Flow: message/conversation -> Inbox (22) or Chat (36).
+                      onTap: () => AppNavigator.push(
+                        context,
+                        const ChatScreen(),
+                      ),
+                      onLinkTap: () => AppNavigator.push(
+                        context,
+                        const InboxScreen(),
+                      ),
                     ),
                   ],
                 ),

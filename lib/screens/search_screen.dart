@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
-import '../core/app_routes.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/donor_model.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
 import '../widgets/search_widgets.dart';
+import 'donor_search_results_screen.dart';
+import 'home/home_screen.dart';
+import 'more_screen.dart';
+import 'post_details_screen.dart';
+import 'profile_details.dart';
+import 'search_results_screen.dart';
+import 'tag_detail_screen.dart';
 
 /// Search screen rebuilt from `Screen/24_Search.png`.
 ///
@@ -66,8 +73,8 @@ class SearchScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: AppSizes.searchFieldTopGap),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: AppSizes.pagePadding,
                       ),
                       child: InboxSearchField(
@@ -78,6 +85,11 @@ class SearchScreen extends StatelessWidget {
                         hintStyle: AppTextStyles.searchFieldHint,
                         borderColor: AppColors.searchFieldBorder,
                         autofillHints: <String>[AutofillHints.name],
+                        // Flow: submitting a search opens the results list.
+                        onSubmitted: (_) => AppNavigator.push(
+                          context,
+                          const SearchResultsScreen(),
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSizes.searchSectionGap),
@@ -101,9 +113,16 @@ class SearchScreen extends StatelessWidget {
               ),
             ),
             SearchBottomNav(
-              onHomeTap: () {},
+              // Bottom navigation (24/27/28) -> Home (14.2) / Search / More (29).
+              onHomeTap: () => AppNavigator.push(
+                context,
+                const HomeScreen(),
+              ),
               onSearchTap: () {},
-              onMoreTap: () {},
+              onMoreTap: () => AppNavigator.push(
+                context,
+                const MoreScreen(),
+              ),
             ),
           ],
         ),
@@ -161,7 +180,12 @@ class _BloodGroupGrid extends StatelessWidget {
                         SearchBloodGroupChip(
                           label: label,
                           width: width,
-                          onTap: () {},
+                          // Flow: a blood-group chip opens the donor results
+                          // list for that group (25).
+                          onTap: () => AppNavigator.push(
+                            context,
+                            const DonorSearchResultsScreen(),
+                          ),
                         ),
                     ],
                   ),
@@ -186,7 +210,14 @@ class _TagRow extends StatelessWidget {
         runSpacing: 4,
         children: [
           for (final tag in SearchScreen._tags)
-            SearchTagChip(label: tag, onTap: () {}),
+            SearchTagChip(
+              label: tag,
+              // Flow: tag chip -> Tag results (39).
+              onTap: () => AppNavigator.push(
+                context,
+                TagDetailScreen(tag: tag),
+              ),
+            ),
         ],
       ),
     );
@@ -213,7 +244,11 @@ class _RequestList extends StatelessWidget {
                 title: request.title,
                 hospital: request.hospital,
                 date: request.date,
-                onTap: () {},
+                // Flow: request card -> Post Details (16).
+                onTap: () => AppNavigator.push(
+                  context,
+                  const PostDetailsScreen(),
+                ),
               ),
             ),
         ],
@@ -231,8 +266,10 @@ class _DonorRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
       child: SearchDonorCard(
         donor: SearchScreen._donor,
-        onTap: () =>
-            Navigator.of(context).pushNamed(AppRoutes.profileDetails),
+        onTap: () => AppNavigator.push(
+          context,
+          const ProfileDetailsScreen(),
+        ),
       ),
     );
   }

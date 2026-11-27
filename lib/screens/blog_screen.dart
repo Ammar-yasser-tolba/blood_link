@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
-import '../navigation/app_flow.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blog_cards.dart';
 
@@ -68,35 +67,19 @@ class _BlogScreenState extends State<BlogScreen> {
                       date: '@ 02 Aug 2021',
                     ),
                     const SizedBox(height: 16),
-                    InkWell(
-                      onTap: () => AppFlow.goNext(
-                        context,
-                        currentIndex: AppFlow.blogIndex,
-                      ),
-                      child: const BlogArticleRow(
-                        title: 'After your donation -\nGive Blood',
-                        date: '@ 02 Aug 2021',
-                      ),
+                    // The flow has no article-detail screen after 41, so the
+                    // rows stay non-navigating until the backend task.
+                    const BlogArticleRow(
+                      title: 'After your donation -\nGive Blood',
+                      date: '@ 02 Aug 2021',
                     ),
-                    InkWell(
-                      onTap: () => AppFlow.goNext(
-                        context,
-                        currentIndex: AppFlow.blogIndex,
-                      ),
-                      child: const BlogArticleRow(
-                        title: 'Benifits of blood\ndonating',
-                        date: '@ 02 Aug 2021',
-                      ),
+                    const BlogArticleRow(
+                      title: 'Benifits of blood\ndonating',
+                      date: '@ 02 Aug 2021',
                     ),
-                    InkWell(
-                      onTap: () => AppFlow.goNext(
-                        context,
-                        currentIndex: AppFlow.blogIndex,
-                      ),
-                      child: const BlogArticleRow(
-                        title: 'After your donation -\nGive Blood',
-                        date: '@ 02 Aug 2021',
-                      ),
+                    const BlogArticleRow(
+                      title: 'After your donation -\nGive Blood',
+                      date: '@ 02 Aug 2021',
                     ),
                     const SizedBox(height: AppDimens.xl),
                   ],

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
-import '../navigation/app_flow.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
 
@@ -80,8 +79,8 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _messageController,
               focusNode: _messageFocus,
               onSend: () {
-                // TODO(backend): remove when Firebase is added
-                AppFlow.goNext(context, currentIndex: AppFlow.chatIndex);
+                // TODO(backend): sending a message needs Firebase; the flow
+                // has no screen after Chat, so this stays a placeholder.
               },
             ),
           ],

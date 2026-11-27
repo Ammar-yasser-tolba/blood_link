@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../models/directory_listing_model.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/country_city_filter_row.dart';
 import '../widgets/directory_listing_card.dart';
+import 'chat_screen.dart';
+import 'country_screen.dart';
+import 'select_city_screen.dart';
 
 class BloodDonateOrganizationScreen extends StatelessWidget {
   const BloodDonateOrganizationScreen({super.key});
@@ -52,13 +56,29 @@ class BloodDonateOrganizationScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 children: [
-                  const CountryCityFilterRow(
+                  // Flow: Country dropdown -> 47, City dropdown -> 48.
+                  CountryCityFilterRow(
                     country: 'Banglashesh',
                     city: 'Dhaka',
+                    onCountryTap: () => AppNavigator.pushThemed(
+                      context,
+                      const CountryScreen(),
+                    ),
+                    onCityTap: () => AppNavigator.pushThemed(
+                      context,
+                      const SelectCityScreen(),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   for (int i = 0; i < _organizations.length; i++) ...[
-                    DirectoryListingCard(item: _organizations[i]),
+                    // Flow: Chat Now -> Chat (36).
+                    DirectoryListingCard(
+                      item: _organizations[i],
+                      onActionTap: () => AppNavigator.push(
+                        context,
+                        const ChatScreen(),
+                      ),
+                    ),
                     if (i < _organizations.length - 1)
                       const SizedBox(height: 14),
                   ],

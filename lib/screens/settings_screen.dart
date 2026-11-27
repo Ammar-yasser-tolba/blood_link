@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/auth_widgets.dart';
+import 'country_screen.dart';
+import 'delete_account_screen.dart';
+import 'language_screen.dart';
+import 'logout_screen.dart';
+import 'privacy_policy_screen.dart';
 
 /// Settings screen rebuilt from the design (42_settings).
 class SettingsScreen extends StatefulWidget {
@@ -51,14 +57,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.language,
                       iconColor: const Color(0xFFF5B82E),
                       background: const Color(0xFFFEF1D6),
-                      onTap: () {},
+                      // Flow: Settings -> Language (46).
+                      onTap: () => AppNavigator.pushThemed(
+                        context,
+                        const LanguageScreen(),
+                      ),
                     ),
                     _Row(
                       label: 'Country',
                       icon: Icons.location_on,
                       iconColor: const Color(0xFF4DB8F5),
                       background: const Color(0xFFDDF0FD),
-                      onTap: () {},
+                      // Flow: Settings -> Country (47).
+                      onTap: () => AppNavigator.pushThemed(
+                        context,
+                        const CountryScreen(),
+                      ),
                     ),
                     _Row(
                       label: 'Mood',
@@ -82,7 +96,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.privacy_tip,
                       iconColor: const Color(0xFFF2708A),
                       background: const Color(0xFFFFE0E7),
-                      onTap: () {},
+                      // Flow: Settings -> Privacy Policy (49).
+                      onTap: () => AppNavigator.pushThemed(
+                        context,
+                        const PrivacyPolicyScreen(),
+                      ),
                     ),
                     _Row(
                       label: 'Rate Us',
@@ -103,14 +121,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.cancel,
                       iconColor: const Color(0xFFE76BE0),
                       background: const Color(0xFFFCE3FB),
-                      onTap: () {},
+                      // Flow: Settings -> Delete Account (50).
+                      onTap: () => AppNavigator.pushThemed(
+                        context,
+                        const DeleteAccountScreen(),
+                      ),
                     ),
                     _Row(
                       label: 'Logout',
                       icon: Icons.logout,
                       iconColor: const Color(0xFFF0605E),
                       background: const Color(0xFFFDE2E2),
-                      onTap: () {},
+                      // Flow: Settings -> Logout (51).
+                      onTap: () => AppNavigator.pushThemed(
+                        context,
+                        const LogoutScreen(),
+                      ),
                     ),
                     const SizedBox(height: AppDimens.xl),
                   ],
