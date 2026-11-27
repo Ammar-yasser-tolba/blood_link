@@ -148,20 +148,23 @@ class RecentPostItem {
   final BoxFit imageFit;
 }
 
+/// Recent Post cards. Images live in `assets/recent_post/`; swapping a file
+/// with the same name needs no code change. A missing file falls back to the
+/// neutral placeholder in `RecentPostCard`'s errorBuilder.
 const List<RecentPostItem> recentPostItems = <RecentPostItem>[
   RecentPostItem(
     title: 'Who can give blood\n- WHO',
-    imageAsset: 'assets/images/post_1.png',
+    imageAsset: 'assets/recent_post/recent1.png',
   ),
   RecentPostItem(
     title: 'Post-donation\nadvice to blood...',
-    imageAsset: 'assets/images/post_2.png',
+    imageAsset: 'assets/recent_post/recent2.png',
   ),
   RecentPostItem(
     // The design image is cut off by the right edge of the screen; only this
     // part of the title and photo is visible, so nothing was invented.
     title: 'Risks of dee...\nthrombosis:',
-    imageAsset: 'assets/images/post_3.png',
+    imageAsset: 'assets/recent_post/recent3.png',
     imageFit: BoxFit.fill,
   ),
 ];
