@@ -157,6 +157,8 @@ Two parallel "universes" were merged:
 - Step 2d DONE: new screens built - blood_request_screen.dart (15), post_details_screen.dart (16), donor_search_results_screen.dart (25), compatibility_screen.dart (43/44), language_screen.dart (46), select_city_screen.dart (48), privacy_policy_screen.dart (49). BloodRequestModel extended (city, contactName, description, tags).
 - Step 3 DONE: all navigation moved to AppNavigator (navigation/app_navigator.dart: push/pushThemed/pushReplacement/resetTo with MaterialPageRoute). Every flow arrow wired: splash->Welcome(or Home if logged in), onboarding->Login, login->Home, signup->Verification->ProfileSetup1->2->3->Home, Home cards/header/bottom-nav, More menu 12 rows, Settings 5 rows, notification rows, inbox->chat, tag rows->tag detail->post details, search chips/cards, blood donor/org/ambulance filters+actions, delete/logout confirmations->Login.
 - flutter analyze: CLEAN (0 issues). test/widget_test.dart deleted (tested removed screens).
-- Next: step 4 flutter build apk --debug + device check; step 5 APP_DOCUMENTATION.md.
+- Step 4 DONE: flutter analyze clean, flutter build apk --debug OK. Device check skipped - phone connected but unauthorized (USB debugging dialog pending).
+- Step 5 DONE: flow screen/APP_DOCUMENTATION.md written (9 sections).
+- TASK COMPLETE on cleanup @ pending commit. Ready for user testing; do NOT push/merge.
 - Next: WAITING for user confirmation of the mapping table + decisions on missing screens (15, 16, 25?, 43/44, 46, 48, 49) and duplicate choices. No code changed yet.
 - Questions for user: see chat message (missing screens: build later or leave for team; which duplicate set to keep).
