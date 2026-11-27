@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
 import '../widgets/option_picker_screen.dart';
 import 'select_city_screen.dart';
 
@@ -29,7 +30,9 @@ class CountryScreen extends StatelessWidget {
       options: _countries,
       confirmLabel: 'Next',
       onBack: onBack,
-      onConfirm: (_) {
+      initialSelection: AppPrefs.country,
+      onConfirm: (String country) {
+        AppPrefs.setCountry(country);
         if (onNext != null) {
           onNext!();
         } else {

@@ -2,6 +2,7 @@ import 'package:blood_link/core/app_colors.dart';
 import 'package:blood_link/models/welcome_model.dart';
 import 'package:blood_link/navigation/app_navigator.dart';
 import 'package:blood_link/screens/login_screen.dart';
+import 'package:blood_link/services/app_prefs.dart';
 import 'package:blood_link/widgets/elevated_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
@@ -48,6 +49,7 @@ class _WelcomeState extends State<Welcome> {
   }
 
   void _goToLogin() {
+    AppPrefs.markOnboardingSeen();
     AppNavigator.pushReplacement(context, const LoginScreen());
   }
 

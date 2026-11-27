@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_prefs.dart';
 import '../widgets/option_picker_screen.dart';
 
 /// Language picker — flow screen 46.
 ///
-/// The app is English-only today: the screen looks like the design (pick one,
-/// then Save) and only remembers the selected option for this session.
-/// No translation support is wired.
-class LanguageScreen extends StatefulWidget {
+/// The app is currently English-only; the screen still persists the chosen
+/// language code through [AppPrefs] so real translation can pick it up.
+class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
-  /// Last option confirmed on this screen. Session-only memory.
-  static String selectedLanguage = 'English';
+  /// Locale code stored for the last confirmed language.
+  static const Map<String, String> _languageCodes = <String, String>{
+    'English': 'en',
+    'العربية': 'ar',
+    'Français': 'fr',
+    'Español': 'es',
+    'Deutsch': 'de',
+  };
 
   static const List<String> languages = <String>[
     'English',
@@ -22,19 +28,19 @@ class LanguageScreen extends StatefulWidget {
   ];
 
   @override
-  State<LanguageScreen> createState() => _LanguageScreenState();
-}
-
-class _LanguageScreenState extends State<LanguageScreen> {
-  @override
   Widget build(BuildContext context) {
     return OptionPickerScreen(
       title: 'Language',
-      options: LanguageScreen.languages,
+      options: languages,
       confirmLabel: 'Save',
-      initialSelection: LanguageScreen.selectedLanguage,
+      initialSelection: _languageCodes.entries
+          .firstWhere(
+            (entry) => entry.value == (AppPrefs.language ?? 'en'),
+            orElse: () => _languageCodes.entries.first,
+          )
+          .key,
       onConfirm: (String language) {
-        LanguageScreen.selectedLanguage = language;
+        AppPrefs.setLanguage(_languageCodes[language] ?? 'en');
         Navigator.of(context).maybePop();
       },
     );
