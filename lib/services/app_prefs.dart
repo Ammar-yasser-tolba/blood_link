@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -74,8 +75,37 @@ class AppPrefs {
     }
   }
 
+  /// Firestore docs contain [Timestamp]s which jsonEncode cannot handle —
+  /// convert them (and any other non-JSON value) before caching.
+  static Map<String, dynamic> _jsonSafe(Map<String, dynamic> m) {
+    m.forEach((String key, dynamic value) {
+      if (value is Timestamp) {
+        m[key] = value.toDate().toIso8601String();
+      } else if (value is Map) {
+        m[key] = _jsonSafe(Map<String, dynamic>.from(value));
+      } else if (value is List) {
+        m[key] = value
+            .map((dynamic e) => e is Timestamp
+                ? e.toDate().toIso8601String()
+                : e is Map
+                    ? _jsonSafe(Map<String, dynamic>.from(e))
+                    : e)
+            .toList();
+      } else if (value != null &&
+          value is! num &&
+          value is! bool &&
+          value is! String) {
+        m[key] = value.toString();
+      }
+    });
+    return m;
+  }
+
   static Future<void> setProfileCache(Map<String, dynamic> profile) =>
-      _prefs?.setString(_kProfileCache, jsonEncode(profile)) ??
+      _prefs?.setString(
+            _kProfileCache,
+            jsonEncode(_jsonSafe(Map<String, dynamic>.from(profile))),
+          ) ??
       Future.value();
 
   static Future<void> clearProfileCache() =>
