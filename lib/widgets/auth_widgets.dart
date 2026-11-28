@@ -38,6 +38,10 @@ class AuthTopBar extends StatelessWidget {
   /// Optional override for the back action; null keeps the default pop.
   final VoidCallback? onBack;
 
+  /// Optional widget shown at the start edge next to the back button
+  /// (e.g. the other participant's avatar on the Chat screen).
+  final Widget? avatar;
+
   const AuthTopBar({
     super.key,
     this.title,
@@ -48,6 +52,7 @@ class AuthTopBar extends StatelessWidget {
     this.showBackButton = true,
     this.showDivider = true,
     this.onBack,
+    this.avatar,
   });
 
   @override
@@ -95,6 +100,14 @@ class AuthTopBar extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                ),
+              if (avatar != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 56),
+                    child: avatar!,
                   ),
                 ),
               if (title != null)

@@ -73,7 +73,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   Widget build(BuildContext context) {
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final List<BloodRequestModel> entries = data.searchAll(_query);
-    final String displayQuery = _query.isEmpty ? 'B+ Blood' : _query;
+    final String displayQuery =
+        _query.isEmpty ? t(context, 'B+ Blood') : _query;
 
     return Scaffold(
       backgroundColor: Colors.white,

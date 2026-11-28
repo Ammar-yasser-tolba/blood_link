@@ -115,9 +115,4 @@ class ContentService {
         .toList(growable: false);
   }
 
-  static const List<Volunteer> volunteers = <Volunteer>[
-    Volunteer(name: 'Mostafa Adel', role: 'Blood collector'),
-    Volunteer(name: 'Sara Nabil', role: 'Social media coordinator'),
-    Volunteer(name: 'Hany Samy', role: 'Event organizer'),
-  ];
 }

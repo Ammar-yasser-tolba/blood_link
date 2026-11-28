@@ -109,7 +109,9 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
 
   String _bloodLine(UserModel user) {
     final group = (user.bloodGroup ?? '').trim();
-    return group.isEmpty ? t(context, 'Blood group not set') : '$group Blood';
+    return group.isEmpty
+        ? t(context, 'Blood group not set')
+        : '$group ${t(context, 'Blood')}';
   }
 
   String _age(UserModel user) {
@@ -118,7 +120,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
 
   String _about(UserModel user) {
     final about = (user.about ?? '').trim();
-    return about.isEmpty ? 'No description yet.' : about;
+    return about.isEmpty ? t(context, 'No description yet.') : about;
   }
 
   Widget _rowDivider() {

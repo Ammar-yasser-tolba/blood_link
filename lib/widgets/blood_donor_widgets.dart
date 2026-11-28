@@ -115,14 +115,17 @@ class BloodGroupDrop extends StatelessWidget {
               width: width - 6,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  bloodGroup,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: textSize,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    bloodGroup,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: textSize,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
                   ),
                 ),
               ),
@@ -320,7 +323,10 @@ class BloodFilterChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(label, style: AppTextStyles.filterLabel),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(label, style: AppTextStyles.filterLabel),
+                ),
                 const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
                 const Icon(
                   Icons.keyboard_arrow_down,
