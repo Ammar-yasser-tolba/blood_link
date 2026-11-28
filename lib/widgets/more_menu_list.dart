@@ -13,6 +13,7 @@ import '../screens/create_request.dart';
 import '../screens/donate_us_screen.dart';
 import '../screens/faq_screen.dart';
 import '../screens/inbox_screen.dart';
+import '../screens/my_donations_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tags_screen.dart';
 import '../screens/work_as_volunteer_screen.dart';
@@ -31,6 +32,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.local_shipping_outlined, title: 'Ambulance'),
     MoreMenuItemModel(icon: Icons.mail_outline, title: 'Inbox'),
     MoreMenuItemModel(icon: Icons.person_outline, title: 'Work as Volunteer'),
+    MoreMenuItemModel(icon: Icons.volunteer_activism, title: 'My donations'),
     MoreMenuItemModel(icon: Icons.sell_outlined, title: 'Tags'),
     MoreMenuItemModel(icon: Icons.help_outline, title: 'FAQ'),
     MoreMenuItemModel(icon: Icons.article_outlined, title: 'Blog'),
@@ -80,6 +82,7 @@ class MoreMenuList extends StatelessWidget {
       'Ambulance' => const AmbulanceScreen(),
       'Inbox' => const InboxScreen(),
       'Work as Volunteer' => const WorkAsVolunteerScreen(),
+      'My donations' => const MyDonationsScreen(),
       'Tags' => const TagsScreen(),
       'FAQ' => const FaqScreen(),
       'Blog' => const BlogScreen(),

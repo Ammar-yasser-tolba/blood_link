@@ -503,6 +503,39 @@ class AppStrings {
     'See all': 'عرض الكل',
     'unit': 'وحدة',
     'units': 'وحدات',
+
+    // --- Donation lifecycle: pledges / fulfilment / history ---
+    'Pledges': 'التعهدات',
+    'people pledged to donate': 'أشخاص تعهدوا بالتبرع',
+    'units pledged': 'وحدات متعهد بها',
+    'You pledged to donate': 'لقد تعهدت بالتبرع',
+    'Cancel pledge': 'إلغاء التعهد',
+    'Cancel your pledge to donate? The requester will see the update.':
+        'إلغاء تعهدك بالتبرع؟ سيرى صاحب الطلب التحديث.',
+    'Mark fulfilled': 'وضع كمكتمل',
+    'Mark this request as fulfilled? Every pledger gets a donation record and a thank-you notification.':
+        'وضع هذا الطلب كمكتمل؟ سيحصل كل متعهد على سجل تبرع وإشعار شكر.',
+    'Pledged units cover the requested amount — you can mark this fulfilled.':
+        'الوحدات المتعهد بها تغطي الكمية المطلوبة — يمكنك وضعها كمكتملة.',
+    'My donations': 'تبرعاتي',
+    'No donations yet': 'لا توجد تبرعات بعد',
+    'No completed donations yet.': 'لا توجد تبرعات مكتملة بعد.',
+    'You can donate again in': 'يمكنك التبرع مرة أخرى بعد',
+    'You are eligible to donate again.': 'يمكنك التبرع مرة أخرى الآن.',
+    'day': 'يوم',
+    'days': 'أيام',
+    'Last donation': 'آخر تبرع',
+    'day ago': 'منذ يوم',
+    'days ago': 'منذ أيام',
+    'today': 'اليوم',
+    'Favourites': 'المفضلة',
+    'Add to favourites': 'إضافة إلى المفضلة',
+    'Remove from favourites': 'إزالة من المفضلة',
+    'No favourite donors yet. Star a donor to save them here.':
+        'لا يوجد متبرعون مفضلون بعد. ضع نجمة على متبرع لحفظه هنا.',
+    'Profile completeness': 'اكتمال الملف الشخصي',
+    'Donor': 'متبرع',
+    'Blood request': 'طلب دم',
     'View': 'عرض',
     'No blood requests yet. Be the first to create one!':
         'لا توجد طلبات دم بعد. كن أول من ينشئ طلبًا!',

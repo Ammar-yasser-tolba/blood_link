@@ -11,6 +11,7 @@ import '../services/app_prefs.dart';
 import '../services/blood_data_provider.dart';
 import '../services/blood_data_service.dart';
 import '../services/notification_service.dart';
+import '../services/user_service.dart';
 import '../widgets/bl/bl_directory.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
@@ -35,13 +36,17 @@ class BloodDonorScreen extends StatefulWidget {
 class _BloodDonorScreenState extends State<BloodDonorScreen> {
   String _bloodGroup = 'B+';
   late String _city = AppPrefs.city ?? '';
+  bool _favouritesOnly = false;
   int _refreshKey = 0;
 
-  List<DonorModel> _donors(BloodDataProvider data) {
+  List<DonorModel> _donors(BloodDataProvider data, UserModel user) {
     final List<DonorModel> filtered = data.donors
         .where((DonorModel d) =>
             d.bloodGroup == _bloodGroup &&
             d.available &&
+            (!_favouritesOnly ||
+                (d.ownerId != null &&
+                    user.favourites.contains(d.ownerId))) &&
             (_city.isEmpty ||
                 (d.city ?? '').toLowerCase() == _city.toLowerCase()))
         .toList(growable: false);
@@ -79,7 +84,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
     final c = context.bl;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final UserModel user = context.watch<UserProvider>().user;
-    final List<DonorModel> donors = _donors(data);
+    final List<DonorModel> donors = _donors(data, user);
     final String place =
         _city.isEmpty ? t(context, 'All cities') : _city;
 
@@ -127,6 +132,13 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                     onTap: _pickBloodGroup,
                     selected: true,
                   ),
+                  BlFilterPill(
+                    label: t(context, 'Favourites'),
+                    icon: Icons.star_outline,
+                    selected: _favouritesOnly,
+                    onTap: () =>
+                        setState(() => _favouritesOnly = !_favouritesOnly),
+                  ),
                 ],
               ),
             ),
@@ -173,7 +185,9 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                             EmptyStateView(
                               message: t(
                                 context,
-                                'No donors yet. Be the first to donate!',
+                                _favouritesOnly
+                                    ? 'No favourite donors yet. Star a donor to save them here.'
+                                    : 'No donors yet. Be the first to donate!',
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -206,6 +220,17 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                               city: donor.city,
                               phone: donor.phoneNumber,
                               available: donor.available,
+                              isFavourite: donor.ownerId != null &&
+                                  user.favourites
+                                      .contains(donor.ownerId),
+                              onFavouriteTap: donor.ownerId == null
+                                  ? null
+                                  : () => UserService
+                                      .toggleFavouriteWithNotice(
+                                    context.read<UserProvider>(),
+                                    donor.ownerId!,
+                                  ),
+                              lastDonationAt: donor.lastDonationAt,
                               // Flow: donor card -> that donor's
                               // User Profile.
                               onTap: () => AppNavigator.push(

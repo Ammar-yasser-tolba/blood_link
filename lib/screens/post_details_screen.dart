@@ -5,19 +5,24 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
+import '../models/pledge_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_service.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
+import '../services/pledge_service.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/blood_drop.dart';
+import '../widgets/user_avatar.dart';
 import '../screens/chat_screen.dart';
 import '../screens/create_request.dart';
 import '../screens/settings/widgets/confirmation_dialog.dart';
@@ -52,6 +57,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     if (id != null && id.isNotEmpty) {
       AppPrefs.addRecentlyViewedId(id);
     }
+  }
+
+  /// True when live pledges reach the requested unit amount.
+  bool _pledgesCoverAmount(BloodRequestModel item) {
+    final int? requested = int.tryParse(item.amount ?? '');
+    return requested != null &&
+        requested > 0 &&
+        item.pledgedUnits >= requested;
   }
 
   /// Resolves the LIVE request from the provider so status changes
@@ -142,20 +155,36 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     );
   }
 
-  /// "I can donate": notifies the request owner, then opens the chat.
-  /// Hidden on the owner's own request (ownerId == current uid).
+  /// "I can donate" = a real pledge: writes the pledge doc, bumps the
+  /// request's `pledgedUnits`, notifies the owner, then opens the chat
+  /// (existing behaviour). If the user already pledged, the button shows
+  /// their status and offers cancel-with-confirmation instead.
   Future<void> _onICanDonate(BloodRequestModel item) async {
+    final String? requestId = item.id;
     final String? ownerId = item.ownerId;
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
-    if (ownerId == null || ownerId.isEmpty || myUid == null) return;
-    final String myName = context.read<UserProvider>().user.name;
+    if (requestId == null ||
+        requestId.isEmpty ||
+        ownerId == null ||
+        ownerId.isEmpty ||
+        myUid == null) {
+      return;
+    }
+    final UserProvider userProvider = context.read<UserProvider>();
+    final String myName = userProvider.user.name;
     final String displayName =
         myName.trim().isEmpty ? 'Someone' : myName.trim();
+    final bool pledged = await PledgeService.pledge(
+      request: item,
+      name: displayName,
+      avatarUrl: userProvider.user.avatarUrl,
+    );
+    if (!pledged || !mounted) return;
     unawaited(NotificationService.notify(
       userId: ownerId,
       type: 'donate-offer',
       title: 'Donation offer',
-      body: '$displayName can donate for your request "${item.title}".',
+      body: '$displayName pledged to donate for your request "${item.title}".',
       senderId: myUid,
       senderName: displayName,
       requestId: item.id,
@@ -166,6 +195,120 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       ChatScreen(
         otherUserId: ownerId,
         otherName: item.contactName ?? item.ownerName ?? 'User',
+      ),
+    );
+  }
+
+  /// Cancels the current user's pledge after confirmation.
+  Future<void> _cancelPledge(BloodRequestModel item) async {
+    final String? requestId = item.id;
+    if (requestId == null || requestId.isEmpty) return;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => SettingsConfirmationDialog(
+        title: t(dialogContext, 'Cancel pledge'),
+        message: t(dialogContext,
+            'Cancel your pledge to donate? The requester will see the update.'),
+        leftLabel: t(dialogContext, 'Back'),
+        rightLabel: t(dialogContext, 'Cancel pledge'),
+        onLeft: () => Navigator.of(dialogContext).pop(false),
+        onRight: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final bool done = await PledgeService.cancelPledge(requestId);
+    if (!mounted) return;
+    if (!done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Something went wrong. Try again.'))),
+      );
+    }
+  }
+
+  /// Owner marks the request fulfilled: donation records + thank-you
+  /// notifications are written for every pledger.
+  void _markFulfilled(BloodRequestModel item) {
+    _confirmAndRun(
+      title: 'Mark fulfilled',
+      message:
+          'Mark this request as fulfilled? Every pledger gets a donation record and a thank-you notification.',
+      confirmLabel: 'Mark fulfilled',
+      action: () => context
+          .read<BloodDataProvider>()
+          .markRequestFulfilled(item),
+    );
+  }
+
+  /// Opens the pledges list (avatar, name, date) for this request.
+  void _showPledges(List<PledgeModel> pledges) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) => Dialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  '${t(dialogContext, 'Pledges')} (${pledges.length})',
+                  style: tt.titleMedium?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: pledges.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: c.divider),
+                    itemBuilder: (BuildContext context, int i) {
+                      final PledgeModel p = pledges[i];
+                      final String when = p.createdAt == null
+                          ? ''
+                          : formatDateLocalized(
+                              p.createdAt!, languageCode);
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: UserAvatar(
+                          size: 40,
+                          avatarUrl: p.avatarUrl,
+                        ),
+                        title: Text(
+                          p.name.isEmpty
+                              ? t(context, 'Donor')
+                              : p.name,
+                          style: tt.bodyLarge?.copyWith(color: c.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: when.isEmpty
+                            ? null
+                            : Text(
+                                when,
+                                style: tt.bodySmall
+                                    ?.copyWith(color: c.hint),
+                              ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -231,39 +374,67 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                   BlCard(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 4),
-                    child: Column(
-                      children: <Widget>[
-                        BlListRow(
-                          title: item.contactName ??
-                              t(context, 'Contact person'),
-                          leading: Icon(Icons.person_outline,
-                              size: 20, color: context.bl.hint),
-                          // Chat Now with the request's owner (skipped on own posts).
-                          onTap: _canChatWithOwner(item)
-                              ? () => AppNavigator.push(
-                                    context,
-                                    ChatScreen(
-                                      otherUserId: item.ownerId,
-                                      otherName: item.contactName ??
-                                          item.ownerName ??
-                                          'User',
-                                    ),
-                                  )
-                              : null,
-                          showChevron: false,
-                        ),
-                        BlListRow(
-                          title: item.phone ??
-                              t(context, 'No phone number'),
-                          leading: Icon(Icons.phone_outlined,
-                              size: 20, color: context.bl.hint),
-                          onTap: item.phone == null
-                              ? null
-                              : () =>
-                                  launchPhoneDialer(context, item.phone!),
-                          showChevron: false,
-                        ),
-                      ],
+                    child: StreamBuilder<List<PledgeModel>>(
+                      stream: item.id == null || item.id!.isEmpty
+                          ? null
+                          : PledgeService.pledgesStream(item.id!),
+                      builder: (BuildContext context,
+                          AsyncSnapshot<List<PledgeModel>> snap) {
+                        final List<PledgeModel> pledges =
+                            snap.data ?? const <PledgeModel>[];
+                        final int? requested =
+                            int.tryParse(item.amount ?? '');
+                        final String? pledgeProgress = pledges.isEmpty
+                            ? null
+                            : (requested != null && requested > 0
+                                ? '${pledges.length}/$requested ${t(context, 'units pledged')}'
+                                : '${pledges.length} ${t(context, 'people pledged to donate')}');
+                        return Column(
+                          children: <Widget>[
+                            BlListRow(
+                              title: item.contactName ??
+                                  t(context, 'Contact person'),
+                              leading: Icon(Icons.person_outline,
+                                  size: 20, color: context.bl.hint),
+                              // Chat Now with the request's owner (skipped on own posts).
+                              onTap: _canChatWithOwner(item)
+                                  ? () => AppNavigator.push(
+                                        context,
+                                        ChatScreen(
+                                          otherUserId: item.ownerId,
+                                          otherName: item.contactName ??
+                                              item.ownerName ??
+                                              'User',
+                                        ),
+                                      )
+                                  : null,
+                              showChevron: false,
+                            ),
+                            BlListRow(
+                              title: item.phone ??
+                                  t(context, 'No phone number'),
+                              leading: Icon(Icons.phone_outlined,
+                                  size: 20, color: context.bl.hint),
+                              onTap: item.phone == null
+                                  ? null
+                                  : () =>
+                                      launchPhoneDialer(context, item.phone!),
+                              showChevron: false,
+                            ),
+                            if (pledges.isNotEmpty)
+                              BlListRow(
+                                title:
+                                    '${pledges.length} ${t(context, 'people pledged to donate')}',
+                                subtitle: pledgeProgress,
+                                leading: Icon(
+                                    Icons.volunteer_activism_outlined,
+                                    size: 20,
+                                    color: context.bl.crimson),
+                                onTap: () => _showPledges(pledges),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                   if (_isOwner(item)) ...<Widget>[
@@ -305,11 +476,32 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                         ),
                       ],
                     ),
+                    if (item.isOpen) ...<Widget>[
+                      const SizedBox(height: 10),
+                      // Fulfilment hint: enough pledges to cover the ask.
+                      if (_pledgesCoverAmount(item)) ...<Widget>[
+                        Text(
+                          t(context,
+                              'Pledged units cover the requested amount — you can mark this fulfilled.'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: context.bl.crimson),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      BlButton(
+                        label: t(context, 'Mark fulfilled'),
+                        onPressed: () => _markFulfilled(item),
+                      ),
+                    ],
                   ] else if (_canChatWithOwner(item)) ...<Widget>[
                     const SizedBox(height: 20),
-                    BlButton(
-                      label: t(context, 'I can donate'),
-                      onPressed: () => _onICanDonate(item),
+                    _DonatePledgeButton(
+                      request: item,
+                      onDonate: () => _onICanDonate(item),
+                      onCancel: () => _cancelPledge(item),
                     ),
                   ],
                 ],
@@ -436,6 +628,62 @@ String? _amountLabel(BuildContext context, String? amount) {
   final int? n = int.tryParse(value);
   final String unit = n == 1 ? t(context, 'unit') : t(context, 'units');
   return '$value $unit';
+}
+
+/// "I can donate" button that reflects the live pledge state: primary
+/// "I can donate" when unpledged, a status line + secondary "Cancel
+/// pledge" once the user has pledged.
+class _DonatePledgeButton extends StatelessWidget {
+  const _DonatePledgeButton({
+    required this.request,
+    required this.onDonate,
+    required this.onCancel,
+  });
+
+  final BloodRequestModel request;
+  final VoidCallback onDonate;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? requestId = request.id;
+    if (requestId == null || requestId.isEmpty) {
+      return BlButton(label: t(context, 'I can donate'), onPressed: onDonate);
+    }
+    return StreamBuilder<PledgeModel?>(
+      stream: PledgeService.myPledgeStream(requestId),
+      builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
+        final bool pledged = snap.data != null;
+        if (!pledged) {
+          return BlButton(
+            label: t(context, 'I can donate'),
+            onPressed: onDonate,
+          );
+        }
+        final BlColors c = context.bl;
+        final TextTheme tt = Theme.of(context).textTheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              t(context, 'You pledged to donate'),
+              style: tt.bodySmall?.copyWith(
+                color: c.badgeOpenFg,
+                fontWeight: FontWeight.w700,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            BlButton(
+              label: t(context, 'Cancel pledge'),
+              variant: BlButtonVariant.secondary,
+              onPressed: onCancel,
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// Small status chip shown to the owner on a non-open request.

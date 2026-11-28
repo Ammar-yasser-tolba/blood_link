@@ -149,6 +149,7 @@ class BloodDataService {
         city: d.city,
         ownerId: d.ownerId,
         ownerName: d.name,
+        lastDonationAt: d.lastDonationAt,
       );
 
   /// Converts a [DonorModel] into the subject shape [ProfileDetailsScreen]
@@ -160,6 +161,7 @@ class BloodDataService {
         bloodType: d.bloodGroup,
         city: d.city,
         phone: d.phoneNumber,
+        lastDonationAt: d.lastDonationAt,
       );
 
   /// Donor cards rendered through the request-card widget.

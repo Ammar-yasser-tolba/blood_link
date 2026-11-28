@@ -10,6 +10,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
+import '../services/user_service.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_directory.dart';
 import '../widgets/bl/bl_field.dart';
@@ -210,6 +211,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 bloodGroup: entry.bloodType,
                                 city: entry.city,
                                 phone: entry.phone,
+                                isFavourite: entry.ownerId != null &&
+                                    user.favourites
+                                        .contains(entry.ownerId),
+                                onFavouriteTap: entry.ownerId == null
+                                    ? null
+                                    : () => UserService
+                                        .toggleFavouriteWithNotice(
+                                      context.read<UserProvider>(),
+                                      entry.ownerId!,
+                                    ),
+                                lastDonationAt: entry.lastDonationAt,
                                 onTap: () => AppNavigator.push(
                                   context,
                                   ProfileDetailsScreen(

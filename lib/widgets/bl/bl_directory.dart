@@ -356,6 +356,9 @@ class BlDonorCard extends StatelessWidget {
     this.city,
     this.phone,
     this.available = true,
+    this.isFavourite = false,
+    this.onFavouriteTap,
+    this.lastDonationAt,
     this.onTap,
   });
 
@@ -364,6 +367,14 @@ class BlDonorCard extends StatelessWidget {
   final String? city;
   final String? phone;
   final bool available;
+
+  /// Star state + handler; the star only renders when [onFavouriteTap]
+  /// is provided (donor must have a stable ownerId).
+  final bool isFavourite;
+  final VoidCallback? onFavouriteTap;
+
+  /// When the donor last completed a donation — shown as "X days ago".
+  final DateTime? lastDonationAt;
   final VoidCallback? onTap;
 
   @override
@@ -374,6 +385,8 @@ class BlDonorCard extends StatelessWidget {
     final String meta = <String>[
       if ((city ?? '').isNotEmpty) city!,
       if ((phone ?? '').isNotEmpty) phone!,
+      if (lastDonationAt != null)
+        '${t(context, 'Last donation')}: ${_daysAgo(context, lastDonationAt!)}',
     ].join(' · ');
 
     return Material(
@@ -429,7 +442,30 @@ class BlDonorCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              if (onFavouriteTap != null) ...<Widget>[
+                const SizedBox(width: 4),
+                Semantics(
+                  button: true,
+                  label: isFavourite
+                      ? t(context, 'Remove from favourites')
+                      : t(context, 'Add to favourites'),
+                  child: InkWell(
+                    onTap: onFavouriteTap,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        isFavourite
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        size: 22,
+                        color: isFavourite ? c.amber : c.hint,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
               BloodDrop(
                 width: 22,
                 height: 30,
@@ -445,6 +481,12 @@ class BlDonorCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _daysAgo(BuildContext context, DateTime at) {
+    final int days = DateTime.now().difference(at).inDays;
+    if (days <= 0) return t(context, 'today');
+    return '$days ${t(context, days == 1 ? 'day ago' : 'days ago')}';
   }
 }
 

@@ -6,10 +6,13 @@ import 'package:flutter/foundation.dart';
 
 import '../core/donor_model.dart';
 import '../models/blood_request_model.dart';
+import '../models/pledge_model.dart';
 import '../models/user_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
+import 'donation_service.dart';
 import 'notification_service.dart';
+import 'pledge_service.dart';
 
 /// Firestore-backed source of truth for blood requests and donors.
 ///
@@ -171,6 +174,7 @@ class BloodDataProvider extends ChangeNotifier {
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
       urgency: (m['urgency'] as String?) ?? 'normal',
+      pledgedUnits: (m['pledgedUnits'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -187,6 +191,9 @@ class BloodDataProvider extends ChangeNotifier {
       gender: m['gender'] as String?,
       about: m['about'] as String?,
       avatarUrl: m['avatarUrl'] as String?,
+      favourites:
+          (m['favourites'] as List?)?.whereType<String>().toList() ??
+              const <String>[],
     );
   }
 
@@ -201,6 +208,7 @@ class BloodDataProvider extends ChangeNotifier {
       city: m['city'] as String?,
       ownerId: m['ownerId'] as String?,
       available: m['available'] as bool? ?? true,
+      lastDonationAt: _tsDate(m['lastDonationAt']),
     );
   }
 
@@ -310,6 +318,7 @@ class BloodDataProvider extends ChangeNotifier {
         'ownerName': ownerName,
         'status': 'open',
         'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
+        'pledgedUnits': 0,
         'createdAt': FieldValue.serverTimestamp(),
       });
       // Notification for the owner: their request was posted (Stage 8).
@@ -339,6 +348,8 @@ class BloodDataProvider extends ChangeNotifier {
   }
 
   /// Owner-only lifecycle writes (Post Details manage row / My Requests).
+  /// Closing a request also notifies every pledger that their donation
+  /// could not be completed.
   Future<bool> setRequestStatus(String requestId, String status) async {
     try {
       await _db
@@ -348,9 +359,85 @@ class BloodDataProvider extends ChangeNotifier {
             'status': status,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
+      if (status == 'closed') {
+        unawaited(_notifyPledgesClosed(requestId));
+      }
       return true;
     } catch (e) {
       debugPrint('setRequestStatus failed: $e');
+      return false;
+    }
+  }
+
+  /// Tells every pledger on [requestId] that the owner closed the request
+  /// before their donation could be completed. Best-effort.
+  Future<void> _notifyPledgesClosed(String requestId) async {
+    try {
+      final BloodRequestModel? request = requestById(requestId);
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('requests')
+          .doc(requestId)
+          .collection('pledges')
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        final String? uid = doc.data()['uid'] as String?;
+        if (uid == null) continue;
+        unawaited(NotificationService.notify(
+          userId: uid,
+          type: 'request-closed',
+          title: 'Request closed',
+          body:
+              'The request "${request?.title ?? ''}" was closed before your donation could be completed.',
+          requestId: requestId,
+          requestOwnerId: request?.ownerId,
+        ));
+      }
+    } catch (e) {
+      debugPrint('pledge-closed notifications failed: $e');
+    }
+  }
+
+  /// Owner action: mark a request fulfilled. Writes a donation record for
+  /// EVERY pledger (users/{uid}/donations/{requestId}), stamps
+  /// `lastDonationAt` on their donor entry, and sends each pledger a
+  /// thank-you notification. The status write happens FIRST because the
+  /// donation rules require the request to already be 'fulfilled'.
+  Future<bool> markRequestFulfilled(BloodRequestModel request) async {
+    final String? requestId = request.id;
+    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    if (requestId == null || requestId.isEmpty || myUid == null) {
+      return false;
+    }
+    if (!await setRequestStatus(requestId, 'fulfilled')) return false;
+    try {
+      final List<PledgeModel> pledges =
+          await PledgeService.listPledges(requestId);
+      for (final PledgeModel pledge in pledges) {
+        unawaited(DonationService.recordDonation(
+          donorUid: pledge.uid,
+          markedByUid: myUid,
+          requestId: requestId,
+          requestTitle: request.title,
+          hospitalName: request.hospitalName,
+          bloodType: request.bloodType,
+          amount: request.amount,
+          city: request.city,
+        ));
+        unawaited(DonationService.stampLastDonation(pledge.uid));
+        unawaited(NotificationService.notify(
+          userId: pledge.uid,
+          type: 'fulfilled',
+          title: 'Donation completed',
+          body:
+              'Thank you! Your donation for "${request.title}" was marked as fulfilled.',
+          requestId: requestId,
+          requestOwnerId: myUid,
+        ));
+      }
+      return true;
+    } catch (e) {
+      debugPrint('markRequestFulfilled failed: $e');
       return false;
     }
   }
