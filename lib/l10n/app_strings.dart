@@ -352,6 +352,11 @@ class AppStrings {
     'unit': 'وحدة',
     'units': 'وحدات',
     'View': 'عرض',
+    'OK': 'حسنًا',
+    'Donation age requirement': 'الحد الأدنى لسن التبرع',
+    'Blood donation is allowed from 18 years old. '
+            'Your choice is saved anyway.':
+        'يُسمح بالتبرع بالدم اعتبارًا من سن 18 عامًا. سيتم حفظ اختيارك على أي حال.',
     'Close': 'إغلاق',
     'Reopen': 'إعادة فتح',
     'Close request': 'إغلاق الطلب',

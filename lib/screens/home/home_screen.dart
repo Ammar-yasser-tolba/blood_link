@@ -27,6 +27,7 @@ import '../inbox_screen.dart';
 import '../more_screen.dart';
 import '../notification_screen.dart';
 import '../post_details_screen.dart';
+import '../../widgets/donation_age_notice.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
 import '../../widgets/avatar_photo_dialog.dart';
@@ -127,6 +128,11 @@ class _HomeScreenState extends State<HomeScreen> {
           city: u.city,
           phone: u.mobile,
         );
+    // Soft notice only — the toggle is never blocked.
+    final int? age = u.age;
+    if (value && age != null && age < 18 && mounted) {
+      await showDonationAgeNotice(context);
+    }
   }
 
   @override
