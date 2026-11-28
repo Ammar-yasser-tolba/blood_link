@@ -115,14 +115,14 @@ class HomeHeader extends StatelessWidget {
                 label: t(context, 'Messages'),
                 onPressed: onMessagesPressed,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _HeaderIconButton(
                 icon: Icons.notifications_none_rounded,
                 label: t(context, 'Notifications'),
                 badgeCount: notificationBadgeCount,
                 onPressed: onNotificationsPressed,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Semantics(
                 button: true,
                 label: 'Edit profile',
@@ -130,10 +130,25 @@ class HomeHeader extends StatelessWidget {
                   key: const Key('home_profile_avatar'),
                   behavior: HitTestBehavior.opaque,
                   onTap: onProfilePressed,
-                  child: UserAvatar(
-                    size: 44,
-                    avatarUrl: user.avatarUrl,
-                    avatarPath: user.avatarPath,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.fieldBorder),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: c.shadow,
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: UserAvatar(
+                      size: 44,
+                      avatarUrl: user.avatarUrl,
+                      avatarPath: user.avatarPath,
+                    ),
                   ),
                 ),
               ),
@@ -180,13 +195,25 @@ class _HeaderIconButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
-        child: SizedBox(
-          width: 28,
-          height: 28,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.fieldBorder),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: c.shadow,
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Icon(icon, size: 26, color: c.ink),
+              Center(child: Icon(icon, size: 22, color: c.ink)),
               if (badgeCount > 0)
                 PositionedDirectional(
                   top: -4,

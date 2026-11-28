@@ -41,6 +41,7 @@ class _RecentPostsScreenState extends State<RecentPostsScreen> {
         Localizations.localeOf(context).languageCode;
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,7 +102,7 @@ class _RecentPostsScreenState extends State<RecentPostsScreen> {
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
-                              16, 12, 16, 96),
+                              16, 12, 16, 120),
                           itemCount: posts.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 12),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/blood_groups.dart';
+import '../../core/constants/profile_options.dart';
 import '../../core/theme/bl_colors.dart';
 import '../../core/theme/bl_theme.dart';
 import '../../core/utils/debouncer.dart';
@@ -36,7 +37,6 @@ import '../search_results_screen.dart';
 import '../search_screen.dart';
 import '../profile_setup/profile_setup_step1_screen.dart';
 import 'home_content.dart';
-import 'widgets/blood_group_chip.dart';
 import 'widgets/contribution_tile.dart';
 import 'widgets/home_bottom_nav.dart';
 import 'widgets/home_header.dart';
@@ -161,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
             isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
+        extendBody: true,
         backgroundColor: c.background,
         body: SingleChildScrollView(
           child: Column(
@@ -235,8 +236,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildBloodSupply(context, user),
               ),
-              const SizedBox(height: 16),
-              _buildBloodGroupGrid(context),
               const SizedBox(height: 24),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -319,8 +318,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Stats row (design 14.2): Donors / Requests live counts, "Create post"
-  /// shortcut and the user's own registered-donor count ("Blood given").
+  /// Stats row (design 14.2): ONE card with Donors / Requests / Create post /
+  /// Blood given cells separated by vertical dividers. Counts are live.
   Widget _buildStatsRow(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
@@ -331,13 +330,19 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 0
         : data.donors.where((d) => d.ownerId == uid).length;
 
+    Widget divider() => Container(
+          width: 1,
+          height: 44,
+          color: c.divider,
+        );
+
     Widget stat(String value, String label, {VoidCallback? onTap}) {
       final Widget content = Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
             value,
-            style: tt.headlineSmall?.copyWith(
+            style: tt.titleMedium?.copyWith(
               color: c.ink,
               fontWeight: FontWeight.w800,
             ),
@@ -359,72 +364,108 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: content,
           ),
         ),
       );
     }
 
-    return Row(
-      children: <Widget>[
-        stat(ready ? '${data.availableDonorsCount}' : '—', 'Donors'),
-        stat(ready ? '${data.openRequestsCount}' : '—', 'Requests'),
-        stat(
-          '',
-          'Create post',
-          onTap: () =>
-              AppNavigator.push(context, const CreateRequestScreen()),
-        ),
-        stat('$myDonors', 'Blood given'),
-      ],
+    return BlCard(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: Row(
+        children: <Widget>[
+          stat(ready ? '${data.availableDonorsCount}' : '—', 'Donors'),
+          divider(),
+          stat(ready ? '${data.openRequestsCount}' : '—', 'Requests'),
+          divider(),
+          Expanded(
+            child: InkWell(
+              onTap: () =>
+                  AppNavigator.push(context, const CreateRequestScreen()),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: c.primarySoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.add,
+                        size: 18,
+                        color: c.crimson,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t(context, 'Create post'),
+                      style: tt.labelSmall?.copyWith(color: c.hint),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          divider(),
+          stat('$myDonors', 'Blood given'),
+        ],
+      ),
     );
   }
 
-  /// "BLOODSUPPLY.{CITY}" card: real per-group counts of available donors in
-  /// the user's city (all donors when the city is unknown) plus a supply
-  /// level computed from the total.
+  /// "BLOOD SUPPLY - city" card (design 14.2): one capsule per blood group
+  /// whose liquid level is the LIVE count of available donors for that group
+  /// (count / 10, capped at full, minimum sliver). Crimson = enough supply
+  /// (>= 3 donors), amber = low. Status chip: LOW / MEDIUM / GOOD.
   Widget _buildBloodSupply(BuildContext context, UserModel user) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
 
-    final String city = (user.city ?? '').trim();
-    final String cityKey = city.toLowerCase();
+    // Live per-group counts of available donors.
     final Map<String, int> counts = <String, int>{
       for (final String g in bloodGroups) g: 0,
     };
-    int total = 0;
     for (final d in data.donors) {
       if (!d.available) continue;
-      if (cityKey.isNotEmpty &&
-          (d.city ?? '').trim().toLowerCase() != cityKey) {
-        continue;
-      }
       if (counts.containsKey(d.bloodGroup)) {
         counts[d.bloodGroup] = counts[d.bloodGroup]! + 1;
-        total++;
       }
     }
 
-    final String level = total < 15
+    // Status: LOW if any group < 2, MEDIUM if all >= 2 but some < 3,
+    // GOOD otherwise.
+    final int minCount = counts.values.reduce((a, b) => a < b ? a : b);
+    final bool allHealthy = counts.values.every((int n) => n >= 3);
+    final String level = minCount < 2
         ? 'LOW'
-        : total < 40
-            ? 'MEDIUM'
-            : 'HIGH';
-    final Color levelColor = level == 'LOW'
-        ? c.badgeUrgentFg
-        : level == 'MEDIUM'
-            ? c.badgeVerifiedFg
-            : c.badgeOpenFg;
-    final Color levelBg = level == 'LOW'
-        ? c.badgeUrgentBg
-        : level == 'MEDIUM'
-            ? c.badgeVerifiedBg
-            : c.badgeOpenBg;
+        : allHealthy
+            ? 'GOOD'
+            : 'MEDIUM';
+    final (Color levelColor, Color levelBg) = switch (level) {
+      'LOW' => (c.badgeUrgentFg, c.badgeUrgentBg),
+      'GOOD' => (c.badgeOpenFg, c.badgeOpenBg),
+      _ => (c.badgeVerifiedFg, c.badgeVerifiedBg),
+    };
+
+    // Header city: the user's selected city, falling back to their profile
+    // city, then the first city in the picker list.
+    String city = (AppPrefs.city ?? '').trim();
+    if (city.isEmpty) city = (user.city ?? '').trim();
+    if (city.isEmpty) {
+      city = profileCitiesFor().isEmpty ? '' : profileCitiesFor().first;
+    }
 
     return BlCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -432,11 +473,11 @@ class _HomeScreenState extends State<HomeScreen> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  'BLOODSUPPLY.${city.isEmpty ? 'EGYPT' : city.toUpperCase()}',
+                  '${t(context, 'Blood supply').toUpperCase()} · ${city.toUpperCase()}',
                   style: tt.labelMedium?.copyWith(
                     color: c.ink,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
+                    letterSpacing: 0.6,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -462,62 +503,22 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          // Counts stay LTR so A+..O- never mirror in Arabic.
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Row(
-              children: <Widget>[
-                for (int i = 0; i < bloodGroups.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(width: 4),
-                  Expanded(
-                    child: Column(
-                      children: <Widget>[
-                        Text(
-                          '${counts[bloodGroups[i]]}',
-                          style: tt.titleMedium?.copyWith(
-                            color: c.ink,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          bloodGroups[i],
-                          style: tt.labelSmall?.copyWith(color: c.hint),
-                          maxLines: 1,
-                        ),
-                      ],
-                    ),
+          const SizedBox(height: 14),
+          // Counts/capsules/labels stay LTR so A+..O- never mirror in Arabic;
+          // the row itself still mirrors its slot order via Directionality.
+          Row(
+            children: <Widget>[
+              for (int i = 0; i < bloodGroups.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: _SupplyCapsule(
+                    group: bloodGroups[i],
+                    count: counts[bloodGroups[i]]!,
                   ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBloodGroupGrid(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: <Widget>[
-          for (final String group in bloodGroups)
-            // Each chip opens donor results for ITS OWN group (25).
-            SizedBox(
-              width: (MediaQuery.sizeOf(context).width - 48 - 30) / 4,
-              child: BloodGroupChip(
-                label: group,
-                onTap: () => AppNavigator.push(
-                  context,
-                  DonorSearchResultsScreen(bloodGroup: group),
                 ),
-              ),
-            ),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -642,6 +643,101 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// One blood-supply capsule: live donor count above a rounded liquid
+/// container, group label below. Tap opens that group's donor results.
+class _SupplyCapsule extends StatelessWidget {
+  const _SupplyCapsule({required this.group, required this.count});
+
+  final String group;
+  final int count;
+
+  static const double _capsuleHeight = 104;
+  static const double _minSliver = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool healthy = count >= 3;
+    final double fraction = (count / 10).clamp(0.0, 1.0);
+    final double fillHeight =
+        (_minSliver + (_capsuleHeight - _minSliver) * fraction)
+            .clamp(_minSliver, _capsuleHeight);
+
+    return Semantics(
+      button: true,
+      label: '$group, $count donors',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => AppNavigator.push(
+          context,
+          DonorSearchResultsScreen(bloodGroup: group),
+        ),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '$count',
+                  style: tt.titleMedium?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 1,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                height: _capsuleHeight,
+                decoration: BoxDecoration(
+                  color: c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.fieldBorder),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: fillHeight,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      gradient: healthy
+                          ? LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[c.crimson, c.oxblood],
+                            )
+                          : null,
+                      color: healthy ? null : c.amber,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  group,
+                  style: tt.labelSmall?.copyWith(
+                    color: c.inkMuted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

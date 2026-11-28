@@ -1,51 +1,72 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/bl_colors.dart';
+import '../../../core/theme/bl_theme.dart';
 import '../../../l10n/app_strings.dart';
 
-/// Bottom navigation (design 14.2): Home / Search / More. Active item is
-/// crimson, inactive is muted. Sizes to content; honours the bottom inset.
+/// Floating pill bottom navigation (design 14.2): Home / Search / More.
+///
+/// Rendered inside `bottomNavigationBar`; pair with `extendBody: true` on the
+/// host Scaffold so list content scrolls beneath the transparent margins.
+/// The active item's icon sits inside a soft tinted pill.
 class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({super.key, this.selectedIndex = 0, this.onItemSelected});
 
   final int selectedIndex;
   final ValueChanged<int>? onItemSelected;
 
+  /// Approximate on-screen height of the pill (without the bottom inset),
+  /// used by hosts that need bottom scroll clearance.
+  static const double pillHeight = 72;
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.divider)),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: c.shadow, blurRadius: 16, offset: const Offset(0, -2)),
-        ],
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        bottomInset > 0 ? bottomInset : 12,
       ),
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: Row(
-        children: <Widget>[
-          _NavItem(
-            label: 'Home',
-            selected: selectedIndex == 0,
-            onTap: () => onItemSelected?.call(0),
-            icon: const Icon(Icons.home_rounded, size: 26),
-          ),
-          _NavItem(
-            label: 'Search',
-            selected: selectedIndex == 1,
-            onTap: () => onItemSelected?.call(1),
-            icon: const Icon(Icons.search_rounded, size: 26),
-          ),
-          _NavItem(
-            label: 'More',
-            selected: selectedIndex == 2,
-            onTap: () => onItemSelected?.call(2),
-            icon: const _MoreIcon(),
-          ),
-        ],
+      child: Container(
+        height: pillHeight,
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(36),
+          border: Border.all(color: c.divider),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: c.shadow,
+              blurRadius: 24,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: <Widget>[
+            _NavItem(
+              label: 'Home',
+              selected: selectedIndex == 0,
+              onTap: () => onItemSelected?.call(0),
+              icon: const Icon(Icons.home_rounded, size: 24),
+            ),
+            _NavItem(
+              label: 'Search',
+              selected: selectedIndex == 1,
+              onTap: () => onItemSelected?.call(1),
+              icon: const Icon(Icons.search_rounded, size: 24),
+            ),
+            _NavItem(
+              label: 'More',
+              selected: selectedIndex == 2,
+              onTap: () => onItemSelected?.call(2),
+              icon: const _MoreIcon(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -74,31 +95,35 @@ class _NavItem extends StatelessWidget {
       child: InkResponse(
         onTap: onTap,
         radius: 34,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                width: 26,
-                height: 26,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 44,
+              height: 32,
+              decoration: BoxDecoration(
+                color: selected ? c.primarySoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+              ),
+              child: Center(
                 child: IconTheme(
                   data: IconThemeData(color: color),
                   child: icon,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                t(context, label),
-                style: tt.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              t(context, label),
+              style: tt.labelSmall?.copyWith(
+                color: color,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               ),
-            ],
-          ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );
