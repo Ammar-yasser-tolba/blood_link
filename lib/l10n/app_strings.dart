@@ -323,6 +323,7 @@ class AppStrings {
         'إعادة فتح هذا الطلب؟ سيظهر للجميع مرة أخرى.',
     'Delete this request permanently? This cannot be undone.':
         'حذف هذا الطلب نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.',
+    'No requests yet': 'لا توجد طلبات بعد',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,
