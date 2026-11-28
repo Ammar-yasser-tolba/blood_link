@@ -355,9 +355,10 @@ class _HomeScreenState extends State<HomeScreen> {
             // group (25 Blood Search).
             child: BloodGroupChip(
               label: groups[index],
+              // Each chip opens donor results for ITS OWN group.
               onTap: () => AppNavigator.pushThemed(
                 context,
-                const DonorSearchResultsScreen(),
+                DonorSearchResultsScreen(bloodGroup: groups[index]),
               ),
             ),
           ),
