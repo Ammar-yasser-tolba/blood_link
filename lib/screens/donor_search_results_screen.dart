@@ -49,7 +49,7 @@ class DonorSearchResultsScreen extends StatelessWidget {
                     query: '$_query Blood',
                     onTap: () => AppNavigator.pushReplacement(
                       context,
-                      const SearchScreen(),
+                      SearchScreen(initialQuery: _query),
                     ),
                   ),
                   const SizedBox(height: 28),
