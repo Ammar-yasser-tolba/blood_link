@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/verification_code.dart';
+import '../services/app_prefs.dart';
 import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 
@@ -83,7 +84,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
       email: _form.emailController.text.trim(),
       mobile: _form.mobileController.text.trim(),
     );
+    // Item 6: the users doc must exist the moment the account is created —
+    // write it before the verification gate, then cache the profile locally.
     await UserService.createUserDoc(_users.user);
+    await AppPrefs.setProfileCache(_users.profileCacheMap());
     if (!mounted) return;
 
     // Flow: Sign Up (06) -> Email verification gate (07).
