@@ -15,6 +15,8 @@ class UserModel {
     this.gender,
     this.about,
     this.avatarAsset = defaultAvatarAsset,
+    this.avatarUrl,
+    this.avatarPath,
   });
 
   static const String defaultAvatarAsset = 'assets/images/avatar.png';
@@ -33,6 +35,12 @@ class UserModel {
   final String? gender;
   final String? about;
   final String avatarAsset;
+
+  /// Firebase Storage download URL once the photo is uploaded.
+  final String? avatarUrl;
+
+  /// Local file path while the picked photo is uploading.
+  final String? avatarPath;
 
   int? get age {
     final DateTime? birthDate = dateOfBirth;
@@ -66,7 +74,10 @@ class UserModel {
     return dateOfBirth != null && gender != null && gender!.isNotEmpty;
   }
 
-  bool get hasCustomAvatar => avatarAsset != defaultAvatarAsset;
+  bool get hasCustomAvatar =>
+      avatarAsset != defaultAvatarAsset ||
+      (avatarUrl != null && avatarUrl!.isNotEmpty) ||
+      (avatarPath != null && avatarPath!.isNotEmpty);
 
   UserModel copyWith({
     String? name,
@@ -80,6 +91,8 @@ class UserModel {
     String? gender,
     String? about,
     String? avatarAsset,
+    String? avatarUrl,
+    String? avatarPath,
   }) {
     return UserModel(
       name: name ?? this.name,
@@ -93,6 +106,8 @@ class UserModel {
       gender: gender ?? this.gender,
       about: about ?? this.about,
       avatarAsset: avatarAsset ?? this.avatarAsset,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      avatarPath: avatarPath ?? this.avatarPath,
     );
   }
 }

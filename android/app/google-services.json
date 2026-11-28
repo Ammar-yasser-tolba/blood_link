@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "270284188546",
+    "project_id": "blood-link-5535e",
+    "storage_bucket": "blood-link-5535e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:270284188546:android:997976809eb20f2fb37d9b",
+        "android_client_info": {
+          "package_name": "com.yourname.blood_link"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAddno_dE3HJsa_aY2HIIT_9jRkxUnDwSI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

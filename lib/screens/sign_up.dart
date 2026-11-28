@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/verification_code.dart';
+import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -23,6 +24,8 @@ class SignUpScreen extends StatefulWidget {
 class _SignUpScreenState extends State<SignUpScreen> {
   late final UserProvider _users;
   late final AuthFormController _form;
+  bool _busy = false;
+  String? _authError;
 
   @override
   void initState() {
@@ -49,25 +52,35 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  void _onSignUpPressed() {
+  Future<void> _onSignUpPressed() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _form.validate(requireName: true);
-    setState(() {});
+    setState(() {
+      _authError = null;
+    });
 
     if (!isValid) return;
 
-    final signedUp = AuthSession.signUp(
+    setState(() => _busy = true);
+    final String? error = await AuthSession.signUp(
       name: _form.nameController.text,
       mobile: _form.mobileController.text,
       password: _form.passwordController.text,
     );
-    if (!signedUp || !mounted) return;
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error != null) {
+      setState(() => _authError = error);
+      return;
+    }
 
     _users.updateProfile(
       name: _form.nameController.text.trim(),
       mobile: _form.mobileController.text.trim(),
     );
+    await UserService.createUserDoc(_users.user);
+    if (!mounted) return;
 
     // Flow: Sign Up (06) -> Verification Code (07).
     AppNavigator.push(context, const VerificationCodeScreen());
@@ -135,9 +148,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         obscureText: true,
                       ),
                       const SizedBox(height: 24),
+                      if (_authError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            _authError!,
+                            style: AppTextStyles.body.copyWith(
+                              color: Colors.red.shade700,
+                            ),
+                          ),
+                        ),
                       PrimaryButton(
                         label: t(context, 'Sign Up'),
                         onPressed: _onSignUpPressed,
+                        loading: _busy,
                       ),
                       const SizedBox(height: 24),
 
