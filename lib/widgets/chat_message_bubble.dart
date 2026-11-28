@@ -2,12 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 
-/// A single chat bubble with the design's 12 px radius and 50 px minimum
-/// height. UI only — no tap action is visible in the source design.
+/// A single chat bubble sized to its text with the design's 12 px radius.
 class ChatMessageBubble extends StatelessWidget {
   final String text;
   final bool outgoing;
@@ -20,22 +18,23 @@ class ChatMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppDimens.chatBubbleMaxWidth),
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.66,
+      ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: outgoing
-              ? AppColors.chatBubbleOutgoing
-              : AppColors.chatBubbleIncoming,
-          borderRadius: BorderRadius.circular(AppDimens.chatBubbleRadius),
+          color: outgoing ? c.bubbleOutgoing : c.bubbleIncoming,
+          borderRadius: BorderRadius.circular(BlTheme.radiusField),
         ),
         child: Text(
           text,
-          textAlign: TextAlign.center,
-          style: outgoing
-              ? AppTextStyles.chatMessageOutgoing
-              : AppTextStyles.chatMessage,
+          style: tt.bodyMedium?.copyWith(
+            color: outgoing ? c.onPrimary : c.ink,
+          ),
         ),
       ),
     );
@@ -105,6 +104,7 @@ class ChatImageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     final Widget image = localFile != null
         ? Image.file(localFile!, fit: BoxFit.cover)
         : Image.network(
@@ -116,7 +116,7 @@ class ChatImageBubble extends StatelessWidget {
                     : Container(
                         width: 200,
                         height: 140,
-                        color: AppColors.chatBubbleIncoming,
+                        color: c.bubbleIncoming,
                         child: const Center(
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
@@ -124,21 +124,20 @@ class ChatImageBubble extends StatelessWidget {
             errorBuilder: (_, _, _) => Container(
               width: 200,
               height: 140,
-              color: AppColors.chatBubbleIncoming,
-              child: const Icon(Icons.broken_image, color: AppColors.hint),
+              color: c.bubbleIncoming,
+              child: Icon(Icons.broken_image, color: c.hint),
             ),
           );
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        maxWidth: AppDimens.chatBubbleMaxWidth,
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.66,
       ),
       child: InkWell(
         onTap: () => _openFullScreen(context),
-        borderRadius: BorderRadius.circular(AppDimens.chatBubbleRadius),
+        borderRadius: BorderRadius.circular(BlTheme.radiusField),
         child: ClipRRect(
-          borderRadius:
-              BorderRadius.circular(AppDimens.chatBubbleRadius),
+          borderRadius: BorderRadius.circular(BlTheme.radiusField),
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -196,8 +195,8 @@ class ChatMessageRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isImage =
-        imageUrl != null || localImageFile != null;
+    final BlColors c = context.bl;
+    final bool isImage = imageUrl != null || localImageFile != null;
     Widget bubble() => isImage
         ? ChatImageBubble(
             imageUrl: imageUrl,
@@ -222,25 +221,22 @@ class ChatMessageRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
-          width: AppDimens.chatAvatarSize,
-          height: AppDimens.chatAvatarSize,
+          width: 40,
+          height: 40,
           child: showAvatar
               ? (avatar ??
-                  Semantics(
-                    label: 'Contact photo placeholder',
-                    child: CircleAvatar(
-                      radius: AppDimens.chatAvatarSize / 2,
-                      backgroundColor: AppColors.avatarPlaceholderBackground,
-                      child: const Icon(
-                        Icons.person_outline,
-                        size: 20,
-                        color: AppColors.hint,
-                      ),
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: c.avatarFallback,
+                    child: Icon(
+                      Icons.person_outline,
+                      size: 20,
+                      color: c.hint,
                     ),
                   ))
               : null,
         ),
-        const SizedBox(width: AppDimens.chatAvatarGap),
+        const SizedBox(width: 12),
         Flexible(child: bubble()),
       ],
     );
