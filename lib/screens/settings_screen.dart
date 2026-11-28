@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/locale_provider.dart';
+import '../providers/theme_provider.dart';
+import '../providers/user_provider.dart';
+import '../screens/change_password_screen.dart';
+import '../screens/country_screen.dart';
+import '../screens/delete_account_screen.dart';
+import '../screens/faq_screen.dart';
+import '../screens/language_screen.dart';
+import '../screens/logout_screen.dart';
+import '../screens/privacy_policy_screen.dart';
+import '../screens/theme_screen.dart';
 import '../services/app_prefs.dart';
 import '../services/user_service.dart';
-import '../widgets/auth_widgets.dart';
-import 'change_password_screen.dart';
-import 'country_screen.dart';
-import 'delete_account_screen.dart';
-import 'language_screen.dart';
-import 'logout_screen.dart';
-import 'privacy_policy_screen.dart';
-import 'theme_screen.dart';
-import '../l10n/app_strings.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
-/// Settings screen rebuilt from the design (42_settings).
+/// Settings screen rebuilt from the design (42_Settings): sectioned rows
+/// with pastel icon circles, live values for Language/Country/Theme and a
+/// real notifications switch.
 class SettingsScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -91,220 +97,256 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  String _languageLabel(BuildContext context) {
+    return context.watch<LocaleProvider>().isArabic
+        ? 'العربية'
+        : 'English';
+  }
+
+  String _themeLabel(BuildContext context) {
+    final ThemeMode mode = context.watch<ThemeProvider>().mode;
+    return switch (mode) {
+      ThemeMode.light => t(context, 'Light'),
+      ThemeMode.dark => t(context, 'Dark'),
+      ThemeMode.system => t(context, 'System'),
+    };
+  }
+
+  String? _countryLabel() {
+    final String pref = AppPrefs.country?.trim() ?? '';
+    if (pref.isNotEmpty) return pref;
+    final String user = context.watch<UserProvider>().user.country?.trim() ?? '';
+    return user.isEmpty ? null : user;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AuthTopBar(
-                title: t(context, 'Settings'),
-                titleStyle: AppTextStyles.listSectionTitle.copyWith(
-                  color: Colors.black,
-                ),
-                showDivider: true,
-                onBack: widget.onBack ??
-                    () {
-                      Navigator.of(context).maybePop();
-                    },
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 32),
+          children: <Widget>[
+            BlTopBar(
+              title: t(context, 'Settings'),
+              onBack: widget.onBack,
+            ),
+            _SectionLabel(t(context, 'Preferences').toUpperCase()),
+            _SettingsRow(
+              label: t(context, 'Language'),
+              icon: Icons.language,
+              value: _languageLabel(context),
+              onTap: () => AppNavigator.push(
+                context,
+                const LanguageScreen(),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Row(
-                      label: t(context, 'Language'),
-                      icon: Icons.language,
-                      iconColor: const Color(0xFFF5B82E),
-                      background: const Color(0xFFFEF1D6),
-                      // Flow: Settings -> Language (46).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const LanguageScreen(),
-                      ),
-                    ),
-                    _Row(
-                      label: t(context, 'Theme'),
-                      icon: Icons.brightness_6_outlined,
-                      iconColor: const Color(0xFFCB1E3E),
-                      background: const Color(0xFFFBEFF1),
-                      // Theme picker: System / Light / Dark.
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const ThemeScreen(),
-                      ),
-                    ),
-                    _Row(
-                      label: t(context, 'Country'),
-                      icon: Icons.location_on,
-                      iconColor: const Color(0xFF4DB8F5),
-                      background: const Color(0xFFDDF0FD),
-                      // Flow: Settings -> Country (47).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const CountryScreen(),
-                      ),
-                    ),
-                    _Row(
-                      label: t(context, 'notification Received'),
-                      icon: Icons.notifications,
-                      iconColor: const Color(0xFF8B7CF0),
-                      background: const Color(0xFFE5E3FB),
-                      switchValue: _notificationsEnabled,
-                      onSwitchChanged: _setNotifications,
-                    ),
-                    _Row(
-                      label: t(context, 'Privacy Policy'),
-                      icon: Icons.privacy_tip,
-                      iconColor: const Color(0xFFF2708A),
-                      background: const Color(0xFFFFE0E7),
-                      // Flow: Settings -> Privacy Policy (49).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const PrivacyPolicyScreen(),
-                      ),
-                    ),
-                    _Row(
-                      label: t(context, 'Rate Us'),
-                      icon: Icons.star,
-                      iconColor: const Color(0xFF2E9BF5),
-                      background: const Color(0xFFD9EEFC),
-                      onTap: _rateApp,
-                    ),
-                    _Row(
-                      label: t(context, 'Share App'),
-                      icon: Icons.near_me,
-                      iconColor: const Color(0xFF7C6CF2),
-                      background: const Color(0xFFE4E2FB),
-                      onTap: _shareApp,
-                    ),
-                    _Row(
-                      label: t(context, 'Change password'),
-                      icon: Icons.lock_outline,
-                      iconColor: const Color(0xFF2E9BF5),
-                      background: const Color(0xFFD9EEFC),
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const ChangePasswordScreen(),
-                      ),
-                    ),
-                    _Row(
-                      label: t(context, 'Delete Account'),
-                      icon: Icons.cancel,
-                      iconColor: const Color(0xFFE76BE0),
-                      background: const Color(0xFFFCE3FB),
-                      // Flow: Settings -> Delete Account (50).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const DeleteAccountScreen(),
-                      ),
-                    ),
-                    _Row(
-                      label: t(context, 'Logout'),
-                      icon: Icons.logout,
-                      iconColor: const Color(0xFFF0605E),
-                      background: const Color(0xFFFDE2E2),
-                      // Flow: Settings -> Logout (51).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        const LogoutScreen(),
-                      ),
-                    ),
-                    const SizedBox(height: AppDimens.xl),
-                  ],
-                ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Theme'),
+              icon: Icons.brightness_6_outlined,
+              value: _themeLabel(context),
+              // Theme picker: System / Light / Dark.
+              onTap: () => AppNavigator.push(
+                context,
+                const ThemeScreen(),
               ),
-            ],
-          ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Country'),
+              icon: Icons.public,
+              value: _countryLabel(),
+              // Flow: Settings -> Country (47).
+              onTap: () => AppNavigator.push(
+                context,
+                const CountryScreen(),
+              ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Notifications'),
+              icon: Icons.notifications_none,
+              switchValue: _notificationsEnabled,
+              onSwitchChanged: _setNotifications,
+            ),
+            _SectionLabel(t(context, 'About').toUpperCase()),
+            _SettingsRow(
+              label: t(context, 'Privacy Policy'),
+              icon: Icons.privacy_tip_outlined,
+              // Flow: Settings -> Privacy Policy (49).
+              onTap: () => AppNavigator.push(
+                context,
+                const PrivacyPolicyScreen(),
+              ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Rate us on the App Store'),
+              icon: Icons.star_outline,
+              onTap: _rateApp,
+            ),
+            _SettingsRow(
+              label: t(context, 'Share the app'),
+              icon: Icons.share_outlined,
+              onTap: _shareApp,
+            ),
+            _SettingsRow(
+              label: t(context, 'Help & support'),
+              icon: Icons.help_outline,
+              // Help & support content lives in the FAQ screen (40).
+              onTap: () => AppNavigator.push(
+                context,
+                const FaqScreen(),
+              ),
+            ),
+            _SectionLabel(t(context, 'Account').toUpperCase()),
+            _SettingsRow(
+              label: t(context, 'Change password'),
+              icon: Icons.lock_outline,
+              onTap: () => AppNavigator.push(
+                context,
+                const ChangePasswordScreen(),
+              ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Delete account'),
+              icon: Icons.delete_outline,
+              destructive: true,
+              // Flow: Settings -> Delete Account (50).
+              onTap: () => AppNavigator.push(
+                context,
+                const DeleteAccountScreen(),
+              ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Log out'),
+              icon: Icons.logout,
+              destructive: true,
+              // Flow: Settings -> Logout (51).
+              onTap: () => AppNavigator.push(
+                context,
+                const LogoutScreen(),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _Row extends StatelessWidget {
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
   final String label;
-  final IconData icon;
-  final Color iconColor;
-  final Color background;
-  final VoidCallback? onTap;
-
-  /// If [onSwitchChanged] is set, a Switch is shown instead of the arrow.
-  final bool switchValue;
-  final ValueChanged<bool>? onSwitchChanged;
-
-  const _Row({
-    required this.label,
-    required this.icon,
-    required this.iconColor,
-    required this.background,
-    this.onTap,
-    this.switchValue = false,
-    this.onSwitchChanged,
-  });
 
   @override
   Widget build(BuildContext context) {
-    final hasSwitch = onSwitchChanged != null;
-
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE8E8EC))),
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 8),
+      child: Text(
+        label,
+        style: tt.labelMedium?.copyWith(
+          color: c.hint,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+        ),
       ),
+    );
+  }
+}
+
+/// One settings row: pastel icon circle + label + optional value/switch +
+/// RTL-aware chevron.
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.label,
+    required this.icon,
+    this.value,
+    this.onTap,
+    this.switchValue,
+    this.onSwitchChanged,
+    this.destructive = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final String? value;
+  final VoidCallback? onTap;
+  final bool? switchValue;
+  final ValueChanged<bool>? onSwitchChanged;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool hasSwitch = onSwitchChanged != null;
+    final (Color bg, Color fg) = destructive
+        ? (c.danger.withValues(alpha: 0.12), c.danger)
+        : (c.primarySoft, c.primarySoftFg);
+
+    return Semantics(
+      button: !hasSwitch,
+      toggled: hasSwitch ? switchValue : null,
+      label: label,
       child: InkWell(
-        onTap: hasSwitch ? () => onSwitchChanged!(!switchValue) : onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+        onTap: hasSwitch
+            ? () => onSwitchChanged!(!(switchValue ?? false))
+            : onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 20,
+            vertical: 10,
+          ),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.divider)),
+          ),
           child: Row(
-            children: [
+            children: <Widget>[
               Container(
-                width: 32,
-                height: 32,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: background,
+                  color: bg,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 16, color: iconColor),
+                child: Icon(icon, size: 18, color: fg),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black,
+                  style: tt.bodyLarge?.copyWith(
+                    color: destructive ? c.danger : c.ink,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (hasSwitch)
-                Semantics(
-                  label: label,
-                  toggled: switchValue,
-                  child: Switch(
-                    value: switchValue,
-                    onChanged: onSwitchChanged,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    thumbColor: const WidgetStatePropertyAll(Colors.white),
-                    // Design shows the red track with the thumb on the left (off).
-                    inactiveTrackColor: const Color(0xFFFF4B4B),
-                    activeTrackColor: const Color(0xFF34C759),
-                    trackOutlineColor:
-                        const WidgetStatePropertyAll(Colors.transparent),
-                  ),
-                )
-              else
-                const Icon(
-                  Icons.chevron_right,
-                  size: 22,
-                  color: Color(0xFF8A8A8E),
+              if (value != null) ...<Widget>[
+                const SizedBox(width: 8),
+                Text(
+                  value!,
+                  style: tt.bodyMedium?.copyWith(color: c.hint),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
+              ],
+              if (hasSwitch)
+                Switch(
+                  value: switchValue ?? false,
+                  onChanged: onSwitchChanged,
+                )
+              else if (onTap != null) ...<Widget>[
+                const SizedBox(width: 8),
+                Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  size: 22,
+                  color: c.hint,
+                ),
+              ],
             ],
           ),
         ),
