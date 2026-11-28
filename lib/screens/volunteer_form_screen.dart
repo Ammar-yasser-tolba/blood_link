@@ -77,7 +77,7 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Thank you for volunteering!')),
+      SnackBar(content: Text(t(context, 'Thank you for volunteering!'))),
     );
     Navigator.of(context).maybePop();
   }

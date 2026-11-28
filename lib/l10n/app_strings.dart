@@ -287,6 +287,27 @@ class AppStrings {
     'Thanks! The requester has been notified. Starting chat…':
         'شكرًا! تم إخطار مقدم الطلب. جارٍ فتح المحادثة…',
     'You can donate for this request': 'يمكنك التبرع لهذا الطلب',
+
+    // --- Form validation / submit errors ---
+    'Please fill the required fields.': 'يرجى ملء الحقول المطلوبة.',
+    'Could not save the request. Try again.':
+        'تعذر حفظ الطلب. حاول مرة أخرى.',
+    'Could not save. Please try again.': 'تعذر الحفظ. حاول مرة أخرى.',
+    'Thank you! You are now a blood donor.':
+        'شكرًا لك! أصبحت الآن متبرعًا بالدم.',
+    'Could not submit. Please try again.': 'تعذر الإرسال. حاول مرة أخرى.',
+    'Thank you for volunteering!': 'شكرًا لتطوعك!',
+    'Thanks for your rating!': 'شكرًا لتقييمك!',
+    'If you wish, you can join': 'إذا كنت ترغب، يمكنك الانضمام',
+    'with us as volunteer': 'إلينا كمتطوع',
+    'You can help us by donating if you want to':
+        'يمكنك مساعدتنا بالتبرع إذا أردت',
+    'help our activities': 'أنشطتنا',
+    'For donate pleas contact us:': 'للتبرع يرجى التواصل معنا:',
+    'Facebook login is not available yet':
+        'تسجيل الدخول عبر فيسبوك غير متاح بعد',
+    'Google login is not available yet':
+        'تسجيل الدخول عبر جوجل غير متاح بعد',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

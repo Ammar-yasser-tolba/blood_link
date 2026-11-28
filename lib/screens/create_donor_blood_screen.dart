@@ -78,11 +78,11 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) {
-      setState(() => _error = 'Could not save. Please try again.');
+      setState(() => _error = t(context, 'Could not save. Please try again.'));
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Thank you! You are now a blood donor.')),
+      SnackBar(content: Text(t(context, 'Thank you! You are now a blood donor.'))),
     );
     Navigator.of(context).maybePop();
   }

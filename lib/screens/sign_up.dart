@@ -147,7 +147,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       const SizedBox(height: 16),
                       LabeledTextField(
                         label: t(context, 'Mobile Number'),
-                        hint: 'Type Number',
+                        hint: t(context, 'Type Number'),
                         controller: _form.mobileController,
                         errorText: _form.mobileError,
                         keyboardType: TextInputType.number,

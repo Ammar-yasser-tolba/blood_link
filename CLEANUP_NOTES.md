@@ -210,3 +210,39 @@ Two parallel "universes" were merged:
   not enabled), Rate Us (local only), org chats have no human reader,
   static blog/FAQ/compatibility/privacy content.
 - flutter analyze: 0 issues. Nothing pushed; branch cleanup.
+
+## Fix round 2 (real-email auth, delete account, live search, pickers, notifications)
+- Item 1 DONE (7558ae2): real email auth — sign-up has email field, login is
+  email+password, sendEmailVerification + verification gate (Open mail app /
+  Resend / I have verified -> reload emailVerified), forget-password uses
+  sendPasswordResetEmail, Firebase error codes mapped to localized strings.
+  Login does NOT require verification; only sign-up gates on it.
+- Item 2 DONE (b51dc2c): delete account asks password, re-auths with
+  EmailAuthCredential, then deletes avatar/users doc/owned requests+donors,
+  user.delete() with one requires-recent-login retry, sign out last.
+- Item 3 DONE (52ea547): search already ran on live snapshots; added Arabic
+  city aliases (_cityAr/_expand in blood_data_service) so القاهرة etc. match.
+- Item 4 DONE (c743e28): Post Details contact row opens ChatScreen with the
+  request owner's uid.
+- Item 5 DONE (bc20f69): Country->City Save pops BOTH picker screens back to
+  the caller; org/ambulance screens are stateful and refresh country/city
+  after picking; single country list (profileCountryOptions).
+- Item 6 DONE (3cfb2b1): users doc (name/email/mobile/createdAt) written at
+  sign-up before the verification gate + profile cache saved.
+- Item 7 DONE earlier (7356fe5): Home Recent Post shows newest real requests
+  for everyone with blood-drop fallback image; lists are global streams.
+- Item 8 DONE (d89e267): unread badge on home bell, in-app SnackBar banner on
+  new notification, mark-all-read on Notification screen open, new requests
+  broadcast a notification to every other user (demo).
+- Item 9 DONE (e0259e0): "I can donate" on Post Details for non-owners —
+  notifies request owner then opens chat; hidden on own requests.
+- Item 10 DONE (0cec592): AppNavigator duplicate-push guard (same screen
+  type within 500ms), profile-setup back exits to Home (never auth screens),
+  results screens return to Search with the query prefilled.
+- Item 11 DONE (this commit): logic pass — wrapped remaining hardcoded form
+  labels/errors/snackbars in t() (+Arabic strings), removed empty-callback
+  fallbacks, Create Request submit uses pushReplacement so Back skips the
+  submitted form.
+- Note: real system push while app is closed needs FCM/Cloud Functions
+  (Blaze) — out of scope; in-app live notifications cover the open-app case.
+- flutter analyze: 0 issues. flutter build apk --debug: OK. Nothing pushed.

@@ -317,7 +317,7 @@ class _OtherUserRequests extends StatelessWidget {
     if (mine.isEmpty) {
       return ProfileAdCard(
         bloodType: 'O+',
-        title: 'No posts yet',
+        title: t(context, 'No posts yet'),
         hospital: '',
         date: '',
       );
