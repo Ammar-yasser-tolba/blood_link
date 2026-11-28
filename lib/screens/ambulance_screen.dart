@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../core/utils/phone_launcher.dart';
 
 import '../core/app_colors.dart';
 import '../models/directory_listing_model.dart';
@@ -69,9 +69,8 @@ class _AmbulanceScreenState extends State<AmbulanceScreen> {
                       item: _ambulances[i],
                       onActionTap: _ambulances[i].phone == null
                           ? null
-                          : () => launchUrl(
-                                Uri(scheme: 'tel',
-                                    path: _ambulances[i].phone),
+                          : () => launchPhoneDialer(
+                                context, _ambulances[i].phone!,
                               ),
                     ),
                     if (i < _ambulances.length - 1)

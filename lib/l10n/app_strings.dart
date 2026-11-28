@@ -358,6 +358,7 @@ class AppStrings {
     'Blood collector': 'جامع دماء',
     'Social media coordinator': 'منسق وسائل التواصل',
     'Event organizer': 'منظم فعاليات',
+    'No dialer app found': 'لا يوجد تطبيق اتصال',
     'Close this request? It will be hidden from other users.':
         'إغلاق هذا الطلب؟ سيُخفى عن باقي المستخدمين.',
     'Reopen this request? It will be visible to everyone again.':
