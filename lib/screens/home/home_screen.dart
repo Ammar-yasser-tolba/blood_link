@@ -172,10 +172,17 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar: HomeBottomNav(
           onItemSelected: (int index) {
             // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
+            // pushReplacementThemed swaps the tab without stacking dupes.
             if (index == 1) {
-              AppNavigator.pushThemed(context, const SearchScreen());
+              AppNavigator.pushReplacementThemed(
+                context,
+                const SearchScreen(),
+              );
             } else if (index == 2) {
-              AppNavigator.pushThemed(context, const MoreScreen());
+              AppNavigator.pushReplacementThemed(
+                context,
+                const MoreScreen(),
+              );
             }
           },
         ),

@@ -30,6 +30,15 @@ abstract final class AppNavigator {
     );
   }
 
+  static Future<T?> pushReplacementThemed<T>(
+      BuildContext context, Widget screen) {
+    return Navigator.of(context).pushReplacement<T, void>(
+      MaterialPageRoute<T>(
+        builder: (_) => Theme(data: buildAppTheme(), child: screen),
+      ),
+    );
+  }
+
   /// Clears the whole stack (used after Login / Sign Up / profile setup).
   static Future<T?> resetTo<T>(BuildContext context, Widget screen) {
     return Navigator.of(context).pushAndRemoveUntil<T>(

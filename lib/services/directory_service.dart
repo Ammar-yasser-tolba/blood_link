@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/directory_listing_model.dart';
 
-/// Mock data for the Ambulance (33) and Blood Donate Organization (32)
-/// directory screens.
+/// Demo directory data for the Ambulance (33) and Blood Donate
+/// Organization (32) screens — Egyptian hospitals, blood banks and
+/// ambulance services.
 class DirectoryService {
   DirectoryService._();
 
@@ -14,62 +15,68 @@ class DirectoryService {
   static const List<DirectoryListingModel> ambulances =
       <DirectoryListingModel>[
     DirectoryListingModel(
-      title: 'Ambulance name',
+      title: 'City Ambulance — Cairo',
       imageAsset: 'assets/images/Icons/ambulance_1.png',
       firstRowIcon: _hospitalIcon,
-      firstRowText: 'Hospital name',
+      firstRowText: 'Kasr El Aini Hospital',
       secondRowIcon: _locationIcon,
-      secondRowText: '2118 Thornridge Cir. Syracuse.',
+      secondRowText: 'El-Gomhoreya St, Cairo',
       actionLabel: 'Call Now',
+      phone: '+201001112233',
     ),
     DirectoryListingModel(
-      title: 'Ambulance name',
+      title: 'Rapid Ambulance — Alexandria',
       imageAsset: 'assets/images/Icons/ambulance_2.png',
       firstRowIcon: _hospitalIcon,
-      firstRowText: 'Hospital name',
+      firstRowText: 'El Shatby Emergency Hospital',
       secondRowIcon: _locationIcon,
-      secondRowText: '2464 Royal Ln. Mesa, New Jersey.',
+      secondRowText: 'El Shatby, Alexandria',
       actionLabel: 'Call Now',
+      phone: '+201009998877',
     ),
     DirectoryListingModel(
-      title: 'Ambulance name',
+      title: 'Delta Ambulance — Mansoura',
       imageAsset: 'assets/images/Icons/ambulance_3.png',
       firstRowIcon: _hospitalIcon,
-      firstRowText: 'Hospital name',
+      firstRowText: 'Mansoura University Hospital',
       secondRowIcon: _locationIcon,
-      secondRowText: '6391 Elgin St. Celina, Delaware 10299',
+      secondRowText: 'El-Gomhoreya St, Mansoura',
       actionLabel: 'Call Now',
+      phone: '+201005556677',
     ),
   ];
 
   static const List<DirectoryListingModel> organizations =
       <DirectoryListingModel>[
     DirectoryListingModel(
-      title: 'Organization name',
+      title: 'Cairo Blood Bank',
       imageAsset: 'assets/images/Icons/org_1.png',
       firstRowIcon: _locationIcon,
-      firstRowText: '6391 Elgin St. Celina, Delaware 10299',
+      firstRowText: '15 Ramses St, Cairo',
       secondRowIcon: _phoneIcon,
-      secondRowText: '(406) 555-0120',
+      secondRowText: '+201001234500',
       actionLabel: 'Chat Now',
+      phone: '+201001234500',
     ),
     DirectoryListingModel(
-      title: 'Organization name',
+      title: 'Alexandria Red Crescent',
       imageAsset: 'assets/images/Icons/org_2.png',
       firstRowIcon: _locationIcon,
-      firstRowText: '2464 Royal Ln. Mesa, New Jersey',
+      firstRowText: 'Moharrem Bey, Alexandria',
       secondRowIcon: _phoneIcon,
-      secondRowText: '(239) 555-0108',
+      secondRowText: '+201001234501',
       actionLabel: 'Chat Now',
+      phone: '+201001234501',
     ),
     DirectoryListingModel(
-      title: 'Organization name',
+      title: 'Upper Egypt Blood Center',
       imageAsset: 'assets/images/Icons/org_3.png',
       firstRowIcon: _locationIcon,
-      firstRowText: '2464 Royal Ln. Mesa, New Jersey',
+      firstRowText: 'Tahrir St, Aswan',
       secondRowIcon: _phoneIcon,
-      secondRowText: '(219) 555-0114',
+      secondRowText: '+201001234502',
       actionLabel: 'Chat Now',
+      phone: '+201001234502',
     ),
   ];
 }
