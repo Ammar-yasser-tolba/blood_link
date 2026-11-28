@@ -66,6 +66,35 @@ class AppStrings {
     'Resend Code': 'إعادة إرسال الرمز',
     'Enter your email address and password to login':
         'أدخل بريدك الإلكتروني وكلمة المرور لتسجيل الدخول',
+    'Sign in to keep saving lives across Egypt.':
+        'سجّل الدخول لمواصلة إنقاذ الأرواح في جميع أنحاء مصر.',
+    'back': 'رجوع',
+    'Create account': 'إنشاء حساب',
+    'Join 2,480 donors and requesters across Egypt.':
+        'انضم إلى 2,480 متبرعًا ومحتاجًا في جميع أنحاء مصر.',
+    'At least 8 characters, one number':
+        '8 أحرف على الأقل، ورقم واحد',
+    'I agree to the Terms of Service and Privacy Policy.':
+        'أوافق على شروط الخدمة وسياسة الخصوصية.',
+    'Please agree to the Terms of Service and Privacy Policy.':
+        'يرجى الموافقة على شروط الخدمة وسياسة الخصوصية.',
+    'Already have an account? Log in': 'لديك حساب بالفعل؟ سجّل الدخول',
+    'Verification': 'التحقق',
+    'Check your inbox': 'تحقق من بريدك الوارد',
+    'Wrong address? Change email': 'عنوان خاطئ؟ غيّر البريد الإلكتروني',
+    'Email not verified yet': 'البريد الإلكتروني غير مؤكد بعد',
+    "We couldn't confirm the link. Open it from your inbox, or resend the email.":
+        'تعذر تأكيد الرابط. افتحه من بريدك الوارد أو أعد إرسال البريد.',
+    'Still not verified. Check your spam folder or resend.':
+        'لم يتم التحقق بعد. تحقق من مجلد الرسائل غير المرغوبة أو أعد الإرسال.',
+    'Reset password': 'إعادة تعيين كلمة المرور',
+    'Forgot your password?': 'نسيت كلمة المرور؟',
+    "No worries. Enter the email you signed up with and we'll send a reset link.":
+        'لا تقلق. أدخل البريد الإلكتروني الذي سجلت به وسنرسل لك رابط إعادة التعيين.',
+    'Send reset link': 'إرسال رابط إعادة التعيين',
+    'Back to log in': 'العودة لتسجيل الدخول',
+    "The link expires after 30 minutes. Check your spam folder if it doesn't arrive.":
+        'تنتهي صلاحية الرابط بعد 30 دقيقة. تحقق من مجلد الرسائل غير المرغوبة إذا لم يصلك.',
     'Create your account to get started': 'أنشئ حسابك للبدء',
     'We sent a verification code to your mobile':
         'أرسلنا رمز تحقق إلى هاتفك',
@@ -226,6 +255,25 @@ class AppStrings {
     'Donate Blood': 'تبرع بالدم',
     'Save Lifes': 'أنقذ الأرواح',
     'Get Connect Community': 'انضم إلى المجتمع',
+    'Save Lives': 'أنقذ الأرواح',
+    'Get Connected': 'تواصل',
+    'One donation can save up to three lives. Find a request near you and show up for someone today.':
+        'تبرع واحد يمكن أن ينقذ حتى ثلاث أرواح. ابحث عن طلب قريب منك واحضر من أجل شخص ما اليوم.',
+    'Real requests from real hospitals in Cairo, Giza and Alexandria - updated live, minute by minute.':
+        'طلبات حقيقية من مستشفيات حقيقية في القاهرة والجيزة والإسكندرية - تُحدَّث مباشرة، دقيقة بدقيقة.',
+    'Chat with the family who needs you, follow the donation, and join a community that gives back.':
+        'تحدث مع العائلة التي تحتاجك، تابع التبرع، وانضم إلى مجتمع يرد الجميل.',
+    'Donation completed': 'اكتمل التبرع',
+    '3 units needed': '3 وحدات مطلوبة',
+    'Kasr El Ainy': 'قصر العيني',
+    '1 donation': 'تبرع واحد',
+    '3 lives': '3 أرواح',
+    'Mona saved 2 lives': 'منى أنقذت حياتين',
+    '2h ago · Giza': 'منذ ساعتين · الجيزة',
+    'Ahmed is on his way': 'أحمد في الطريق',
+    'Rare group found': 'تم العثور على فصيلة نادرة',
+    '14 donors near Nasr City': '14 متبرعًا قرب مدينة نصر',
+    'Get Started >': 'ابدأ الآن >',
     "Your blood donation makes a real difference in someone's life.\n"
             'Join us today and help save lives with just a simple step.':
         'تبرعك بالدم يصنع فرقًا حقيقيًا في حياة شخص ما.\n'
@@ -296,6 +344,11 @@ class AppStrings {
     'Verification email resent.': 'تمت إعادة إرسال بريد التحقق.',
     'Enter your email address and we will send you a link to reset your password.':
         'أدخل بريدك الإلكتروني وسنرسل لك رابطًا لإعادة تعيين كلمة المرور.',
+    'Sign out & change email': 'تسجيل الخروج وتغيير البريد',
+    'Sign out and create the account again with the correct email address.':
+        'سجّل الخروج وأنشئ الحساب من جديد بالعنوان الصحيح.',
+    "Enter your email address and we'll send you a reset link. The link expires in 30 minutes.":
+        'أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين. تنتهي صلاحية الرابط خلال 30 دقيقة.',
     'Reset link sent! Check your email.': 'تم إرسال رابط إعادة التعيين! تحقق من بريدك الإلكتروني.',
     'Verify your email': 'تحقق من بريدك الإلكتروني',
     'Email is required': 'البريد الإلكتروني مطلوب',

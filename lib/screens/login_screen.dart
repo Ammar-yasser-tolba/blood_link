@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/forget_password.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/sign_up.dart';
 import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -65,96 +66,158 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const AuthTopBar(),
-              Padding(
-                padding: const EdgeInsets.all(AppSizes.pagePadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ----- Title + subtitle -----
-                    Text(
-                      t(context, 'Welcome to Blood Link!'),
-                      style: AppTextStyles.screenTitle,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      t(context, 'Enter your email address and password to login'),
-                      style: AppTextStyles.body,
-                    ),
-                    const SizedBox(height: 24),
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
 
-                    // ----- Fields -----
-                    LabeledTextField(
-                      label: t(context, 'Email'),
-                      hint: t(context, 'Email'),
-                      controller: _form.emailController,
-                      errorText: _form.emailError,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                    ),
-                    const SizedBox(height: 16),
-                    LabeledTextField(
-                      label: t(context, 'Password'),
-                      hint: t(context, 'Password'),
-                      controller: _form.passwordController,
-                      errorText: _form.passwordError,
-                      obscureText: true,
-                    ),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton(
-                        onPressed: () => AppNavigator.push(
-                          context,
-                          const ForgetPasswordScreen(),
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const SizedBox(height: 24),
+                // ----- Title + back link -----
+                Text(
+                  t(context, 'Welcome'),
+                  style: tt.displaySmall?.copyWith(color: c.ink),
+                ),
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: () => Navigator.of(context).maybePop(),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Transform.scale(
+                          scaleX: rtl ? -1 : 1,
+                          child: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 16,
+                            color: c.ink,
+                          ),
                         ),
-                        child: Text(
-                          t(context, 'Forgot Password?'),
-                          style: AppTextStyles.link,
+                        const SizedBox(width: 4),
+                        Text(
+                          t(context, 'back'),
+                          style: tt.bodyLarge?.copyWith(color: c.ink),
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  t(context, 'Sign in to keep saving lives across Egypt.'),
+                  style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                ),
+                const SizedBox(height: 32),
+
+                // ----- Fields -----
+                BlTextField(
+                  label: t(context, 'Email Address'),
+                  hint: t(context, 'Email'),
+                  controller: _form.emailController,
+                  errorText: _form.emailError,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const <String>[AutofillHints.email],
+                ),
+                const SizedBox(height: 20),
+                BlTextField(
+                  label: t(context, 'Password'),
+                  hint: t(context, 'Password'),
+                  controller: _form.passwordController,
+                  errorText: _form.passwordError,
+                  obscureText: true,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () => AppNavigator.push(
+                      context,
+                      const ForgetPasswordScreen(),
+                    ),
+                    child: Text(
+                      t(context, 'Forgot Password?'),
+                      style: tt.labelMedium?.copyWith(color: c.crimson),
+                    ),
+                  ),
+                ),
+                if (_authError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _authError!,
+                      style: tt.bodyMedium?.copyWith(color: c.danger),
+                    ),
+                  ),
+                BlButton(
+                  label: t(context, 'Login'),
+                  onPressed: _onLoginPressed,
+                  loading: _busy,
+                  expanded: true,
+                  height: 56,
+                ),
+                const SizedBox(height: 28),
+
+                // ----- OR divider + social logins -----
+                Row(
+                  children: <Widget>[
+                    Expanded(child: Divider(color: c.divider)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        t(context, 'OR login with'),
+                        style: tt.bodySmall?.copyWith(color: c.hint),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    if (_authError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          _authError!,
-                          style: AppTextStyles.body.copyWith(
-                            color: Colors.red.shade700,
+                    Expanded(child: Divider(color: c.divider)),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const SocialButtonsRow(),
+                const SizedBox(height: 28),
+
+                // ----- Bottom link -> Sign Up screen -----
+                Center(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        "${t(context, "Don't have an account?")} ",
+                        style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                      ),
+                      InkWell(
+                        onTap: () =>
+                            AppNavigator.push(context, const SignUpScreen()),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            t(context, 'Sign Up'),
+                            style: tt.labelMedium?.copyWith(
+                              color: c.crimson,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                    PrimaryButton(
-                      label: t(context, 'Login'),
-                      onPressed: _onLoginPressed,
-                      loading: _busy,
-                    ),
-                    const SizedBox(height: 24),
-
-                    // ----- OR divider + social logins -----
-                    OrDivider(t(context, 'OR Login with')),
-                    const SizedBox(height: 24),
-                    const SocialButtonsRow(),
-                    const SizedBox(height: 24),
-
-                    // ----- Bottom link -> Sign Up screen -----
-                    BottomLinkRow(
-                      question: t(context, "Don't have an account?"),
-                      actionLabel: t(context, 'Signup'),
-                      onTap: () =>
-                          AppNavigator.push(context, const SignUpScreen()),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),

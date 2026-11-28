@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
+import '../core/theme/bl_colors.dart';
 import '../core/text_controller_sync.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
+import '../screens/privacy_policy_screen.dart';
 import '../screens/verification_code.dart';
 import '../services/app_prefs.dart';
 import '../services/user_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_field.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -26,7 +27,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
   late final UserProvider _users;
   late final AuthFormController _form;
   bool _busy = false;
+  bool _agreed = false;
   String? _authError;
+  String? _termsError;
 
   @override
   void initState() {
@@ -57,6 +60,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Future<void> _onSignUpPressed() async {
     FocusManager.instance.primaryFocus?.unfocus();
+
+    if (!_agreed) {
+      setState(() => _termsError =
+          t(context, 'Please agree to the Terms of Service and Privacy Policy.'));
+      return;
+    }
+    setState(() => _termsError = null);
 
     final isValid = _form.validate(requireName: true, requireMobile: true);
     setState(() {
@@ -96,109 +106,205 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AuthTopBar(),
-                Padding(
-                  padding: const EdgeInsets.all(AppSizes.pagePadding),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ----- Title + subtitle -----
-                      Text(
-                        t(context, 'Create an account'),
-                        style: AppTextStyles.screenTitle,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        t(context, 'Create your account and fill in the form below to get started'),
-                        style: AppTextStyles.body,
-                      ),
-                      const SizedBox(height: 24),
+              children: <Widget>[
+                const SizedBox(height: 16),
+                // ----- Title + subtitle -----
+                Text(
+                  t(context, 'Create account'),
+                  style: tt.displaySmall?.copyWith(color: c.ink),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t(context, 'Join 2,480 donors and requesters across Egypt.'),
+                  style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                ),
+                const SizedBox(height: 32),
 
-                      // ----- Fields -----
-                      LabeledTextField(
-                        label: t(context, 'Name'),
-                        hint: t(context, 'Type name'),
-                        controller: _form.nameController,
-                        errorText: _form.nameError,
-                        onChanged: (value) =>
-                            _users.updateProfile(name: value),
+                // ----- Fields -----
+                BlTextField(
+                  label: t(context, 'Name'),
+                  hint: t(context, 'Type name'),
+                  controller: _form.nameController,
+                  errorText: _form.nameError,
+                  onChanged: (value) => _users.updateProfile(name: value),
+                ),
+                const SizedBox(height: 20),
+                BlTextField(
+                  label: t(context, 'Email Address'),
+                  hint: t(context, 'Email'),
+                  controller: _form.emailController,
+                  errorText: _form.emailError,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const <String>[AutofillHints.email],
+                  onChanged: (value) => _users.updateProfile(email: value),
+                ),
+                const SizedBox(height: 20),
+                BlTextField(
+                  label: t(context, 'Mobile Number'),
+                  hint: t(context, 'Type Number'),
+                  controller: _form.mobileController,
+                  errorText: _form.mobileError,
+                  keyboardType: TextInputType.number,
+                  prefixIcon: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                    child: Text(
+                      '+20',
+                      style: tt.bodyMedium?.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(height: 16),
-                      LabeledTextField(
-                        label: t(context, 'Email'),
-                        hint: t(context, 'Email'),
-                        controller: _form.emailController,
-                        errorText: _form.emailError,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        onChanged: (value) =>
-                            _users.updateProfile(email: value),
-                      ),
-                      const SizedBox(height: 16),
-                      LabeledTextField(
-                        label: t(context, 'Mobile Number'),
-                        hint: t(context, 'Type Number'),
-                        controller: _form.mobileController,
-                        errorText: _form.mobileError,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(11),
-                        ],
-                        onChanged: (value) =>
-                            _users.updateProfile(mobile: value),
-                      ),
-                      const SizedBox(height: 16),
-                      LabeledTextField(
-                        label: t(context, 'Password'),
-                        hint: t(context, 'Password'),
-                        controller: _form.passwordController,
-                        errorText: _form.passwordError,
-                        obscureText: true,
-                      ),
-                      const SizedBox(height: 24),
-                      if (_authError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            _authError!,
-                            style: AppTextStyles.body.copyWith(
-                              color: Colors.red.shade700,
+                    ),
+                  ),
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(11),
+                  ],
+                  onChanged: (value) => _users.updateProfile(mobile: value),
+                ),
+                const SizedBox(height: 20),
+                BlTextField(
+                  label: t(context, 'Password'),
+                  hint: t(context, 'Password'),
+                  controller: _form.passwordController,
+                  errorText: _form.passwordError,
+                  obscureText: true,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  t(context, 'At least 8 characters, one number'),
+                  style: tt.bodySmall?.copyWith(color: c.hint),
+                ),
+                const SizedBox(height: 20),
+
+                // ----- Terms checkbox -----
+                InkWell(
+                  onTap: () => setState(() {
+                    _agreed = !_agreed;
+                    _termsError = null;
+                  }),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: Checkbox(
+                            value: _agreed,
+                            onChanged: (v) => setState(() {
+                              _agreed = v ?? false;
+                              _termsError = null;
+                            }),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              style: tt.bodyMedium?.copyWith(color: c.ink),
+                              children: <InlineSpan>[
+                                TextSpan(
+                                  text: t(context,
+                                      'I agree to the Terms of Service and Privacy Policy.'),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      PrimaryButton(
-                        label: t(context, 'Sign Up'),
-                        onPressed: _onSignUpPressed,
-                        loading: _busy,
+                      ],
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: () => AppNavigator.push(
+                      context,
+                      const PrivacyPolicyScreen(),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      t(context, 'Privacy Policy'),
+                      style: tt.labelMedium?.copyWith(color: c.crimson),
+                    ),
+                  ),
+                ),
+                if (_termsError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _termsError!,
+                      style: tt.bodySmall?.copyWith(color: c.danger),
+                    ),
+                  ),
+                if (_authError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _authError!,
+                      style: tt.bodyMedium?.copyWith(color: c.danger),
+                    ),
+                  ),
+                BlButton(
+                  label: t(context, 'Sign Up'),
+                  onPressed: _onSignUpPressed,
+                  loading: _busy,
+                  expanded: true,
+                  height: 56,
+                ),
+                const SizedBox(height: 28),
+
+                // ----- Bottom link -> back to Login -----
+                Center(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        "${t(context, 'Already have an account?')} ",
+                        style: tt.bodyMedium?.copyWith(color: c.inkMuted),
                       ),
-                      const SizedBox(height: 24),
-
-                      // ----- OR divider + social logins -----
-                      OrDivider(t(context, 'OR login with')),
-                      const SizedBox(height: 24),
-                      const SocialButtonsRow(),
-                      const SizedBox(height: 24),
-
-                      // ----- Bottom link -> back to Login -----
-                      BottomLinkRow(
-                        question: t(context, 'Already have an account?'),
-                        actionLabel: t(context, 'Login'),
+                      InkWell(
                         onTap: () => Navigator.of(context).maybePop(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            t(context, 'Login'),
+                            style: tt.labelMedium?.copyWith(
+                              color: c.crimson,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 24),
               ],
             ),
           ),

@@ -82,11 +82,11 @@ class _BlTextFieldState extends State<BlTextField> {
       children: <Widget>[
         if (label != null) ...<Widget>[
           Text(
-            label,
+            label.toUpperCase(),
             style: tt.labelMedium?.copyWith(
               color: c.ink,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 8),
@@ -252,11 +252,11 @@ class BlDropdownField<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          label,
+          label.toUpperCase(),
           style: tt.labelMedium?.copyWith(
             color: c.ink,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
+            letterSpacing: 0.8,
           ),
         ),
         const SizedBox(height: 8),
@@ -343,11 +343,11 @@ class BlPickerField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          label,
+          label.toUpperCase(),
           style: tt.labelMedium?.copyWith(
             color: c.ink,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
+            letterSpacing: 0.8,
           ),
         ),
         const SizedBox(height: 8),

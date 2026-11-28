@@ -41,6 +41,11 @@ class BlColors extends ThemeExtension<BlColors> {
     required this.navActive,
     required this.navInactive,
     required this.shadow,
+    required this.splashTop,
+    required this.splashBottom,
+    required this.splashBadge,
+    required this.splashTitle,
+    required this.splashMuted,
   });
 
   // Brand (identical in both themes)
@@ -89,6 +94,13 @@ class BlColors extends ThemeExtension<BlColors> {
   final Color navInactive;
   final Color shadow;
 
+  // Splash (identical in both themes — branded screen)
+  final Color splashTop;
+  final Color splashBottom;
+  final Color splashBadge;
+  final Color splashTitle;
+  final Color splashMuted;
+
   static const BlColors light = BlColors(
     crimson: Color(0xFFCB1E3E),
     oxblood: Color(0xFF7C0F24),
@@ -126,6 +138,11 @@ class BlColors extends ThemeExtension<BlColors> {
     navActive: Color(0xFFCB1E3E),
     navInactive: Color(0xFF947E88),
     shadow: Color(0x14000000),
+    splashTop: Color(0xFF881127),
+    splashBottom: Color(0xFF3D0511),
+    splashBadge: Color(0xFFEE5970),
+    splashTitle: Color(0xFFF3ECEE),
+    splashMuted: Color(0xFF996B75),
   );
 
   static const BlColors dark = BlColors(
@@ -165,6 +182,11 @@ class BlColors extends ThemeExtension<BlColors> {
     navActive: Color(0xFFCB1E3E),
     navInactive: Color(0xFFA98F99),
     shadow: Color(0x66000000),
+    splashTop: Color(0xFF881127),
+    splashBottom: Color(0xFF3D0511),
+    splashBadge: Color(0xFFEE5970),
+    splashTitle: Color(0xFFF3ECEE),
+    splashMuted: Color(0xFF996B75),
   );
 
   static BlColors of(BuildContext context) {
