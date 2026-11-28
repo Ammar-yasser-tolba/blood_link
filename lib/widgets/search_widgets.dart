@@ -132,35 +132,33 @@ class SearchRequestCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          child: SizedBox(
-            height: AppSizes.searchCardHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSizes.searchCardHorizontalPadding,
-                vertical: AppSizes.searchCardVerticalPadding,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  BloodGroupDrop(
-                    bloodGroup: 'B+',
-                    width: AppSizes.searchCardAvatarSize,
-                    height: AppSizes.searchCardAvatarSize,
-                    filled: true,
-                    textColor: Colors.white,
-                  ),
-                  const SizedBox(width: AppSizes.searchCardAvatarTextGap),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.searchCardTitle,
-                        ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.searchCardHorizontalPadding,
+              vertical: AppSizes.searchCardVerticalPadding,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BloodGroupDrop(
+                  bloodGroup: 'B+',
+                  width: AppSizes.searchCardAvatarSize,
+                  height: AppSizes.searchCardAvatarSize,
+                  filled: true,
+                  textColor: Colors.white,
+                ),
+                const SizedBox(width: AppSizes.searchCardAvatarTextGap),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.searchCardTitle,
+                      ),
                         const SizedBox(height: AppSizes.searchCardTextGap),
                         _MetaRow(
                           icon: Icons.local_hospital_outlined,
@@ -179,7 +177,6 @@ class SearchRequestCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
@@ -238,16 +235,15 @@ class SearchDonorCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          child: SizedBox(
-            height: AppSizes.searchDonorCardHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSizes.searchCardHorizontalPadding,
-              ),
-              child: Row(
-                children: [
-                  BloodGroupDrop(
-                    bloodGroup: donor.bloodGroup,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.searchCardHorizontalPadding,
+              vertical: AppSizes.searchCardVerticalPadding,
+            ),
+            child: Row(
+              children: [
+                BloodGroupDrop(
+                  bloodGroup: donor.bloodGroup,
                     width: AppSizes.searchCardAvatarSize,
                     height: AppSizes.searchCardAvatarSize,
                     filled: true,
@@ -294,7 +290,6 @@ class SearchDonorCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
