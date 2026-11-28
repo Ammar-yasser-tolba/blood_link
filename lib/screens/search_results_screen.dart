@@ -53,6 +53,7 @@ class SearchResultsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 28),
                         _ResultHeading(query: displayQuery),
+                        _ResultCount(count: entries.length),
                         const Expanded(child: EmptyStateView()),
                       ],
                     )
@@ -68,6 +69,7 @@ class SearchResultsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 28),
                         _ResultHeading(query: displayQuery),
+                        _ResultCount(count: entries.length),
                         const SizedBox(height: 24),
                         for (int i = 0; i < entries.length; i++) ...[
                           Builder(
@@ -119,6 +121,23 @@ class _Header extends StatelessWidget {
             color: SearchResultsScreen._black,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ResultCount extends StatelessWidget {
+  final int count;
+
+  const _ResultCount({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        '$count ${t(context, count == 1 ? 'result' : 'results')}',
+        style: const TextStyle(fontSize: 13, color: Color(0xFF6E6B6B)),
       ),
     );
   }

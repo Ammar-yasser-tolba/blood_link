@@ -142,15 +142,20 @@ class BloodDataProvider extends ChangeNotifier {
   List<BloodRequestModel> donorResults({String? bloodGroup}) =>
       BloodDataService.donorResultsFrom(donors, bloodGroup: bloodGroup);
 
-  /// Tag catalogue with counts computed from REAL requests.
-  List<({String title, String subtitle})> get allTags {
+  /// Real per-tag request counts.
+  Map<String, int> get _tagCounts {
     final Map<String, int> counts = <String, int>{};
     for (final BloodRequestModel r in requests) {
       for (final String tag in r.tags) {
         counts[tag] = (counts[tag] ?? 0) + 1;
       }
     }
-    return counts.entries
+    return counts;
+  }
+
+  /// Tag catalogue with counts computed from REAL requests.
+  List<({String title, String subtitle})> get allTags {
+    return _tagCounts.entries
         .map((MapEntry<String, int> e) => (
               title: e.key,
               subtitle: '${e.value} Requests',
@@ -158,10 +163,12 @@ class BloodDataProvider extends ChangeNotifier {
         .toList();
   }
 
+  /// The most-used tags by real request count.
   List<String> get bestTags {
-    final List<({String title, String subtitle})> tags = allTags;
-    tags.sort((a, b) => b.subtitle.compareTo(a.subtitle));
-    return tags.take(3).map((t) => t.title).toList();
+    final List<MapEntry<String, int>> entries =
+        _tagCounts.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+    return entries.take(3).map((e) => e.key).toList();
   }
 
   BloodRequestModel? requestById(String? id) {

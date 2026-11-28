@@ -103,6 +103,8 @@ class AppStrings {
     'Recent Blood Request': 'أحدث طلبات الدم',
     'Recent Blood Donor': 'أحدث المتبرعين',
     'Search Result for': 'نتائج البحث عن',
+    'result': 'نتيجة',
+    'results': 'نتائج',
     'Sorry nothing found': 'عذرًا، لم يتم العثور على شيء',
     'Search topics': 'ابحث في المواضيع',
 

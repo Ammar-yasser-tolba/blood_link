@@ -54,6 +54,16 @@ class DonorSearchResultsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 28),
                   _ResultHeading(query: '$_query Blood'),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      '${donors.length} ${t(context, donors.length == 1 ? 'result' : 'results')}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF6E6B6B),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   for (int i = 0; i < donors.length; i++) ...[
                     BloodRequestCard(
