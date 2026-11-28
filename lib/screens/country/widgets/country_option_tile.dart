@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/app_colors.dart';
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/bl_colors.dart';
 
-/// One selectable country row: radio mark + label.
+/// One selectable option row: radio mark + label.
 ///
 /// The selected state is local UI state only; no app state or backend is used.
 class CountryOptionTile extends StatelessWidget {
@@ -21,24 +19,32 @@ class CountryOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: AppSpacing.countryRowHeight,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
             padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AppSpacing.screenPadding,
+              horizontal: 20,
+              vertical: 8,
             ),
             child: Row(
               children: <Widget>[
                 _RadioMark(selected: selected),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(label, style: AppTextStyles.countryOption),
+                  child: Text(
+                    label,
+                    style: tt.bodyLarge?.copyWith(color: c.ink),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -56,44 +62,31 @@ class _RadioMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     if (!selected) {
       return Container(
-        width: 16,
-        height: 16,
+        width: 18,
+        height: 18,
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: c.surface,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.black, width: 1),
+          border: Border.all(color: c.hint, width: 1.5),
         ),
       );
     }
 
     return Container(
-      width: 16,
-      height: 16,
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: c.crimson,
         shape: BoxShape.circle,
       ),
       child: const Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            shape: BoxShape.circle,
-          ),
-          child: SizedBox(
-            width: 12,
-            height: 12,
-            child: Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(width: 10, height: 10),
-              ),
-            ),
-          ),
+        child: Icon(
+          Icons.check,
+          size: 12,
+          color: Colors.white,
         ),
       ),
     );

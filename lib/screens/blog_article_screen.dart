@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import '../services/content_service.dart';
-import '../widgets/auth_widgets.dart';
 import '../l10n/app_strings.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
 /// Blog article page opened from a Blog (41) row.
 ///
@@ -18,35 +16,47 @@ class BlogArticleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AuthTopBar(
+            BlTopBar(
               title: t(context, 'Blog'),
-              titleStyle: AppTextStyles.listSectionTitle.copyWith(
-                color: Colors.black,
-              ),
-              showDivider: true,
-              dividerColor: AppColors.divider,
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
+                  horizontal: 20,
                   vertical: 24,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(article.title, style: AppTextStyles.screenTitle),
+                    Text(
+                      article.title,
+                      style: tt.titleLarge?.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 8),
-                    Text(article.date, style: AppTextStyles.listSubtitle),
+                    Text(
+                      article.date,
+                      style: tt.bodySmall?.copyWith(color: c.hint),
+                    ),
                     const SizedBox(height: 20),
-                    Text(article.body, style: AppTextStyles.body),
+                    Text(
+                      article.body,
+                      style: tt.bodyMedium?.copyWith(
+                        color: c.ink,
+                        height: 1.6,
+                      ),
+                    ),
                   ],
                 ),
               ),
