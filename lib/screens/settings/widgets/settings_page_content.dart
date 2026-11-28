@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_text_styles.dart';
-import 'settings_row.dart';
+import '../../../core/theme/bl_colors.dart';
 import '../../../l10n/app_strings.dart';
+import 'settings_row.dart';
 
 /// Scrollable Settings page content shared by the confirmation overlays.
 ///
@@ -28,37 +27,65 @@ class SettingsPageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         SizedBox(
-          height: AppSpacing.settingsTopBarHeight,
+          height: 56,
           child: Stack(
             alignment: AlignmentDirectional.center,
             children: <Widget>[
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Semantics(
-                  button: true,
-                  label: t(context, 'Back'),
-                  child: IconButton(
-                    onPressed: onBack ?? () {},
-                    icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-                    tooltip: t(context, 'Back'),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: Semantics(
+                    button: true,
+                    label: t(context, 'Back'),
+                    child: InkWell(
+                      onTap: onBack ?? () {},
+                      borderRadius: BorderRadius.circular(24),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Icon(
+                          rtl
+                              ? Icons.chevron_right_rounded
+                              : Icons.chevron_left_rounded,
+                          size: 22,
+                          color: c.ink,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-              Text(t(context, 'Settings'), style: AppTextStyles.settingsTitle),
+              Text(
+                t(context, 'Settings'),
+                style: tt.titleMedium?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.settingsRowInset),
+        const SizedBox(height: 8),
         SettingsRow(label: t(context, 'Language'), onTap: onLanguageTap),
         SettingsRow(label: t(context, 'Country'), onTap: onCountryTap),
-        const SizedBox(height: AppSpacing.settingsSectionGap),
+        const SizedBox(height: 16),
         SettingsRow(label: t(context, 'Share App'), onTap: onShareAppTap),
-        SettingsRow(label: t(context, 'Delete Account'), onTap: onDeleteAccountTap),
-        SettingsRow(label: t(context, 'Logout'), onTap: onLogoutTap, showDivider: false),
+        SettingsRow(
+          label: t(context, 'Delete Account'),
+          onTap: onDeleteAccountTap,
+        ),
+        SettingsRow(
+          label: t(context, 'Logout'),
+          onTap: onLogoutTap,
+          showDivider: false,
+        ),
       ],
     );
   }
