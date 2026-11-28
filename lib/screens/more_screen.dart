@@ -8,6 +8,8 @@ import '../providers/user_provider.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/home/widgets/home_bottom_nav.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
+import '../screens/profile_setup/profile_setup_step2_screen.dart';
+import '../screens/profile_setup/profile_setup_step3_screen.dart';
 import '../screens/search_screen.dart';
 import '../widgets/more_menu_list.dart';
 import '../widgets/user_avatar.dart';
@@ -55,6 +57,16 @@ class _MoreScreenState extends State<MoreScreen> {
       context,
       const ProfileSetupStep1Screen(isEdit: true),
     );
+  }
+
+  /// Opens the profile-setup step that fills the first missing group.
+  void _openMissingProfileStep(int step) {
+    final Widget screen = switch (step) {
+      2 => const ProfileSetupStep2Screen(isEdit: true),
+      3 => const ProfileSetupStep3Screen(isEdit: true),
+      _ => const ProfileSetupStep1Screen(isEdit: true),
+    };
+    AppNavigator.push(context, screen);
   }
 
   @override
@@ -153,6 +165,61 @@ class _MoreScreenState extends State<MoreScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ],
+                                      const SizedBox(height: 10),
+                                      // Profile completeness meter — live
+                                      // from the real profile fields.
+                                      Semantics(
+                                        button: user.missingProfileStep > 0,
+                                        label: t(context,
+                                            'Profile completeness'),
+                                        child: InkWell(
+                                          onTap: user.missingProfileStep > 0
+                                              ? () => _openMissingProfileStep(
+                                                  user.missingProfileStep)
+                                              : null,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding:
+                                                const EdgeInsets.symmetric(
+                                                    vertical: 2),
+                                            child: Row(
+                                              children: <Widget>[
+                                                Expanded(
+                                                  child: ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius
+                                                            .circular(4),
+                                                    child: LinearProgressIndicator(
+                                                      value: user
+                                                              .completenessPercent /
+                                                          100,
+                                                      minHeight: 6,
+                                                      backgroundColor:
+                                                          c.fieldBorder,
+                                                      valueColor:
+                                                          AlwaysStoppedAnimation<
+                                                              Color>(
+                                                        c.crimson,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  '${user.completenessPercent}%',
+                                                  style: tt.labelSmall
+                                                      ?.copyWith(
+                                                    color: c.hint,
+                                                    fontWeight:
+                                                        FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
