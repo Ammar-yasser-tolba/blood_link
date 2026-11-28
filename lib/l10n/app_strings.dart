@@ -260,7 +260,6 @@ class AppStrings {
     'No phone number': 'لا يوجد رقم هاتف',
     'Contact person': 'جهة الاتصال',
     'Select Date': 'اختر التاريخ',
-    'Mood': 'المزاج',
     'notification Received': 'استلام الإشعارات',
     'Welcome': 'مرحبًا',
     'About User': 'عن المستخدم',
@@ -350,6 +349,14 @@ class AppStrings {
 
     // --- Request lifecycle (owner manage row) ---
     'Closed': 'مغلق',
+    'unit': 'وحدة',
+    'units': 'وحدات',
+    'View': 'عرض',
+    'OK': 'حسنًا',
+    'Donation age requirement': 'الحد الأدنى لسن التبرع',
+    'Blood donation is allowed from 18 years old. '
+            'Your choice is saved anyway.':
+        'يُسمح بالتبرع بالدم اعتبارًا من سن 18 عامًا. سيتم حفظ اختيارك على أي حال.',
     'Close': 'إغلاق',
     'Reopen': 'إعادة فتح',
     'Close request': 'إغلاق الطلب',

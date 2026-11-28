@@ -35,38 +35,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     NotificationService.markAllRead();
   }
 
-  void _openNotification(BuildContext context, AppNotification n) {
-    // Tapping a notification marks it read (the badge only counts unread).
-    NotificationService.markRead(n.id);
-    if (n.type == 'message') {
-      // Flow: message/conversation -> Chat (36).
-      AppNavigator.push(
-        context,
-        ChatScreen(
-          conversationId: n.conversationId,
-          otherUserId: n.senderId,
-          otherName: n.senderName ?? 'User',
-        ),
-      );
-      return;
-    }
-    if (n.type == 'request' || n.requestId != null) {
-      // Flow: Blood Request item -> Post Details (16).
-      final request =
-          context.read<BloodDataProvider>().requestById(n.requestId);
-      if (request == null) {
-        // The request was deleted — never open a broken screen.
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t(context, 'This request is no longer available')),
-          ),
-        );
-        return;
-      }
-      AppNavigator.push(context, PostDetailsScreen(request: request));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -160,7 +128,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               subtitle: groups[section]![i].subtitle,
                               time: groups[section]![i].time,
                               linkLabel: groups[section]![i].linkLabel,
-                              onTap: () => _openNotification(
+                              onTap: () => openNotificationTarget(
                                 context,
                                 groups[section]![i],
                               ),
@@ -186,5 +154,40 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ),
       ),
     );
+  }
+}
+
+/// Shared notification tap routing: marks the notification read, then opens
+/// the Chat screen for message-type notifications or Post Details for
+/// request-type ones. Used by the list tile and the Home banner.
+void openNotificationTarget(BuildContext context, AppNotification n) {
+  // Tapping a notification marks it read (the badge only counts unread).
+  NotificationService.markRead(n.id);
+  if (n.type == 'message') {
+    // Flow: message/conversation -> Chat (36).
+    AppNavigator.push(
+      context,
+      ChatScreen(
+        conversationId: n.conversationId,
+        otherUserId: n.senderId,
+        otherName: n.senderName ?? 'User',
+      ),
+    );
+    return;
+  }
+  if (n.type == 'request' || n.requestId != null) {
+    // Flow: Blood Request item -> Post Details (16).
+    final request =
+        context.read<BloodDataProvider>().requestById(n.requestId);
+    if (request == null) {
+      // The request was deleted — never open a broken screen.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t(context, 'This request is no longer available')),
+        ),
+      );
+      return;
+    }
+    AppNavigator.push(context, PostDetailsScreen(request: request));
   }
 }

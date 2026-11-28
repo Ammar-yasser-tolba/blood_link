@@ -23,7 +23,6 @@ class DeleteAccountScreen extends StatefulWidget {
     this.onBack,
     this.onLanguageTap,
     this.onCountryTap,
-    this.onMoodTap,
     this.onShareAppTap,
     this.onDeleteAccountTap,
     this.onLogoutTap,
@@ -34,7 +33,6 @@ class DeleteAccountScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onLanguageTap;
   final VoidCallback? onCountryTap;
-  final VoidCallback? onMoodTap;
   final VoidCallback? onShareAppTap;
   final VoidCallback? onDeleteAccountTap;
   final VoidCallback? onLogoutTap;
@@ -82,7 +80,6 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                         context,
                         const CountryScreen(),
                       ),
-                  onMoodTap: widget.onMoodTap,
                   onShareAppTap: widget.onShareAppTap,
                   onDeleteAccountTap: widget.onDeleteAccountTap,
                   onLogoutTap: widget.onLogoutTap ??

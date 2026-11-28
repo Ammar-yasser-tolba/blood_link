@@ -583,3 +583,25 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   `assets/logo/logo_small_hq.png` via flutter_launcher_icons (dev dep,
   `flutter_launcher_icons.yaml`) + hand-written `mipmap-anydpi-v26`
   adaptive icon (tool crashes on build.gradle.kts projects).
+
+## 11. ROUND 4 ADDITIONS
+
+- **Group chips**: Home blood-group chips open
+  `DonorSearchResultsScreen(bloodGroup: <tapped group>)`.
+- **Mood removed**: dead Mood toggle deleted everywhere (Settings row,
+  embedded settings page content, delete-account/logout params, AppPrefs
+  key, user doc field).
+- **Notifications gate**: `AppPrefs.notificationsEnabled` (+
+  `notificationsEnabledListenable`) — OFF hides the home badge count and
+  the in-app banner; docs still written, screen still live; synced from
+  the user doc via `UserProvider.applyFirestoreProfile`.
+- **Amount**: `requests.amount` -> `BloodRequestModel.amount`; Post Details
+  meta row (water-drop icon, "N units" localized via `unit`/`units`
+  strings) + BloodRequestCard subtitle row; absent = hidden.
+- **Banner routing**: `openNotificationTarget(context, n)` (top-level in
+  notification_screen.dart) — markRead + Chat (`type=='message'`) or
+  PostDetails (`type=='request'`, deleted -> snackbar). Home banner
+  SnackBar 'View' action uses it.
+- **Under-18 notice**: `showDonationAgeNotice()` (single-button
+  SettingsConfirmationDialog) when enabling donation with computed age
+  < 18 — profile setup step 2 + Home donate switch; informational only.

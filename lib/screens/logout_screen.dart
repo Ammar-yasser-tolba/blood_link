@@ -22,7 +22,6 @@ class LogoutScreen extends StatelessWidget {
     this.onBack,
     this.onLanguageTap,
     this.onCountryTap,
-    this.onMoodTap,
     this.onShareAppTap,
     this.onDeleteAccountTap,
     this.onLogoutTap,
@@ -33,7 +32,6 @@ class LogoutScreen extends StatelessWidget {
   final VoidCallback? onBack;
   final VoidCallback? onLanguageTap;
   final VoidCallback? onCountryTap;
-  final VoidCallback? onMoodTap;
   final VoidCallback? onShareAppTap;
   final VoidCallback? onDeleteAccountTap;
   final VoidCallback? onLogoutTap;
@@ -65,7 +63,6 @@ class LogoutScreen extends StatelessWidget {
                         context,
                         const CountryScreen(),
                       ),
-                  onMoodTap: onMoodTap,
                   onShareAppTap: onShareAppTap,
                   onDeleteAccountTap: onDeleteAccountTap ??
                       () => AppNavigator.pushReplacement(

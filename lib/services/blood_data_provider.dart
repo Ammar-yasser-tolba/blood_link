@@ -155,6 +155,7 @@ class BloodDataProvider extends ChangeNotifier {
       phone: m['phone'] as String?,
       bloodType: (m['bloodType'] as String?) ?? 'O+',
       description: m['description'] as String?,
+      amount: m['amount']?.toString(),
       tags: (m['tags'] as List?)?.cast<String>() ?? const <String>[],
       ownerId: m['ownerId'] as String?,
       ownerName: m['ownerName'] as String?,
