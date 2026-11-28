@@ -13,6 +13,7 @@ import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/notification_service.dart';
+import '../../services/user_service.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../blog_screen.dart';
@@ -84,6 +85,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Donate Blood switch: the ONE write pattern — UserProvider + users doc +
+  /// AppPrefs via UserService, then the donors doc via BloodDataProvider.
+  Future<void> _setDonateAvailability(bool value) async {
+    final UserProvider users = context.read<UserProvider>();
+    final BloodDataProvider data = context.read<BloodDataProvider>();
+    await UserService.updateField(
+      users,
+      field: 'donateBloodEnabled',
+      value: value,
+    );
+    final UserModel u = users.user;
+    await data.setDonorAvailability(
+          available: value,
+          name: u.name,
+          bloodGroup: u.bloodGroup,
+          city: u.city,
+          phone: u.mobile,
+        );
+  }
+
   @override
   void dispose() {
     _notifSub?.cancel();
@@ -139,6 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const MoreScreen(),
                 ),
                 notificationBadgeCount: snap.data ?? 0,
+                onDonateChanged: _setDonateAvailability,
                   );
                 },
               ),

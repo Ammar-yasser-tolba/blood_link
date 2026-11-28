@@ -281,6 +281,49 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
+  /// Single source of truth for donor availability: upserts the donors
+  /// document owned by the current user. ON creates/updates it with the
+  /// profile data; OFF keeps the doc but sets `available=false`.
+  Future<bool> setDonorAvailability({
+    required bool available,
+    required String name,
+    String? bloodGroup,
+    String? city,
+    String? phone,
+  }) async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: uid)
+          .limit(1)
+          .get();
+      final Map<String, dynamic> data = <String, dynamic>{
+        'name': name,
+        'bloodGroup': bloodGroup ?? 'O+',
+        'phone': phone ?? '',
+        'city': city,
+        'available': available,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (snap.docs.isNotEmpty) {
+        await snap.docs.first.reference
+            .set(data, SetOptions(merge: true));
+      } else {
+        await _db.collection('donors').add(<String, dynamic>{
+          ...data,
+          'ownerId': uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return true;
+    } catch (e) {
+      debugPrint('setDonorAvailability failed: $e');
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Seed demo data — ONLY when collections are empty
   // ---------------------------------------------------------------------------

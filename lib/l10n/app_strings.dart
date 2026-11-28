@@ -324,6 +324,7 @@ class AppStrings {
     'Delete this request permanently? This cannot be undone.':
         'حذف هذا الطلب نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.',
     'No requests yet': 'لا توجد طلبات بعد',
+    'You are no longer listed as a donor.': 'لم تعد مدرجًا كمتبرع.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,
