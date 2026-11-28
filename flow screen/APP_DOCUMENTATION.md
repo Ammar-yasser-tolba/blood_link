@@ -27,6 +27,8 @@ dependencies:
   smooth_page_indicator: ^3.0.0
   provider: ^6.1.5
   shared_preferences: ^2.5.6
+  firebase_core / firebase_auth / cloud_firestore / firebase_storage
+  image_picker / url_launcher / share_plus
 
 dev_dependencies:
   flutter_test:
@@ -111,8 +113,9 @@ otherwise → `Welcome` (onboarding). No user input.
 
 ### 05 Sign In — `lib/screens/login_screen.dart` `LoginScreen`
 Mobile + password fields (`AuthFormController`), Forgot Password link, Login
-button, social buttons row (placeholders), Sign Up link.
-- Login → `AuthSession.signIn` (accepts any non-empty input — TODO backend) →
+button, social buttons row (show "unavailable" notice — providers not
+enabled), Sign Up link.
+- Login → Firebase sign-in with `<mobile>@bloodlink.app` → `resetTo` Home.
   `HomeScreen` (reset stack).
 - Forgot Password → `ForgetPasswordScreen`. Signup link → `SignUpScreen`.
 - Mobile field writes `UserProvider.updateProfile(mobile:)` on change.
@@ -123,7 +126,7 @@ provider → `VerificationCodeScreen`. "Already have an account? Login" → pop.
 
 ### 07 Verification Code — `lib/screens/verification_code.dart` `VerificationCodeScreen`
 Shows `user.mobile` from provider; 5-box OTP input (`_OtpInputRow`), static
-"Resend code in 04:24" text, Resend link (no-op), Verify button.
+"Resend code" link, Verify button (requires all 5 digits; demo pass-through).
 - `forPasswordReset == false` (default, from Sign Up): Verify →
   `ProfileSetupStep1Screen`.
 - `forPasswordReset == true` (from Forget Password): Verify → pop back to Sign In.
@@ -142,7 +145,8 @@ Date-of-birth picker (`showDatePicker`), age label, gender dropdown,
 Next enabled when `user.isBasicInfoComplete` → step 3.
 
 ### 13 Profile step 3 — `lib/screens/profile_setup/profile_setup_step3_screen.dart`
-Avatar upload box (tap is a no-op placeholder — needs image picker/backend).
+Avatar box opens gallery → uploads to Firebase Storage → `avatarUrl` on the
+user doc (see §8 avatar flow).
 Skip or Home → `HomeScreen` (reset stack). Home button enabled only when a
 custom avatar is set (`user.hasCustomAvatar`).
 
@@ -158,43 +162,42 @@ bell icon → Notification, search field submit → SearchResults), promo banner
   `PostDetailsScreen` (16). Recent Post card → `BlogScreen` (41).
 - Avatar → `MoreScreen` (29). Bottom nav: Home (stay) / Search → `SearchScreen`
   / More → `MoreScreen`.
-- All list content hard-coded in `home/home_content.dart`.
+- Lists read `BloodDataProvider` (live Firestore requests/donors); Home
+  "Recent Post" images come from `assets/recent_post/`.
 
 ### 15 Blood Request — `lib/screens/blood_request_screen.dart` `BloodRequestScreen`
-Place selector (→ `SelectCityScreen`), list of `SearchRequestCard`s (hard-coded
-`_requests`), floating "B+ Blood" filter chip (no-op). Card → `PostDetailsScreen`
-with that `BloodRequestModel`.
+Place selector (→ `SelectCityScreen`), live `requests` filtered by city and
+blood group. Card → `PostDetailsScreen` with that `BloodRequestModel`.
 
 ### 16 Post Details — `lib/screens/post_details_screen.dart` `PostDetailsScreen`
 Shows one `BloodRequestModel` (optional `request` param; falls back to a sample
 `_fallback`). Title, hospital, date, city, blood group, description, #tag chips
-(→ `TagDetailScreen(tag:)`), contact name + phone row (tap = placeholder for
-phone dialer). Data: passed-in model or hard-coded fallback.
+(→ `TagDetailScreen(tag:)`), contact name + phone row → `tel:` dialer.
 
 ### 17/18 User Profile — `lib/screens/profile_details.dart` `ProfileDetailsScreen`
-About tab (age, gender, city, country, mobile, email rows + About + social
-buttons — all placeholders) and Create Ads tab (one hard-coded `ProfileAdCard`).
-Header shows provider `user.name`/blood group; **Chat Now → `ChatScreen`**;
-Call button placeholder. Reached from donor cards, search results, Donate Us.
+Shows the TAPPED person's data (`subject` param: donor or requester) — name,
+age, gender, city, country, mobile (`tel:` dialer), email, avatar, About, and
+their other requests. **Chat Now → `ChatScreen`** with their `ownerId`.
+Reached from donor cards, search results, Donate Us.
 
 ### 19 Blood Donar — `lib/screens/blood_donor.dart` `BloodDonorScreen`
-Place selector (→ `SelectCityScreen`), `BloodDonorCard` list (hard-coded
-`DonorModel`s), floating "B+ Blood" filter chip (no-op). Card →
-`ProfileDetailsScreen`.
+Place selector (→ `SelectCityScreen`), live `donors` filtered by city and
+blood group. Card → `ProfileDetailsScreen`.
 
 ### 20/21 Notification — `lib/screens/notification_screen.dart` `NotificationScreen`
-Today/Yesterday groups, hard-coded `NotificationRow`s. Blood Camp + Blood
-Request rows → `PostDetailsScreen`; Message request row → `ChatScreen`, its
-"click here" link → `InboxScreen`; Facebook live row = no-op.
+Today/Yesterday/Earlier groups from the live `notifications` stream (empty
+state when none). Request rows → `PostDetailsScreen`; message rows →
+`ChatScreen`; "click here" → `InboxScreen`.
 
 ### 22/34/35 Inbox — `lib/screens/inbox_screen.dart` `InboxScreen`
-Search field (no-op), hard-coded `_sampleChats` rows. Row → `ChatScreen`.
+Search field filters conversations live; rows come from the
+`conversations` stream. Row → that `ChatScreen`.
 
 ### 23/30 Create Request — `lib/screens/create_request.dart` `CreateRequestScreen`
-Stateful form: post title, blood group dropdown, amount, date dropdown
-(placeholder list), hospital, "why" text area, contact name, mobile, country,
-city dropdowns — all keep text in controllers/local state only. Get Started →
-`BloodRequestScreen` (15).
+Stateful form: post title, blood group, amount, date, hospital, "why" text
+area, contact name, mobile, country, city — validated and written to
+Firestore `requests` via `BloodDataProvider.createRequest`. Get Started →
+`BloodRequestScreen` (15) where the new request appears at the top.
 
 ### 24 Search — `lib/screens/search_screen.dart` `SearchScreen`
 Search field (submit → `SearchResultsScreen`), Blood Group chip grid (→
@@ -204,64 +207,79 @@ Blood Request cards (→ `PostDetailsScreen`), Recent Blood Donor card (→
 All content hard-coded.
 
 ### 25 Blood Search (donor results) — `lib/screens/donor_search_results_screen.dart` `DonorSearchResultsScreen`
-Same layout as 27 but donor cards only (hard-coded `_donors`). Card →
+Same layout as 27 but donor results filtered from live `donors`. Card →
 `ProfileDetailsScreen`. Search bar → back to `SearchScreen`.
 
 ### 26 Tag search — merged into `TagDetailScreen` (see 39); the separate
 `search_results_hashtag_screen.dart` was deleted.
 
 ### 27 Search results — `lib/screens/search_results_screen.dart` `SearchResultsScreen`
-Hard-coded `_entries` (`BloodRequestModel`s). Request cards →
+Results from `BloodDataProvider.searchAll(query)` (live requests + donors,
+case-insensitive, Arabic-safe). Request cards →
 `PostDetailsScreen(request:)`; donor card (`isDonor`) → `ProfileDetailsScreen`.
 Search bar → `SearchScreen`. Bottom nav → Home/Search/More.
 
-### 28 Search no result — `lib/screens/search_empty_screen.dart` `SearchEmptyScreen`
-`EmptyStateView` "Sorry nothing found". Search bar → `SearchScreen`.
+### 28 Search no result — merged into `SearchResultsScreen`
+An empty result set shows the inline `EmptyStateView` ("Sorry nothing
+found") with the query kept in the search bar; the separate
+`search_empty_screen.dart` was deleted as redundant.
 
-### 29 More — `lib/screens/more_screen.dart` `MoreScreen` (+ `more_card_screen.dart` `MoreCardScreen`, collapsed-header variant)
-Profile header reads `UserProvider` (name, bloodGroup, avatarAsset). Pencil
+### 29 More — `lib/screens/more_screen.dart` `MoreScreen`
+Red profile card (overlapping avatar + edit pencil → Profile Setup step 1)
++ `MoreMenuList` 12 rows. `more_card_screen.dart` was deleted (nothing opened
+it). Profile header reads `UserProvider` (name, bloodGroup, avatar). Pencil
 icon → `ProfileSetupStep1Screen`. `MoreMenuList` rows → Create Request (23),
 Create Donor (31), Blood Donate Org (32), Ambulance (33), Inbox (22),
 Work as volunteer (37), Tags (38), FAQ (40), Blog (41), Settings (42),
 Compatibility (43), Donate Us (45). Bottom nav → Home/Search/More.
 
-### 31 Create Donot Blood — `lib/screens/create_donor_blood_screen.dart` `CreateDonorBloodScreen`
+### 31 Create Donor Blood — `lib/screens/create_donor_blood_screen.dart` `CreateDonorBloodScreen`
+Shows the CURRENT user's real profile (name, blood group, age, gender, city,
+country, mobile, email from `UserProvider`); consent `Switch` must be ON to
+enable submit, which writes a `donors` doc (`ownerId` = current user).
 Opt-in toggle form (stays on screen per flow). Back → pop.
 
 ### 32 Blood Donate Org — `lib/screens/blood_donate_organization_screen.dart` `BloodDonateOrganizationScreen`
 `CountryCityFilterRow` (Country → `CountryScreen`, City → `SelectCityScreen`),
-hard-coded org cards; **Chat Now → `ChatScreen`**.
+Egyptian org cards from `DirectoryService`; **Chat Now → `ChatScreen`** with a
+stable `org_<i>` participant id.
 
 ### 33 Ambulance — `lib/screens/ambulance_screen.dart` `AmbulanceScreen`
-Same filter row → 47/48. Hard-coded ambulance cards; **Call Now = placeholder**
-(phone dialer is outside the app).
+Same filter row → 47/48. Egyptian ambulance cards from `DirectoryService`;
+**Call Now** opens the phone dialer via `url_launcher` (`tel:`).
 
 ### 36 Chat — `lib/screens/chat_screen.dart` `ChatScreen`
-Hard-coded message list; composer owns a `TextEditingController` but Send is a
-no-op (needs backend; flow has no next screen). Back → pop.
+Real Firestore chat: streams `messages` subcollection live, composer Send
+writes via `ChatService` (empty text blocked), title = other participant,
+opening with `otherUserId`/`otherName` creates-or-opens the deterministic
+`conversations` doc; recipient gets a `notifications` doc. Back → pop.
 
 ### 37 Work as volunteer — `lib/screens/work_as_volunteer_screen.dart` `WorkAsVolunteerScreen`
-Hero card + "Join Now" button = placeholder (volunteer form screen was not in
-the flow/captured), hard-coded volunteer tiles.
+Hero card + "Join Now" → `VolunteerFormScreen`
+(`lib/screens/volunteer_form_screen.dart`), a prefilled sign-up form that
+writes a `volunteers` Firestore document; hard-coded volunteer tiles below.
 
 ### 38 Tags — `lib/screens/tags_screen.dart` `TagsScreen`
-Hard-coded tag rows → `TagDetailScreen(tag: title)`.
+Tag rows from `BloodDataProvider.allTags` (seeded catalogue) →
+`TagDetailScreen(tag: title)`.
 
 ### 39 Tag results — `lib/screens/tag_detail_screen.dart` `TagDetailScreen`
-Title = `tag` param (default '#Oldman'); hard-coded `TagDetailCard`s →
+Title = `tag` param; cards = live requests filtered by `requestsByTag` →
 `PostDetailsScreen`.
 
 ### 40 FAQ — `lib/screens/faq_screen.dart` `FaqScreen`
 Hard-coded Q&A list; rows are non-navigating (flow has no next screen).
 
 ### 41 Blog — `lib/screens/blog_screen.dart` `BlogScreen`
-Search field (no-op), featured card, 3 article rows — all non-navigating
-(no article screen in flow).
+Search field filters `ContentService.articles` live; featured card + article
+rows → `BlogArticleScreen` (`lib/screens/blog_article_screen.dart`) with
+demo body text.
 
 ### 42 Settings — `lib/screens/settings_screen.dart` `SettingsScreen`
 Rows: Language → `LanguageScreen` (46); Country → `CountryScreen` (47);
-Mood/notification switches (local state only); Privacy Policy →
-`PrivacyPolicyScreen` (49); Rate Us / Share App = placeholders;
+Mood/notification switches persist via AppPrefs + user doc; Privacy Policy →
+`PrivacyPolicyScreen` (49); Rate Us → star-rating dialog saved to AppPrefs;
+Share App → `share_plus`;
 Delete Account → `DeleteAccountScreen` (50); Logout → `LogoutScreen` (51).
 
 ### 43/44 Compatibility — `lib/screens/compatibility_screen.dart` `CompatibilityScreen`
@@ -269,14 +287,14 @@ Fully static. Toggle between grid view and table view; recipient blood-group
 dropdowns (`BloodGroupDrop`) show compatible donor groups. No backend.
 
 ### 45 Donate Us — `lib/screens/donate_us_screen.dart` `DonateUsScreen`
-Info card + hard-coded supporter `DonorCard`s → `ProfileDetailsScreen`.
+Info card (`mailto:`/`tel:` taps) + supporter `DonorCard`s read live `donors`
+→ `ProfileDetailsScreen`.
 Back arrow → pop (default).
 
 ### 46 Language — `lib/screens/language_screen.dart` `LanguageScreen`
-`OptionPickerScreen` (English / العربية / Français / Deutsch / Español). Save
-calls `LocaleProvider.setLanguageCode` → persists via `AppPrefs` and switches
-`MaterialApp.locale`; English and Arabic are real locales (Arabic = RTL),
-the other three map to English. All visible UI strings go through
+`OptionPickerScreen` with TWO options only: English / العربية. Save calls
+`LocaleProvider.setLanguageCode` → persists via `AppPrefs` and switches
+`MaterialApp.locale`; Arabic is RTL. All visible UI strings go through
 `t(context, ...)` in `lib/l10n/app_strings.dart` (untranslated strings fall
 back to English).
 
@@ -407,82 +425,111 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 - **State management**: `provider` package only. `UserProvider`
   (`lib/providers/user_provider.dart`) is a `ChangeNotifier` registered once
   in `main.dart` above `MaterialApp`. It holds a single `UserModel`
-  (`_user`) and exposes `updateProfile({...})` + `setDonateBloodEnabled`.
-  Screens use `context.watch`/`context.read`; several auth screens also keep a
-  local `AuthFormController` mirrored via `text_controller_sync`.
-- **Auth state**: `lib/core/auth_session.dart` — static fields
-  (`_currentName`, `_currentMobile`) mirrored into `AppPrefs.loggedIn`;
-  `isLoggedIn` is restored on app start, so a logged-in user skips onboarding
-  (Splash → Home).
+  (`_user`) and exposes `updateProfile({...})`, `setDonateBloodEnabled`,
+  `clear()`. Screens use `context.watch`/`context.read`; several auth screens
+  also keep a local `AuthFormController` mirrored via `text_controller_sync`.
+- **Auth state**: Firebase Auth (`firebase_auth`). `main.dart`'s `_AuthSync`
+  listens to `authStateChanges()`: sign-in loads the `users` doc via
+  `UserService.loadCurrentUser`, sign-out calls `UserProvider.clear()` and
+  syncs `AppPrefs.loggedIn`. Splash waits for the first auth-state event
+  before routing. `AuthSession`/`AppPrefs.loggedIn` is only a cache — the
+  real session is Firebase's persisted login.
+- **Mobile → email mapping**: the app collects mobile + password only.
+  `AuthService` maps each mobile to `<mobile>@bloodlink.app` for Firebase
+  Email/Password auth (e.g. `01012345678` → `01012345678@bloodlink.app`).
 - **Local storage**: `shared_preferences` via `lib/services/app_prefs.dart`
   — the ONLY place SharedPreferences is touched. Keys: `language`, `country`,
-  `city`, `onboardingSeen`, `loggedIn`.
+  `city`, `onboardingSeen`, `loggedIn`, `mood`, `notificationsEnabled`,
+  `rating`, `recentlyViewedIds`, `profileCache` (name, bloodGroup, country,
+  city, avatarUrl, donateBloodEnabled for instant start).
 - **Navigation**: `lib/navigation/app_navigator.dart` — `push`, `pushThemed`,
-  `pushReplacement`, `resetTo`, all `MaterialPageRoute`. No named routes,
-  no routing package.
+  `pushReplacement`, `pushReplacementThemed`, `resetTo`, all
+  `MaterialPageRoute`. No named routes, no routing package. Bottom-nav tabs
+  use `pushReplacementThemed` so tabs never stack duplicates; auth flows end
+  with `resetTo` so back never returns to auth screens.
 - **Services/helpers**: `AuthFormController` (auth form state+validation),
   `AppValidators`, `formatProfileDate`, `text_controller_sync`,
   `LocaleProvider` (app locale, persisted), and the `lib/services/` data
-  layer: `BloodDataService` (requests, donors, tags, compatibility,
-  search), `NotificationService`, `ChatService`, `DirectoryService`
-  (ambulances/organizations), `ContentService` (FAQ/blog/volunteers/
-  supporters). Screens read through these services instead of owning mock
-  data, so wiring Firebase later only means swapping service internals.
+  layer: `UserService` (users collection CRUD), `AuthService` (Firebase
+  auth), `BloodDataProvider` (ChangeNotifier over Firestore
+  requests/donors + seed), `BloodDataService` (pure search/filter helpers),
+  `ChatService` (conversations/messages Firestore), `NotificationService`
+  (notifications collection), `AvatarService` (image_picker → Storage),
+  `VolunteerService` (volunteers collection), `DirectoryService`
+  (ambulances/organizations demo data), `ContentService` (FAQ/blog/volunteers/
+  supporters).
 - **Localization**: `lib/l10n/app_strings.dart` `AppStrings._ar` map +
   top-level `t(context, text)`; `LocaleProvider` drives `MaterialApp.locale`
-  (en/ar supported; ar is RTL automatically).
+  (en/ar supported; ar is RTL automatically). Language screen offers only
+  English and العربية.
 
 ---
 
-## 8. DATA THAT NEEDS A BACKEND (Firebase)
+## 8. FIREBASE INTEGRATION
 
-- **User profile**: `users` collection — name, email, mobile, bloodGroup,
-  country, city, dateOfBirth, gender, about, avatar (Storage),
-  donateBloodEnabled. Currently all in-memory via UserProvider.
-- **Auth**: real email/mobile+password auth, OTP verification/reset
-  (VerificationCodeScreen), social login (SocialButtonsRow placeholders).
-- **Blood requests**: list of requests (title, bloodType, hospital, date,
-  city, description, tags, contact) for screens 15/16/23/27/39 and Home
-  "Recent Post"/"Recently Viewed".
-- **Donors**: donor profiles (name, bloodGroup, phone, city) for 19/25/27/17
-  and Home blood-group chips.
-- **Chat/messages**: conversations + messages for Inbox (22) and Chat (36).
-- **Notifications**: notification list for screen 20/21.
-- **Tags**: tag catalog for 26/38/39 and Post Details chips.
-- **Blog/FAQ/Compatibility/Privacy/Language**: content can stay static or
-  move to Firestore/Remote Config later; Language selection should persist.
-- **Create Request / Create Donor / Volunteer / Donate Us**: write
-  collections for requests, donor opt-ins, volunteer sign-ups, donations.
-- **Settings**: persist mood/notification toggles; Rate Us/Share App need
-  platform intents; Delete Account needs a real delete flow.
-- **Directory screens** (32/33): organizations + ambulances with phone
-  numbers; Call Now needs `url_launcher` tel: links.
+- **Project**: `blood-link-5535e`, configured via `flutterfire configure`
+  (android only). `lib/firebase_options.dart` +
+  `android/app/google-services.json`; `Firebase.initializeApp` runs first in
+  `main.dart`.
+- **Packages**: `firebase_core`, `firebase_auth`, `cloud_firestore`,
+  `firebase_storage`, `image_picker`, `url_launcher`, `share_plus`,
+  `provider`, `shared_preferences`, `flutter_localizations`.
+- **Auth**: Email/Password. Mobile → `<mobile>@bloodlink.app` synthetic
+  email. Sign Up creates the auth account + `users` doc; Login signs in;
+  Forget Password calls `sendPasswordResetEmail`; Logout `signOut`; Delete
+  Account deletes the `users` doc best-effort then signs out. Verification
+  Code is a demo pass-through (no real OTP). Social login buttons show an
+  "unavailable" notice (providers not enabled in Firebase console).
+- **Firestore collections** (all in test mode):
+  - `users` — doc id = uid: name, email, mobile, bloodGroup, country, city,
+    dateOfBirth, gender, about, avatarUrl, donateBloodEnabled, mood,
+    notificationsEnabled, createdAt.
+  - `requests` — title, bloodType, amount, hospitalName, date, city,
+    contactName, phone, description, tags, ownerId, ownerName, status=open,
+    createdAt.
+  - `donors` — name, bloodGroup, phone, city, ownerId, available, createdAt.
+  - `conversations` — deterministic id `c_<sortedUids>`; participantIds,
+    participantNames, lastMessage, lastSenderId, lastMessageAt;
+    `messages` subcollection (text, senderId, createdAt).
+  - `notifications` — userId, type, title, body, senderId, senderName,
+    conversationId, requestId, createdAt, read.
+  - `volunteers` — sign-up form submissions (prefilled from profile).
+- **Seed data**: `BloodDataProvider._seed()` runs ONLY when `users`,
+  `requests` and `donors` are all empty. It creates 10 demo Firebase Auth
+  accounts (mobiles `010000000001`–`010000000010`, password `123456`,
+  synthetic emails `<mobile>@bloodlink.app`) using a SECONDARY
+  `FirebaseApp`'s auth so the current session is never touched, plus their
+  `users` docs, 8 requests, 10 donors and a tag catalogue — all Egyptian
+  names/cities/blood groups.
+- **Avatar flow**: Profile Setup step 3 → `image_picker` gallery → instant
+  local circle preview → upload to Storage `users/{uid}/avatar.jpg` →
+  download URL saved to the `users` doc, `UserProvider` and the AppPrefs
+  profile cache. `UserAvatar`/`RemoteUserAvatar` render network URL, local
+  file while uploading, or default asset — always clipped to a circle.
+- **Notifications**: written on chat send (recipient) and on request create
+  (owner). Notification screen streams them live, grouped Today /
+  Yesterday / Earlier.
+- **Recently Viewed**: Post Details persists request ids via
+  `AppPrefs.addRecentlyViewedId`; Home resolves them against live requests.
+- **External actions**: Call Now / phone rows → `tel:` dialer;
+  Donate Us email/phone → `mailto:`/`tel:`; Share App → `share_plus`;
+  Rate Us → star dialog saved to `AppPrefs.rating`.
 
 ---
 
 ## 9. GAPS AND TODOs
 
-- Login accepts ANY credentials (`// TODO(backend)` in login_screen.dart);
-  the logged-in flag itself IS persisted via AppPrefs.
-- OTP verification/resend are not implemented (Verify just navigates).
-- Chat send does nothing (backend TODO).
-- Profile step 3 avatar upload is a no-op; `hasCustomAvatar` can never be
-  true, so the Home button there is effectively Skip-only.
-- Create Request form values are not saved anywhere.
-- Mock data now lives in `lib/services/` (blood_data_service,
-  notification_service, chat_service, directory_service, content_service);
-  screen-local samples were removed. Strings not yet in the ar table fall
-  back to English (mock content like FAQ/blog bodies stays English).
+- OTP verification/resend are demo pass-throughs (no real OTP service).
+- Social login (Facebook/Google) shows an informational notice — providers
+  are not enabled in the Firebase console.
+- Directory "organizations" are demo listings without accounts; their Chat
+  Now opens a persisted conversation under a stable `org_<i>` participant
+  id (messages are stored but no org user reads them).
+- Rate Us stores the rating locally only (no Play Store review intent).
+- Blog/FAQ/Compatibility/Privacy content is static demo text.
 - Arabic translations were authored without a translator — review wording
-  before release.
-- `MoreCardScreen` (collapsed More header) exists but nothing navigates to
-  it now — kept per user decision; the pencil goes to Profile Setup.
-- Social login buttons, Rate Us, Share App, Mood/notification switches,
-  Call Now (ambulance), phone number on Post Details = visible placeholders.
-- Two style systems (`core/app_*` vs `core/theme`+`core/constants`) still
-  coexist; consolidation was intentionally not done to avoid visual changes.
-- `assets/images/Icons/profile_avatar.png` was replaced by
-  `user.avatarAsset` on More screens; default avatar asset may be missing —
-  `Image.asset` has errorBuilder fallbacks.
+  before release; mock content bodies remain English.
 - `flow screen/_missing_crops/` contains temporary image crops used while
   building the missing screens; not part of the app.
+- Two style systems (`core/app_*` vs `core/theme`+`core/constants`) still
+  coexist; consolidation was intentionally not done to avoid visual changes.
