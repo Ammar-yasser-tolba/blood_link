@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
 import '../core/app_validators.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_field.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
   const ForgetPasswordScreen({super.key});
@@ -60,68 +60,99 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            AuthTopBar(title: t(context, 'Forget Password')),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSizes.pagePadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t(
-                        context,
-                        'Enter your email address and we will send you a link to reset your password.',
-                      ),
-                      style: AppTextStyles.body,
-                    ),
-                    const SizedBox(height: 24),
-                    LabeledTextField(
-                      label: t(context, 'Email'),
-                      hint: t(context, 'Email'),
-                      controller: _emailController,
-                      errorText: _emailError,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                    ),
-                  ],
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const SizedBox(height: 16),
+                Text(
+                  t(context, 'Reset password'),
+                  style: tt.displaySmall?.copyWith(color: c.ink),
                 ),
-              ),
-            ),
-            // Button pinned at the bottom like the design
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSizes.pagePadding,
-                0,
-                AppSizes.pagePadding,
-                AppSizes.pagePadding,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_authError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        _authError!,
-                        style: AppTextStyles.body.copyWith(
-                          color: Colors.red.shade700,
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: () => Navigator.of(context).maybePop(),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Transform.scale(
+                          scaleX: rtl ? -1 : 1,
+                          child: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 16,
+                            color: c.ink,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 4),
+                        Text(
+                          t(context, 'back'),
+                          style: tt.bodyLarge?.copyWith(color: c.ink),
+                        ),
+                      ],
                     ),
-                  PrimaryButton(
-                    label: t(context, 'Send'),
-                    onPressed: _onSendPressed,
-                    loading: _busy,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  t(
+                    context,
+                    "Enter your email address and we'll send you a reset link. The link expires in 30 minutes.",
+                  ),
+                  style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                ),
+                const SizedBox(height: 32),
+                BlTextField(
+                  label: t(context, 'Email Address'),
+                  hint: t(context, 'Email'),
+                  controller: _emailController,
+                  errorText: _emailError,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const <String>[AutofillHints.email],
+                ),
+                if (_authError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _authError!,
+                      style: tt.bodyMedium?.copyWith(color: c.danger),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                BlButton(
+                  label: t(context, 'Send reset link'),
+                  onPressed: _onSendPressed,
+                  loading: _busy,
+                  expanded: true,
+                  height: 56,
+                ),
+                const SizedBox(height: 20),
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: Text(
+                      t(context, 'Back to log in'),
+                      style: tt.labelMedium?.copyWith(color: c.crimson),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

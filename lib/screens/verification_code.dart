@@ -3,14 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
+import '../core/auth_session.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
+import '../screens/sign_up.dart';
 import '../services/auth_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_card.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
 /// Email verification gate shown right after Sign Up (flow screen 07).
 ///
@@ -27,7 +30,7 @@ class VerificationCodeScreen extends StatefulWidget {
 
 class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
   bool _busy = false;
-  String? _error;
+  bool _showErrorCard = false;
 
   String get _email =>
       FirebaseAuth.instance.currentUser?.email ??
@@ -66,7 +69,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _busy = true;
-      _error = null;
+      _showErrorCard = false;
     });
     final bool? verified = await AuthService.reloadEmailVerified();
     if (!mounted) return;
@@ -78,81 +81,207 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
         const ProfileSetupStep1Screen(),
       );
     } else {
-      setState(
-        () => _error = t(
-          context,
-          'Email not verified yet. Please open the link we sent you, then try again.',
-        ),
-      );
+      setState(() => _showErrorCard = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
-          children: [
-            AuthTopBar(title: t(context, 'Verify your email')),
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Verification')),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSizes.pagePadding),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (_showErrorCard) ...<Widget>[
+                      const SizedBox(height: 20),
+                      BlCard(
+                        color: c.badgeUrgentBg,
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              t(context, 'Email not verified yet'),
+                              style: tt.titleSmall?.copyWith(
+                                color: c.badgeUrgentFg,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              t(
+                                context,
+                                "We couldn't confirm the link. Open it from your inbox, or resend the email.",
+                              ),
+                              style: tt.bodySmall?.copyWith(
+                                color: c.badgeUrgentFg,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ] else
+                      const SizedBox(height: 32),
+                    // Mail illustration: soft circle + envelope.
+                    Center(
+                      child: Container(
+                        width: 120,
+                        height: 120,
+                        decoration: BoxDecoration(
+                          color: c.badgeUrgentBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.mark_email_read_outlined,
+                          size: 52,
+                          color: c.crimson,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    Text(
+                      t(context, 'Check your inbox'),
+                      textAlign: TextAlign.center,
+                      style: tt.displaySmall?.copyWith(color: c.ink),
+                    ),
+                    const SizedBox(height: 12),
                     Text.rich(
                       TextSpan(
-                        style: AppTextStyles.body,
-                        children: [
+                        style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                        children: <InlineSpan>[
                           TextSpan(
                             text: '${t(context, 'We sent a verification link to')} ',
                           ),
                           TextSpan(
                             text: _email,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      t(
-                        context,
-                        'Please check your inbox and spam folder, then tap the link to verify your email.',
-                      ),
-                      style: AppTextStyles.bodyMuted,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _error!,
-                          style: AppTextStyles.body.copyWith(
-                            color: Colors.red.shade700,
-                          ),
-                        ),
-                      ),
-                    PrimaryButton(
+                    const SizedBox(height: 32),
+                    BlButton(
                       label: t(context, 'Open mail app'),
                       onPressed: _openMailApp,
-                    ),
-                    const SizedBox(height: 12),
-                    PrimaryButton(
-                      label: t(context, 'I have verified'),
-                      onPressed: _iHaveVerified,
-                      loading: _busy,
+                      expanded: true,
+                      height: 56,
                     ),
                     const SizedBox(height: 16),
-                    BottomLinkRow(
-                      question: t(context, "Did you don't get code?"),
-                      actionLabel: t(context, 'Resend email'),
-                      onTap: () {
-                        if (!_busy) _resend();
-                      },
+                    Center(
+                      child: TextButton(
+                        onPressed: _busy ? null : _resend,
+                        child: Text(
+                          t(context, 'Resend email'),
+                          style: tt.labelMedium?.copyWith(color: c.crimson),
+                        ),
+                      ),
                     ),
+                    Center(
+                      child: TextButton(
+                        onPressed: _busy ? null : _iHaveVerified,
+                        child: Text(
+                          t(context, 'I have verified'),
+                          style: tt.labelMedium?.copyWith(color: c.crimson),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => AppNavigator.push(
+                          context,
+                          const _ChangeEmailScreen(),
+                        ),
+                        child: Text(
+                          t(context, 'Wrong address? Change email'),
+                          style: tt.labelMedium?.copyWith(color: c.hint),
+                        ),
+                      ),
+                    ),
+                    if (_showErrorCard) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Text(
+                        t(
+                          context,
+                          'Still not verified. Check your spam folder or resend.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: tt.bodySmall?.copyWith(color: c.hint),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
                   ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Wrong address? Change email" — lets the user fix a typo'd email by
+/// signing out and returning to Sign Up with the correct address.
+class _ChangeEmailScreen extends StatelessWidget {
+  const _ChangeEmailScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.bl.background,
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Verification')),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        t(
+                          context,
+                          'Sign out and create the account again with the correct email address.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: context.bl.inkMuted),
+                      ),
+                      const SizedBox(height: 20),
+                      BlButton(
+                        label: t(context, 'Sign out & change email'),
+                        onPressed: () async {
+                          await AuthSession.signOut();
+                          if (context.mounted) {
+                            AppNavigator.resetTo(
+                              context,
+                              const SignUpScreen(),
+                            );
+                          }
+                        },
+                        expanded: false,
+                        height: 52,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

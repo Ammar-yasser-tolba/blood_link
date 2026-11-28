@@ -1,12 +1,12 @@
-import 'package:blood_link/core/app_colors.dart';
-import 'package:blood_link/models/welcome_model.dart';
-import 'package:blood_link/l10n/app_strings.dart';
-import 'package:blood_link/navigation/app_navigator.dart';
-import 'package:blood_link/screens/login_screen.dart';
-import 'package:blood_link/services/app_prefs.dart';
-import 'package:blood_link/widgets/elevated_button_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../l10n/app_strings.dart';
+import '../navigation/app_navigator.dart';
+import '../services/app_prefs.dart';
+import '../widgets/blood_drop.dart';
+import 'login_screen.dart';
 
 class Welcome extends StatefulWidget {
   const Welcome({super.key});
@@ -16,27 +16,22 @@ class Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<Welcome> {
-  final List<OnboardingModel> onboardingItems = const [
-    OnboardingModel(
-      imageAsset: 'assets/welcome_images/hero_illustration_hq.png',
+  static const List<({String title, String description})> onboardingItems =
+      <({String title, String description})>[
+    (
       title: 'Donate Blood',
       description:
-          "Your blood donation makes a real difference in someone's life.\n"
-          'Join us today and help save lives with just a simple step.',
+          'One donation can save up to three lives. Find a request near you and show up for someone today.',
     ),
-    OnboardingModel(
-      imageAsset: 'assets/welcome_images/Groups_hq.png',
-      title: 'Save Lifes',
+    (
+      title: 'Save Lives',
       description:
-          'A single blood donation can give a second chance at life to patients\n'
-          'and emergency cases in urgent need.',
+          'Real requests from real hospitals in Cairo, Giza and Alexandria - updated live, minute by minute.',
     ),
-    OnboardingModel(
-      imageAsset: 'assets/welcome_images/Image_hq.png',
-      title: 'Get Connect Community',
+    (
+      title: 'Get Connected',
       description:
-          'Become part of a connected community that links donors with those\n'
-          'in urgent need of blood quickly and easily.',
+          'Chat with the family who needs you, follow the donation, and join a community that gives back.',
     ),
   ];
 
@@ -54,110 +49,437 @@ class _WelcomeState extends State<Welcome> {
     AppNavigator.pushReplacement(context, const LoginScreen());
   }
 
+  void _onBottomAction() {
+    if (currentPage >= onboardingItems.length - 1) {
+      _goToLogin();
+    } else {
+      controller.nextPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.of(context).size;
-    final screenHeight = screenSize.height;
-    final screenWidth = screenSize.width;
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool isLast = currentPage >= onboardingItems.length - 1;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: screenWidth * 0.05),
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: screenHeight * 0.02),
-                  child: Row(
-                    children: [
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _goToLogin,
-                        child: Text(
-                          t(context, 'Skip'),
-                          style: TextStyle(color: Colors.black, fontSize: 17),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                SizedBox(
-                  height: screenHeight * 0.48,
-                  child: PageView.builder(
-                    controller: controller,
-                    itemCount: onboardingItems.length,
-                    onPageChanged: (value) {
-                      setState(() {
-                        currentPage = value;
-                      });
-                    },
-                    itemBuilder: (context, index) {
-                      final item = onboardingItems[index];
-                      return Column(
-                        children: [
-                          // Flexible image: shrinks on small screens instead
-                          // of overflowing the page.
-                          Expanded(
-                            child: Image.asset(
-                              item.imageAsset,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                          SizedBox(height: screenHeight * 0.02),
-                          Text(
-                            t(context, item.title),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                            ),
-                          ),
-                          SizedBox(height: screenHeight * 0.01),
-                          Text(
-                            t(context, item.description),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-
-                SizedBox(height: screenHeight * 0.03),
-
-                Center(
-                  child: SmoothPageIndicator(
-                    controller: controller,
-                    count: onboardingItems.length,
-                    effect: ExpandingDotsEffect(
-                      dotHeight: 8,
-                      dotWidth: 8,
-                      activeDotColor: AppColors.primary,
+        child: Column(
+          children: <Widget>[
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 20, top: 8),
+                child: TextButton(
+                  onPressed: _goToLogin,
+                  child: Text(
+                    t(context, 'Skip'),
+                    style: tt.bodyLarge?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-
-                SizedBox(height: screenHeight * 0.05),
-
-                CustomElevatedButton(
-                  controller: controller,
-                  currentPage: currentPage,
-                  totalPages: onboardingItems.length,
-                  screenHeight: screenHeight,
+              ),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: controller,
+                itemCount: onboardingItems.length,
+                onPageChanged: (value) => setState(() => currentPage = value),
+                itemBuilder: (context, index) {
+                  final item = onboardingItems[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      children: <Widget>[
+                        Expanded(
+                          child: Center(
+                            child: _OnboardingArt(index: index),
+                          ),
+                        ),
+                        Text(
+                          '0${index + 1}-0${onboardingItems.length}',
+                          style: tt.labelMedium?.copyWith(
+                            color: c.hint,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          t(context, item.title),
+                          textAlign: TextAlign.center,
+                          style: tt.headlineMedium?.copyWith(color: c.ink),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          t(context, item.description),
+                          textAlign: TextAlign.center,
+                          style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            // Full-width crimson action bar.
+            Material(
+              color: c.crimson,
+              child: InkWell(
+                onTap: _onBottomAction,
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    height: 60,
+                    width: double.infinity,
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            t(context,
+                                isLast ? 'Get Started' : 'Next'),
+                            style: tt.labelLarge?.copyWith(
+                              color: c.onPrimary,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Transform.scale(
+                            scaleX: rtl ? -1 : 1,
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
+                              color: c.onPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                SizedBox(height: screenHeight * 0.02),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Built illustration for each onboarding page (design mock-ups, not photos).
+class _OnboardingArt extends StatelessWidget {
+  const _OnboardingArt({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+
+    switch (index) {
+      case 0:
+        return _ArtDonateBlood(c: c, tt: tt);
+      case 1:
+        return _ArtSaveLives(c: c, tt: tt);
+      default:
+        return _ArtGetConnected(c: c, tt: tt);
+    }
+  }
+}
+
+/// Page 1: big crimson drop + "3 units needed" card + "Donation completed".
+class _ArtDonateBlood extends StatelessWidget {
+  const _ArtDonateBlood({required this.c, required this.tt});
+
+  final BlColors c;
+  final TextTheme tt;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 300,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Center(
+            child: BloodDrop(width: 170, height: 200, color: c.crimson),
+          ),
+          PositionedDirectional(
+            start: 0,
+            bottom: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(BlTheme.radiusField),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: c.shadow,
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    t(context, '3 units needed'),
+                    style: tt.labelMedium?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    t(context, 'Kasr El Ainy'),
+                    style: tt.bodySmall?.copyWith(color: c.hint),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: c.badgeOpenBg,
+                borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Icons.check_circle_rounded,
+                      size: 14, color: c.badgeOpenFg),
+                  const SizedBox(width: 4),
+                  Text(
+                    t(context, 'Donation completed'),
+                    style: tt.labelSmall?.copyWith(
+                      color: c.badgeOpenFg,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Page 2: crimson circle + "1 donation / 3 lives" + chat card.
+class _ArtSaveLives extends StatelessWidget {
+  const _ArtSaveLives({required this.c, required this.tt});
+
+  final BlColors c;
+  final TextTheme tt;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 300,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 210,
+              height: 210,
+              decoration: BoxDecoration(
+                color: c.crimson,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.favorite_rounded,
+                  size: 96,
+                  color: c.surface,
+                ),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 0,
+            top: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: c.badgeVerifiedBg,
+                borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    '${t(context, '1 donation')} · ${t(context, '3 lives')}',
+                    style: tt.labelSmall?.copyWith(
+                      color: c.badgeVerifiedFg,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 0,
+            bottom: 4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: c.badgeUrgentBg,
+                borderRadius: BorderRadius.circular(BlTheme.radiusField),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: c.crimson,
+                    child: Text(
+                      'M',
+                      style: tt.labelMedium?.copyWith(
+                        color: c.onPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        t(context, 'Mona saved 2 lives'),
+                        style: tt.labelMedium?.copyWith(
+                          color: c.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        t(context, '2h ago · Giza'),
+                        style: tt.labelSmall?.copyWith(color: c.hint),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Page 3: donor avatar stack + "Rare group found" card.
+class _ArtGetConnected extends StatelessWidget {
+  const _ArtGetConnected({required this.c, required this.tt});
+
+  final BlColors c;
+  final TextTheme tt;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget avatar(String letter, Color color) => Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.surface, width: 3),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            letter,
+            style: tt.titleMedium?.copyWith(
+              color: c.onPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        );
+
+    return SizedBox(
+      height: 300,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Text(
+            t(context, 'Ahmed is on his way'),
+            style: tt.titleSmall?.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 64,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                PositionedDirectional(start: 0, child: avatar('A', c.oxblood)),
+                avatar('S', c.teal),
+                PositionedDirectional(end: 0, child: avatar('K', c.amber)),
               ],
             ),
           ),
-        ),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(BlTheme.radiusField),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: c.shadow,
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              children: <Widget>[
+                Text(
+                  t(context, 'Rare group found'),
+                  style: tt.labelMedium?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  t(context, '14 donors near Nasr City'),
+                  style: tt.bodySmall?.copyWith(color: c.hint),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
