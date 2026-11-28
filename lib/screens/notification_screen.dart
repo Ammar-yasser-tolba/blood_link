@@ -10,6 +10,7 @@ import '../screens/post_details_screen.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
 import '../widgets/auth_widgets.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/notification_widgets.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
@@ -76,28 +77,59 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 stream: NotificationService.notificationsStream(),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Center(
-                      child: Text(t(context, 'Could not load notifications')),
+                    return ListStatusView(
+                      error: true,
+                      onRetry: () => setState(() {}),
+                      child: const SizedBox.shrink(),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const ListStatusView(
+                      loading: true,
+                      child: SizedBox.shrink(),
                     );
                   }
                   final List<AppNotification> items =
                       snapshot.data ?? const <AppNotification>[];
                   if (items.isEmpty && snapshot.hasData) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          t(context, 'No notifications yet'),
-                          style: AppTextStyles.bodyMuted,
-                        ),
+                    return RefreshIndicator(
+                      onRefresh: () async {
+                        setState(() {});
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 300),
+                        );
+                      },
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: <Widget>[
+                          const SizedBox(height: 120),
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Text(
+                                t(context, 'No notifications yet'),
+                                style: AppTextStyles.bodyMuted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   }
                   final Map<String, List<AppNotification>> groups =
                       NotificationService.groupByDay(items);
-                  return SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      // Streams are recreated on rebuild -> live reload.
+                      setState(() {});
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 300),
+                      );
+                    },
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.only(
                       left: AppSizes.pagePadding,
                       right: AppSizes.pagePadding,
@@ -136,9 +168,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         ],
                       ],
                     ),
+                    ),
                   );
-                },
-              ),
+                  },
+                ),
             ),
           ],
         ),

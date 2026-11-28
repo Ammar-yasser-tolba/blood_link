@@ -8,6 +8,7 @@ import '../screens/chat_screen.dart';
 import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/user_avatar.dart';
 import '../l10n/app_strings.dart';
 
@@ -42,9 +43,18 @@ class _InboxScreenState extends State<InboxScreen> {
               dividerColor: AppColors.inboxDivider,
             ),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  // Streams are recreated on rebuild -> live reload.
+                  setState(() {});
+                  await Future<void>.delayed(
+                    const Duration(milliseconds: 300),
+                  );
+                },
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.only(
                   bottom: AppSizes.inboxBottomPadding,
                 ),
@@ -68,11 +78,16 @@ class _InboxScreenState extends State<InboxScreen> {
                       stream: ChatService.conversationsStream(),
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
-                          return Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(
-                              child: Text(t(context, 'Could not load chats')),
-                            ),
+                          return ListStatusView(
+                            error: true,
+                            onRetry: () => setState(() {}),
+                            child: const SizedBox.shrink(),
+                          );
+                        }
+                        if (!snapshot.hasData) {
+                          return const ListStatusView(
+                            loading: true,
+                            child: SizedBox.shrink(),
                           );
                         }
                         final List<ChatConversation> all =
@@ -122,6 +137,7 @@ class _InboxScreenState extends State<InboxScreen> {
                       },
                     ),
                   ],
+                ),
                 ),
               ),
             ),

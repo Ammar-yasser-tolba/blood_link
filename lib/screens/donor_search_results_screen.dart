@@ -6,6 +6,7 @@ import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/custom_search_bar.dart';
 import 'profile_details.dart';
 import 'search_screen.dart';
@@ -33,6 +34,7 @@ class DonorSearchResultsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
     final donors = _donors(context);
     return Scaffold(
       backgroundColor: Colors.white,
@@ -42,8 +44,15 @@ class DonorSearchResultsScreen extends StatelessWidget {
             const _Header(),
             const Divider(height: 1, thickness: 1, color: _dividerColor),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
+              child: ListStatusView(
+                loading: data.isLoading,
+                error: data.hasError,
+                onRetry: data.retry,
+                child: RefreshIndicator(
+                  onRefresh: () async => data.retry(),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
                 children: [
                   CustomSearchBar(
                     query: '$_query Blood',
@@ -82,6 +91,8 @@ class DonorSearchResultsScreen extends StatelessWidget {
                       child: Center(child: Text(t(context, 'Sorry nothing found'))),
                     ),
                 ],
+                  ),
+                ),
               ),
             ),
           ],

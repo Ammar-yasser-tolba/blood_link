@@ -31,6 +31,9 @@ class BloodDataProvider extends ChangeNotifier {
   bool _requestsLoaded = false;
   bool _donorsLoaded = false;
   bool _usersLoaded = false;
+  bool _hasError = false;
+  final List<StreamSubscription<dynamic>> _subs =
+      <StreamSubscription<dynamic>>[];
 
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
@@ -48,6 +51,25 @@ class BloodDataProvider extends ChangeNotifier {
   int get urgentRequestsCount =>
       _requests.where((BloodRequestModel r) => r.isUrgent).length;
 
+  /// True until the first requests+donors snapshots arrive.
+  bool get isLoading => !_requestsLoaded || !_donorsLoaded;
+
+  /// True when a Firestore stream failed; lists show a Retry state.
+  bool get hasError => _hasError;
+
+  /// Re-subscribes all streams (Retry button on error states).
+  void retry() {
+    for (final StreamSubscription<dynamic> s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+    _hasError = false;
+    _requestsLoaded = false;
+    _donorsLoaded = false;
+    _subscribe();
+    notifyListeners();
+  }
+
   /// Requests visible to the CURRENT user: all open ones plus their own
   /// closed/fulfilled ones. Every public list must use this.
   List<BloodRequestModel> get visibleRequests => _requests
@@ -64,37 +86,57 @@ class BloodDataProvider extends ChangeNotifier {
   static bool canDonate(String d, String r) => BloodDataService.canDonate(d, r);
 
   void _subscribe() {
-    _db.collection('requests').orderBy('createdAt', descending: true).snapshots().listen(
+    _subs.add(_db.collection('requests').orderBy('createdAt', descending: true).snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _requests = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                 _requestFromDoc(d))
             .toList();
         _requestsLoaded = true;
+        _hasError = false;
         notifyListeners();
         _maybeSeed();
       },
-      onError: (Object e) => debugPrint('requests stream error: $e'),
-    );
-    _db.collection('donors').snapshots().listen(
+      onError: (Object e) {
+        debugPrint('requests stream error: $e');
+        _hasError = true;
+        _requestsLoaded = true;
+        notifyListeners();
+      },
+    ));
+    _subs.add(_db.collection('donors').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _donors = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                 _donorFromDoc(d))
             .toList();
         _donorsLoaded = true;
+        _hasError = false;
         notifyListeners();
       },
-      onError: (Object e) => debugPrint('donors stream error: $e'),
-    );
-    _db.collection('users').snapshots().listen(
+      onError: (Object e) {
+        debugPrint('donors stream error: $e');
+        _hasError = true;
+        _donorsLoaded = true;
+        notifyListeners();
+      },
+    ));
+    _subs.add(_db.collection('users').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _usersCount = snap.size;
         _usersLoaded = true;
         notifyListeners();
       },
       onError: (Object e) => debugPrint('users stream error: $e'),
-    );
+    ));
+  }
+
+  @override
+  void dispose() {
+    for (final StreamSubscription<dynamic> s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
   }
 
   static BloodRequestModel _requestFromDoc(

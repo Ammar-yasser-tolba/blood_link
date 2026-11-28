@@ -15,6 +15,7 @@ import '../widgets/app_primary_button.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/empty_state_view.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/profile_details_widgets.dart';
 import '../widgets/user_avatar.dart';
 import '../services/blood_data_provider.dart';
@@ -294,12 +295,21 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : ColoredBox(
                       color: AppColors.profileBodyBackground,
-                      child: SingleChildScrollView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        child: _selectedTab == 0
-                            ? _buildAboutTab(user)
-                            : _buildCreateAdsTab(user),
+                      child: RefreshIndicator(
+                        onRefresh: () async {
+                          context.read<BloodDataProvider>().retry();
+                          await Future<void>.delayed(
+                            const Duration(milliseconds: 300),
+                          );
+                        },
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          child: _selectedTab == 0
+                              ? _buildAboutTab(user)
+                              : _buildCreateAdsTab(user),
+                        ),
                       ),
                     ),
             ),
@@ -373,11 +383,23 @@ class _MyRequestsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
-    final List<BloodRequestModel> mine = context
-        .watch<BloodDataProvider>()
-        .requests
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final List<BloodRequestModel> mine = data.requests
         .where((BloodRequestModel r) => r.ownerId == myUid)
         .toList(growable: false);
+    if (data.isLoading) {
+      return const ListStatusView(
+        loading: true,
+        child: SizedBox(height: 120),
+      );
+    }
+    if (data.hasError) {
+      return ListStatusView(
+        error: true,
+        onRetry: data.retry,
+        child: const SizedBox(height: 120),
+      );
+    }
     if (mine.isEmpty) {
       return Column(
         children: [

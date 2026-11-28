@@ -38,6 +38,7 @@ class AppStrings {
     'Logout': 'تسجيل الخروج',
     'Confirm': 'تأكيد',
     'Loading': 'جارٍ التحميل',
+    'Retry': 'إعادة المحاولة',
 
     // --- Onboarding / auth ---
     'Get Started': 'ابدأ الآن',

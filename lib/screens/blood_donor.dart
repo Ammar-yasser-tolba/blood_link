@@ -12,6 +12,7 @@ import '../screens/profile_details.dart';
 import '../screens/select_city_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
 import '../l10n/app_strings.dart';
 
@@ -94,38 +95,54 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
             Expanded(
               child: Stack(
                 children: [
-                  if (donors.isEmpty)
-                    Center(child: Text(t(context, 'Sorry nothing found')))
-                  else
-                    ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSizes.pagePadding,
-                        0,
-                        AppSizes.pagePadding,
-                        AppSizes.bloodDonorListBottomPadding,
-                      ),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      itemCount: donors.length,
-                      separatorBuilder: (_, _) => const SizedBox(
-                        height: AppSizes.bloodDonorCardGap,
-                      ),
-                      itemBuilder: (context, index) {
-                        return BloodDonorCard(
-                          donor: donors[index],
-                          // Flow: donor card (19) -> that donor's User
-                          // Profile (17).
-                          onTap: () => AppNavigator.push(
-                            context,
-                            ProfileDetailsScreen(
-                              subject: BloodDataService.donorSubject(
-                                donors[index],
+                  ListStatusView(
+                    loading: data.isLoading,
+                    error: data.hasError,
+                    onRetry: data.retry,
+                    child: RefreshIndicator(
+                      onRefresh: () async => data.retry(),
+                      child: donors.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: <Widget>[
+                                const SizedBox(height: 120),
+                                Center(
+                                  child: Text(t(context, 'Sorry nothing found')),
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSizes.pagePadding,
+                                0,
+                                AppSizes.pagePadding,
+                                AppSizes.bloodDonorListBottomPadding,
                               ),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              itemCount: donors.length,
+                              separatorBuilder: (_, _) => const SizedBox(
+                                height: AppSizes.bloodDonorCardGap,
+                              ),
+                              itemBuilder: (context, index) {
+                                return BloodDonorCard(
+                                  donor: donors[index],
+                                  // Flow: donor card (19) -> that donor's User
+                                  // Profile (17).
+                                  onTap: () => AppNavigator.push(
+                                    context,
+                                    ProfileDetailsScreen(
+                                      subject: BloodDataService.donorSubject(
+                                        donors[index],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        );
-                      },
                     ),
+                  ),
                   Positioned(
                     left: AppSizes.pagePadding,
                     right: AppSizes.pagePadding,

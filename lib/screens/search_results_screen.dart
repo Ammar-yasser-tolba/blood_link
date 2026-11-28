@@ -8,6 +8,7 @@ import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import '../widgets/empty_state_view.dart';
+import '../widgets/list_status_view.dart';
 import 'post_details_screen.dart';
 import 'profile_details.dart';
 import 'search_screen.dart';
@@ -40,62 +41,73 @@ class SearchResultsScreen extends StatelessWidget {
             const _Header(),
             const Divider(height: 1, thickness: 1, color: _dividerColor),
             Expanded(
-              child: entries.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
-                      children: [
-                        CustomSearchBar(
-                          query: displayQuery,
-                          onTap: () => AppNavigator.pushReplacement(
-                            context,
-                            SearchScreen(initialQuery: displayQuery),
-                          ),
+              child: ListStatusView(
+                loading: data.isLoading,
+                error: data.hasError,
+                onRetry: data.retry,
+                child: RefreshIndicator(
+                  onRefresh: () async => data.retry(),
+                  child: entries.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
+                          children: [
+                            CustomSearchBar(
+                              query: displayQuery,
+                              onTap: () => AppNavigator.pushReplacement(
+                                context,
+                                SearchScreen(initialQuery: displayQuery),
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            _ResultHeading(query: displayQuery),
+                            _ResultCount(count: entries.length),
+                            const SizedBox(height: 24),
+                            const EmptyStateView(),
+                          ],
+                        )
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
+                          children: [
+                            CustomSearchBar(
+                              query: displayQuery,
+                              onTap: () => AppNavigator.pushReplacement(
+                                context,
+                                SearchScreen(initialQuery: displayQuery),
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            _ResultHeading(query: displayQuery),
+                            _ResultCount(count: entries.length),
+                            const SizedBox(height: 24),
+                            for (int i = 0; i < entries.length; i++) ...[
+                              Builder(
+                                builder: (context) {
+                                  final BloodRequestModel entry = entries[i];
+                                  // Flow: request card -> Post Details (16);
+                                  // donor card -> User Profile (17).
+                                  return BloodRequestCard(
+                                    request: entry,
+                                    onTap: () => entry.isDonor
+                                        ? AppNavigator.push(
+                                            context,
+                                            ProfileDetailsScreen(subject: entry),
+                                          )
+                                        : AppNavigator.push(
+                                            context,
+                                            PostDetailsScreen(request: entry),
+                                          ),
+                                  );
+                                },
+                              ),
+                              if (i < entries.length - 1)
+                                const SizedBox(height: 12),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: 28),
-                        _ResultHeading(query: displayQuery),
-                        _ResultCount(count: entries.length),
-                        const Expanded(child: EmptyStateView()),
-                      ],
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
-                      children: [
-                        CustomSearchBar(
-                          query: displayQuery,
-                          onTap: () => AppNavigator.pushReplacement(
-                            context,
-                            SearchScreen(initialQuery: displayQuery),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        _ResultHeading(query: displayQuery),
-                        _ResultCount(count: entries.length),
-                        const SizedBox(height: 24),
-                        for (int i = 0; i < entries.length; i++) ...[
-                          Builder(
-                            builder: (context) {
-                              final BloodRequestModel entry = entries[i];
-                              // Flow: request card -> Post Details (16);
-                              // donor card -> User Profile (17).
-                              return BloodRequestCard(
-                                request: entry,
-                                onTap: () => entry.isDonor
-                                    ? AppNavigator.push(
-                                        context,
-                                        ProfileDetailsScreen(subject: entry),
-                                      )
-                                    : AppNavigator.push(
-                                        context,
-                                        PostDetailsScreen(request: entry),
-                                      ),
-                              );
-                            },
-                          ),
-                          if (i < entries.length - 1)
-                            const SizedBox(height: 12),
-                        ],
-                      ],
-                    ),
+                ),
+              ),
             ),
           ],
         ),
