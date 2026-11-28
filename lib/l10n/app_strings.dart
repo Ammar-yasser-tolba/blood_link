@@ -126,6 +126,7 @@ class AppStrings {
     'Donation offer': 'عرض تبرع',
     'Chat': 'محادثة',
     'Could not open chat': 'تعذر فتح المحادثة',
+    'Message failed to send. Try again.': 'فشل إرسال الرسالة. حاول مرة أخرى.',
     'Could not load messages': 'تعذر تحميل الرسائل',
     'No messages yet. Say hello!': 'لا توجد رسائل بعد. قل مرحبًا!',
     'Could not open mail app': 'تعذر فتح تطبيق البريد',
