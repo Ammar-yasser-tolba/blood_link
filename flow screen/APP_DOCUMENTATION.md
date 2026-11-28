@@ -605,3 +605,23 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 - **Under-18 notice**: `showDonationAgeNotice()` (single-button
   SettingsConfirmationDialog) when enabling donation with computed age
   < 18 — profile setup step 2 + Home donate switch; informational only.
+
+## 12. ROUND 5 ADDITIONS
+
+- **Chat fix**: rules `allow get` on conversations permits not-yet-existing
+  docs (was PERMISSION_DENIED -> chat could never start); new docs write
+  `lastMessageAt` at creation; error logs include FirebaseException.code.
+- **Recent Posts**: Home shows a 2-column grid (max 4) of compact
+  RecentPostCard tiles; `HomeSectionHeader.onSeeAll` opens
+  `RecentPostsScreen` (full live list, pull-to-refresh, empty state).
+- **No seed**: all demo-data generation removed from the app; empty
+  states invite the first action (Create Request / Create Donor / Join
+  volunteer team).
+- **Avatars**: `AuthTopBar.avatar` slot; chat header shows the other
+  participant via `RemoteUserAvatar`; Home/More own-avatar ->
+  `ProfileSetupStep1Screen(isEdit: true)`.
+- **L10n/RTL**: login link, profile tabs/details, notification titles,
+  setup subtitles localized; all blood-group labels forced LTR.
+- **Tiles**: `ContributionTile.onTap` routes to live lists;
+  `BloodRequestScreen(status/urgentOnly/allGroups)`; new
+  `RegisteredUsersScreen`; provider exposes `users`/`usersLoaded`.

@@ -394,3 +394,60 @@ Two parallel "universes" were merged:
   selection did not display in Arabic; now passes raw values).
 - flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
   Nothing pushed.
+
+## Round 5 (major fix + Home redesign, Tasks 1-12, all on cleanup, not pushed)
+- Task 1 DONE (ecedb8d): REAL chat root cause found — Firestore rules
+  denied get() on not-yet-created conversations (resource.data null ->
+  PERMISSION_DENIED), so openConversation always returned null for new
+  pairs. Fixed rules (allow get when doc doesn't exist, list stays
+  participant-only) DEPLOYED via CLI; new conversations now write
+  lastMessageAt at creation (orderBy excluded docs missing it -> invisible
+  in Inbox); every chat catch logs FirebaseException.code. Index audit:
+  only the two existing composite indexes needed (notifications
+  userId+createdAt, conversations participantIds+lastMessageAt) — both
+  already deployed. Two-device E2E still needs two installs.
+- Task 2 DONE: Recent Post = 2-col compact grid (RecentPostCard restyled
+  to fill cells, 84px image + 2-line title, mainAxisExtent 150); "See All"
+  on HomeSectionHeader (new optional onSeeAll) opens NEW
+  RecentPostsScreen — full vertical BloodRequestCard list, live, pull to
+  refresh, ListStatusView, localized empty state. Promo PageView/dots
+  removed. (Screenshots: not possible in this environment.)
+- Task 3 DONE (verified, no change needed): Home chips pass
+  groups[index]; Search chips pass label — only two callers, both correct.
+- Task 4 DONE (verified, no change needed): Home Switch ->
+  _setDonateAvailability -> UserService + setDonorAvailability upsert;
+  donor lists filter available; Create Donor drives same state.
+- Task 5 DONE (eb2a1cd): ALL seed/demo generation removed —
+  _maybeSeed/_maybeSeedVolunteers/_seed/_seedDb/_seedAuth*/markers and the
+  secondary FirebaseApp (~260 lines) deleted from BloodDataProvider;
+  ContentService.volunteers static fallback removed; volunteer screen is
+  live-only with spinner + "Join our volunteer team" empty action;
+  Blood Request / Blood Donar empty states now EmptyStateView + Create
+  Request / Create Donor buttons. Donor docs only ever written by
+  setDonorAvailability from the signed-in user's own profile.
+- Task 6 DONE (ad763cd): Profile Details already loaded other user's
+  avatarUrl; Inbox rows + chat bubbles already RemoteUserAvatar; added
+  optional avatar slot to AuthTopBar -> Chat top bar now shows the other
+  participant's photo (RemoteUserAvatar, default asset fallback).
+- Task 7 DONE (fff6b2d): Home + More own-avatar now opens
+  ProfileSetupStep1Screen(isEdit:true) (prefilled, Done pops back);
+  change-photo dialog removed from both (avatar_photo_dialog.dart kept,
+  now unused); step-3 avatar still opens gallery.
+- Task 8 DONE (07f650d): login BottomLinkRow wrapped in t(); Profile
+  Details tab labels t()'d in ProfileDetailsTabBar, _bloodLine + _about
+  localized; profile-setup subtitles t()'d; notification titles t()'d at
+  render (+banner); ~10 new Arabic strings.
+- Task 9 DONE (bbe9edf): BloodDrop + BloodGroupDrop + BloodFilterChip +
+  profile-details blood line + request/donor filter labels all wrapped in
+  forced LTR Directionality — B+/A-/O- can never flip in Arabic.
+- Task 10 DONE (7bfee91): LabeledListCard height -> BoxConstraints
+  minHeight (adaptive) + bottom padding — tag rows can't overflow.
+- Task 11 DONE: ContributionTile gained onTap; tiles route — donors ->
+  BloodDonorScreen, requests -> BloodRequestScreen(allGroups), users ->
+  NEW RegisteredUsersScreen (live users docs: avatar/name/city),
+  open -> status:'open', urgent -> urgentOnly, tags -> TagsScreen.
+  BloodRequestScreen gained status/urgentOnly/allGroups params (+ "All
+  groups" chip state). Provider now keeps _users list (was count-only)
+  and users-stream errors mark loaded+error.
+- flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
+  Nothing pushed.
