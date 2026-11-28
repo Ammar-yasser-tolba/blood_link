@@ -151,7 +151,7 @@ class ProfileDetailsTabBar extends StatelessWidget {
                     onTap: () => onChanged(index),
                     child: Center(
                       child: Text(
-                        labels[index],
+                        t(context, labels[index]),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.profileTab,
                       ),

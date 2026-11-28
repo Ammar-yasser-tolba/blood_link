@@ -356,6 +356,21 @@ class AppStrings {
         'لا توجد طلبات دم بعد. كن أول من ينشئ طلبًا!',
     'No donors yet. Be the first to donate!':
         'لا يوجد متبرعون بعد. كن أول من يتبرع!',
+    'Signup': 'سجّل',
+    'About': 'حول',
+    'Create Ads': 'إعلاناتي',
+    'Blood': 'دم',
+    'New Blood Request': 'طلب دم جديد',
+    'New message': 'رسالة جديدة',
+    'B+ Blood': 'دم B+',
+    'Almost done :) For set your profile, fillup below informatio. '
+            "It's easy, Just 3 easy stips.":
+        'اقتربت من النهاية :) لإعداد ملفك الشخصي، املأ المعلومات أدناه. '
+            'الأمر سهل، 3 خطوات فقط.',
+    "It's Optional. You can fill it out later. Go to the next step by "
+            'clicking the Skip button':
+        'إنها اختيارية. يمكنك ملؤها لاحقًا. انتقل للخطوة التالية '
+            'بالضغط على زر التخطي',
     'OK': 'حسنًا',
     'Donation age requirement': 'الحد الأدنى لسن التبرع',
     'Blood donation is allowed from 18 years old. '

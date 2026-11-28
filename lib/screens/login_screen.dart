@@ -146,8 +146,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // ----- Bottom link -> Sign Up screen -----
                     BottomLinkRow(
-                      question: "Don't have an account?",
-                      actionLabel: 'Signup',
+                      question: t(context, "Don't have an account?"),
+                      actionLabel: t(context, 'Signup'),
                       onTap: () =>
                           AppNavigator.push(context, const SignUpScreen()),
                     ),

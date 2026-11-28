@@ -98,7 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final AppNotification n = fresh.first;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${n.title} — ${n.subtitle}'),
+        content: Text('${t(context, n.title)} — ${n.subtitle}'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: t(context, 'View'),
@@ -476,12 +476,15 @@ class _HomeScreenState extends State<HomeScreen> {
         .take(4)
         .toList(growable: false);
     if (posts.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(
+      return Padding(
+        padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.screenPadding,
         ),
         child: EmptyStateView(
-          message: 'No blood requests yet. Be the first to create one!',
+          message: t(
+            context,
+            'No blood requests yet. Be the first to create one!',
+          ),
         ),
       );
     }
