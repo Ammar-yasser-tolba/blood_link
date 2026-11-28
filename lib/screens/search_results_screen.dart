@@ -1,33 +1,37 @@
 import 'package:flutter/material.dart';
-
-import '../core/utils/debouncer.dart';
-import '../models/blood_request_model.dart';
-import '../navigation/app_navigator.dart';
-import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
-import '../widgets/blood_request_card.dart';
-import '../widgets/custom_bottom_nav_bar.dart';
-import '../widgets/custom_search_bar.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/utils/debouncer.dart';
+import '../l10n/app_strings.dart';
+import '../models/blood_request_model.dart';
+import '../models/user_model.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../services/blood_data_provider.dart';
+import '../services/notification_service.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_directory.dart';
+import '../widgets/bl/bl_field.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/paged_list_view.dart';
-import 'post_details_screen.dart';
-import 'profile_details.dart';
-import '../l10n/app_strings.dart';
+import '../screens/home/widgets/home_bottom_nav.dart';
+import '../screens/home/home_screen.dart';
+import '../screens/more_screen.dart';
+import '../screens/post_details_screen.dart';
+import '../screens/profile_details.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
 
-/// General search results — flow screen 27.
+/// General search results — flow screens 27 (results) / 28 (empty).
 ///
 /// [query] is the text the user submitted; results come from
 /// [BloodDataService.searchAll] (requests + donors). The search bar is a
 /// live field — results update on every keystroke after a short debounce.
-/// An empty result set shows the empty state (28).
 class SearchResultsScreen extends StatefulWidget {
   const SearchResultsScreen({super.key, this.query = ''});
 
   final String query;
-
-  static const Color _black = Color(0xFF111111);
-  static const Color _dividerColor = Color(0xFFF4F4F7);
 
   @override
   State<SearchResultsScreen> createState() => _SearchResultsScreenState();
@@ -59,35 +63,42 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     });
   }
 
-  Widget _searchBar(BuildContext context, String displayQuery) {
-    return CustomSearchBar(
-      query: displayQuery,
-      controller: _controller,
-      onChanged: _onQueryChanged,
-      onSubmitted: (String value) {
-        _debouncer.cancel();
-        setState(() => _query = value);
-      },
-    );
+  void _clear() {
+    _debouncer.cancel();
+    _controller.clear();
+    setState(() => _query = '');
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.bl;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final UserModel user = context.watch<UserProvider>().user;
     final List<BloodRequestModel> entries = data.searchAll(_query);
+    final String trimmed = _query.trim();
     final String displayQuery =
-        _query.isEmpty ? t(context, 'B+ Blood') : _query;
+        trimmed.isEmpty ? t(context, 'B+ Blood') : trimmed;
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            const _Header(),
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: SearchResultsScreen._dividerColor,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            StreamBuilder<int>(
+              stream: NotificationService.unreadCountStream(),
+              initialData: 0,
+              builder: (context, snapshot) => BlDirectoryHeader(
+                title: t(context, 'Search'),
+                user: user,
+                badgeCount: snapshot.data ?? 0,
+                showBack: false,
+                onAvatarTap: () => AppNavigator.push(
+                  context,
+                  const ProfileSetupStep1Screen(isEdit: true),
+                ),
+              ),
             ),
             Expanded(
               child: ListStatusView(
@@ -98,59 +109,119 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                   onRefresh: () async {
                     setState(() => _refreshKey++);
                     data.retry();
-                        await Future<void>.delayed(const Duration(milliseconds: 300));
+                    await Future<void>.delayed(
+                        const Duration(milliseconds: 300));
                   },
                   child: entries.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
-                          children: [
-                            _searchBar(context, displayQuery),
-                            const SizedBox(height: 28),
-                            _ResultHeading(query: displayQuery),
-                            _ResultCount(count: entries.length),
-                            const SizedBox(height: 24),
-                            const EmptyStateView(),
+                          padding: const EdgeInsets.all(16),
+                          children: <Widget>[
+                            BlSearchBar(
+                              controller: _controller,
+                              hint: t(context, 'Search by name or city'),
+                              onChanged: _onQueryChanged,
+                              onSubmitted: (String value) {
+                                _debouncer.cancel();
+                                setState(() => _query = value);
+                              },
+                              trailing: trimmed.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        color: c.hint,
+                                        size: 20,
+                                      ),
+                                      onPressed: _clear,
+                                    ),
+                            ),
+                            const SizedBox(height: 40),
+                            EmptyStateView(
+                              message: '${t(context, 'Nothing found')}\n${t(context, 'No requests or donors match')} "$displayQuery".\n${t(context, 'Try another blood group or a nearby city.')}',
+                            ),
+                            const SizedBox(height: 16),
+                            Center(
+                              child: BlButton(
+                                label: t(context, 'Clear search'),
+                                variant: BlButtonVariant.secondary,
+                                onPressed: _clear,
+                              ),
+                            ),
                           ],
                         )
                       : PagedListView(
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
-                          itemCount: entries.length + 1,
+                          padding: const EdgeInsets.fromLTRB(
+                              16, 12, 16, 96),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          itemCount: entries.length + 2,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             if (index == 0) {
                               return Column(
                                 crossAxisAlignment:
                                     CrossAxisAlignment.stretch,
-                                children: [
-                                  _searchBar(context, displayQuery),
-                                  const SizedBox(height: 28),
-                                  _ResultHeading(query: displayQuery),
-                                  _ResultCount(count: entries.length),
-                                  const SizedBox(height: 24),
+                                children: <Widget>[
+                                  BlSearchBar(
+                                    controller: _controller,
+                                    hint: t(context,
+                                        'Search by name or city'),
+                                    onChanged: _onQueryChanged,
+                                    onSubmitted: (String value) {
+                                      _debouncer.cancel();
+                                      setState(() => _query = value);
+                                    },
+                                    trailing: IconButton(
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        color: c.hint,
+                                        size: 20,
+                                      ),
+                                      onPressed: _clear,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    '${entries.length} ${t(context, 'results for')} “$displayQuery”',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(color: c.ink),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 12),
                                 ],
                               );
                             }
+                            if (index == 1) return const SizedBox.shrink();
                             final BloodRequestModel entry =
-                                entries[index - 1];
+                                entries[index - 2];
                             // Flow: request card -> Post Details (16);
                             // donor card -> User Profile (17).
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: BloodRequestCard(
-                                request: entry,
-                                onTap: () => entry.isDonor
-                                    ? AppNavigator.push(
-                                        context,
-                                        ProfileDetailsScreen(
-                                            subject: entry),
-                                      )
-                                    : AppNavigator.push(
-                                        context,
-                                        PostDetailsScreen(
-                                            request: entry),
-                                      ),
+                            if (entry.isDonor) {
+                              return BlDonorCard(
+                                name: entry.title,
+                                bloodGroup: entry.bloodType,
+                                city: entry.city,
+                                phone: entry.phone,
+                                onTap: () => AppNavigator.push(
+                                  context,
+                                  ProfileDetailsScreen(
+                                      subject: entry),
+                                ),
+                              );
+                            }
+                            return BlRequestCard(
+                              request: entry,
+                              languageCode: languageCode,
+                              onTap: () => AppNavigator.push(
+                                context,
+                                PostDetailsScreen(request: entry),
                               ),
                             );
                           },
@@ -161,72 +232,16 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 1),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: Center(
-        child: Text(
-          t(context, 'Search'),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: SearchResultsScreen._black,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ResultCount extends StatelessWidget {
-  final int count;
-
-  const _ResultCount({required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        '$count ${t(context, count == 1 ? 'result' : 'results')}',
-        style: const TextStyle(fontSize: 13, color: Color(0xFF6E6B6B)),
-      ),
-    );
-  }
-}
-
-class _ResultHeading extends StatelessWidget {
-  final String query;
-
-  const _ResultHeading({required this.query});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text.rich(
-      TextSpan(
-        style: const TextStyle(
-          fontSize: 16,
-          color: SearchResultsScreen._black,
-        ),
-        children: [
-          TextSpan(
-            text: '${t(context, 'Search Result for')} ',
-            style: TextStyle(fontWeight: FontWeight.w400),
-          ),
-          TextSpan(
-            text: '“$query”',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ],
+      bottomNavigationBar: HomeBottomNav(
+        selectedIndex: 1,
+        onItemSelected: (int index) {
+          switch (index) {
+            case 0:
+              AppNavigator.pushReplacement(context, const HomeScreen());
+            case 2:
+              AppNavigator.pushReplacement(context, const MoreScreen());
+          }
+        },
       ),
     );
   }

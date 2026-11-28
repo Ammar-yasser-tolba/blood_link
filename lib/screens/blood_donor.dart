@@ -1,30 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
 import '../core/donor_model.dart';
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
+import '../models/user_model.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_provider.dart';
 import '../services/blood_data_service.dart';
-import 'package:provider/provider.dart';
-import '../screens/create_donor_blood_screen.dart';
-import '../screens/profile_details.dart';
-import '../screens/select_city_screen.dart';
-import '../widgets/app_primary_button.dart';
-import '../widgets/auth_widgets.dart';
-import '../widgets/blood_donor_widgets.dart';
+import '../services/notification_service.dart';
+import '../widgets/bl/bl_directory.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
 import '../widgets/paged_list_view.dart';
-import '../l10n/app_strings.dart';
+import '../screens/create_donor_blood_screen.dart';
+import '../screens/home/widgets/home_bottom_nav.dart';
+import '../screens/profile_details.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
+import '../screens/select_city_screen.dart';
 
-/// Blood donor list reached from the Home / search flow.
-///
-/// The floating filter chip opens the shared blood-group picker and filters
-/// the donor list; the place selector opens Select City (48). Tapping a card
-/// opens the User Profile screen.
+/// Blood donor list (flow 19): directory header, city + group filter
+/// pills, live "N donors found" count with a sort control, and donor
+/// cards that open the donor's User Profile.
 class BloodDonorScreen extends StatefulWidget {
   const BloodDonorScreen({super.key});
 
@@ -37,13 +37,26 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
   late String _city = AppPrefs.city ?? '';
   int _refreshKey = 0;
 
-  List<DonorModel> _donors(BloodDataProvider data) => data.donors
-      .where((DonorModel d) =>
-          d.bloodGroup == _bloodGroup &&
-          d.available &&
-          (_city.isEmpty ||
-              (d.city ?? '').toLowerCase() == _city.toLowerCase()))
-      .toList(growable: false);
+  List<DonorModel> _donors(BloodDataProvider data) {
+    final List<DonorModel> filtered = data.donors
+        .where((DonorModel d) =>
+            d.bloodGroup == _bloodGroup &&
+            d.available &&
+            (_city.isEmpty ||
+                (d.city ?? '').toLowerCase() == _city.toLowerCase()))
+        .toList(growable: false);
+    // "Nearest" = donors in the selected city first, then the rest.
+    if (_city.isNotEmpty) {
+      filtered.sort((DonorModel a, DonorModel b) {
+        final bool aHere = (a.city ?? '').toLowerCase() ==
+            _city.toLowerCase();
+        final bool bHere = (b.city ?? '').toLowerCase() ==
+            _city.toLowerCase();
+        return aHere == bHere ? 0 : (aHere ? -1 : 1);
+      });
+    }
+    return filtered;
+  }
 
   void _pickBloodGroup() {
     AppNavigator.push(
@@ -63,138 +76,155 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.bl;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final UserModel user = context.watch<UserProvider>().user;
     final List<DonorModel> donors = _donors(data);
+    final String place =
+        _city.isEmpty ? t(context, 'All cities') : _city;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            AuthTopBar(
-              title: t(context, 'Blood Donar'),
-              height: AppSizes.profileDetailsTopBarHeight,
-              dividerHeight: 1,
-              dividerColor: AppColors.divider,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            StreamBuilder<int>(
+              stream: NotificationService.unreadCountStream(),
+              initialData: 0,
+              builder: (context, snapshot) => BlDirectoryHeader(
+                title: t(context, 'Donors'),
+                user: user,
+                badgeCount: snapshot.data ?? 0,
+                onAvatarTap: () => AppNavigator.push(
+                  context,
+                  const ProfileSetupStep1Screen(isEdit: true),
+                ),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSizes.pagePadding,
-                AppSizes.bloodDonorPlaceTopPadding,
-                AppSizes.pagePadding,
-                AppSizes.bloodDonorPlaceBottomPadding,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  BlFilterPill(
+                    label: place,
+                    icon: Icons.place_outlined,
+                    onTap: () async {
+                      await AppNavigator.push(
+                        context,
+                        const SelectCityScreen(),
+                      );
+                      if (mounted) {
+                        setState(() => _city = AppPrefs.city ?? '');
+                      }
+                    },
+                  ),
+                  BlFilterPill(
+                    label: '$_bloodGroup ${t(context, 'Blood')}',
+                    icon: Icons.bloodtype_outlined,
+                    onTap: _pickBloodGroup,
+                    selected: true,
+                  ),
+                ],
               ),
-              child: DonorPlaceSelector(
-                place: _city.isEmpty
-                    ? t(context, 'All cities')
-                    : _city,
-                // Flow: place selector -> Select City (48).
-                onTap: () async {
-                  await AppNavigator.push(
-                    context,
-                    const SelectCityScreen(),
-                  );
-                  if (mounted) {
-                    setState(() => _city = AppPrefs.city ?? '');
-                  }
-                },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      '${donors.length} ${t(context, 'donors found')} ${_city.isEmpty ? '' : place}'.trim(),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: c.hint),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  BlFilterPill(
+                    label: t(context, 'Nearest'),
+                    icon: Icons.swap_vert,
+                  ),
+                ],
               ),
             ),
             Expanded(
-              child: Stack(
-                children: [
-                  ListStatusView(
-                    loading: data.isLoading,
-                    error: data.hasError,
-                    onRetry: data.retry,
-                    child: RefreshIndicator(
-                      onRefresh: () async {
-                        setState(() => _refreshKey++);
-                        data.retry();
-                        await Future<void>.delayed(const Duration(milliseconds: 300));
-                      },
-                      child: donors.isEmpty
-                          ? ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              children: <Widget>[
-                                SizedBox(
-                                  height: MediaQuery.of(context).size.height *
-                                      0.4,
-                                  child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                    children: <Widget>[
-                                      EmptyStateView(
-                                        message: t(
-                                          context,
-                                          'No donors yet. Be the first to donate!',
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      AppPrimaryButton(
-                                        label: t(context, 'Create Donor'),
-                                        enabled: true,
-                                        onPressed: () =>
-                                            AppNavigator.push(
-                                          context,
-                                          const CreateDonorBloodScreen(),
-                                        ),
-                                      ),
-                                    ],
+              child: ListStatusView(
+                loading: data.isLoading,
+                error: data.hasError,
+                onRetry: data.retry,
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    setState(() => _refreshKey++);
+                    data.retry();
+                    await Future<void>.delayed(
+                        const Duration(milliseconds: 300));
+                  },
+                  child: donors.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
+                          children: <Widget>[
+                            const SizedBox(height: 80),
+                            EmptyStateView(
+                              message: t(
+                                context,
+                                'No donors yet. Be the first to donate!',
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Center(
+                              child: TextButton(
+                                onPressed: () => AppNavigator.push(
+                                  context,
+                                  const CreateDonorBloodScreen(),
+                                ),
+                                child: Text(t(context, 'Create Donor')),
+                              ),
+                            ),
+                          ],
+                        )
+                      : PagedListView(
+                          resetKey: _refreshKey,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(
+                              16, 12, 16, 96),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          itemCount: donors.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final DonorModel donor = donors[index];
+                            return BlDonorCard(
+                              name: donor.name,
+                              bloodGroup: donor.bloodGroup,
+                              city: donor.city,
+                              phone: donor.phoneNumber,
+                              available: donor.available,
+                              // Flow: donor card -> that donor's
+                              // User Profile.
+                              onTap: () => AppNavigator.push(
+                                context,
+                                ProfileDetailsScreen(
+                                  subject: BloodDataService.donorSubject(
+                                    donor,
                                   ),
                                 ),
-                              ],
-                            )
-                          : PagedListView(
-                              resetKey: _refreshKey,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSizes.pagePadding,
-                                0,
-                                AppSizes.pagePadding,
-                                AppSizes.bloodDonorListBottomPadding,
                               ),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              itemCount: donors.length,
-                              separatorBuilder: (_, _) => const SizedBox(
-                                height: AppSizes.bloodDonorCardGap,
-                              ),
-                              itemBuilder: (context, index) {
-                                return BloodDonorCard(
-                                  donor: donors[index],
-                                  // Flow: donor card (19) -> that donor's User
-                                  // Profile (17).
-                                  onTap: () => AppNavigator.push(
-                                    context,
-                                    ProfileDetailsScreen(
-                                      subject: BloodDataService.donorSubject(
-                                        donors[index],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ),
-                  Positioned(
-                    left: AppSizes.pagePadding,
-                    right: AppSizes.pagePadding,
-                    bottom: AppSizes.bloodDonorFilterBottom,
-                    child: Center(
-                      child: BloodFilterChip(
-                        label:
-                            '${t(context, _bloodGroup)} ${t(context, 'Blood')}',
-                        onTap: _pickBloodGroup,
-                      ),
-                    ),
-                  ),
-                ],
+                            );
+                          },
+                        ),
+                ),
               ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: const HomeBottomNav(selectedIndex: 1),
     );
   }
 }
