@@ -393,6 +393,45 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
+  /// Owner edit: updates the SAME request document in place (never creates
+  /// a new one). Status/lifecycle fields are preserved.
+  Future<bool> updateRequest(
+    String requestId, {
+    required String title,
+    required String bloodType,
+    String? amount,
+    String? hospitalName,
+    DateTime? neededBy,
+    String? city,
+    String? contactName,
+    String? phone,
+    String? description,
+    String? urgency,
+  }) async {
+    try {
+      await _db.collection('requests').doc(requestId).set(
+          <String, dynamic>{
+            'title': title,
+            'bloodType': bloodType,
+            'amount': amount,
+            'hospitalName': hospitalName,
+            'neededBy':
+                neededBy != null ? Timestamp.fromDate(neededBy) : null,
+            'city': city,
+            'contactName': contactName,
+            'phone': phone,
+            'description': description,
+            'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('updateRequest failed: $e');
+      return false;
+    }
+  }
+
   /// Creates the donor entry for the current user, or UPDATES the existing
   /// one (keyed by ownerId) so repeat submissions never duplicate.
   Future<bool> createDonor({

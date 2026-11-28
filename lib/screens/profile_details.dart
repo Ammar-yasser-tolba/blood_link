@@ -435,6 +435,10 @@ class _MyRequestsTab extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    if (r.isExpired) ...[
+                      _ExpiredChip(label: t(context, 'Expired')),
+                      const SizedBox(width: 8),
+                    ],
                     _MiniAction(
                       label: r.isOpen
                           ? t(context, 'Close request')
@@ -453,6 +457,33 @@ class _MyRequestsTab extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Small "Expired" chip shown on the owner's My Requests rows.
+class _ExpiredChip extends StatelessWidget {
+  const _ExpiredChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E6),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF5B82E)),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFFB8860B),
+        ),
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 import 'profile_widgets.dart';
 
 /// Rounded search field at the top of the Inbox screen.
@@ -129,6 +130,9 @@ class InboxChatRow extends StatelessWidget {
   /// Optional avatar widget; defaults to the app's [ProfileAvatar].
   final Widget? avatar;
 
+  /// When set, a trailing delete action is shown (inbox delete flow).
+  final VoidCallback? onDelete;
+
   const InboxChatRow({
     super.key,
     required this.name,
@@ -138,6 +142,7 @@ class InboxChatRow extends StatelessWidget {
     this.showBlueDot = false,
     this.blueDotSemanticLabel = 'unknown badge',
     this.avatar,
+    this.onDelete,
   });
 
   @override
@@ -201,6 +206,17 @@ class InboxChatRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  onPressed: onDelete,
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: Color(0xFF8A8A8E),
+                  ),
+                  tooltip: t(context, 'Delete conversation'),
+                  visualDensity: VisualDensity.compact,
+                ),
             ],
           ),
         ),

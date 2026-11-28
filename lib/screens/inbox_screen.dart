@@ -12,6 +12,7 @@ import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/user_avatar.dart';
+import 'settings/widgets/confirmation_dialog.dart';
 import '../l10n/app_strings.dart';
 
 /// Inbox chat list backed by Firestore `conversations`.
@@ -40,6 +41,37 @@ class _InboxScreenState extends State<InboxScreen> {
     _debouncer.run(() {
       if (mounted) setState(() => _query = value);
     });
+  }
+
+  /// Confirm-then-delete a conversation (doc + messages, best effort).
+  /// The live stream removes the row; the other participant just sees the
+  /// conversation gone on their next refresh.
+  Future<void> _deleteConversation(ChatConversation chat) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) =>
+          SettingsConfirmationDialog(
+        title: t(dialogContext, 'Delete conversation'),
+        message: t(dialogContext,
+            'Delete this conversation? This cannot be undone.'),
+        leftLabel: t(dialogContext, 'Cancel'),
+        rightLabel: t(dialogContext, 'Delete'),
+        onLeft: () => Navigator.of(dialogContext).pop(false),
+        onRight: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final bool done = await ChatService.deleteConversation(chat.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          done
+              ? t(context, 'Conversation deleted.')
+              : t(context, 'Something went wrong. Try again.'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -131,7 +163,9 @@ class _InboxScreenState extends State<InboxScreen> {
                                 const SizedBox(height: AppSizes.inboxRowGap),
                               InboxChatRow(
                                 name: chats[i].name,
-                                message: chats[i].lastMessage,
+                                message: chats[i].lastMessageIsImage
+                                    ? t(context, 'Photo')
+                                    : chats[i].lastMessage,
                                 timestamp: chats[i].timestamp,
                                 showBlueDot: chats[i].unread,
                                 avatar: RemoteUserAvatar(
@@ -146,6 +180,8 @@ class _InboxScreenState extends State<InboxScreen> {
                                     otherName: chats[i].name,
                                   ),
                                 ),
+                                onDelete: () =>
+                                    _deleteConversation(chats[i]),
                               ),
                             ],
                           ],

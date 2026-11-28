@@ -451,3 +451,25 @@ Two parallel "universes" were merged:
   and users-stream errors mark loaded+error.
 - flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
   Nothing pushed.
+
+## ROUND 6 (cleanup branch)
+- T1 9570378 edit own request: Post Details Edit -> CreateRequestScreen
+  isEdit mode -> provider.updateRequest merge-set same doc.
+- T2 b2505eb change password: Settings row + ChangePasswordScreen;
+  AuthService.changePassword re-auth + updatePassword + recent-login
+  retry; localized errors.
+- T3 2faab0d delete conversation: rules DEPLOYED (participant delete on
+  conversations+messages); inbox trailing icon + confirm; batched
+  subcollection cleanup.
+- T4 56d49bf pagination: PagedListView 20/page auto-load + refresh reset
+  on requests/donors/users/recent-posts/search/tag lists.
+- T5 8a0fb0f expiry: isExpired (>7d past neededBy) hides from public
+  lists; owner My Requests "Expired" chip; no I-can-donate on expired.
+- T6 b3ed170 image messages: gallery -> Storage conversations/{id}/ ->
+  type:image bubble + progress + fullscreen view; inbox "Photo" label;
+  storage.rules updated (NOT deployed - bucket still not provisioned).
+- Rules/indexes still deployed: firestore.rules current (conv delete),
+  firestore.indexes.json unchanged (2 composites). Storage rules file
+  updated but Storage bucket still needs console "Get Started".
+- flutter analyze: 0 issues at every commit. flutter build apk --debug:
+  OK at every commit. Nothing pushed.

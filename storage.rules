@@ -11,6 +11,13 @@ service firebase.storage {
           && request.auth.uid == uid;
     }
 
+    // Chat images live under conversations/{conversationId}/. Storage rules
+    // cannot cheaply verify the two participants, so any signed-in user may
+    // read/write here; Firestore rules still gate who can see the message.
+    match /conversations/{conversationId}/{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+
     // Default deny for anything else.
     match /{allPaths=**} {
       allow read, write: if false;

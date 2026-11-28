@@ -7,6 +7,7 @@ import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
 import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
+import 'change_password_screen.dart';
 import 'country_screen.dart';
 import 'delete_account_screen.dart';
 import 'language_screen.dart';
@@ -170,6 +171,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFF7C6CF2),
                       background: const Color(0xFFE4E2FB),
                       onTap: _shareApp,
+                    ),
+                    _Row(
+                      label: t(context, 'Change password'),
+                      icon: Icons.lock_outline,
+                      iconColor: const Color(0xFF2E9BF5),
+                      background: const Color(0xFFD9EEFC),
+                      onTap: () => AppNavigator.pushThemed(
+                        context,
+                        const ChangePasswordScreen(),
+                      ),
                     ),
                     _Row(
                       label: t(context, 'Delete Account'),
