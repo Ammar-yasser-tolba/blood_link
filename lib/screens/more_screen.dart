@@ -5,6 +5,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/more_menu_list.dart';
+import '../widgets/user_avatar.dart';
 import 'profile_setup/profile_setup_step1_screen.dart';
 import '../l10n/app_strings.dart';
 
@@ -111,17 +112,10 @@ class MoreScreen extends StatelessWidget {
                                 color: Colors.white,
                                 shape: BoxShape.circle,
                               ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  user.avatarAsset,
-                                  width: 76,
-                                  height: 76,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.person_outline,
-                                    size: 36,
-                                  ),
-                                ),
+                              child: UserAvatar(
+                                size: 76,
+                                avatarUrl: user.avatarUrl,
+                                avatarPath: user.avatarPath,
                               ),
                             ),
                           ),

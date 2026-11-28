@@ -5,6 +5,9 @@ import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
 import '../core/profile_options.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../services/blood_data_provider.dart';
+import 'package:provider/provider.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/profile_widgets.dart';
 import 'blood_request_screen.dart';
@@ -31,6 +34,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   String? _date;
   String? _country;
   String? _city;
+  bool _busy = false;
+  String? _error;
 
   /// Placeholder date catalogue (next occurrences of today).
   static List<String> get _dateOptions {
@@ -116,6 +121,45 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         vertical: AppSizes.createRequestDropdownTapPadding,
       ),
     );
+  }
+
+  Future<void> _submit() async {
+    setState(() => _error = null);
+    if (_postTitleController.text.trim().isEmpty ||
+        _bloodGroup == null ||
+        _mobileController.text.trim().isEmpty) {
+      setState(() => _error = 'Please fill the required fields.');
+      return;
+    }
+    setState(() => _busy = true);
+    final String? id = await context.read<BloodDataProvider>().createRequest(
+          title: _postTitleController.text.trim(),
+          bloodType: _bloodGroup!,
+          amount: _amountController.text.trim(),
+          hospitalName: _hospitalController.text.trim(),
+          date: _date != null ? _parseDate(_date!) : null,
+          city: _city,
+          contactName: _contactNameController.text.trim(),
+          phone: _mobileController.text.trim(),
+          description: _whyController.text.trim(),
+          ownerName: context.read<UserProvider>().user.name,
+        );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (id == null) {
+      setState(() => _error = 'Could not save the request. Try again.');
+      return;
+    }
+    // Flow: submit -> Blood Request list (15); the new request appears at
+    // the top via the live Firestore stream.
+    AppNavigator.push(context, const BloodRequestScreen());
+  }
+
+  static DateTime? _parseDate(String label) {
+    final DateTime now = DateTime.now();
+    final int index = _dateOptions.indexOf(label);
+    if (index < 0) return null;
+    return DateTime(now.year, now.month, now.day + index);
   }
 
   @override
@@ -262,13 +306,19 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       height: AppSizes.createRequestButtonGap -
                           AppSizes.createRequestDropdownTapPadding,
                     ),
-                    PrimaryButton(
-                      label: 'Get Started',
-                      // Flow: submit -> Blood Request list (15).
-                      onPressed: () => AppNavigator.push(
-                        context,
-                        const BloodRequestScreen(),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _error!,
+                          style: AppTextStyles.formValue.copyWith(
+                            color: Colors.red.shade700,
+                          ),
+                        ),
                       ),
+                    PrimaryButton(
+                      label: _busy ? '...' : 'Get Started',
+                      onPressed: _busy ? null : _submit,
                       height: AppSizes.createRequestButtonHeight,
                       borderRadius: 6,
                     ),

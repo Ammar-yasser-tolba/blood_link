@@ -34,7 +34,7 @@ class AmbulanceScreen extends StatelessWidget {
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
                     country: AppPrefs.country ?? 'Banglashesh',
-                    city: AppPrefs.city ?? t(context, 'Dhaka'),
+                    city: AppPrefs.city ?? 'Cairo',
                     onCountryTap: () => AppNavigator.pushThemed(
                       context,
                       const CountryScreen(),

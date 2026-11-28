@@ -6,7 +6,8 @@ import '../core/app_text_styles.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
-import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
+import 'package:provider/provider.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import '../widgets/option_picker_screen.dart';
@@ -30,11 +31,13 @@ class BloodRequestScreen extends StatefulWidget {
 
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
   String _bloodGroup = 'B+';
+  late String _city = AppPrefs.city ?? '';
 
-  String get _city => AppPrefs.city ?? 'Dhaka';
-
-  List<BloodRequestModel> get _requests => BloodDataService.bloodRequests
-      .where((BloodRequestModel r) => r.bloodType == _bloodGroup)
+  List<BloodRequestModel> _requests(BloodDataProvider data) => data.requests
+      .where((BloodRequestModel r) =>
+          r.bloodType == _bloodGroup &&
+          (_city.isEmpty ||
+              (r.city ?? '').toLowerCase() == _city.toLowerCase()))
       .toList(growable: false);
 
   void _pickBloodGroup() {
@@ -42,7 +45,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       context,
       OptionPickerScreen(
         title: t(context, 'Blood Group'),
-        options: BloodDataService.bloodGroups,
+        options: BloodDataProvider.bloodGroups,
         confirmLabel: t(context, 'Select'),
         initialSelection: _bloodGroup,
         onConfirm: (String group) {
@@ -55,7 +58,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<BloodRequestModel> requests = _requests;
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final List<BloodRequestModel> requests = _requests(data);
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -70,11 +74,16 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                 AppSizes.bloodDonorPlaceBottomPadding,
               ),
               child: DonorPlaceSelector(
-                place: _city,
-                onTap: () => AppNavigator.pushThemed(
-                  context,
-                  const SelectCityScreen(),
-                ),
+                place: _city.isEmpty ? 'All cities' : _city,
+                onTap: () async {
+                  await AppNavigator.pushThemed(
+                    context,
+                    const SelectCityScreen(),
+                  );
+                  if (mounted) {
+                    setState(() => _city = AppPrefs.city ?? '');
+                  }
+                },
               ),
             ),
             Expanded(

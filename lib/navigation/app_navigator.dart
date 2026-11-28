@@ -11,28 +11,29 @@ import '../core/theme/app_theme.dart';
 /// [pushThemed] additionally wraps the screen in the app theme used by the
 /// newer screens (same wrapper the old named-route table applied).
 abstract final class AppNavigator {
-  static void push(BuildContext context, Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute<dynamic>(builder: (_) => screen));
+  static Future<T?> push<T>(BuildContext context, Widget screen) {
+    return Navigator.of(context)
+        .push<T>(MaterialPageRoute<T>(builder: (_) => screen));
   }
 
-  static void pushThemed(BuildContext context, Widget screen) {
-    Navigator.of(context).push(
-      MaterialPageRoute<dynamic>(
+  static Future<T?> pushThemed<T>(BuildContext context, Widget screen) {
+    return Navigator.of(context).push<T>(
+      MaterialPageRoute<T>(
         builder: (_) => Theme(data: buildAppTheme(), child: screen),
       ),
     );
   }
 
-  static void pushReplacement(BuildContext context, Widget screen) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<dynamic>(builder: (_) => screen),
+  static Future<T?> pushReplacement<T>(BuildContext context, Widget screen) {
+    return Navigator.of(context).pushReplacement<T, void>(
+      MaterialPageRoute<T>(builder: (_) => screen),
     );
   }
 
   /// Clears the whole stack (used after Login / Sign Up / profile setup).
-  static void resetTo(BuildContext context, Widget screen) {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<dynamic>(builder: (_) => screen),
+  static Future<T?> resetTo<T>(BuildContext context, Widget screen) {
+    return Navigator.of(context).pushAndRemoveUntil<T>(
+      MaterialPageRoute<T>(builder: (_) => screen),
       (_) => false,
     );
   }

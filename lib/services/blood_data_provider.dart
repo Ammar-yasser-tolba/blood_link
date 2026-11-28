@@ -1,0 +1,402 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+
+import '../core/donor_model.dart';
+import '../firebase_options.dart';
+import '../models/blood_request_model.dart';
+import 'blood_data_service.dart';
+import 'notification_service.dart';
+
+/// Firestore-backed source of truth for blood requests and donors.
+///
+/// Registered in `main.dart` above MaterialApp. Screens `context.watch` this
+/// provider so lists update live when Firestore changes. All query helpers
+/// mirror the old `BloodDataService` static API but operate on live data.
+class BloodDataProvider extends ChangeNotifier {
+  BloodDataProvider() {
+    _subscribe();
+  }
+
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  List<BloodRequestModel> _requests = const <BloodRequestModel>[];
+  List<DonorModel> _donors = const <DonorModel>[];
+  bool _seeded = false;
+
+  List<BloodRequestModel> get requests => _requests;
+  List<DonorModel> get donors => _donors;
+
+  // Blood-group constants still live in BloodDataService (pure data).
+  static List<String> get bloodGroups => BloodDataService.bloodGroups;
+  static List<String> get compatibilityGroups =>
+      BloodDataService.compatibilityGroups;
+  static List<List<String>> get compatibleDonors =>
+      BloodDataService.compatibleDonors;
+  static bool canDonate(String d, String r) => BloodDataService.canDonate(d, r);
+
+  void _subscribe() {
+    _db.collection('requests').orderBy('createdAt', descending: true).snapshots().listen(
+      (QuerySnapshot<Map<String, dynamic>> snap) {
+        _requests = snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                _requestFromDoc(d))
+            .toList();
+        notifyListeners();
+        _maybeSeed();
+      },
+      onError: (Object e) => debugPrint('requests stream error: $e'),
+    );
+    _db.collection('donors').snapshots().listen(
+      (QuerySnapshot<Map<String, dynamic>> snap) {
+        _donors = snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                _donorFromDoc(d))
+            .toList();
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('donors stream error: $e'),
+    );
+  }
+
+  static BloodRequestModel _requestFromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final Map<String, dynamic> m = d.data();
+    return BloodRequestModel(
+      id: d.id,
+      title: (m['title'] as String?) ?? '',
+      hospitalName: m['hospitalName'] as String?,
+      date: _fmtDate(m['date']),
+      city: m['city'] as String?,
+      contactName: m['contactName'] as String?,
+      phone: m['phone'] as String?,
+      bloodType: (m['bloodType'] as String?) ?? 'O+',
+      description: m['description'] as String?,
+      tags: (m['tags'] as List?)?.cast<String>() ?? const <String>[],
+      ownerId: m['ownerId'] as String?,
+      ownerName: m['ownerName'] as String?,
+    );
+  }
+
+  static DonorModel _donorFromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final Map<String, dynamic> m = d.data();
+    return DonorModel(
+      id: d.id,
+      name: (m['name'] as String?) ?? '',
+      phoneNumber: (m['phone'] as String?) ?? '',
+      bloodGroup: (m['bloodGroup'] as String?) ?? 'O+',
+      city: m['city'] as String?,
+      ownerId: m['ownerId'] as String?,
+      available: m['available'] as bool? ?? true,
+    );
+  }
+
+  static String? _fmtDate(Object? v) {
+    if (v is Timestamp) {
+      final DateTime dt = v.toDate();
+      return '${dt.day} ${_months[dt.month - 1]} ${dt.year}';
+    }
+    return v as String?;
+  }
+
+  static const List<String> _months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Queries (same semantics as the old BloodDataService statics)
+  // ---------------------------------------------------------------------------
+
+  List<BloodRequestModel> searchRequests(String query) =>
+      BloodDataService.searchRequestsIn(requests, query);
+
+  List<DonorModel> searchDonors(String query) =>
+      BloodDataService.searchDonorsIn(donors, query);
+
+  List<BloodRequestModel> searchAll(String query) =>
+      BloodDataService.searchAllIn(requests, donors, query);
+
+  List<BloodRequestModel> requestsByTag(String tag) =>
+      BloodDataService.requestsByTagIn(requests, tag);
+
+  List<BloodRequestModel> donorResults({String? bloodGroup}) =>
+      BloodDataService.donorResultsFrom(donors, bloodGroup: bloodGroup);
+
+  /// Tag catalogue with counts computed from REAL requests.
+  List<({String title, String subtitle})> get allTags {
+    final Map<String, int> counts = <String, int>{};
+    for (final BloodRequestModel r in requests) {
+      for (final String tag in r.tags) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+    return counts.entries
+        .map((MapEntry<String, int> e) => (
+              title: e.key,
+              subtitle: '${e.value} Requests',
+            ))
+        .toList();
+  }
+
+  List<String> get bestTags {
+    final List<({String title, String subtitle})> tags = allTags;
+    tags.sort((a, b) => b.subtitle.compareTo(a.subtitle));
+    return tags.take(3).map((t) => t.title).toList();
+  }
+
+  BloodRequestModel? requestById(String? id) {
+    if (id == null) return null;
+    for (final BloodRequestModel r in requests) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Writes
+  // ---------------------------------------------------------------------------
+
+  Future<String?> createRequest({
+    required String title,
+    required String bloodType,
+    String? amount,
+    String? hospitalName,
+    DateTime? date,
+    String? city,
+    String? contactName,
+    String? phone,
+    String? description,
+    String? ownerName,
+    List<String> tags = const <String>[],
+  }) async {
+    final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
+    try {
+      final DocumentReference<Map<String, dynamic>> ref =
+          await _db.collection('requests').add(<String, dynamic>{
+        'title': title,
+        'bloodType': bloodType,
+        'amount': amount,
+        'hospitalName': hospitalName,
+        'date': date != null ? Timestamp.fromDate(date) : null,
+        'city': city,
+        'contactName': contactName,
+        'phone': phone,
+        'description': description,
+        'tags': tags,
+        'ownerId': ownerId,
+        'ownerName': ownerName,
+        'status': 'open',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      // Notification for the owner: their request was posted (Stage 8).
+      if (ownerId != null) {
+        unawaited(NotificationService.notify(
+          userId: ownerId,
+          type: 'request',
+          title: 'Blood Request',
+          body: 'Your request "$title" was posted.',
+          requestId: ref.id,
+        ));
+      }
+      return ref.id;
+    } catch (e) {
+      debugPrint('createRequest failed: $e');
+      return null;
+    }
+  }
+
+  Future<bool> createDonor({
+    required String name,
+    required String bloodGroup,
+    required String phone,
+    String? city,
+  }) async {
+    final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
+    try {
+      await _db.collection('donors').add(<String, dynamic>{
+        'name': name,
+        'bloodGroup': bloodGroup,
+        'phone': phone,
+        'city': city,
+        'ownerId': ownerId,
+        'available': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('createDonor failed: $e');
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seed demo data — ONLY when collections are empty
+  // ---------------------------------------------------------------------------
+
+  Future<void> _maybeSeed() async {
+    if (_seeded) return;
+    _seeded = true;
+    try {
+      final bool requestsEmpty =
+          (await _db.collection('requests').limit(1).get()).docs.isEmpty;
+      final bool donorsEmpty =
+          (await _db.collection('donors').limit(1).get()).docs.isEmpty;
+      final bool usersEmpty =
+          (await _db.collection('users').limit(1).get()).docs.isEmpty;
+      if (!requestsEmpty && !donorsEmpty && !usersEmpty) return;
+      // NOTE: demo seed runs only while ALL THREE collections are empty so a
+      // real user base is never polluted.
+      await _seed();
+    } catch (e) {
+      debugPrint('seed check failed: $e');
+    }
+  }
+
+  /// Demo password for the seeded accounts (mobiles 010000000001-010).
+  static const String _seedPassword = '123456';
+
+  /// Auth instance on a SECONDARY FirebaseApp, so creating demo accounts does
+  /// not touch the signed-in session of the default app.
+  FirebaseAuth? _seedAuth;
+  FirebaseApp? _seedApp;
+
+  Future<FirebaseAuth> _seedAuthInstance() async {
+    if (_seedAuth != null) return _seedAuth!;
+    _seedApp = await Firebase.initializeApp(
+      name: 'bloodlink_seed',
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    _seedAuth = FirebaseAuth.instanceFor(app: _seedApp!);
+    return _seedAuth!;
+  }
+
+  /// Creates (or resolves) the Firebase Auth account for a demo mobile and
+  /// returns its uid. Returns null when the account cannot be resolved.
+  Future<String?> _seedAuthUid(String mobile) async {
+    final FirebaseAuth auth = await _seedAuthInstance();
+    final String email = '$mobile@bloodlink.app';
+    try {
+      final UserCredential cred = await auth.createUserWithEmailAndPassword(
+          email: email, password: _seedPassword);
+      return cred.user?.uid;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        try {
+          final UserCredential cred = await auth.signInWithEmailAndPassword(
+              email: email, password: _seedPassword);
+          return cred.user?.uid;
+        } catch (_) {
+          return null;
+        }
+      }
+      debugPrint('seed auth failed for $mobile: ${e.code}');
+      return null;
+    } catch (e) {
+      debugPrint('seed auth failed for $mobile: $e');
+      return null;
+    }
+  }
+
+  Future<void> _seed() async {
+    const List<String> names = <String>[
+      'Ahmed Hassan', 'Mona Samy', 'Karim Adel', 'Salma Mostafa',
+      'Omar Farouk', 'Yasmin Reda', 'Khaled Nasser', 'Dina Mahmoud',
+      'Mostafa Saber', 'Heba Ali',
+    ];
+    const List<String> cities = <String>[
+      'Cairo', 'Giza', 'Alexandria', 'Qalyubia', 'Sharqia',
+    ];
+    const List<String> groups = <String>[
+      'O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB+',
+    ];
+    const List<String> hospitals = <String>[
+      'Cairo University Hospital', 'El Demerdash Hospital',
+      'Alexandria Main Hospital', 'Mansoura University Hospital',
+      'Kasr Al Ainy Hospital',
+    ];
+    const List<String> tags = <String>[
+      '#Urgent', '#Surgery', '#Emergency', '#Child', '#Elderly',
+    ];
+
+    // Auth work runs on the secondary app, so the default session is never
+    // touched — no sign-out needed.
+    final Map<int, String> uids = <int, String>{};
+    for (int i = 0; i < names.length; i++) {
+      final String? uid =
+          await _seedAuthUid('01000000000${i + 1}');
+      if (uid != null) uids[i] = uid;
+    }
+
+    final WriteBatch usersBatch = _db.batch();
+    for (int i = 0; i < names.length; i++) {
+      final String mobile = '01000000000${i + 1}';
+      final String? uid = uids[i];
+      if (uid == null) continue; // could not create/resolves account
+      usersBatch.set(_db.collection('users').doc(uid), <String, dynamic>{
+        'name': names[i],
+        'email': '$mobile@bloodlink.app',
+        'mobile': mobile,
+        'bloodGroup': groups[i % groups.length],
+        'city': cities[i % cities.length],
+        'country': 'Egypt',
+        'donateBloodEnabled': i.isEven,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await usersBatch.commit();
+
+    final WriteBatch reqBatch = _db.batch();
+    final List<String> reqTitles = <String>[
+      'Urgent O- Blood Needed',
+      'Blood for heart surgery patient',
+      'Emergency B+ request',
+      'Child needs A+ blood',
+      'Elderly patient needs AB+ blood',
+      'Blood needed after accident',
+      'Surgery scheduled next week',
+      'Urgent donation for newborn',
+    ];
+    for (int i = 0; i < reqTitles.length; i++) {
+      reqBatch.set(_db.collection('requests').doc('seed_req_$i'),
+          <String, dynamic>{
+            'title': reqTitles[i],
+            'bloodType': groups[(i * 3) % groups.length],
+            'hospitalName': hospitals[i % hospitals.length],
+            'date': Timestamp.fromDate(
+                DateTime.now().subtract(Duration(days: i * 2))),
+            'city': cities[i % cities.length],
+            'contactName': names[i % names.length],
+            'phone': '01${100000000 + i}',
+            'description':
+                'A patient needs blood urgently. Please contact the hospital '
+                'or the requester for details. Thank you for helping.',
+            'tags': <String>[tags[i % tags.length]],
+            'ownerId': uids[i % names.length],
+            'ownerName': names[i % names.length],
+            'status': 'open',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    }
+    await reqBatch.commit();
+
+    final WriteBatch donorBatch = _db.batch();
+    for (int i = 0; i < 10; i++) {
+      donorBatch.set(_db.collection('donors').doc('seed_donor_$i'),
+          <String, dynamic>{
+            'name': names[(i + 3) % names.length],
+            'bloodGroup': groups[(i * 5 + 1) % groups.length],
+            'phone': '01${200000000 + i}',
+            'city': cities[(i + 1) % cities.length],
+            'ownerId': uids[i % names.length],
+            'available': true,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    }
+    await donorBatch.commit();
+  }
+}

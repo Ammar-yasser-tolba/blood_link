@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
-import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
+import 'package:provider/provider.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
@@ -27,7 +28,8 @@ class SearchResultsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<BloodRequestModel> entries = BloodDataService.searchAll(query);
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final List<BloodRequestModel> entries = data.searchAll(query);
     final String displayQuery = query.isEmpty ? 'B+ Blood' : query;
 
     return Scaffold(
@@ -78,7 +80,7 @@ class SearchResultsScreen extends StatelessWidget {
                                 onTap: () => entry.isDonor
                                     ? AppNavigator.push(
                                         context,
-                                        const ProfileDetailsScreen(),
+                                        ProfileDetailsScreen(subject: entry),
                                       )
                                     : AppNavigator.push(
                                         context,

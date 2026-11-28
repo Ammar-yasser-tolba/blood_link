@@ -5,7 +5,9 @@ import '../core/app_sizes.dart';
 import '../core/donor_model.dart';
 import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
+import '../services/blood_data_provider.dart';
 import '../services/blood_data_service.dart';
+import 'package:provider/provider.dart';
 import '../screens/profile_details.dart';
 import '../screens/select_city_screen.dart';
 import '../widgets/auth_widgets.dart';
@@ -27,18 +29,22 @@ class BloodDonorScreen extends StatefulWidget {
 
 class _BloodDonorScreenState extends State<BloodDonorScreen> {
   String _bloodGroup = 'B+';
+  late String _city = AppPrefs.city ?? '';
 
-  List<DonorModel> get _donors => BloodDataService.donors
-      .where((DonorModel d) => d.bloodGroup == _bloodGroup)
+  List<DonorModel> _donors(BloodDataProvider data) => data.donors
+      .where((DonorModel d) =>
+          d.bloodGroup == _bloodGroup &&
+          d.available &&
+          (_city.isEmpty ||
+              (d.city ?? '').toLowerCase() == _city.toLowerCase()))
       .toList(growable: false);
-  String get _city => AppPrefs.city ?? 'Dhaka';
 
   void _pickBloodGroup() {
     AppNavigator.pushThemed(
       context,
       OptionPickerScreen(
         title: t(context, 'Blood Group'),
-        options: BloodDataService.bloodGroups,
+        options: BloodDataProvider.bloodGroups,
         confirmLabel: t(context, 'Select'),
         initialSelection: _bloodGroup,
         onConfirm: (String group) {
@@ -51,7 +57,8 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<DonorModel> donors = _donors;
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final List<DonorModel> donors = _donors(data);
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -71,12 +78,17 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                 AppSizes.bloodDonorPlaceBottomPadding,
               ),
               child: DonorPlaceSelector(
-                place: _city,
+                place: _city.isEmpty ? 'All cities' : _city,
                 // Flow: place selector -> Select City (48).
-                onTap: () => AppNavigator.pushThemed(
-                  context,
-                  const SelectCityScreen(),
-                ),
+                onTap: () async {
+                  await AppNavigator.pushThemed(
+                    context,
+                    const SelectCityScreen(),
+                  );
+                  if (mounted) {
+                    setState(() => _city = AppPrefs.city ?? '');
+                  }
+                },
               ),
             ),
             Expanded(
@@ -101,10 +113,15 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                       itemBuilder: (context, index) {
                         return BloodDonorCard(
                           donor: donors[index],
-                          // Flow: donor card (19) -> User Profile (17).
+                          // Flow: donor card (19) -> that donor's User
+                          // Profile (17).
                           onTap: () => AppNavigator.push(
                             context,
-                            const ProfileDetailsScreen(),
+                            ProfileDetailsScreen(
+                              subject: BloodDataService.donorSubject(
+                                donors[index],
+                              ),
+                            ),
                           ),
                         );
                       },

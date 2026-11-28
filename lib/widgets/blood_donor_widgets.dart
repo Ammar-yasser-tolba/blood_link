@@ -6,7 +6,7 @@ import '../core/app_text_styles.dart';
 import '../core/donor_model.dart';
 import 'profile_widgets.dart';
 
-/// "Select place  •  Dhaka" row above the donor list.
+/// "Select place  •  <city>" row above the donor list.
 ///
 /// The visual row is 22 px high; the tappable area is at least 48 px high.
 class DonorPlaceSelector extends StatelessWidget {

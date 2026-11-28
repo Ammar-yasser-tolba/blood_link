@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
-import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
+import 'package:provider/provider.dart';
 import '../screens/tag_detail_screen.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/labeled_list_card.dart';
@@ -15,8 +16,6 @@ class TagsScreen extends StatelessWidget {
 
   const TagsScreen({super.key, this.onBack});
 
-  static List<({String title, String subtitle})> get _items =>
-      BloodDataService.allTags;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +43,7 @@ class TagsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const SizedBox(height: 36),
-                    for (final item in _items) ...[
+                    for (final item in context.watch<BloodDataProvider>().allTags) ...[
                       InkWell(
                         // Flow: tag row (38) -> Tag results (39).
                         onTap: () => AppNavigator.push(
