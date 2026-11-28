@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/bl_colors.dart';
+
 class EmptyStateView extends StatelessWidget {
   final String message;
 
@@ -8,10 +10,10 @@ class EmptyStateView extends StatelessWidget {
     this.message = 'Sorry nothing found',
   });
 
-  static const Color _slateText = Color(0xFF2C364D);
-
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -27,11 +29,8 @@ class EmptyStateView extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               message,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w400,
-                color: _slateText,
-              ),
+              style: tt.titleMedium?.copyWith(color: c.inkMuted),
+              textAlign: TextAlign.center,
             ),
           ],
         ),

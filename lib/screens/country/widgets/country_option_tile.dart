@@ -82,11 +82,11 @@ class _RadioMark extends StatelessWidget {
         color: c.crimson,
         shape: BoxShape.circle,
       ),
-      child: const Center(
+      child: Center(
         child: Icon(
           Icons.check,
           size: 12,
-          color: Colors.white,
+          color: c.onPrimary,
         ),
       ),
     );
