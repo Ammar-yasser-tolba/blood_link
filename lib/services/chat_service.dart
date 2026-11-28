@@ -279,6 +279,38 @@ class ChatService {
     }
   }
 
+  /// Deletes a conversation and its messages subcollection (best effort).
+  /// Messages are removed first because the rules check the parent doc for
+  /// participation. The other participant simply sees the conversation gone
+  /// on their next refresh — nothing breaks.
+  static Future<bool> deleteConversation(String conversationId) async {
+    if (conversationId.isEmpty) return false;
+    final DocumentReference<Map<String, dynamic>> ref =
+        _conversations.doc(conversationId);
+    try {
+      // Page through the messages subcollection in batches of 400.
+      for (;;) {
+        final QuerySnapshot<Map<String, dynamic>> snap = await ref
+            .collection('messages')
+            .limit(400)
+            .get();
+        if (snap.docs.isEmpty) break;
+        final WriteBatch batch = _db.batch();
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+            in snap.docs) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+        if (snap.docs.length < 400) break;
+      }
+      await ref.delete();
+      return true;
+    } catch (e) {
+      debugPrint('deleteConversation failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
   /// FirebaseException.code when available, else the runtime type — every
   /// chat failure log names the exact error for diagnosis.
   static String _errorCode(Object e) =>

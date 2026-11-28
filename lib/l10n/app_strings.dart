@@ -393,6 +393,10 @@ class AppStrings {
     'Wrong current password.': 'كلمة المرور الحالية غير صحيحة.',
     'Your session expired. Please re-enter your current password.':
         'انتهت الجلسة، يرجى إعادة إدخال كلمة المرور الحالية.',
+    'Delete conversation': 'حذف المحادثة',
+    'Delete this conversation? This cannot be undone.':
+        'حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.',
+    'Conversation deleted.': 'تم حذف المحادثة.',
     'Close request': 'إغلاق الطلب',
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',
