@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/bl_colors.dart';
+import '../../../core/theme/bl_theme.dart';
 import '../../../widgets/blood_drop.dart';
 import '../home_content.dart';
+import '../../../l10n/app_strings.dart';
 
+/// "Recently Viewed" card (design 14.2): blood-drop circle with the group,
+/// title + URGENT badge, a single meta line (hospital · city · time) and the
+/// needed units on the end side.
 class RecentlyViewedCard extends StatelessWidget {
   const RecentlyViewedCard({super.key, required this.item, this.onTap});
 
@@ -14,93 +17,126 @@ class RecentlyViewedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+
+    final List<String> metaParts = <String>[
+      item.hospital,
+      item.city,
+      item.date,
+    ].where((String s) => s.isNotEmpty).toList(growable: false);
+
     return Material(
-      color: AppColors.cardBackground,
+      color: c.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+        side: BorderSide(color: c.fieldBorder),
       ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: AppSpacing.recentIconSize,
-                  height: AppSpacing.recentIconSize,
-                  decoration: BoxDecoration(
-                    color: AppColors.recentIconBackground,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.primary),
-                  ),
-                  child: Center(
-                    child: BloodDrop(
-                      width: 28,
-                      height: 34,
-                      color: AppColors.primary,
-                      label: item.bloodGroup,
-                      labelStyle: AppTextStyles.bloodGroupLabel,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: c.primarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: BloodDrop(
+                    width: 20,
+                    height: 26,
+                    color: c.crimson,
+                    label: item.bloodGroup,
+                    labelStyle: tt.labelSmall?.copyWith(
+                      color: c.onPrimary,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            item.title,
+                            style: tt.titleSmall?.copyWith(
+                              color: c.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (item.isUrgent) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.badgeUrgentBg,
+                              borderRadius: BorderRadius.circular(
+                                BlTheme.radiusBadge,
+                              ),
+                            ),
+                            child: Text(
+                              t(context, 'URGENT'),
+                              style: tt.labelSmall?.copyWith(
+                                color: c.badgeUrgentFg,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (metaParts.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
                       Text(
-                        item.title,
-                        style: AppTextStyles.recentTitle,
+                        metaParts.join(' · '),
+                        style: tt.bodySmall?.copyWith(color: c.hint),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 9),
-                      _MetaRow(
-                        icon: Icons.local_hospital_outlined,
-                        text: item.hospital,
-                      ),
-                      const SizedBox(height: 8),
-                      _MetaRow(
-                        icon: Icons.access_time_rounded,
-                        text: item.date,
-                      ),
                     ],
-                  ),
+                  ],
+                ),
+              ),
+              if (item.unitsLabel.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(
+                      item.unitsLabel.split(' ').first,
+                      style: tt.titleMedium?.copyWith(
+                        color: c.crimson,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      item.unitsLabel.split(' ').skip(1).join(' '),
+                      style: tt.labelSmall?.copyWith(color: c.hint),
+                    ),
+                  ],
                 ),
               ],
-            ),
+            ],
           ),
         ),
-    );
-  }
-}
-
-class _MetaRow extends StatelessWidget {
-  const _MetaRow({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 9),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 12, color: AppColors.primary),
-          const SizedBox(width: 3),
-          Expanded(
-            child: Text(
-              text,
-              style: AppTextStyles.meta,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ),
     );
   }

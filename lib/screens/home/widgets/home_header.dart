@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../models/user_model.dart';
-import '../../../widgets/app_search_field.dart';
-import '../../../widgets/user_avatar.dart';
+import '../../../core/theme/bl_colors.dart';
 import '../../../l10n/app_strings.dart';
+import '../../../models/user_model.dart';
+import '../../../widgets/bl/bl_field.dart';
+import '../../../widgets/user_avatar.dart';
 
+/// Home header (design 14.2): "Welcome to Blood Link" eyebrow, "Hi, {name}"
+/// greeting, mail + bell icons (bell carries the real unread badge) and the
+/// user's avatar (-> profile edit). The Donate Blood switch stays real —
+/// it is the donor-availability toggle. Below: the live search bar.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
@@ -17,6 +19,7 @@ class HomeHeader extends StatelessWidget {
     this.onMessagesPressed,
     this.onNotificationsPressed,
     this.onProfilePressed,
+    this.onFilterPressed,
     this.notificationBadgeCount = 0,
     this.onDonateChanged,
   });
@@ -28,6 +31,9 @@ class HomeHeader extends StatelessWidget {
   final VoidCallback? onNotificationsPressed;
   final VoidCallback? onProfilePressed;
 
+  /// Trailing filter button on the search bar.
+  final VoidCallback? onFilterPressed;
+
   /// Unread notification count shown as a badge on the bell icon.
   final int notificationBadgeCount;
 
@@ -37,139 +43,117 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     final double topInset = MediaQuery.paddingOf(context).top;
 
-    // Adaptive height: the Stack sizes to the Column below, so the header
-    // grows instead of overflowing when text scales up (Arabic, large
-    // system font). Offsets below reproduce the original 147px layout at
-    // scale 1.0: 20 top pad + 48 avatar row + 31 gap + 48 search.
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        Positioned.fill(
-          child: ClipRect(
-            child: ColoredBox(
-              color: AppColors.headerBackground,
-              child: Stack(
-                children: <Widget>[
-                  PositionedDirectional(
-                    top: -146,
-                    end: -141,
-                    child: Container(
-                      width: 272,
-                      height: 272,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.headerRing,
-                          width: 31,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsetsDirectional.only(
-            top: topInset + AppSpacing.headerProfileTop,
-            start: AppSpacing.screenPadding,
-            end: AppSpacing.screenPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        top: topInset + 8,
+        start: 24,
+        end: 24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Semantics(
-                    button: true,
-                    label: 'Edit profile',
-                    child: GestureDetector(
-                      key: const Key('home_profile_avatar'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onProfilePressed,
-                      child: UserAvatar(
-                        size: AppSpacing.headerAvatarSize,
-                        avatarUrl: user.avatarUrl,
-                        avatarPath: user.avatarPath,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      t(context, 'Welcome to Blood Link').toUpperCase(),
+                      style: tt.labelSmall?.copyWith(
+                        color: c.crimson,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.headerAvatarGap),
-                  Expanded(
-                    child: Column(
+                    const SizedBox(height: 2),
+                    Text(
+                      '${t(context, 'Hi,')} ${user.name.isEmpty ? t(context, 'User name') : user.name}',
+                      style: tt.displaySmall?.copyWith(color: c.ink),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    // Donate Blood switch — real donor availability state.
+                    Row(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          user.name.isEmpty
-                              ? t(context, 'User name')
-                              : user.name,
-                          style: AppTextStyles.userName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Flexible(
+                          child: Text(
+                            t(context, 'Donate Blood'),
+                            style: tt.bodySmall?.copyWith(color: c.inkMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        const SizedBox(height: 7),
-                        // Donate Blood is a REAL switch: its state is the
-                        // user's donor availability. FittedBox shrinks the
-                        // label instead of letting it push the row wider.
-                        Row(
-                          children: <Widget>[
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Text(
-                                  '${t(context, 'Donate Blood')} :',
-                                  style: AppTextStyles.userSubtitle,
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                            Transform.scale(
-                              scale: 0.7,
-                              child: Switch(
-                                value: user.donateBloodEnabled ?? false,
-                                onChanged: onDonateChanged,
-                                activeThumbColor: Colors.white,
-                                activeTrackColor: AppColors.primary,
-                                inactiveThumbColor: Colors.white,
-                                inactiveTrackColor:
-                                    AppColors.primaryDisabled,
-                              ),
-                            ),
-                          ],
+                        Transform.scale(
+                          scale: 0.75,
+                          child: Switch(
+                            value: user.donateBloodEnabled ?? false,
+                            onChanged: onDonateChanged,
+                            activeThumbColor: c.onPrimary,
+                            activeTrackColor: c.crimson,
+                            inactiveThumbColor: c.onPrimary,
+                            inactiveTrackColor: c.fieldBorder,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _HeaderIconButton(
-                    icon: Icons.mail_outline_rounded,
-                    label: 'Messages',
-                    onPressed: onMessagesPressed,
-                  ),
-                  const SizedBox(width: 16),
-                  _HeaderIconButton(
-                    icon: Icons.notifications_none_rounded,
-                    label: 'Notifications',
-                    badgeCount: notificationBadgeCount,
-                    onPressed: onNotificationsPressed,
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 31),
-              AppSearchField(
-                onChanged: onSearchChanged,
-                onSubmitted: onSearchSubmitted,
+              const SizedBox(width: 8),
+              _HeaderIconButton(
+                icon: Icons.mail_outline_rounded,
+                label: t(context, 'Messages'),
+                onPressed: onMessagesPressed,
+              ),
+              const SizedBox(width: 12),
+              _HeaderIconButton(
+                icon: Icons.notifications_none_rounded,
+                label: t(context, 'Notifications'),
+                badgeCount: notificationBadgeCount,
+                onPressed: onNotificationsPressed,
+              ),
+              const SizedBox(width: 12),
+              Semantics(
+                button: true,
+                label: 'Edit profile',
+                child: GestureDetector(
+                  key: const Key('home_profile_avatar'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onProfilePressed,
+                  child: UserAvatar(
+                    size: 44,
+                    avatarUrl: user.avatarUrl,
+                    avatarPath: user.avatarPath,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 16),
+          BlSearchBar(
+            hint: t(context, 'Search blood, donors, city...'),
+            onChanged: onSearchChanged,
+            onSubmitted: onSearchSubmitted,
+            trailing: IconButton(
+              onPressed: onFilterPressed,
+              icon: Icon(Icons.tune_rounded, size: 20, color: c.hint),
+              tooltip: t(context, 'Search'),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -189,6 +173,7 @@ class _HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Semantics(
       button: true,
       label: label,
@@ -196,12 +181,12 @@ class _HeaderIconButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
         child: SizedBox(
-          width: 24,
-          height: 24,
+          width: 28,
+          height: 28,
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Icon(icon, size: 24, color: AppColors.textPrimary),
+              Icon(icon, size: 26, color: c.ink),
               if (badgeCount > 0)
                 PositionedDirectional(
                   top: -4,
@@ -210,14 +195,14 @@ class _HeaderIconButton extends StatelessWidget {
                     padding: const EdgeInsets.all(3),
                     constraints:
                         const BoxConstraints(minWidth: 14, minHeight: 14),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFF4747),
+                    decoration: BoxDecoration(
+                      color: c.crimson,
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       badgeCount > 9 ? '9+' : '$badgeCount',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: c.onPrimary,
                         fontSize: 8,
                         fontWeight: FontWeight.w700,
                         height: 1,
