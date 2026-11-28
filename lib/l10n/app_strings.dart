@@ -351,6 +351,7 @@ class AppStrings {
     'Closed': 'مغلق',
     'unit': 'وحدة',
     'units': 'وحدات',
+    'View': 'عرض',
     'Close': 'إغلاق',
     'Reopen': 'إعادة فتح',
     'Close request': 'إغلاق الطلب',

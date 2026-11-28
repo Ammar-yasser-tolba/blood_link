@@ -101,6 +101,10 @@ class _HomeScreenState extends State<HomeScreen> {
       SnackBar(
         content: Text('${n.title} — ${n.subtitle}'),
         behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: t(context, 'View'),
+          onPressed: () => openNotificationTarget(context, n),
+        ),
       ),
     );
   }
