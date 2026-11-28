@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_spacing.dart';
+import '../../core/utils/debouncer.dart';
 import '../../core/constants/blood_groups.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/blood_request_model.dart';
@@ -52,6 +53,19 @@ class _HomeScreenState extends State<HomeScreen> {
   StreamSubscription<List<AppNotification>>? _notifSub;
   final Set<String> _seenNotificationIds = <String>{};
   bool _notifPrimed = false;
+  final Debouncer _searchDebouncer = Debouncer();
+
+  /// Live search: typing in the header field opens/updates the results
+  /// screen after a short debounce — no submit needed.
+  void _onSearchChanged(String value) {
+    _searchDebouncer.run(() {
+      if (!mounted || value.trim().isEmpty) return;
+      AppNavigator.pushThemed(
+        context,
+        SearchResultsScreen(query: value.trim()),
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -109,6 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _notifSub?.cancel();
+    _searchDebouncer.dispose();
     _postsController.dispose();
     super.dispose();
   }
@@ -141,6 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 user: user,
                 // Flow: "Search Blood" bar -> Search (24); a submitted query
                 // opens the results list (27) filtered by that query.
+                onSearchChanged: _onSearchChanged,
                 onSearchSubmitted: (String query) =>
                     AppNavigator.pushThemed(
                   context,

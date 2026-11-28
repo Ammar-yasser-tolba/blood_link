@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/utils/debouncer.dart';
+
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
@@ -23,12 +25,37 @@ import '../l10n/app_strings.dart';
 ///
 /// UI only: every tappable element has an empty callback until the navigation
 /// and backend phases attach behaviour.
-class SearchScreen extends StatelessWidget {
+class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, this.initialQuery});
 
   /// Prefills the search field — used when returning from a results screen
   /// so the query is kept.
   final String? initialQuery;
+
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  final Debouncer _debouncer = Debouncer();
+
+  @override
+  void dispose() {
+    _debouncer.dispose();
+    super.dispose();
+  }
+
+  /// Live search: after a short pause with a non-empty query, open the
+  /// results screen — no submit required.
+  void _onQueryChanged(String value) {
+    _debouncer.run(() {
+      if (!mounted || value.trim().isEmpty) return;
+      AppNavigator.push(
+        context,
+        SearchResultsScreen(query: value.trim()),
+      );
+    });
+  }
 
 
   @override
@@ -67,13 +94,14 @@ class SearchScreen extends StatelessWidget {
                         hintStyle: AppTextStyles.searchFieldHint,
                         borderColor: AppColors.searchFieldBorder,
                         autofillHints: <String>[AutofillHints.name],
-                        // Flow: submitting a search opens the results list
-                        // filtered by the typed query.
+                        // Live search: typing opens results after a debounce;
+                        // submitting still works for the keyboard action.
+                        onChanged: _onQueryChanged,
                         onSubmitted: (String query) => AppNavigator.push(
                           context,
                           SearchResultsScreen(query: query),
                         ),
-                        initialQuery: initialQuery,
+                        initialQuery: widget.initialQuery,
                       ),
                     ),
                     const SizedBox(height: AppSizes.searchSectionGap),
