@@ -48,10 +48,13 @@ class ProfileDetailsHeader extends StatelessWidget {
             style: AppTextStyles.sectionTitle,
           ),
           const SizedBox(height: AppSizes.profileDetailsNameBloodGap),
-          Text(
-            bloodGroup,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.body,
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              bloodGroup,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body,
+            ),
           ),
           const SizedBox(height: AppSizes.profileDetailsBloodButtonsGap),
           Wrap(
@@ -151,7 +154,7 @@ class ProfileDetailsTabBar extends StatelessWidget {
                     onTap: () => onChanged(index),
                     child: Center(
                       child: Text(
-                        labels[index],
+                        t(context, labels[index]),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.profileTab,
                       ),

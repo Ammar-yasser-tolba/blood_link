@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/donor_model.dart';
-import '../firebase_options.dart';
 import '../models/blood_request_model.dart';
+import '../models/user_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'notification_service.dart';
@@ -26,8 +25,8 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> _requests = const <BloodRequestModel>[];
   List<DonorModel> _donors = const <DonorModel>[];
+  List<UserModel> _users = const <UserModel>[];
   int _usersCount = 0;
-  bool _seeded = false;
   bool _requestsLoaded = false;
   bool _donorsLoaded = false;
   bool _usersLoaded = false;
@@ -37,6 +36,10 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
+
+  /// Registered users (public profile fields) for the users list screen.
+  List<UserModel> get users => _users;
+  bool get usersLoaded => _usersLoaded;
 
   /// True once the first snapshots for requests, donors and users arrived —
   /// stats tiles show a neutral placeholder until then.
@@ -95,8 +98,6 @@ class BloodDataProvider extends ChangeNotifier {
         _requestsLoaded = true;
         _hasError = false;
         notifyListeners();
-        _maybeSeed();
-        _maybeSeedVolunteers();
       },
       onError: (Object e) {
         debugPrint('requests stream error: $e');
@@ -124,11 +125,20 @@ class BloodDataProvider extends ChangeNotifier {
     ));
     _subs.add(_db.collection('users').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
+        _users = snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                _userFromDoc(d))
+            .toList();
         _usersCount = snap.size;
         _usersLoaded = true;
         notifyListeners();
       },
-      onError: (Object e) => debugPrint('users stream error: $e'),
+      onError: (Object e) {
+        debugPrint('users stream error: $e');
+        _usersLoaded = true;
+        _hasError = true;
+        notifyListeners();
+      },
     ));
   }
 
@@ -161,6 +171,22 @@ class BloodDataProvider extends ChangeNotifier {
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
       urgency: (m['urgency'] as String?) ?? 'normal',
+    );
+  }
+
+  static UserModel _userFromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final Map<String, dynamic> m = d.data();
+    return UserModel(
+      name: (m['name'] as String?) ?? '',
+      email: (m['email'] as String?) ?? '',
+      mobile: (m['mobile'] as String?) ?? '',
+      bloodGroup: m['bloodGroup'] as String?,
+      country: m['country'] as String?,
+      city: m['city'] as String?,
+      gender: m['gender'] as String?,
+      about: m['about'] as String?,
+      avatarUrl: m['avatarUrl'] as String?,
     );
   }
 
@@ -451,267 +477,4 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Seed demo data — ONLY when collections are empty
-  // ---------------------------------------------------------------------------
-
-  /// Firestore bound to the SECONDARY app — its auth is a demo account, so
-  /// seed writes satisfy the security rules (owner-only user docs, auth
-  /// required everywhere else).
-  FirebaseFirestore? _seedFirestore;
-
-  Future<FirebaseFirestore> _seedDb() async {
-    await _seedAuthInstance(); // ensures _seedApp exists
-    return _seedFirestore ??=
-        FirebaseFirestore.instanceFor(app: _seedApp!);
-  }
-
-  Future<void> _maybeSeed() async {
-    if (_seeded) return;
-    _seeded = true;
-    try {
-      // Once-ever marker: seeding runs AT MOST ONCE per project, even if the
-      // collections are emptied later.
-      final DocumentSnapshot<Map<String, dynamic>> marker =
-          await _db.collection('settings').doc('seeded').get();
-      if (marker.exists) return;
-      final bool requestsEmpty =
-          (await _db.collection('requests').limit(1).get()).docs.isEmpty;
-      final bool donorsEmpty =
-          (await _db.collection('donors').limit(1).get()).docs.isEmpty;
-      final bool usersEmpty =
-          (await _db.collection('users').limit(1).get()).docs.isEmpty;
-      if (!requestsEmpty && !donorsEmpty && !usersEmpty) return;
-      // NOTE: demo seed runs only while ALL THREE collections are empty so a
-      // real user base is never polluted.
-      await _seed();
-      // Mark seeded so this never runs again.
-      await (await _seedDb()).collection('settings').doc('seeded').set(
-          <String, dynamic>{
-            'seededAt': FieldValue.serverTimestamp(),
-          });
-    } catch (e) {
-      debugPrint('seed check failed: $e');
-    }
-  }
-
-  /// One-time backfill: projects seeded before volunteers existed get the
-  /// three demo volunteers exactly once (own marker, independent of the
-  /// main seed marker).
-  Future<void> _maybeSeedVolunteers() async {
-    try {
-      final FirebaseFirestore seedDb = await _seedDb();
-      final DocumentSnapshot<Map<String, dynamic>> marker = await seedDb
-          .collection('settings')
-          .doc('volunteers_seeded')
-          .get();
-      if (marker.exists) return;
-      final bool empty =
-          (await seedDb.collection('volunteers').limit(1).get()).docs.isEmpty;
-      if (empty) {
-        const List<List<String>> volunteers = <List<String>>[
-          <String>['Mostafa Adel', 'Blood collector'],
-          <String>['Sara Nabil', 'Social media coordinator'],
-          <String>['Hany Samy', 'Event organizer'],
-        ];
-        final WriteBatch batch = seedDb.batch();
-        for (int i = 0; i < volunteers.length; i++) {
-          batch.set(seedDb.collection('volunteers').doc('seed_vol_$i'),
-              <String, dynamic>{
-                'name': volunteers[i][0],
-                'role': volunteers[i][1],
-                'mobile': '01${300000000 + i}',
-                'city': 'Cairo',
-                'country': 'Egypt',
-                'createdAt': FieldValue.serverTimestamp(),
-              });
-        }
-        await batch.commit();
-      }
-      await seedDb.collection('settings').doc('volunteers_seeded').set(
-          <String, dynamic>{
-            'seededAt': FieldValue.serverTimestamp(),
-          });
-    } catch (e) {
-      debugPrint('volunteer seed check failed: $e');
-    }
-  }
-
-  /// Demo password for the seeded accounts (emails user01..user10@bloodlink.app).
-  static const String _seedPassword = '123456';
-
-  /// Auth instance on a SECONDARY FirebaseApp, so creating demo accounts does
-  /// not touch the signed-in session of the default app.
-  FirebaseAuth? _seedAuth;
-  FirebaseApp? _seedApp;
-
-  Future<FirebaseAuth> _seedAuthInstance() async {
-    if (_seedAuth != null) return _seedAuth!;
-    _seedApp = await Firebase.initializeApp(
-      name: 'bloodlink_seed',
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    _seedAuth = FirebaseAuth.instanceFor(app: _seedApp!);
-    return _seedAuth!;
-  }
-
-  /// Creates (or resolves) the Firebase Auth account for a demo email and
-  /// returns its uid. Returns null when the account cannot be resolved.
-  Future<String?> _seedAuthUid(String email) async {
-    final FirebaseAuth auth = await _seedAuthInstance();
-    try {
-      final UserCredential cred = await auth.createUserWithEmailAndPassword(
-          email: email, password: _seedPassword);
-      return cred.user?.uid;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
-        try {
-          final UserCredential cred = await auth.signInWithEmailAndPassword(
-              email: email, password: _seedPassword);
-          return cred.user?.uid;
-        } catch (_) {
-          return null;
-        }
-      }
-      debugPrint('seed auth failed for $email: ${e.code}');
-      return null;
-    } catch (e) {
-      debugPrint('seed auth failed for $email: $e');
-      return null;
-    }
-  }
-
-  Future<void> _seed() async {
-    const List<String> names = <String>[
-      'Ahmed Hassan', 'Mona Samy', 'Karim Adel', 'Salma Mostafa',
-      'Omar Farouk', 'Yasmin Reda', 'Khaled Nasser', 'Dina Mahmoud',
-      'Mostafa Saber', 'Heba Ali',
-    ];
-    const List<String> cities = <String>[
-      'Cairo', 'Giza', 'Alexandria', 'Qalyubia', 'Sharqia',
-    ];
-    const List<String> groups = <String>[
-      'O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB+',
-    ];
-    const List<String> hospitals = <String>[
-      'Cairo University Hospital', 'El Demerdash Hospital',
-      'Alexandria Main Hospital', 'Mansoura University Hospital',
-      'Kasr Al Ainy Hospital',
-    ];
-    const List<String> tags = <String>[
-      '#Urgent', '#Surgery', '#Emergency', '#Child', '#Elderly',
-    ];
-
-    // Auth + Firestore work run on the secondary app, so the default session
-    // is never touched AND every write is authenticated (required by the
-    // security rules). User docs are written while signed in AS that demo
-    // user so the owner-only rule passes.
-    final FirebaseFirestore seedDb = await _seedDb();
-    final FirebaseAuth seedAuth = await _seedAuthInstance();
-    final List<String> uids = <String>[];
-    for (int i = 0; i < names.length; i++) {
-      final String email =
-          'user${(i + 1).toString().padLeft(2, '0')}@bloodlink.app';
-      final String? uid = await _seedAuthUid(email);
-      if (uid == null) continue; // could not create/resolve account
-      // _seedAuthUid leaves the secondary auth signed in as this user.
-      if (seedAuth.currentUser?.uid != uid) {
-        try {
-          await seedAuth.signInWithEmailAndPassword(
-              email: email, password: _seedPassword);
-        } catch (_) {
-          continue;
-        }
-      }
-      await seedDb.collection('users').doc(uid).set(<String, dynamic>{
-        'name': names[i],
-        'email': email,
-        'mobile': '01000000000${i + 1}',
-        'bloodGroup': groups[i % groups.length],
-        'city': cities[i % cities.length],
-        'country': 'Egypt',
-        'donateBloodEnabled': i.isEven,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      uids.add(uid);
-    }
-    if (uids.isEmpty) return; // no demo accounts -> do not mark seeded
-
-    final WriteBatch reqBatch = seedDb.batch();
-    final List<String> reqTitles = <String>[
-      'Urgent O- Blood Needed',
-      'Blood for heart surgery patient',
-      'Emergency B+ request',
-      'Child needs A+ blood',
-      'Elderly patient needs AB+ blood',
-      'Blood needed after accident',
-      'Surgery scheduled next week',
-      'Urgent donation for newborn',
-    ];
-    for (int i = 0; i < reqTitles.length; i++) {
-      reqBatch.set(seedDb.collection('requests').doc('seed_req_$i'),
-          <String, dynamic>{
-            'title': reqTitles[i],
-            'bloodType': groups[(i * 3) % groups.length],
-            'hospitalName': hospitals[i % hospitals.length],
-            // Future needed-by dates, staggered a few days ahead.
-            'neededBy': Timestamp.fromDate(DateTime.now()
-                .add(Duration(days: (i % 5) + 2))),
-            'city': cities[i % cities.length],
-            'contactName': names[i % names.length],
-            'phone': '01${100000000 + i}',
-            'description':
-                'A patient needs blood urgently. Please contact the hospital '
-                'or the requester for details. Thank you for helping.',
-            'tags': <String>[tags[i % tags.length]],
-            'ownerId': uids[i % uids.length],
-            'ownerName': names[i % names.length],
-            'status': 'open',
-            // A few seeded requests demo the urgent badge.
-            'urgency': i == 4 || i == 6 ? 'urgent' : 'normal',
-            // Staggered createdAt so newest-first ordering is meaningful.
-            'createdAt': Timestamp.fromDate(
-                DateTime.now().subtract(Duration(minutes: i * 47))),
-          });
-    }
-    await reqBatch.commit();
-
-    final WriteBatch donorBatch = seedDb.batch();
-    for (int i = 0; i < 10; i++) {
-      donorBatch.set(seedDb.collection('donors').doc('seed_donor_$i'),
-          <String, dynamic>{
-            'name': names[(i + 3) % names.length],
-            'bloodGroup': groups[(i * 5 + 1) % groups.length],
-            'phone': '01${200000000 + i}',
-            'city': cities[(i + 1) % cities.length],
-            'ownerId': uids[i % uids.length],
-            'available': true,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-    }
-    await donorBatch.commit();
-
-    // Demo volunteers so the Work-as-volunteer list is never empty.
-    final WriteBatch volBatch = seedDb.batch();
-    const List<List<String>> volunteers = <List<String>>[
-      <String>['Mostafa Adel', 'Blood collector'],
-      <String>['Sara Nabil', 'Social media coordinator'],
-      <String>['Hany Samy', 'Event organizer'],
-    ];
-    for (int i = 0; i < volunteers.length; i++) {
-      volBatch.set(seedDb.collection('volunteers').doc('seed_vol_$i'),
-          <String, dynamic>{
-            'name': volunteers[i][0],
-            'role': volunteers[i][1],
-            'mobile': '01${300000000 + i}',
-            'city': cities[i % cities.length],
-            'country': 'Egypt',
-            'bloodGroup': groups[i % groups.length],
-            'ownerId': uids[i % uids.length],
-            'createdAt': Timestamp.fromDate(
-                DateTime.now().subtract(Duration(minutes: i * 90 + 5))),
-          });
-    }
-    await volBatch.commit();
-  }
 }

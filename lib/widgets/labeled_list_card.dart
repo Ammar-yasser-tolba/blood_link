@@ -24,8 +24,15 @@ class LabeledListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      height: height,
-      padding: const EdgeInsetsDirectional.only(start: 16, end: 16, top: 20),
+      // Adaptive height: [height] is the MINIMUM — the card grows if the
+      // text needs more room (fixes the 1px tag-row overflow).
+      constraints: BoxConstraints(minHeight: height),
+      padding: const EdgeInsetsDirectional.only(
+        start: 16,
+        end: 16,
+        top: 20,
+        bottom: 12,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(radius),

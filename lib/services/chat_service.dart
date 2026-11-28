@@ -129,7 +129,7 @@ class ChatService {
         },
       }, SetOptions(merge: true));
     } catch (e) {
-      debugPrint('markConversationRead failed: $e');
+      debugPrint('markConversationRead failed: ${_errorCode(e)} ($e)');
     }
   }
 
@@ -168,12 +168,15 @@ class ChatService {
             otherUserId: otherName,
           },
           'lastMessage': '',
+          // orderBy('lastMessageAt') excludes docs missing the field — a new
+          // conversation must carry it or it is invisible in the Inbox.
+          'lastMessageAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
       return id;
     } catch (e) {
-      debugPrint('openConversation failed: $e');
+      debugPrint('openConversation failed: ${_errorCode(e)} ($e)');
       return null;
     }
   }
@@ -219,7 +222,7 @@ class ChatService {
         if (id != myUid) return id as String;
       }
     } catch (e) {
-      debugPrint('otherParticipantId failed: $e');
+      debugPrint('otherParticipantId failed: ${_errorCode(e)} ($e)');
     }
     return null;
   }
@@ -266,13 +269,18 @@ class ChatService {
             'read': false,
           });
         } catch (e) {
-          debugPrint('chat notification failed: $e');
+          debugPrint('chat notification failed: ${_errorCode(e)} ($e)');
         }
       }
       return true;
     } catch (e) {
-      debugPrint('sendMessage failed: $e');
+      debugPrint('sendMessage failed: ${_errorCode(e)} ($e)');
       return false;
     }
   }
+
+  /// FirebaseException.code when available, else the runtime type — every
+  /// chat failure log names the exact error for diagnosis.
+  static String _errorCode(Object e) =>
+      e is FirebaseException ? e.code : e.runtimeType.toString();
 }

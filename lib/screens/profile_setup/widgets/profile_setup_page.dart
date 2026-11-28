@@ -174,7 +174,7 @@ class _ProfileSetupHeader extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.profileTitleSubtitleGap),
-              Text(subtitle, style: AppTextStyles.screenSubtitle),
+              Text(t(context, subtitle), style: AppTextStyles.screenSubtitle),
             ],
           ),
         ),

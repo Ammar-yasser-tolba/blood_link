@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../core/app_colors.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
-import '../widgets/avatar_photo_dialog.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/more_menu_list.dart';
 import '../widgets/user_avatar.dart';
@@ -108,8 +107,11 @@ class MoreScreen extends StatelessWidget {
                           Positioned(
                             top: -40,
                             child: GestureDetector(
-                              // Own avatar -> Change photo dialog.
-                              onTap: () => showChangePhotoDialog(context),
+                              // Own avatar -> Profile Setup (edit mode).
+                              onTap: () => AppNavigator.pushThemed(
+                                context,
+                                const ProfileSetupStep1Screen(isEdit: true),
+                              ),
                               child: Container(
                                 padding: const EdgeInsets.all(3),
                                 decoration: const BoxDecoration(

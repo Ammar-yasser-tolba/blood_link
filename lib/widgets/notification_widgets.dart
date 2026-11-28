@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 
 /// Colored circular notification badge with a white built-in icon.
 class NotificationBadge extends StatelessWidget {
@@ -102,7 +103,7 @@ class NotificationRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title, style: AppTextStyles.notificationTitle),
+                      Text(t(context, title), style: AppTextStyles.notificationTitle),
                       const SizedBox(height: AppSizes.notificationTitleSubtitleGap),
                       Text(subtitle, style: AppTextStyles.notificationSubtitle),
                       if (linkLabel != null) ...[
