@@ -1,0 +1,387 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/theme/bl_colors.dart';
+import '../../core/theme/bl_theme.dart';
+import '../../l10n/app_strings.dart';
+
+/// Labelled text field from the design system: small caps-ish label above a
+/// rounded field. Sizes to content; supports obscure text with an eye toggle,
+/// read-only tap fields (date/city pickers) and error text.
+class BlTextField extends StatefulWidget {
+  const BlTextField({
+    super.key,
+    required this.controller,
+    this.label,
+    this.hint,
+    this.obscureText = false,
+    this.keyboardType,
+    this.inputFormatters,
+    this.onChanged,
+    this.onSubmitted,
+    this.readOnly = false,
+    this.onTap,
+    this.maxLines = 1,
+    this.errorText,
+    this.suffixIcon,
+    this.prefixIcon,
+    this.enabled = true,
+    this.textInputAction,
+    this.autofillHints,
+  });
+
+  final TextEditingController controller;
+  final String? label;
+  final String? hint;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final bool readOnly;
+  final VoidCallback? onTap;
+  final int? maxLines;
+  final String? errorText;
+  final Widget? suffixIcon;
+  final Widget? prefixIcon;
+  final bool enabled;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+
+  @override
+  State<BlTextField> createState() => _BlTextFieldState();
+}
+
+class _BlTextFieldState extends State<BlTextField> {
+  bool _passwordVisible = false;
+
+  bool get _obscured => widget.obscureText && !_passwordVisible;
+
+  Widget? get _suffix {
+    if (widget.suffixIcon != null) return widget.suffixIcon;
+    if (!widget.obscureText) return null;
+    return IconButton(
+      icon: Icon(
+        _passwordVisible ? Icons.visibility_off : Icons.visibility,
+        size: 20,
+        color: context.bl.hint,
+      ),
+      tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+      onPressed: () => setState(() => _passwordVisible = !_passwordVisible),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final String? label = widget.label;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (label != null) ...<Widget>[
+          Text(
+            label,
+            style: tt.labelMedium?.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        TextField(
+          controller: widget.controller,
+          readOnly: widget.readOnly,
+          onTap: widget.onTap,
+          obscureText: _obscured,
+          keyboardType: widget.keyboardType,
+          inputFormatters: widget.inputFormatters,
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          enabled: widget.enabled,
+          maxLines: widget.maxLines,
+          minLines: widget.maxLines == null ? null : 1,
+          expands: widget.maxLines == null,
+          textAlignVertical: widget.maxLines == null
+              ? TextAlignVertical.top
+              : TextAlignVertical.center,
+          textInputAction: widget.textInputAction,
+          autofillHints: widget.autofillHints,
+          style: tt.bodyLarge?.copyWith(color: c.ink),
+          cursorColor: c.crimson,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            hintStyle: tt.bodyMedium?.copyWith(color: c.hint),
+            prefixIcon: widget.prefixIcon,
+            suffixIcon: _suffix,
+            errorText: widget.errorText,
+            errorMaxLines: 3,
+            isDense: widget.maxLines != null,
+            contentPadding: widget.maxLines == null
+                ? const EdgeInsets.all(14)
+                : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Rounded search field with a leading search icon. Tapping it calls
+/// [onTap]; when [controller] is given it becomes editable and reports
+/// changes via [onChanged] / [onSubmitted]. [trailing] adds an optional
+/// end widget (e.g. a filter button).
+class BlSearchBar extends StatelessWidget {
+  const BlSearchBar({
+    super.key,
+    this.hint,
+    this.onTap,
+    this.controller,
+    this.onChanged,
+    this.onSubmitted,
+    this.trailing,
+    this.readOnly = false,
+  });
+
+  final String? hint;
+  final VoidCallback? onTap;
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? trailing;
+
+  /// When true the field is display-only even with a controller.
+  final bool readOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final String hintText = hint ?? t(context, 'Search');
+
+    final Widget field = Row(
+      children: <Widget>[
+        Icon(Icons.search_rounded, size: 22, color: c.hint),
+        const SizedBox(width: 10),
+        Expanded(
+          child: controller == null || readOnly
+              ? Text(
+                  hintText,
+                  style: tt.bodyMedium?.copyWith(color: c.hint),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : TextField(
+                  controller: controller,
+                  onChanged: onChanged,
+                  onSubmitted: onSubmitted,
+                  readOnly: readOnly,
+                  onTap: onTap,
+                  textInputAction: TextInputAction.search,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: tt.bodyMedium?.copyWith(color: c.ink),
+                  cursorColor: c.crimson,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: hintText,
+                    hintStyle: tt.bodyMedium?.copyWith(color: c.hint),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+        ),
+        if (trailing != null) ...<Widget>[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
+      ],
+    );
+
+    return Material(
+      color: c.field,
+      borderRadius: BorderRadius.circular(BlTheme.radiusField),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BlTheme.radiusField),
+        onTap: controller == null || readOnly ? onTap : null,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BlTheme.radiusField),
+            border: Border.all(color: c.fieldBorder),
+          ),
+          child: field,
+        ),
+      ),
+    );
+  }
+}
+
+/// Labelled dropdown built on [PopupMenuButton] — always opens and commits
+/// through [onChanged]. Items render [itemLabel].
+class BlDropdownField<T> extends StatelessWidget {
+  const BlDropdownField({
+    super.key,
+    required this.label,
+    required this.hint,
+    required this.items,
+    this.value,
+    this.onChanged,
+    this.itemLabel,
+  });
+
+  final String label;
+  final String hint;
+  final List<T> items;
+  final T? value;
+  final ValueChanged<T?>? onChanged;
+  final String Function(T item)? itemLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool hasValue = value != null;
+    String labelOf(T item) => itemLabel?.call(item) ?? item.toString();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          label,
+          style: tt.labelMedium?.copyWith(
+            color: c.ink,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 8),
+        PopupMenuButton<T>(
+          tooltip: '',
+          enabled: items.isNotEmpty,
+          initialValue: value,
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 4),
+          color: c.surface,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BlTheme.radiusField),
+            side: BorderSide(color: c.fieldBorder),
+          ),
+          onSelected: (T item) => onChanged?.call(item),
+          itemBuilder: (context) => <PopupMenuItem<T>>[
+            for (final T item in items)
+              PopupMenuItem<T>(
+                value: item,
+                child: Text(
+                  labelOf(item),
+                  style: tt.bodyMedium?.copyWith(color: c.ink),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.field,
+              borderRadius: BorderRadius.circular(BlTheme.radiusField),
+              border: Border.all(color: c.fieldBorder),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    hasValue ? labelOf(value as T) : hint,
+                    style: hasValue
+                        ? tt.bodyMedium?.copyWith(color: c.ink)
+                        : tt.bodyMedium?.copyWith(color: c.hint),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 22, color: c.hint),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Labelled tappable field with a trailing icon (date pickers, city select).
+class BlPickerField extends StatelessWidget {
+  const BlPickerField({
+    super.key,
+    required this.label,
+    required this.hint,
+    required this.icon,
+    this.value,
+    this.onTap,
+  });
+
+  final String label;
+  final String hint;
+  final IconData icon;
+  final String? value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool hasValue = value != null && value!.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          label,
+          style: tt.labelMedium?.copyWith(
+            color: c.ink,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: c.field,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BlTheme.radiusField),
+            side: BorderSide(color: c.fieldBorder),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      hasValue ? value! : hint,
+                      style: hasValue
+                          ? tt.bodyMedium?.copyWith(color: c.ink)
+                          : tt.bodyMedium?.copyWith(color: c.hint),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Icon(icon, size: 18, color: c.hint),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

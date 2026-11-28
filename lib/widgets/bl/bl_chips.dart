@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/bl_colors.dart';
+import '../../core/theme/bl_theme.dart';
+import '../../l10n/app_strings.dart';
+
+/// Small rounded label chip (tags, cities, meta info).
+class BlTagChip extends StatelessWidget {
+  const BlTagChip({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.selected = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final Color bg = selected ? c.primarySoft : c.surface;
+    final Color fg = selected ? c.primarySoftFg : c.inkMuted;
+
+    final Widget chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+        border: Border.all(color: selected ? c.crimson : c.fieldBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            Icon(icon, size: 14, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: tt.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return chip;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: chip),
+    );
+  }
+}
+
+/// Request/donor status values shown by the design.
+enum BlStatus { open, fulfilled, closed, expired }
+
+/// Status chip: open / fulfilled / closed / expired.
+class BlStatusChip extends StatelessWidget {
+  const BlStatusChip({super.key, required this.status});
+
+  final BlStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+
+    final Color bg;
+    final Color fg;
+    final String label;
+    switch (status) {
+      case BlStatus.open:
+        bg = c.badgeOpenBg;
+        fg = c.badgeOpenFg;
+        label = t(context, 'Open');
+      case BlStatus.fulfilled:
+        bg = c.badgeVerifiedBg;
+        fg = c.badgeVerifiedFg;
+        label = t(context, 'Fulfilled');
+      case BlStatus.closed:
+        bg = c.badgeExpiredBg;
+        fg = c.badgeExpiredFg;
+        label = t(context, 'Closed');
+      case BlStatus.expired:
+        bg = c.badgeExpiredBg;
+        fg = c.badgeExpiredFg;
+        label = t(context, 'Expired');
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(BlTheme.radiusBadge),
+      ),
+      child: Text(
+        label,
+        style: tt.labelSmall?.copyWith(
+          color: fg,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+/// Highlight badge kinds from the design system.
+enum BlBadgeKind { urgent, verified, open, info, neutral }
+
+/// Small filled badge (URGENT / VERIFIED / OPEN / custom label).
+class BlBadge extends StatelessWidget {
+  const BlBadge({super.key, required this.kind, this.label});
+
+  final BlBadgeKind kind;
+
+  /// Overrides the default localized label.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+
+    final Color bg;
+    final Color fg;
+    final String text;
+    switch (kind) {
+      case BlBadgeKind.urgent:
+        bg = c.badgeUrgentBg;
+        fg = c.badgeUrgentFg;
+        text = label ?? t(context, 'URGENT');
+      case BlBadgeKind.verified:
+        bg = c.badgeVerifiedBg;
+        fg = c.badgeVerifiedFg;
+        text = label ?? t(context, 'VERIFIED');
+      case BlBadgeKind.open:
+        bg = c.badgeOpenBg;
+        fg = c.badgeOpenFg;
+        text = label ?? t(context, 'OPEN');
+      case BlBadgeKind.info:
+        bg = c.badgeInfoBg;
+        fg = c.badgeInfoFg;
+        text = label ?? '';
+      case BlBadgeKind.neutral:
+        bg = c.badgeExpiredBg;
+        fg = c.badgeExpiredFg;
+        text = label ?? '';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(BlTheme.radiusBadge),
+      ),
+      child: Text(
+        text,
+        style: tt.labelSmall?.copyWith(
+          color: fg,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          fontSize: 10,
+        ),
+      ),
+    );
+  }
+}
