@@ -55,9 +55,16 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_conversationId == null && widget.otherUserId != null) {
       _resolving = true;
       _resolveConversation();
-    } else if ((_otherUserId == null || _otherUserId!.isEmpty) &&
-        _conversationId != null) {
-      _resolveOtherUser();
+    } else {
+      // Opening a conversation marks it read for me — the inbox dot clears
+      // immediately and stays cleared (lastReadBy on the doc).
+      if (_conversationId != null) {
+        ChatService.markConversationRead(_conversationId!);
+      }
+      if ((_otherUserId == null || _otherUserId!.isEmpty) &&
+          _conversationId != null) {
+        _resolveOtherUser();
+      }
     }
   }
 
@@ -80,6 +87,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _conversationId = id;
       _resolving = false;
     });
+    if (id != null) ChatService.markConversationRead(id);
   }
 
   Future<void> _send() async {

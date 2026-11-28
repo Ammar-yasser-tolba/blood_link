@@ -35,6 +35,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   void _openNotification(BuildContext context, AppNotification n) {
+    // Tapping a notification marks it read (the badge only counts unread).
+    NotificationService.markRead(n.id);
     if (n.type == 'message') {
       // Flow: message/conversation -> Chat (36).
       AppNavigator.push(
