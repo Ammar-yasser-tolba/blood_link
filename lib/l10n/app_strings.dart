@@ -377,7 +377,9 @@ class AppStrings {
     "You're all caught up": 'لقد اطلعت على كل شيء',
     'LOW': 'منخفض',
     'MEDIUM': 'متوسط',
+    'GOOD': 'جيد',
     'HIGH': 'مرتفع',
+    'Blood supply': 'مخزون الدم',
     'BLOODSUPPLY.': 'مخزون الدم.',
     // --- Lists / search (new design) ---
     'Available Now': 'متاح الآن',

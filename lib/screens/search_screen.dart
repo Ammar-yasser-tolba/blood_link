@@ -74,6 +74,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Localizations.localeOf(context).languageCode;
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

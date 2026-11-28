@@ -39,6 +39,7 @@ class _RegisteredUsersScreenState extends State<RegisteredUsersScreen> {
     final List<UserModel> users = data.users;
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,7 +97,7 @@ class _RegisteredUsersScreenState extends State<RegisteredUsersScreen> {
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
-                              16, 12, 16, 96),
+                              16, 12, 16, 120),
                           itemCount: users.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 12),

@@ -92,6 +92,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
         _city.isEmpty ? t(context, 'All cities') : _city;
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,7 +207,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
-                              16, 12, 16, 96),
+                              16, 12, 16, 120),
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           itemCount: requests.length,

@@ -84,6 +84,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
         _city.isEmpty ? t(context, 'All cities') : _city;
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,7 +192,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
-                              16, 12, 16, 96),
+                              16, 12, 16, 120),
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           itemCount: donors.length,

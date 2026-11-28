@@ -82,6 +82,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         Localizations.localeOf(context).languageCode;
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,7 +155,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
-                              16, 12, 16, 96),
+                              16, 12, 16, 120),
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           itemCount: entries.length + 2,

@@ -89,6 +89,7 @@ class _MoreScreenState extends State<MoreScreen> {
             .clamp(0.0, 1.0);
 
     return Scaffold(
+        extendBody: true,
       backgroundColor: c.background,
       body: SafeArea(
         child: CustomScrollView(
