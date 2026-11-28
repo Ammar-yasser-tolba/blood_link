@@ -10,13 +10,22 @@ import '../services/blood_data_provider.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
+import '../widgets/paged_list_view.dart';
 import '../widgets/user_avatar.dart';
 
 /// "Registered Users" — live list of every user profile (avatar, name,
 /// city) from the `users` collection. Opened from the Home
 /// "Our Contribution" tile.
-class RegisteredUsersScreen extends StatelessWidget {
+class RegisteredUsersScreen extends StatefulWidget {
   const RegisteredUsersScreen({super.key});
+
+  @override
+  State<RegisteredUsersScreen> createState() =>
+      _RegisteredUsersScreenState();
+}
+
+class _RegisteredUsersScreenState extends State<RegisteredUsersScreen> {
+  int _refreshKey = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +48,13 @@ class RegisteredUsersScreen extends StatelessWidget {
                         message: t(context, 'No users yet.'),
                       )
                     : RefreshIndicator(
-                        onRefresh: () async => data.retry(),
-                        child: ListView.separated(
+                        onRefresh: () async {
+                          setState(() => _refreshKey++);
+                          data.retry();
+                        await Future<void>.delayed(const Duration(milliseconds: 300));
+                        },
+                        child: PagedListView(
+                          resetKey: _refreshKey,
                           physics:
                               const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(

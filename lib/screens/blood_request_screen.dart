@@ -14,6 +14,7 @@ import '../widgets/blood_donor_widgets.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
+import '../widgets/paged_list_view.dart';
 import '../widgets/search_widgets.dart';
 import 'create_request.dart';
 import 'post_details_screen.dart';
@@ -50,6 +51,7 @@ class BloodRequestScreen extends StatefulWidget {
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
   late String _bloodGroup = widget.allGroups ? '' : 'B+';
   late String _city = AppPrefs.city ?? '';
+  int _refreshKey = 0;
 
   // Public list = open requests + own closed ones (provider.visibleRequests),
   // then the optional status / urgency / group / city filters.
@@ -120,7 +122,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                     error: data.hasError,
                     onRetry: data.retry,
                     child: RefreshIndicator(
-                      onRefresh: () async => data.retry(),
+                      onRefresh: () async {
+                        setState(() => _refreshKey++);
+                        data.retry();
+                        await Future<void>.delayed(const Duration(milliseconds: 300));
+                      },
                       child: requests.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -153,7 +159,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                                 ),
                               ],
                             )
-                          : ListView.separated(
+                          : PagedListView(
+                              resetKey: _refreshKey,
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.fromLTRB(
                                 AppSizes.pagePadding,
