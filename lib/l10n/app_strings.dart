@@ -395,6 +395,7 @@ class AppStrings {
     'requests, newest first': 'طلبًا، الأحدث أولًا',
     'Registered users': 'المستخدمون المسجلون',
     'Profile Details': 'تفاصيل الملف الشخصي',
+    'Type hospital': 'اكتب اسم المستشفى',
     'A+ donors': 'متبرعو A+',
     'min ago': 'دقيقة مضت',
     'h ago': 'ساعة مضت',

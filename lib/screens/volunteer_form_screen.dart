@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../providers/user_provider.dart';
 import '../services/volunteer_service.dart';
-import '../widgets/auth_widgets.dart';
-import '../widgets/profile_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_field.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
-/// Volunteer sign-up form opened from Join Now (flow 37).
+/// Volunteer sign-up form opened from Join Now (flow 56).
 ///
 /// Prefilled from the signed-in user's profile; submitting writes a
 /// `volunteers` document to Firestore.
@@ -82,108 +81,76 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
     Navigator.of(context).maybePop();
   }
 
-  Widget _field({
-    required String label,
-    required String hint,
-    required TextEditingController controller,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return LabeledTextField(
-      label: label,
-      hint: hint,
-      controller: controller,
-      compact: true,
-      keyboardType: keyboardType,
-      labelStyle: AppTextStyles.formLabel,
-      hintStyle: AppTextStyles.formHint,
-      valueStyle: AppTextStyles.formValue,
-      borderColor: AppColors.formBorder,
-      fieldHeight: AppDimens.buttonHeight,
-      labelGap: 8,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            AuthTopBar(
-              title: t(context, 'Work as volunteer'),
-              titleStyle: AppTextStyles.listSectionTitle.copyWith(
-                color: Colors.black,
-              ),
-              showDivider: true,
-              dividerColor: AppColors.divider,
-              onBack: () => Navigator.of(context).maybePop(),
-            ),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Work as volunteer')),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppDimens.screenPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      t(context, 'Join our volunteer team'),
-                      style: AppTextStyles.screenTitle,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: <Widget>[
+                  Text(
+                    t(context, 'Join our volunteer team'),
+                    style: tt.titleLarge?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w800,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t(context,
-                          'Fill in your details and we will contact you about volunteer opportunities.'),
-                      style: AppTextStyles.body,
-                    ),
-                    const SizedBox(height: 24),
-                    _field(
-                      label: t(context, 'Name'),
-                      hint: t(context, 'Type name'),
-                      controller: _nameController,
-                    ),
-                    const SizedBox(height: 16),
-                    _field(
-                      label: t(context, 'Mobile Number'),
-                      hint: t(context, 'Type Number'),
-                      controller: _mobileController,
-                      keyboardType: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 16),
-                    _field(
-                      label: t(context, 'City'),
-                      hint: t(context, 'Select city'),
-                      controller: _cityController,
-                    ),
-                    const SizedBox(height: 16),
-                    LabeledTextArea(
-                      label: t(context, 'Anything we should know?'),
-                      hint: t(context, 'Type here'),
-                      controller: _notesController,
-                      height: 100,
-                      labelStyle: AppTextStyles.formLabel,
-                      hintStyle: AppTextStyles.formHint,
-                      valueStyle: AppTextStyles.formValue,
-                      borderColor: AppColors.formBorder,
-                      labelGap: 8,
-                    ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12, bottom: 4),
-                        child: Text(
-                          _error!,
-                          style: AppTextStyles.formValue.copyWith(
-                            color: Colors.red.shade700,
-                          ),
-                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    t(context,
+                        'Fill in your details and we will contact you about volunteer opportunities.'),
+                    style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                  ),
+                  const SizedBox(height: 20),
+                  BlTextField(
+                    label: t(context, 'Name'),
+                    hint: t(context, 'Type name'),
+                    controller: _nameController,
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Mobile Number'),
+                    hint: t(context, 'Type Number'),
+                    controller: _mobileController,
+                    keyboardType: TextInputType.phone,
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'City'),
+                    hint: t(context, 'Select city'),
+                    controller: _cityController,
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Anything we should know?'),
+                    hint: t(context, 'Type here'),
+                    controller: _notesController,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.newline,
+                  ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 4),
+                      child: Text(
+                        _error!,
+                        style: tt.bodySmall?.copyWith(color: c.danger),
                       ),
-                    const SizedBox(height: 24),
-                    PrimaryButton(
-                      label: _busy ? '...' : t(context, 'Join Now'),
-                      onPressed: _busy ? null : _submit,
-                      loading: _busy,
                     ),
-                  ],
-                ),
+                  const SizedBox(height: 24),
+                  BlButton(
+                    label: _busy ? '...' : t(context, 'Join Now'),
+                    onPressed: _busy ? null : _submit,
+                  ),
+                ],
               ),
             ),
           ],

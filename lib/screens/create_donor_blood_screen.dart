@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../models/donor_info_row_model.dart';
 import '../models/user_model.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../services/user_service.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_card.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
 class CreateDonorBloodScreen extends StatefulWidget {
   const CreateDonorBloodScreen({super.key});
@@ -18,11 +21,6 @@ class CreateDonorBloodScreen extends StatefulWidget {
 }
 
 class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
-  static const Color _dividerColor = Color(0xFFF4F4F7);
-  static const Color _consentBg = Color(0xFFF8F8FA);
-  static const Color _iconCircleBg = Color(0xFFFCE8E8);
-  static const Color _subText = Color(0xFF6E6B6B);
-
   // The consent switch IS the donor-availability state — the same single
   // state the Home header switch controls (donateBloodEnabled + donors doc).
   bool _consent = false;
@@ -118,85 +116,67 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     final rows = _profileRows(context);
     final user = context.watch<UserProvider>().user;
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            _buildAppBar(context),
-            const Divider(height: 1, thickness: 1, color: _dividerColor),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Create Donot Blood')),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildConsentCard(context),
-                    const SizedBox(height: 18),
-                    _buildProfileInfoCard(context, rows),
-                    const SizedBox(height: 22),
-                    Text(
-                      t(context, 'About You'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      (user.about ?? '').trim().isEmpty
-                          ? '—'
-                          : user.about!,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: _subText,
-                        height: 1.45,
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.red.shade700,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: !_busy ? _submit : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.primaryDisabled,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: <Widget>[
+                  _buildConsentCard(context),
+                  const SizedBox(height: 16),
+                  BlCard(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 4),
+                    child: Column(
+                      children: <Widget>[
+                        for (int i = 0; i < rows.length; i++) ...<Widget>[
+                          _InfoRow(row: rows[i]),
+                          if (i < rows.length - 1)
+                            Container(height: 1, color: c.divider),
+                        ],
+                      ],
                     ),
                   ),
-                  child: _busy
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(t(context, 'Create Donot Blood')),
-                ),
+                  const SizedBox(height: 20),
+                  Text(
+                    t(context, 'About You'),
+                    style: tt.titleSmall?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    (user.about ?? '').trim().isEmpty
+                        ? '—'
+                        : user.about!,
+                    style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                  ),
+                  if (_error != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      style: tt.bodySmall?.copyWith(color: c.danger),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  BlButton(
+                    label: _busy
+                        ? '...'
+                        : t(context, 'Create Donot Blood'),
+                    onPressed: _busy ? null : _submit,
+                  ),
+                ],
               ),
             ),
           ],
@@ -205,68 +185,29 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
     );
   }
 
-  Widget _buildAppBar(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PositionedDirectional(
-            start: 8,
-            child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new,
-                size: 20,
-                color: AppColors.text,
-              ),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          ),
-          Center(
-            child: Text(
-              t(context, 'Create Donot Blood'),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildConsentCard(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     final UserModel user = context.watch<UserProvider>().user;
-    return Container(
-      decoration: BoxDecoration(
-        color: _consentBg,
-        borderRadius: BorderRadius.circular(8),
-      ),
+    return BlCard(
+      color: c.field,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
-        children: [
+        children: <Widget>[
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Text(
                   t(context,
                       'Are you sure willing donet blood with below information.'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.text,
-                    height: 1.35,
-                  ),
+                  style: tt.bodyMedium?.copyWith(color: c.ink),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   t(context,
                       '(The below information is based on your profile)'),
-                  style: const TextStyle(fontSize: 11, color: _subText),
+                  style: tt.bodySmall?.copyWith(color: c.hint),
                 ),
               ],
             ),
@@ -278,65 +219,49 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
               _consent = v;
               _consentDirty = true;
             }),
-            activeThumbColor: Colors.white,
-            activeTrackColor: AppColors.primary,
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: AppColors.primaryDisabled,
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildProfileInfoCard(
-      BuildContext context, List<DonorInfoRowModel> rows) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.fieldBorder, width: 1),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Column(
-        children: [
-          for (int i = 0; i < rows.length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: const BoxDecoration(
-                      color: _iconCircleBg,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(rows[i].icon, size: 14, color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    rows[i].label,
-                    style: const TextStyle(fontSize: 14, color: _subText),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      rows[i].value,
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.text,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.row});
+
+  final DonorInfoRowModel row;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: <Widget>[
+          Icon(row.icon, size: 18, color: c.crimson),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              row.label,
+              style: tt.bodySmall?.copyWith(color: c.hint),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            if (i < rows.length - 1)
-              const Divider(height: 1, thickness: 1, color: _dividerColor),
-          ],
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              row.value,
+              textAlign: TextAlign.end,
+              style: tt.bodyMedium?.copyWith(
+                color: c.ink,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
