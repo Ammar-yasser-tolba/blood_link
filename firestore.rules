@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// Blood Link Firestore security rules.
+//
+// Collections:
+//   users/{uid}            - profile doc, id = auth uid
+//   requests/{id}          - blood requests (ownerId = creator uid)
+//   donors/{id}            - donor entries (ownerId = owner uid)
+//   conversations/{id}     - chats (participantIds array)
+//   conversations/{id}/messages/{mid}
+//   notifications/{id}     - userId = recipient, requestOwnerId optional
+//   volunteers/{id}        - volunteer sign-ups
+//   settings/{doc}         - internal markers (only 'seeded' is used)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // ---- users ------------------------------------------------------------
+    // Any signed-in user can READ profiles (public fields power lists and
+    // Profile Details). Only the owner can create/update/delete their doc.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update, delete: if isSelf(uid);
+    }
+
+    // ---- requests ---------------------------------------------------------
+    // Readable by every signed-in user. Create requires auth; update/delete
+    // require the owner uid stored on the document.
+    match /requests/{requestId} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update, delete: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ---- donors -----------------------------------------------------------
+    match /donors/{donorId} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update, delete: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ---- conversations + messages -----------------------------------------
+    // Only the two participants may read/write. participantIds is the array
+    // maintained by ChatService (sorted uids joined into the doc id).
+    match /conversations/{conversationId} {
+      allow read: if signedIn()
+          && request.auth.uid in resource.data.participantIds;
+      allow create: if signedIn()
+          && request.auth.uid in request.resource.data.participantIds;
+      allow update: if signedIn()
+          && request.auth.uid in resource.data.participantIds;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow create: if signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
+            && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- notifications ----------------------------------------------------
+    // Readable only by the target user. Any signed-in user may CREATE a
+    // notification for someone else (chat message, donation offer, request
+    // broadcast). Only the target user (or the request owner, for cleanup
+    // when their request is deleted) may update/delete.
+    match /notifications/{notificationId} {
+      allow read: if signedIn()
+          && resource.data.userId == request.auth.uid;
+      allow create: if signedIn();
+      allow update, delete: if signedIn() && (
+          resource.data.userId == request.auth.uid
+          || resource.data.requestOwnerId == request.auth.uid
+      );
+    }
+
+    // ---- volunteers -------------------------------------------------------
+    // Public sign-up list: anyone signed in can read and submit; entries
+    // are immutable afterwards.
+    match /volunteers/{volunteerId} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update, delete: if false;
+    }
+
+    // ---- internal settings -------------------------------------------------
+    // Only the seed marker document is used; readable/writable by any
+    // signed-in user (the value itself is harmless).
+    match /settings/{docId} {
+      allow read, write: if signedIn() && docId == 'seeded';
+    }
+
+    // Default deny for anything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
