@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Blood Link — New Design Flow</title>
+<style>
+@page { size: 1240px 1754px; margin: 28px; }
+body { font-family: 'Segoe UI', sans-serif; color: #1c1b1f; margin: 0; }
+h1 { font-size: 30px; margin: 8px 0 2px; }
+.sub { color: #777; font-size: 13px; margin-bottom: 14px; }
+.sec { margin: 22px 0 10px; font-size: 20px; font-weight: 800; color: #C81E3A; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.c { border: 1px solid #ddd; border-radius: 10px; padding: 10px; break-inside: avoid; }
+.c h4 { margin: 0 0 6px; font-size: 14px; }
+.c ul { margin: 0; padding-left: 16px; }
+.c li { font-size: 11.5px; line-height: 1.45; color: #444; }
+img { width: 100%; border-radius: 8px; border: 1px solid #eee; display: block; margin-bottom: 6px; }
+body.names img { display: none; }
+body.names .grid { grid-template-columns: repeat(3, 1fr); }
+</style></head><body>
+<h1>Blood Link — New Design Flow</h1>
+<div class="sub" id="modeNote"></div>
+<script src="flowdata.js"></script>
+<script>
+const S = [
+ ['STYLE GUIDE',[['00_Design System.png','00_Design System',['Style guide: palette, typography, buttons, fields, cards, chips, badges, bottom nav — every screen uses exactly this system']]]],
+ ['1 · LAUNCH & ONBOARDING',[
+  ['00_Splash.png','00 Splash',['auto · first launch → Onboarding 1','returning user → Sign In','already logged in → Home']],
+  ['02_Onboarding 1.png','02 Onboarding 1 — Donate Blood',['Next → Onboarding 2','Skip → Sign In']],
+  ['03_Onboarding 2.png','03 Onboarding 2 — Save Lives',['Next → Onboarding 3','Skip → Sign In']],
+  ['04_Onboarding 3.png','04 Onboarding 3 — Get Connected',['Get Started → Sign In','Skip → Sign In']]]],
+ ['2 · SIGN IN / SIGN UP · VERIFICATION · PROFILE SETUP',[
+  ['05_Sign In.png','05 Sign In',['Log In → Home','Sign up → Sign Up','Forgot password? → Forget password','Google / Facebook → unavailable notice']],
+  ['06_Sign Up.png','06 Sign Up',['Sign Up → Verification','Log in → Sign In']],
+  ['07_Verification.png','07 Verification',['I have verified (email verified) → Profile Setup 1','Open mail app / Resend email']],
+  ['07_Verification error.png','07 Verification (error)',['link not clicked yet → inline error']],
+  ['08_Forget password.png','08 Forget Password',['Send → reset link sent → Sign In']],
+  ['09_Profile Setup 1.png','09 Profile Setup 1 — Personal info',['Next → Profile Setup 2','prefilled in edit mode']],
+  ['11_Profile Setup 2.png','11 Profile Setup 2 — Basic info',['Next → Profile Setup 3','Skip → Profile Setup 3']],
+  ['13_Profile Setup 3.png','13 Profile Setup 3 — Photo',['avatar tap → gallery (change photo)','Home / Skip → Home']]]],
+ ['3 · HOME TAB',[
+  ['14.2_Home.png','14.2 Home — top of feed',['search → live results','avatar → Profile Setup (edit)','bell → Notification','mail icon → Inbox','Blood Donor card → Blood Donar','Blood Requests card → Blood Request list','Create Post card → Create Request','Blood Given card → Create Donor Blood','Blood Group chip → donor results (that group)','contribution tiles → filtered lists / Registered Users','Recently Viewed card → Post Details','Recent Post card → Post Details','View more → All Posts','bottom nav → Search / More']],
+  ['14.1_Home scrolled.png','14.1 Home — scrolled',['same links as 14.2']]]],
+ ['4 · SEARCH TAB',[
+  ['24_Search.png','24 Search',['typing → live results','Blood Group chip → donor results (that group)','Best Tag → Tag results','recent request card → Post Details','recent donor card → User Profile','bottom nav → Home / More']],
+  ['25_Search donors.png','25 Blood Search (donor results)',['donor card → User Profile']],
+  ['26_Tag results.png','26 Tag results (from Search)',['request card → Post Details']],
+  ['27_Search typing.png','27 Search typing (results)',['request card → Post Details','donor card → User Profile']],
+  ['28_Search empty.png','28 Search — no results',['no results state']]]],
+ ['5 · LISTS & DETAILS',[
+  ['15_Blood Request.png','15 Blood Request list',['request card → Post Details','place pill → Select City','group pill → filter stays']],
+  ['16_Post Details.png','16 Post Details',['#tag → Tag results','contact person → Chat','phone → phone dialer','I can donate → notification to owner + Chat','owner: Edit → Create Request (edit mode)','owner: Close / Reopen / Delete request']],
+  ['17_User Profile.png','17 User Profile — About',['Chat Now → Chat','Call → phone dialer']],
+  ['18_User Profile - My Ads.png','18 User Profile — My Ads',['own requests: Close / Delete / Edit']],
+  ['19_Blood Donar.png','19 Blood Donar list',['donor card → User Profile','place pill → Select City','group pill → filter stays']]]],
+ ['6 · CREATE FLOWS',[
+  ['23_Create Request.png','23 / 30 Create Request',['Get Started → saves → Blood Request list','validation error state']],
+  ['23_Create Request validation.png','23 Create Request (validation)',['inline error state']],
+  ['31_Create Donor.png','31 Create Donor Blood',['consent switch → donor entry on/off','stays on screen']],
+  ['32_Organization.png','32 Blood Donate Organization',['Chat Now → Chat','Country / City → pickers']],
+  ['33_Ambulance.png','33 Ambulance',['Call Now → phone dialer','Country / City → pickers']],
+  ['37_Work as volunteer.png','37 Work as volunteer',['Join Now → Volunteer form']],
+  ['56_Volunteer form.png','56 Volunteer form',['Submit → saved → volunteers list']]]],
+ ['7 · CHAT & NOTIFICATIONS',[
+  ['21_Notification.png','21 Notification',['request item → Post Details','message / donation offer item → Chat','tap marks read']],
+  ['20_Notification empty.png','20 Notification empty',['empty state']],
+  ['22_Inbox.png','22 Inbox',['conversation → Chat','delete conversation','search → live filter']],
+  ['34_Inbox empty.png','34 Inbox empty',['empty state']],
+  ['36_Chat.png','36 Chat',['send text / image → live on both devices','back']],
+  ['36_Chat empty.png','36 Chat empty',['empty state']]]],
+ ['8 · MORE TAB',[
+  ['29.1_More.png','29.1 More',['pencil / avatar → Profile Setup (edit)','menu rows → Create Request / Create Donor / Organization / Ambulance / Inbox / Volunteers / Tags / FAQ / Blog / Settings / Compatibility / Donate Us','bottom nav → Home / Search']],
+  ['29.2_More collapsed.png','29.2 More — collapsed header',['same links as 29.1']]]],
+ ['9 · TAGS · SETTINGS · EXTRAS',[
+  ['38_Tags.png','38 Tags',['tag → Tag results']],
+  ['39_Tag results.png','39 Tag results',['request card → Post Details']],
+  ['40_FAQ.png','40 FAQ',['accordion expand']],
+  ['41_Blog.png','41 Blog',['article → Blog article']],
+  ['57_Blog article.png','57 Blog article',['back']],
+  ['42_Settings.png','42 Settings',['Language → Language','Country → Country','Notifications switch','Change password dialog','Privacy Policy → Privacy Policy','Rate Us → dialog','Share App → share sheet','Delete Account → Delete Account','Logout → Logout']],
+  ['43_Compatibility grid.png','43 Compatibility — grid',['switch view → table']],
+  ['44_Compatibility table.png','44 Compatibility — table',['switch view → grid']],
+  ['45_Donate Us.png','45 Donate Us',['supporter → User Profile']],
+  ['46_Language.png','46 Language',['Save → Settings']],
+  ['47_Country.png','47 Country',['Next → Select City']],
+  ['48_Select City.png','48 Select City',['Save → Settings']],
+  ['49_Privacy Policy.png','49 Privacy Policy',['text']],
+  ['50_Delete Account.png','50 Delete Account',['password → deletes account → Sign In','No → Settings']],
+  ['51_Logout.png','51 Logout',['Logout → Sign In','Cancel → Settings']],
+  ['52_All Posts.png','52 All Posts',['request card → Post Details']],
+  ['53_Urgent Requests.png','53 Urgent Requests',['request card → Post Details']],
+  ['54_Registered Users.png','54 Registered Users',['user row → User Profile']],
+  ['55_My Requests.png','55 My Requests',['Edit → Create Request (edit mode)','Close / Delete']]]
+]];
+const names = new URLSearchParams(location.search).get('mode') === 'names';
+if (names) document.body.classList.add('names');
+document.getElementById('modeNote').textContent = names
+  ? 'Flow Map (screen names only) — every card is one image file: its name + what it leads to.'
+  : 'Flow Diagram — every card shows the new-design screen image + what it leads to.';
+S.forEach(([title, cards]) => {
+  const sec = document.createElement('div');
+  sec.innerHTML = '<div class="sec">' + title + '</div>';
+  const g = document.createElement('div'); g.className = 'grid';
+  cards.forEach(([file, name, leads]) => {
+    const c = document.createElement('div'); c.className = 'c';
+    let html = '';
+    if (!names) { const src = (window.D && window.D[file]) ? window.D[file] : 'screens/light/' + encodeURIComponent(file); html += '<img src="' + src + '">'; }
+    html += '<h4>' + name + '</h4><ul>' + leads.map(l => '<li>' + l + '</li>').join('') + '</ul>';
+    c.innerHTML = html; g.appendChild(c);
+  });
+  sec.appendChild(g); document.body.appendChild(sec);
+});
+</script>
+</body></html>
