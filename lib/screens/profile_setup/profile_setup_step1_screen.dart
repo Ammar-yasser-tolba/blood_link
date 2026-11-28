@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_validators.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/blood_groups.dart';
 import '../../core/constants/profile_options.dart';
 import '../../core/constants/profile_setup_copy.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
@@ -16,15 +18,24 @@ import '../home/home_screen.dart';
 import 'profile_setup_step2_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
-import '../../l10n/app_strings.dart';
 
-class ProfileSetupStep1Screen extends StatelessWidget {
+class ProfileSetupStep1Screen extends StatefulWidget {
   const ProfileSetupStep1Screen({super.key});
+
+  @override
+  State<ProfileSetupStep1Screen> createState() =>
+      _ProfileSetupStep1ScreenState();
+}
+
+class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
+  String? _mobileError;
 
   @override
   Widget build(BuildContext context) {
     final UserModel user = context.watch<UserProvider>().user;
     final UserProvider provider = context.read<UserProvider>();
+    final List<String> cityItems =
+        profileCitiesFor(user.country ?? profileCountryOptions.first);
 
     return ProfileSetupPage(
       subtitle: profileSetupDescription,
@@ -54,12 +65,19 @@ class ProfileSetupStep1Screen extends StatelessWidget {
             const SizedBox(height: AppSpacing.profileGroupGap),
             AppTextField(
               label: t(context, 'Mobile Number'),
-              hint: t(context, 'User name'),
+              hint: t(context, 'Type mobile number'),
               initialValue: user.mobile,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
+              errorText: _mobileError == null
+                  ? null
+                  : t(context, _mobileError!),
               onChanged: (String value) {
                 provider.updateProfile(mobile: value);
+                final String? error = value.trim().isEmpty
+                    ? null
+                    : AppValidators.mobile(value);
+                setState(() => _mobileError = error);
               },
             ),
             const SizedBox(height: AppSpacing.profileGroupGap),
@@ -83,7 +101,13 @@ class ProfileSetupStep1Screen extends StatelessWidget {
               value: user.country,
               onChanged: (String? value) {
                 if (value != null) {
-                  provider.updateProfile(country: value);
+                  // Keep the city only when it belongs to the new country.
+                  provider.updateProfile(
+                    country: value,
+                    city: profileCitiesFor(value).contains(user.city)
+                        ? user.city
+                        : '',
+                  );
                   UserService.persistAll(provider);
                 }
               },
@@ -92,8 +116,8 @@ class ProfileSetupStep1Screen extends StatelessWidget {
             AppDropdownField<String>(
               label: t(context, 'City'),
               hint: t(context, 'Select city'),
-              items: profileCityOptions,
-              value: user.city,
+              items: cityItems,
+              value: cityItems.contains(user.city) ? user.city : null,
               onChanged: (String? value) {
                 if (value != null) {
                   provider.updateProfile(city: value);
@@ -106,7 +130,7 @@ class ProfileSetupStep1Screen extends StatelessWidget {
       ),
       footer: AppPrimaryButton(
         label: t(context, 'Next'),
-        enabled: user.isPersonalInfoComplete,
+        enabled: user.isPersonalInfoComplete && _mobileError == null,
         onPressed: () {
           UserService.persistAll(provider);
           AppNavigator.pushThemed(

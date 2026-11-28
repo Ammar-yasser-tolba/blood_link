@@ -16,6 +16,7 @@ class AppTextField extends StatelessWidget {
     this.textInputAction,
     this.height = AppSpacing.profileFieldHeight,
     this.maxLines = 1,
+    this.errorText,
   });
 
   final String label;
@@ -26,6 +27,7 @@ class AppTextField extends StatelessWidget {
   final TextInputAction? textInputAction;
   final double height;
   final int? maxLines;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +55,7 @@ class AppTextField extends StatelessWidget {
             cursorColor: AppColors.primary,
             decoration: InputDecoration(
               hintText: hint,
+              errorText: errorText,
               hintStyle: AppTextStyles.fieldHint,
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 11,
