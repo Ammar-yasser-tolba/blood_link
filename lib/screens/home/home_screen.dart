@@ -30,7 +30,7 @@ import '../recent_posts_screen.dart';
 import '../../widgets/donation_age_notice.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
-import '../../widgets/avatar_photo_dialog.dart';
+import '../profile_setup/profile_setup_step1_screen.dart';
 import '../../widgets/empty_state_view.dart';
 import 'home_content.dart';
 import 'widgets/activity_card.dart';
@@ -186,8 +186,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   const NotificationScreen(),
                 ),
-                // Flow: own avatar -> Change photo dialog (gallery upload).
-                onProfilePressed: () => showChangePhotoDialog(context),
+                // Flow: own avatar -> Profile Setup (edit mode, prefilled).
+                onProfilePressed: () => AppNavigator.pushThemed(
+                  context,
+                  const ProfileSetupStep1Screen(isEdit: true),
+                ),
                 notificationBadgeCount: notifyOn ? (snap.data ?? 0) : 0,
                 onDonateChanged: _setDonateAvailability,
                   );
