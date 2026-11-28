@@ -131,11 +131,11 @@ class NotificationRow extends StatelessWidget {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (linkLabel != null) ...<Widget>[
+                        if (linkLabel != null && onLinkTap != null) ...<Widget>[
                           const SizedBox(height: 6),
                           _InlineLink(
                             label: linkLabel!,
-                            onTap: onLinkTap ?? () {},
+                            onTap: onLinkTap!,
                           ),
                         ],
                         const SizedBox(height: 4),
@@ -170,32 +170,22 @@ class _InlineLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    return SizedBox(
-      height: 17,
-      child: Stack(
-        children: <Widget>[
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              label,
-              style: tt.labelMedium?.copyWith(
-                color: c.crimson,
-                fontWeight: FontWeight.w700,
-              ),
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 96),
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            label,
+            style: tt.labelMedium?.copyWith(
+              color: c.crimson,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          Center(
-            child: Semantics(
-              button: true,
-              label: label,
-              child: SizedBox(
-                width: 96,
-                height: 48,
-                child: InkWell(onTap: onTap),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

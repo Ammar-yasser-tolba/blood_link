@@ -137,9 +137,10 @@ class _WelcomeState extends State<Welcome> {
                 onTap: _onBottomAction,
                 child: SafeArea(
                   top: false,
-                  child: SizedBox(
-                    height: 60,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 60),
                     width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

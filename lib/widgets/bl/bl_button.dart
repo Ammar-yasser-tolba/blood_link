@@ -108,8 +108,8 @@ class BlButton extends StatelessWidget {
       child: InkWell(
         onTap: enabled ? onPressed : null,
         child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          constraints: BoxConstraints(minHeight: height),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           alignment: Alignment.center,
           child: child,
         ),
