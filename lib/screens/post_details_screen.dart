@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_service.dart';
+import '../services/notification_service.dart';
+import '../widgets/app_primary_button.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import 'chat_screen.dart';
@@ -50,6 +56,34 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final String? ownerId = item.ownerId;
     if (ownerId == null || ownerId.isEmpty) return false;
     return ownerId != FirebaseAuth.instance.currentUser?.uid;
+  }
+
+  /// "I can donate": notifies the request owner, then opens the chat.
+  /// Hidden on the owner's own request (ownerId == current uid).
+  Future<void> _onICanDonate(BloodRequestModel item) async {
+    final String? ownerId = item.ownerId;
+    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    if (ownerId == null || ownerId.isEmpty || myUid == null) return;
+    final String myName = context.read<UserProvider>().user.name;
+    final String displayName =
+        myName.trim().isEmpty ? 'Someone' : myName.trim();
+    unawaited(NotificationService.notify(
+      userId: ownerId,
+      type: 'donate-offer',
+      title: 'Donation offer',
+      body: '$displayName can donate for your request "${item.title}".',
+      senderId: myUid,
+      senderName: displayName,
+      requestId: item.id,
+    ));
+    if (!mounted) return;
+    AppNavigator.push(
+      context,
+      ChatScreen(
+        otherUserId: ownerId,
+        otherName: item.contactName ?? item.ownerName ?? 'User',
+      ),
+    );
   }
 
   @override
@@ -127,6 +161,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                 Uri(scheme: 'tel', path: item.phone),
                               ),
                     ),
+                    if (_canChatWithOwner(item)) ...[
+                      const SizedBox(height: 20),
+                      AppPrimaryButton(
+                        label: t(context, 'I can donate'),
+                        enabled: true,
+                        onPressed: () => _onICanDonate(item),
+                      ),
+                    ],
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),
