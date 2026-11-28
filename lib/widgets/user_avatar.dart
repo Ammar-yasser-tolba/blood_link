@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
+import '../core/theme/bl_colors.dart';
 import '../services/user_service.dart';
 import 'profile_widgets.dart';
 
@@ -33,7 +33,7 @@ class UserAvatar extends StatelessWidget {
     if (url != null && url.isNotEmpty) {
       return CircleAvatar(
         radius: size / 2,
-        backgroundColor: AppColors.primaryWash,
+        backgroundColor: BlColors.of(context).avatarFallback,
         backgroundImage: NetworkImage(url),
         onBackgroundImageError: (_, _) {},
         child: null,
@@ -43,7 +43,7 @@ class UserAvatar extends StatelessWidget {
     if (path != null && path.isNotEmpty) {
       return CircleAvatar(
         radius: size / 2,
-        backgroundColor: AppColors.primaryWash,
+        backgroundColor: BlColors.of(context).avatarFallback,
         backgroundImage: FileImage(File(path)),
         onBackgroundImageError: (_, _) {},
       );

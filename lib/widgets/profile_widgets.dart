@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_sizes.dart';
 import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import 'auth_widgets.dart';
 
 /// Pale circular avatar with the red person outline from the profile design.
@@ -23,19 +24,20 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = BlColors.of(context);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.primaryWash,
+      decoration: BoxDecoration(
+        color: c.avatarFallback,
         shape: BoxShape.circle,
       ),
       child:
           child ??
           CustomPaint(
             size: Size.square(size * 0.348),
-            painter: _PersonOutlinePainter(color: AppColors.primary),
+            painter: _PersonOutlinePainter(color: c.crimson),
           ),
     );
   }

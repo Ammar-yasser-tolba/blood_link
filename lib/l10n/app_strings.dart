@@ -353,6 +353,12 @@ class AppStrings {
 
     // --- Request lifecycle (owner manage row) ---
     'Closed': 'مغلق',
+    'Open': 'مفتوح',
+    'Fulfilled': 'مكتمل',
+    'URGENT': 'عاجل',
+    'VERIFIED': 'موثّق',
+    'OPEN': 'مفتوح',
+    'See all': 'عرض الكل',
     'unit': 'وحدة',
     'units': 'وحدات',
     'View': 'عرض',
