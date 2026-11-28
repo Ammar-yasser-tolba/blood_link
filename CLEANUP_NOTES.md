@@ -362,3 +362,35 @@ Two parallel "universes" were merged:
   Positioned made directional; verified arrow/chevron icons auto-mirror.
 - flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
   Nothing pushed.
+
+## Round 4 (follow-up round, Tasks 1-7, all on cleanup, not pushed)
+- Task 1 DONE (885f41b): Home blood-group chips pass their own group to
+  DonorSearchResultsScreen(bloodGroup: ...); verified Search chips already
+  correct — no other fixed-group callers.
+- Task 2 DONE (987d619): dead Mood toggle removed — Settings row,
+  settings_page_content Mood row + onMoodTap, delete-account/logout params,
+  AppPrefs _kMood/mood/setMood, user_service 'mood' field. Dark theme is a
+  separate future project; a no-op toggle must not exist.
+- Task 3 DONE (8de4525): notifications switch now gates — AppPrefs gained
+  notificationsEnabledListenable; Home badge reads it (0 when OFF) and
+  _onNotifications skips the banner when OFF; notification docs still
+  written, Notification screen stays live; UserProvider.applyFirestoreProfile
+  syncs the flag from the user doc.
+- Task 4 DONE (af50b2c): BloodRequestModel.amount parsed from Firestore;
+  Post Details shows a water-drop _MetaRow "N unit/units" (localized);
+  BloodRequestCard subtitle shows the same row. Absent amount renders
+  nothing. RecentlyViewedCard NOT changed — fixed 104px height has no room.
+- Task 5 DONE (7496378): openNotificationTarget() extracted in
+  notification_screen.dart (markRead + Chat for 'message' / PostDetails for
+  'request', deleted-request snackbar kept); Home banner SnackBar gained a
+  'View' action calling it.
+- Task 6 DONE (8fb045b): SettingsConfirmationDialog gained optional
+  single-button mode (rightLabel null -> one primary action); new
+  showDonationAgeNotice() in lib/widgets/donation_age_notice.dart; shown
+  (soft, never blocking) when donate=Yes and computed age < 18 in
+  profile_setup_step2 and Home _setDonateAvailability.
+- Task 7 DONE: full pass — fixed step-2 donate dropdown value mismatch
+  (was passing translated 'Yes'/'No' against raw catalogue items, so the
+  selection did not display in Arabic; now passes raw values).
+- flutter analyze: 0 issues at every commit. flutter build apk --debug: OK.
+  Nothing pushed.

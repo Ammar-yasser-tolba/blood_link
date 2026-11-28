@@ -30,9 +30,11 @@ class ProfileSetupStep2Screen extends StatelessWidget {
   Widget build(BuildContext context) {
     final UserModel user = context.watch<UserProvider>().user;
     final UserProvider provider = context.read<UserProvider>();
+    // Items are the raw 'Yes'/'No' catalogue values — the dropdown matches
+    // `value` against them, so it must stay untranslated here.
     final String? donateValue = user.donateBloodEnabled == null
         ? null
-        : (user.donateBloodEnabled! ? t(context, 'Yes') : t(context, 'No'));
+        : (user.donateBloodEnabled! ? 'Yes' : 'No');
 
     return ProfileSetupPage(
       subtitle: profileOptionalDescription,
