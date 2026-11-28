@@ -1,12 +1,23 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
 /// One row in the Inbox conversation list (22/34/35).
 class ChatConversation {
   const ChatConversation({
+    required this.id,
+    required this.otherUserId,
     required this.name,
     required this.lastMessage,
     required this.timestamp,
     this.unread = false,
   });
 
+  /// Firestore `conversations` document id.
+  final String id;
+
+  /// The other participant's uid.
+  final String otherUserId;
   final String name;
   final String lastMessage;
   final String timestamp;
@@ -15,51 +26,214 @@ class ChatConversation {
 
 /// One bubble inside a chat thread (36).
 class ChatMessage {
-  const ChatMessage({required this.text, this.outgoing = false});
+  const ChatMessage({
+    required this.id,
+    required this.text,
+    this.senderId = '',
+    this.outgoing = false,
+    this.time = '',
+  });
 
+  final String id;
   final String text;
+  final String senderId;
   final bool outgoing;
+  final String time;
 }
 
-/// Mock chat data. When Firebase is added only this service changes;
-/// InboxScreen and ChatScreen keep reading from it.
+/// Firestore-backed chat: `conversations` docs hold both participant ids and
+/// names plus last-message metadata; messages live in a `messages`
+/// subcollection ordered by `createdAt`.
 class ChatService {
   ChatService._();
 
-  static const List<ChatConversation> conversations = <ChatConversation>[
-    ChatConversation(
-      name: 'Chat with admin',
-      lastMessage: 'saepe eveniet ut et voluptates',
-      timestamp: 'Yesterday',
-    ),
-    ChatConversation(
-      name: 'Jenny Wilson',
-      lastMessage: 'saepe eveniet ut et voluptates',
-      timestamp: '12:42 AM',
-      unread: true,
-    ),
-    ChatConversation(
-      name: 'Robert Fox',
-      lastMessage: 'saepe eveniet ut et voluptates',
-      timestamp: '12:42 AM',
-    ),
-  ];
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static CollectionReference<Map<String, dynamic>> get _conversations =>
+      _db.collection('conversations');
 
-  /// Conversations matching a name search; empty query returns all.
-  static List<ChatConversation> searchConversations(String query) {
-    final String q = query.trim().toLowerCase();
-    if (q.isEmpty) return conversations;
-    return conversations
-        .where((ChatConversation c) => c.name.toLowerCase().contains(q))
-        .toList(growable: false);
+  static String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
+
+  /// Deterministic conversation id for a pair of users.
+  static String conversationId(String a, String b) {
+    final List<String> ids = <String>[a, b]..sort();
+    return 'c_${ids.join('_')}';
   }
 
-  /// Sample thread shown by the Chat screen until real messaging exists.
-  static const List<ChatMessage> sampleMessages = <ChatMessage>[
-    ChatMessage(text: 'Hi, Kbn acn?'),
-    ChatMessage(text: 'Sunt in culpa qui Officia deserunt'),
-    ChatMessage(text: 'Sunt in culpa qui Officia deserunt', outgoing: true),
-    ChatMessage(text: 'Sunt in culpa qui Officia deserunt', outgoing: true),
-    ChatMessage(text: 'Sunt in culpa qui Officia deserunt'),
-  ];
+  static ChatConversation _conversationFromDoc(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final Map<String, dynamic> m = doc.data();
+    final String myUid = _myUid ?? '';
+    final Map<String, dynamic> names =
+        (m['participantNames'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+    final List<dynamic> ids = (m['participantIds'] as List?) ?? const [];
+    String otherId = '';
+    String otherName = '';
+    for (final dynamic id in ids) {
+      if (id != myUid) {
+        otherId = id as String;
+        otherName = (names[id] as String?) ?? 'User';
+      }
+    }
+    final Object? lastAt = m['lastMessageAt'];
+    String timestamp = '';
+    if (lastAt is Timestamp) {
+      final DateTime dt = lastAt.toDate();
+      final DateTime now = DateTime.now();
+      if (dt.year == now.year &&
+          dt.month == now.month &&
+          dt.day == now.day) {
+        timestamp =
+            '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+      } else {
+        timestamp = '${dt.day}/${dt.month}/${dt.year}';
+      }
+    }
+    return ChatConversation(
+      id: doc.id,
+      otherUserId: otherId,
+      name: otherName,
+      lastMessage: (m['lastMessage'] as String?) ?? '',
+      timestamp: timestamp,
+      unread: (m['lastSenderId'] as String?) != null &&
+          m['lastSenderId'] != myUid,
+    );
+  }
+
+  /// Live list of my conversations, newest activity first.
+  static Stream<List<ChatConversation>> conversationsStream() {
+    final String? uid = _myUid;
+    if (uid == null) return Stream<List<ChatConversation>>.value(const []);
+    return _conversations
+        .where('participantIds', arrayContains: uid)
+        .orderBy('lastMessageAt', descending: true)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+            .map(_conversationFromDoc)
+            .toList(growable: false));
+  }
+
+  /// Opens (or creates) the conversation with [otherUserId] and returns its
+  /// document id.
+  static Future<String?> openConversation({
+    required String otherUserId,
+    required String otherName,
+    String? myName,
+  }) async {
+    final String? myUid = _myUid;
+    if (myUid == null || otherUserId.isEmpty) return null;
+    final String id = conversationId(myUid, otherUserId);
+    final DocumentReference<Map<String, dynamic>> ref =
+        _conversations.doc(id);
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
+      if (!snap.exists) {
+        await ref.set(<String, dynamic>{
+          'participantIds': <String>[myUid, otherUserId],
+          'participantNames': <String, String>{
+            myUid: myName ?? 'Me',
+            otherUserId: otherName,
+          },
+          'lastMessage': '',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return id;
+    } catch (e) {
+      debugPrint('openConversation failed: $e');
+      return null;
+    }
+  }
+
+  /// Live messages of a conversation, oldest first.
+  static Stream<List<ChatMessage>> messagesStream(String conversationId) {
+    return _conversations
+        .doc(conversationId)
+        .collection('messages')
+        .orderBy('createdAt')
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+          final Map<String, dynamic> m = d.data();
+          final String sender = (m['senderId'] as String?) ?? '';
+          final Object? at = m['createdAt'];
+          String time = '';
+          if (at is Timestamp) {
+            final DateTime dt = at.toDate();
+            time =
+                '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+          }
+          return ChatMessage(
+            id: d.id,
+            text: (m['text'] as String?) ?? '',
+            senderId: sender,
+            outgoing: sender == _myUid,
+            time: time,
+          );
+        }).toList(growable: false));
+  }
+
+  /// Returns the other participant's uid of a conversation (for sends that
+  /// only know the conversation id).
+  static Future<String?> otherParticipantId(String conversationId) async {
+    final String? myUid = _myUid;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap =
+          await _conversations.doc(conversationId).get();
+      final List<dynamic> ids =
+          (snap.data()?['participantIds'] as List?) ?? const [];
+      for (final dynamic id in ids) {
+        if (id != myUid) return id as String;
+      }
+    } catch (e) {
+      debugPrint('otherParticipantId failed: $e');
+    }
+    return null;
+  }
+
+  /// Sends a message: writes the message doc, updates the conversation
+  /// metadata, and notifies the other participant.
+  static Future<bool> sendMessage(
+    String conversationId,
+    String text, {
+    required String otherUserId,
+    required String myName,
+  }) async {
+    final String? myUid = _myUid;
+    final String trimmed = text.trim();
+    if (myUid == null || conversationId.isEmpty || trimmed.isEmpty) {
+      return false;
+    }
+    try {
+      final DocumentReference<Map<String, dynamic>> convRef =
+          _conversations.doc(conversationId);
+      await convRef.collection('messages').add(<String, dynamic>{
+        'text': trimmed,
+        'senderId': myUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await convRef.set(<String, dynamic>{
+        'lastMessage': trimmed,
+        'lastSenderId': myUid,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      // Notification for the recipient (Stage 8).
+      await _db.collection('notifications').add(<String, dynamic>{
+        'userId': otherUserId,
+        'senderId': myUid,
+        'type': 'message',
+        'title': 'New message',
+        'body': trimmed,
+        'senderName': myName.isEmpty ? 'Someone' : myName,
+        'conversationId': conversationId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'read': false,
+      });
+      return true;
+    } catch (e) {
+      debugPrint('sendMessage failed: $e');
+      return false;
+    }
+  }
 }

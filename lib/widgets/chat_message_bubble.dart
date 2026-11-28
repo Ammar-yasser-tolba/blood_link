@@ -48,11 +48,16 @@ class ChatMessageRow extends StatelessWidget {
   final bool outgoing;
   final bool showAvatar;
 
+  /// Optional avatar widget for incoming messages; defaults to the grey
+  /// person placeholder.
+  final Widget? avatar;
+
   const ChatMessageRow({
     super.key,
     required this.text,
     this.outgoing = false,
     this.showAvatar = true,
+    this.avatar,
   });
 
   @override
@@ -72,18 +77,19 @@ class ChatMessageRow extends StatelessWidget {
           width: AppDimens.chatAvatarSize,
           height: AppDimens.chatAvatarSize,
           child: showAvatar
-              ? Semantics(
-                  label: 'Contact photo placeholder',
-                  child: CircleAvatar(
-                    radius: AppDimens.chatAvatarSize / 2,
-                    backgroundColor: AppColors.avatarPlaceholderBackground,
-                    child: const Icon(
-                      Icons.person_outline,
-                      size: 20,
-                      color: AppColors.hint,
+              ? (avatar ??
+                  Semantics(
+                    label: 'Contact photo placeholder',
+                    child: CircleAvatar(
+                      radius: AppDimens.chatAvatarSize / 2,
+                      backgroundColor: AppColors.avatarPlaceholderBackground,
+                      child: const Icon(
+                        Icons.person_outline,
+                        size: 20,
+                        color: AppColors.hint,
+                      ),
                     ),
-                  ),
-                )
+                  ))
               : null,
         ),
         const SizedBox(width: AppDimens.chatAvatarGap),

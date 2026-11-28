@@ -1,21 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
+import '../providers/user_provider.dart';
 import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
-import '../l10n/app_strings.dart';
+import '../widgets/user_avatar.dart';
 
-/// Chat screen rebuilt from docs/specs/36_chat.md.
+/// Chat screen (flow 36) backed by Firestore.
 ///
-/// UI only: the composer owns its controllers but performs no send/validation
-/// logic. [onBack] is wired in the navigation phase.
+/// Pass [conversationId] when opening an existing conversation (Inbox), or
+/// [otherUserId]+[otherName] to open/create it on the fly (Chat Now buttons).
+/// Messages stream live so two devices see them in real time.
 class ChatScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
-  const ChatScreen({super.key, this.onBack});
+  /// Existing `conversations` document id (from the Inbox).
+  final String? conversationId;
+
+  /// The other participant (used to open/create the conversation).
+  final String? otherUserId;
+  final String? otherName;
+
+  const ChatScreen({
+    super.key,
+    this.onBack,
+    this.conversationId,
+    this.otherUserId,
+    this.otherName,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -24,63 +41,157 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final FocusNode _messageFocus = FocusNode();
+  final ScrollController _scrollController = ScrollController();
 
-  /// Bubble spacing preserved from the original layout.
-  static const List<double> _gaps = <double>[36, 26, 42, 30, 42];
+  String? _conversationId;
+  String? _otherUserId;
+  bool _resolving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _conversationId = widget.conversationId;
+    _otherUserId = widget.otherUserId;
+    if (_conversationId == null && widget.otherUserId != null) {
+      _resolving = true;
+      _resolveConversation();
+    } else if ((_otherUserId == null || _otherUserId!.isEmpty) &&
+        _conversationId != null) {
+      _resolveOtherUser();
+    }
+  }
+
+  Future<void> _resolveOtherUser() async {
+    final String? id =
+        await ChatService.otherParticipantId(_conversationId!);
+    if (mounted && id != null) setState(() => _otherUserId = id);
+  }
+
+  Future<void> _resolveConversation() async {
+    final String myName =
+        context.read<UserProvider>().user.name;
+    final String? id = await ChatService.openConversation(
+      otherUserId: widget.otherUserId!,
+      otherName: widget.otherName ?? 'User',
+      myName: myName,
+    );
+    if (!mounted) return;
+    setState(() {
+      _conversationId = id;
+      _resolving = false;
+    });
+  }
+
+  Future<void> _send() async {
+    final String text = _messageController.text;
+    final String? convId = _conversationId;
+    if (convId == null || text.trim().isEmpty) return;
+    _messageController.clear();
+    String? otherId = _otherUserId ?? widget.otherUserId;
+    if (otherId == null || otherId.isEmpty) {
+      otherId = await ChatService.otherParticipantId(convId);
+      if (otherId != null && mounted) {
+        setState(() => _otherUserId = otherId);
+      }
+    }
+    if (!mounted) return;
+    await ChatService.sendMessage(
+      convId,
+      text,
+      otherUserId: otherId ?? '',
+      myName: context.read<UserProvider>().user.name,
+    );
+    _scrollToEnd();
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _messageController.dispose();
     _messageFocus.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final String? convId = _conversationId;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
             AuthTopBar(
-              title: 'Cameron Williamson',
-              titleStyle: AppTextStyles.listSectionTitle.copyWith(color: Colors.black),
+              title: widget.otherName ?? t(context, 'Chat'),
+              titleStyle:
+                  AppTextStyles.listSectionTitle.copyWith(color: Colors.black),
               showDivider: false,
-              onBack: widget.onBack ?? () {
-                Navigator.of(context).maybePop();
-              },
+              onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.screenPadding,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (int i = 0; i < ChatService.sampleMessages.length; i++)
-                        ...[
-                          SizedBox(height: _gaps[i]),
-                          ChatMessageRow(
-                            text: ChatService.sampleMessages[i].text,
-                            outgoing: ChatService.sampleMessages[i].outgoing,
-                            showAvatar: i != 0,
+              child: convId == null
+                  ? Center(
+                      child: _resolving
+                          ? const CircularProgressIndicator()
+                          : Text(t(context, 'Could not open chat')),
+                    )
+                  : StreamBuilder<List<ChatMessage>>(
+                      stream: ChatService.messagesStream(convId),
+                      builder: (context, snapshot) {
+                        final List<ChatMessage> messages =
+                            snapshot.data ?? const <ChatMessage>[];
+                        if (messages.isNotEmpty) _scrollToEnd();
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Text(t(context, 'Could not load messages')),
+                          );
+                        }
+                        if (messages.isEmpty && snapshot.hasData) {
+                          return Center(
+                            child: Text(
+                              t(context, 'No messages yet. Say hello!'),
+                              style: AppTextStyles.bodyMuted,
+                            ),
+                          );
+                        }
+                        return ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppDimens.screenPadding,
+                            vertical: 12,
                           ),
-                        ],
-                      const SizedBox(height: AppDimens.xl),
-                    ],
-                  ),
-                ),
-              ),
+                          itemCount: messages.length,
+                          itemBuilder: (context, i) {
+                            final ChatMessage m = messages[i];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: ChatMessageRow(
+                                text: m.text,
+                                outgoing: m.outgoing,
+                                showAvatar: i == 0 ||
+                                    messages[i - 1].outgoing != m.outgoing,
+                                avatar: RemoteUserAvatar(
+                                  userId: _otherUserId,
+                                  size: AppDimens.chatAvatarSize,
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
             ),
             _ComposerBar(
               controller: _messageController,
               focusNode: _messageFocus,
-              onSend: () {
-                // TODO(backend): sending a message needs Firebase; the flow
-                // has no screen after Chat, so this stays a placeholder.
-              },
+              onSend: _send,
             ),
           ],
         ),

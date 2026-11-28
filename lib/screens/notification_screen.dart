@@ -7,40 +7,44 @@ import '../navigation/app_navigator.dart';
 import '../screens/chat_screen.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/post_details_screen.dart';
-import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/notification_widgets.dart';
+import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
 
-/// Notification list with Today / Yesterday groups.
+/// Notification list backed by the Firestore `notifications` collection.
 ///
-/// Rows come from [NotificationService]; tapping a blood-related item opens
-/// Post Details, a message item opens Chat/Inbox.
+/// Live stream grouped Today / Yesterday by real dates; empty state when the
+/// user has none. Message rows open that conversation; request rows open the
+/// matching Post Details.
 class NotificationScreen extends StatelessWidget {
   const NotificationScreen({super.key});
 
   void _openNotification(BuildContext context, AppNotification n) {
-    switch (n.badgeLabel) {
-      case 'Blood Camp':
-      case 'Blood Request':
-        // Flow: Blood Request / Camp item -> Post Details (16).
-        AppNavigator.push(
-          context,
-          PostDetailsScreen(request: BloodDataService.fallbackRequest),
-        );
-      case 'Message request':
-        // Flow: message/conversation -> Chat (36).
-        AppNavigator.push(context, const ChatScreen());
-      default:
-        break; // Facebook live etc. stay placeholders until backend exists.
+    if (n.type == 'message') {
+      // Flow: message/conversation -> Chat (36).
+      AppNavigator.push(
+        context,
+        ChatScreen(
+          conversationId: n.conversationId,
+          otherUserId: n.senderId,
+          otherName: n.senderName ?? 'User',
+        ),
+      );
+      return;
+    }
+    if (n.type == 'request' || n.requestId != null) {
+      // Flow: Blood Request item -> Post Details (16).
+      final request =
+          context.read<BloodDataProvider>().requestById(n.requestId);
+      AppNavigator.push(context, PostDetailsScreen(request: request));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, List<AppNotification>> groups =
-        NotificationService.grouped;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -54,47 +58,72 @@ class NotificationScreen extends StatelessWidget {
               dividerColor: AppColors.divider,
             ),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.only(
-                  left: AppSizes.pagePadding,
-                  right: AppSizes.pagePadding,
-                  bottom: AppSizes.notificationBottomPadding,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final String section in groups.keys) ...[
-                      SizedBox(height: AppSizes.notificationSectionTopGap),
-                      NotificationSectionLabel(section),
-                      SizedBox(height: AppSizes.notificationSectionBottomGap),
-                      for (int i = 0; i < groups[section]!.length; i++) ...[
-                        NotificationRow(
-                          icon: groups[section]![i].icon,
-                          badgeColor: groups[section]![i].badgeColor,
-                          badgeLabel: groups[section]![i].badgeLabel,
-                          title: groups[section]![i].title,
-                          subtitle: groups[section]![i].subtitle,
-                          time: groups[section]![i].time,
-                          linkLabel: groups[section]![i].linkLabel,
-                          onTap: () => _openNotification(
-                            context,
-                            groups[section]![i],
-                          ),
-                          onLinkTap: groups[section]![i].linkLabel != null
-                              ? () => AppNavigator.push(
-                                    context,
-                                    const InboxScreen(),
-                                  )
-                              : null,
+              child: StreamBuilder<List<AppNotification>>(
+                stream: NotificationService.notificationsStream(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text(t(context, 'Could not load notifications')),
+                    );
+                  }
+                  final List<AppNotification> items =
+                      snapshot.data ?? const <AppNotification>[];
+                  if (items.isEmpty && snapshot.hasData) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text(
+                          t(context, 'No notifications yet'),
+                          style: AppTextStyles.bodyMuted,
                         ),
-                        if (i < groups[section]!.length - 1)
-                          SizedBox(height: AppSizes.notificationRowGap),
+                      ),
+                    );
+                  }
+                  final Map<String, List<AppNotification>> groups =
+                      NotificationService.groupByDay(items);
+                  return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.only(
+                      left: AppSizes.pagePadding,
+                      right: AppSizes.pagePadding,
+                      bottom: AppSizes.notificationBottomPadding,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final String section in groups.keys) ...[
+                          SizedBox(height: AppSizes.notificationSectionTopGap),
+                          NotificationSectionLabel(section),
+                          SizedBox(height: AppSizes.notificationSectionBottomGap),
+                          for (int i = 0; i < groups[section]!.length; i++) ...[
+                            NotificationRow(
+                              icon: groups[section]![i].icon,
+                              badgeColor: groups[section]![i].badgeColor,
+                              badgeLabel: groups[section]![i].badgeLabel,
+                              title: groups[section]![i].title,
+                              subtitle: groups[section]![i].subtitle,
+                              time: groups[section]![i].time,
+                              linkLabel: groups[section]![i].linkLabel,
+                              onTap: () => _openNotification(
+                                context,
+                                groups[section]![i],
+                              ),
+                              onLinkTap: groups[section]![i].linkLabel != null
+                                  ? () => AppNavigator.push(
+                                        context,
+                                        const InboxScreen(),
+                                      )
+                                  : null,
+                            ),
+                            if (i < groups[section]!.length - 1)
+                              SizedBox(height: AppSizes.notificationRowGap),
+                          ],
+                        ],
                       ],
-                    ],
-                  ],
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

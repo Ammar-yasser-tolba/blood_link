@@ -8,12 +8,14 @@ import '../screens/chat_screen.dart';
 import '../services/chat_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/inbox_widgets.dart';
+import '../widgets/user_avatar.dart';
 import '../l10n/app_strings.dart';
 
-/// Inbox chat list.
+/// Inbox chat list backed by Firestore `conversations`.
 ///
-/// Conversations come from [ChatService]; the search field filters them by
-/// name. Tapping a row opens the Chat screen.
+/// Rows are my conversations ordered by latest activity; the search field
+/// filters them by the other participant's name. Tapping a row opens THAT
+/// conversation.
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
 
@@ -24,12 +26,9 @@ class InboxScreen extends StatefulWidget {
 class _InboxScreenState extends State<InboxScreen> {
   String _query = '';
 
-  List<ChatConversation> get _visibleChats =>
-      ChatService.searchConversations(_query);
-
   @override
   Widget build(BuildContext context) {
-    final List<ChatConversation> chats = _visibleChats;
+    final String q = _query.trim().toLowerCase();
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -65,20 +64,63 @@ class _InboxScreenState extends State<InboxScreen> {
                             setState(() => _query = value),
                       ),
                     ),
-                    for (int i = 0; i < chats.length; i++) ...[
-                      if (i > 0)
-                        const SizedBox(height: AppSizes.inboxRowGap),
-                      InboxChatRow(
-                        name: chats[i].name,
-                        message: chats[i].lastMessage,
-                        timestamp: chats[i].timestamp,
-                        showBlueDot: chats[i].unread,
-                        onTap: () => AppNavigator.push(
-                          context,
-                          const ChatScreen(),
-                        ),
-                      ),
-                    ],
+                    StreamBuilder<List<ChatConversation>>(
+                      stream: ChatService.conversationsStream(),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Center(
+                              child: Text(t(context, 'Could not load chats')),
+                            ),
+                          );
+                        }
+                        final List<ChatConversation> all =
+                            snapshot.data ?? const <ChatConversation>[];
+                        final List<ChatConversation> chats = q.isEmpty
+                            ? all
+                            : all
+                                .where((ChatConversation c) => c.name
+                                    .toLowerCase()
+                                    .contains(q))
+                                .toList(growable: false);
+                        if (chats.isEmpty && snapshot.hasData) {
+                          return Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Center(
+                              child: Text(t(context, 'No conversations yet')),
+                            ),
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < chats.length; i++) ...[
+                              if (i > 0)
+                                const SizedBox(height: AppSizes.inboxRowGap),
+                              InboxChatRow(
+                                name: chats[i].name,
+                                message: chats[i].lastMessage,
+                                timestamp: chats[i].timestamp,
+                                showBlueDot: chats[i].unread,
+                                avatar: RemoteUserAvatar(
+                                  userId: chats[i].otherUserId,
+                                  size: AppSizes.inboxAvatarSize,
+                                ),
+                                onTap: () => AppNavigator.push(
+                                  context,
+                                  ChatScreen(
+                                    conversationId: chats[i].id,
+                                    otherUserId: chats[i].otherUserId,
+                                    otherName: chats[i].name,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
