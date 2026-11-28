@@ -492,3 +492,21 @@ Two parallel "universes" were merged:
   needs a signed-in device pass.
 - flutter analyze: 0 issues; flutter build apk --debug: OK every commit.
   Nothing pushed.
+
+## ROUND 8 (redesign branch) — visual redesign light+dark
+- New theme system: lib/core/theme/bl_colors.dart (BlColors light/dark
+  tokens) + bl_theme.dart (ThemeData light/dark, radii). Screens use
+  context.bl / Theme.of(context).textTheme only.
+- ThemeProvider (System/Light/Dark) persisted via AppPrefs + synced to
+  the user doc; Settings "Theme" row -> ThemeScreen picker.
+  pushThemed/pushReplacementThemed retired; duplicate-push guard kept.
+- Shared widget library in lib/widgets/bl/ (top bar, buttons, fields,
+  cards, chips, nav with badges, dialogs, directory widgets, states).
+- All screen groups A-K migrated to the new design (auth, profile setup,
+  home, lists, details, forms, chat/inbox/notifications, more/settings,
+  pickers, dialogs, extras). Behaviour frozen; all logic preserved.
+- Old style system retired: core/app_*, core/theme/app_*,
+  core/constants/app_spacing.dart and 12 unused widget files deleted.
+  Zero Colors.white/black/Color(0x..) remain in lib/screens|widgets.
+- flutter analyze: 0 issues at every commit. flutter build apk --debug:
+  OK. Nothing pushed; cleanup branch frozen.
