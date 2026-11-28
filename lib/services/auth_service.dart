@@ -1,7 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import 'app_prefs.dart';
+import 'user_service.dart';
 
 /// Firebase Auth wrapper. Accounts use REAL emails + password; the mobile
 /// number stays a profile field stored on the `users` document.
@@ -104,7 +107,6 @@ class AuthService {
   }
 
   /// Deletes the Firebase account (caller deletes Firestore data first).
-  /// Replaced by the re-authenticated flow in the delete-account item.
   static Future<void> deleteAccount() async {
     try {
       await _auth.currentUser?.delete();
@@ -112,6 +114,101 @@ class AuthService {
       debugPrint('deleteAccount auth error: $e');
     }
     await signOut();
+  }
+
+  /// Full account deletion, ordered so no half-deleted state remains:
+  ///
+  /// 1. Re-authenticate with EmailAuthCredential(email, password) — on
+  ///    failure nothing is touched and the error code is returned.
+  /// 2. Best-effort delete of the Storage avatar, the `users` doc, and the
+  ///    user's own `requests`/`donors` docs.
+  /// 3. `currentUser.delete()`; on `requires-recent-login` we sign in once
+  ///    more with the same credentials and retry exactly once.
+  /// 4. Only after the auth account is gone do we sign out.
+  ///
+  /// Returns null on success, an error code/message otherwise.
+  static Future<String?> deleteAccountWithPassword(String password) async {
+    final User? user = _auth.currentUser;
+    final String? email = user?.email;
+    if (user == null || email == null) return 'unknown';
+
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: password),
+      );
+    } on FirebaseAuthException catch (e) {
+      return e.code; // wrong-password etc. — nothing was deleted
+    } catch (e) {
+      debugPrint('reauthenticate failed: $e');
+      return 'unknown';
+    }
+
+    final String uid = user.uid;
+
+    // 2. Firestore + Storage cleanup (best effort).
+    await _deleteAvatar(uid);
+    await UserService.deleteUserDoc();
+    await _deleteOwnedContent(uid);
+
+    // 3. Auth account deletion with one requires-recent-login retry.
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        try {
+          await _auth.signInWithEmailAndPassword(
+            email: email,
+            password: password,
+          );
+          await _auth.currentUser?.delete();
+        } catch (e2) {
+          debugPrint('delete retry failed: $e2');
+          return 'delete-failed';
+        }
+      } else {
+        debugPrint('user.delete failed: ${e.code}');
+        return 'delete-failed';
+      }
+    } catch (e) {
+      debugPrint('user.delete failed: $e');
+      return 'delete-failed';
+    }
+
+    // 4. Auth account is gone — sign out locally.
+    await signOut();
+    return null;
+  }
+
+  static Future<void> _deleteAvatar(String uid) async {
+    try {
+      await FirebaseStorage.instance
+          .ref('users/$uid/avatar.jpg')
+          .delete();
+    } catch (_) {
+      // No avatar uploaded — fine.
+    }
+  }
+
+  /// Best-effort removal of the deleted user's own requests and donors so
+  /// their content does not linger in public lists.
+  static Future<void> _deleteOwnedContent(String uid) async {
+    final FirebaseFirestore db = FirebaseFirestore.instance;
+    for (final String collection in <String>['requests', 'donors']) {
+      try {
+        final QuerySnapshot<Map<String, dynamic>> snap = await db
+            .collection(collection)
+            .where('ownerId', isEqualTo: uid)
+            .get();
+        final WriteBatch batch = db.batch();
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+            in snap.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+      } catch (e) {
+        debugPrint('cleanup $collection failed: $e');
+      }
+    }
   }
 
   static Future<void> signOut() async {

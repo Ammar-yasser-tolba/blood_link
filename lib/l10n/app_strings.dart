@@ -34,6 +34,7 @@ class AppStrings {
     'Select City': 'اختر المدينة',
     'Privacy Policy': 'سياسة الخصوصية',
     'Delete Account': 'حذف الحساب',
+    'Delete': 'حذف',
     'Logout': 'تسجيل الخروج',
     'Confirm': 'تأكيد',
     'Loading': 'جارٍ التحميل',
