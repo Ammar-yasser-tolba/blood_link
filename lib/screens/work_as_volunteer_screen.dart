@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../navigation/app_navigator.dart';
 import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/volunteer_hero_card.dart';
 import '../widgets/volunteer_tile.dart';
+import 'volunteer_form_screen.dart';
 import '../l10n/app_strings.dart';
 
 /// Work as volunteer — full UI from docs/specs/37_work_as_volunteer.md.
@@ -43,7 +45,13 @@ class WorkAsVolunteerScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 36),
-                    VolunteerHeroCard(onJoin: () {}),
+                    // Flow: Join Now -> volunteer sign-up form.
+                    VolunteerHeroCard(
+                      onJoin: () => AppNavigator.push(
+                        context,
+                        const VolunteerFormScreen(),
+                      ),
+                    ),
 
                     const SizedBox(height: 54),
                     Text(

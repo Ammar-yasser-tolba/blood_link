@@ -468,9 +468,16 @@ class _SocialButton extends StatelessWidget {
 }
 
 /// Facebook + Google buttons side by side.
-/// Actions are empty on purpose, you will add them later.
+/// Social sign-in providers are not configured in Firebase yet, so taps show
+/// an informational message instead of failing silently.
 class SocialButtonsRow extends StatelessWidget {
   const SocialButtonsRow({super.key});
+
+  static void _socialLoginUnavailable(BuildContext context, String provider) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$provider login is not available yet')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -482,9 +489,7 @@ class SocialButtonsRow extends StatelessWidget {
             wordAsset: 'assets/images/Icons/FacebookWord.svg',
             semanticLabel: 'Facebook',
             wordBoxWidth: 84,
-            onTap: () {
-              // action here (Facebook login)
-            },
+            onTap: () => _socialLoginUnavailable(context, 'Facebook'),
           ),
         ),
         const SizedBox(width: 16),
@@ -494,9 +499,7 @@ class SocialButtonsRow extends StatelessWidget {
             wordAsset: 'assets/images/Icons/GoogleWord.svg',
             semanticLabel: 'Google',
             wordBoxWidth: 52,
-            onTap: () {
-              // action here (Google login)
-            },
+            onTap: () => _socialLoginUnavailable(context, 'Google'),
           ),
         ),
       ],

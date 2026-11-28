@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
+import '../navigation/app_navigator.dart';
 import '../services/content_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blog_cards.dart';
+import 'blog_article_screen.dart';
 import '../l10n/app_strings.dart';
 
 /// Blog screen rebuilt from docs/specs/41_blog.md.
@@ -73,16 +75,22 @@ class _BlogScreenState extends State<BlogScreen> {
                         BlogFeaturedCard(
                           title: article.title,
                           date: article.date,
+                          onTap: () => AppNavigator.push(
+                            context,
+                            BlogArticleScreen(article: article),
+                          ),
                         )
                       else
                         BlogArticleRow(
                           title: article.title,
                           date: article.date,
+                          onTap: () => AppNavigator.push(
+                            context,
+                            BlogArticleScreen(article: article),
+                          ),
                         ),
                       const SizedBox(height: 16),
                     ],
-                    // The flow has no article-detail screen after 41, so the
-                    // rows stay non-navigating until the backend task.
                     const SizedBox(height: AppDimens.xl),
                   ],
                 ),
