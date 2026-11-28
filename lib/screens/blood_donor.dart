@@ -176,7 +176,8 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                     bottom: AppSizes.bloodDonorFilterBottom,
                     child: Center(
                       child: BloodFilterChip(
-                        label: '${t(context, _bloodGroup)} Blood',
+                        label:
+                            '${t(context, _bloodGroup)} ${t(context, 'Blood')}',
                         onTap: _pickBloodGroup,
                       ),
                     ),

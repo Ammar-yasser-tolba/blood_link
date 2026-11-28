@@ -32,7 +32,12 @@ class BloodDrop extends StatelessWidget {
           if (label != null)
             Positioned(
               bottom: height * 0.19,
-              child: Text(label!, style: labelStyle),
+              // Group labels (B+, A-, O-) must never mirror in RTL —
+              // force LTR so "+" never jumps before the letter.
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(label!, style: labelStyle),
+              ),
             ),
         ],
       ),

@@ -242,7 +242,13 @@ class _BloodGroupFilterButton extends StatelessWidget {
                   textSize: 9,
                 ),
                 const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
-                Text('${t(context, bloodGroup)} Blood', style: AppTextStyles.filterLabel),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${t(context, bloodGroup)} ${t(context, 'Blood')}',
+                    style: AppTextStyles.filterLabel,
+                  ),
+                ),
                 const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
                 const Icon(
                   Icons.keyboard_arrow_down,
