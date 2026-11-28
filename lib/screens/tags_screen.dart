@@ -52,7 +52,8 @@ class TagsScreen extends StatelessWidget {
                         ),
                         child: LabeledListCard(
                           title: item.title,
-                          subtitle: item.subtitle,
+                          subtitle:
+                              '${item.count} ${t(context, item.count == 1 ? 'Request' : 'Requests')}',
                         ),
                       ),
                       const SizedBox(height: AppDimens.conversationGap),

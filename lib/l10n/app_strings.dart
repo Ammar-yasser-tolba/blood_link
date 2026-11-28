@@ -114,6 +114,8 @@ class AppStrings {
     'Search Result for': 'نتائج البحث عن',
     'result': 'نتيجة',
     'results': 'نتائج',
+    'Request': 'طلب',
+    'Requests': 'طلبات',
     'Sorry nothing found': 'عذرًا، لم يتم العثور على شيء',
     'No posts yet': 'لا توجد منشورات بعد',
     'No conversations yet': 'لا توجد محادثات بعد',

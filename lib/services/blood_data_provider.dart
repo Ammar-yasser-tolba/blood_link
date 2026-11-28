@@ -223,12 +223,10 @@ class BloodDataProvider extends ChangeNotifier {
   }
 
   /// Tag catalogue with counts computed from REAL requests.
-  List<({String title, String subtitle})> get allTags {
+  /// [count] is the raw number — callers localize the label.
+  List<({String title, int count})> get allTags {
     return _tagCounts.entries
-        .map((MapEntry<String, int> e) => (
-              title: e.key,
-              subtitle: '${e.value} Requests',
-            ))
+        .map((MapEntry<String, int> e) => (title: e.key, count: e.value))
         .toList();
   }
 
