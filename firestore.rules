@@ -4,7 +4,10 @@ rules_version = '2';
 //
 // Collections:
 //   users/{uid}            - profile doc, id = auth uid
+//   users/{uid}/donations  - completed donation records (written by the
+//                            request owner on fulfilment)
 //   requests/{id}          - blood requests (ownerId = creator uid)
+//   requests/{id}/pledges  - donation pledges (doc id = pledger uid)
 //   donors/{id}            - donor entries (ownerId = owner uid)
 //   conversations/{id}     - chats (participantIds array)
 //   conversations/{id}/messages/{mid}
@@ -22,29 +25,84 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // A non-owner may update ONLY `pledgedUnits` on a request, by exactly
+    // +/-1, and only while their own pledge doc exists (for +1) or doesn't
+    // (for -1). The pledges subcollection is the source of truth.
+    function pledgeCountUpdate(requestId) {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['pledgedUnits'])
+        && request.resource.data.get('pledgedUnits', 0) is int
+        && resource.data.get('pledgedUnits', 0) is int
+        && (
+          (request.resource.data.get('pledgedUnits', 0)
+              == resource.data.get('pledgedUnits', 0) + 1
+            && exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)))
+          || (request.resource.data.get('pledgedUnits', 0)
+              == resource.data.get('pledgedUnits', 0) - 1
+            && !exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))));
+    }
+
     // ---- users ------------------------------------------------------------
     // Any signed-in user can READ profiles (public fields power lists and
     // Profile Details). Only the owner can create/update/delete their doc.
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update, delete: if isSelf(uid);
+
+      // Completed donations. Readable only by the donor; written ONLY by
+      // the owner of a fulfilled request (verified against the request
+      // doc, so `markedByUid` cannot be forged for arbitrary requests).
+      match /donations/{donationId} {
+        allow read: if isSelf(uid);
+        allow create: if signedIn()
+            && donationId == request.resource.data.requestId
+            && request.resource.data.donorUid == uid
+            && request.resource.data.markedByUid == request.auth.uid
+            && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
+        allow update, delete: if false;
+      }
     }
 
     // ---- requests ---------------------------------------------------------
     // Readable by every signed-in user. Create requires auth; update/delete
-    // require the owner uid stored on the document.
+    // require the owner uid stored on the document — except the narrow
+    // `pledgedUnits` +/-1 counter bump allowed to pledgers.
     match /requests/{requestId} {
       allow read: if signedIn();
       allow create: if signedIn();
-      allow update, delete: if signedIn()
+      allow update: if signedIn() && (
+          resource.data.ownerId == request.auth.uid
+          || pledgeCountUpdate(requestId));
+      allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
+
+      // Donation pledges. Doc id = pledger uid => no double pledging.
+      // Only the pledger can create/delete their own pledge; pledges are
+      // never edited (cancel = delete + counter decrement).
+      match /pledges/{pledgeId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+            && pledgeId == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.status == 'pending';
+        allow update: if false;
+        allow delete: if signedIn() && pledgeId == request.auth.uid;
+      }
     }
 
     // ---- donors -----------------------------------------------------------
     match /donors/{donorId} {
       allow read: if signedIn();
       allow create: if signedIn();
-      allow update, delete: if signedIn()
+      allow update: if signedIn() && (
+          resource.data.ownerId == request.auth.uid
+          // The request owner stamps `lastDonationAt` on fulfilment; only
+          // that single field may be changed by a non-owner.
+          || (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['lastDonationAt'])
+              && request.resource.data.lastDonationAt is timestamp));
+      allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
     }
 

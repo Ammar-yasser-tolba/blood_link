@@ -11,6 +11,7 @@ class DonorModel {
     required this.bloodGroup,
     this.city,
     this.available = true,
+    this.lastDonationAt,
   });
 
   final String? id;
@@ -20,4 +21,8 @@ class DonorModel {
   final String bloodGroup;
   final String? city;
   final bool available;
+
+  /// When this donor last completed a donation (stamped by the request
+  /// owner on fulfilment). Null until the first completed donation.
+  final DateTime? lastDonationAt;
 }

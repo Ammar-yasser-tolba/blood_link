@@ -26,6 +26,7 @@ class UserProvider extends ChangeNotifier {
     String? avatarAsset,
     String? avatarUrl,
     String? avatarPath,
+    List<String>? favourites,
   }) {
     _user = _user.copyWith(
       name: name,
@@ -41,6 +42,7 @@ class UserProvider extends ChangeNotifier {
       avatarAsset: avatarAsset,
       avatarUrl: avatarUrl,
       avatarPath: avatarPath,
+      favourites: favourites,
     );
     notifyListeners();
   }
@@ -63,6 +65,9 @@ class UserProvider extends ChangeNotifier {
       avatarAsset: field == 'avatarAsset' ? value as String? : null,
       avatarUrl: field == 'avatarUrl' ? value as String? : null,
       avatarPath: field == 'avatarPath' ? value as String? : null,
+      favourites: field == 'favourites'
+          ? (value as List?)?.whereType<String>().toList()
+          : null,
     );
   }
 
@@ -84,6 +89,10 @@ class UserProvider extends ChangeNotifier {
       'city': cache['city'] as String?,
       'avatarUrl': cache['avatarUrl'] as String?,
       'avatarPath': cache['avatarPath'] as String?,
+      'favourites': (cache['favourites'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[],
       'donateBloodEnabled': cache['donateBloodEnabled'] as bool?,
       'gender': cache['gender'] as String?,
       'about': cache['about'] as String?,
@@ -113,6 +122,7 @@ class UserProvider extends ChangeNotifier {
         'city': _user.city,
         'avatarUrl': _user.avatarUrl,
         'avatarPath': _user.avatarPath,
+        'favourites': _user.favourites,
         'donateBloodEnabled': _user.donateBloodEnabled,
         'gender': _user.gender,
         'about': _user.about,
@@ -126,6 +136,25 @@ class UserProvider extends ChangeNotifier {
     _user = _user.copyWith(donateBloodEnabled: value);
     notifyListeners();
   }
+
+  /// Optimistically toggles [uid] in the favourites list. Persistence is
+  /// the caller's job (UserService writes Firestore + AppPrefs).
+  void toggleFavourite(String uid) {
+    final List<String> favs = List<String>.of(_user.favourites);
+    if (!favs.remove(uid)) {
+      favs.add(uid);
+    }
+    _user = _user.copyWith(favourites: favs);
+    notifyListeners();
+  }
+
+  void setFavourites(List<String> favourites) {
+    _user = _user.copyWith(favourites: List<String>.of(favourites));
+    notifyListeners();
+  }
+
+  bool isFavourite(String? uid) =>
+      uid != null && _user.favourites.contains(uid);
 
   /// Resets to a signed-out empty profile.
   void clear() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../providers/user_provider.dart';
 import 'app_prefs.dart';
+import 'notification_service.dart';
 
 /// Firestore access for the `users` collection (doc id = uid).
 ///
@@ -147,6 +150,53 @@ class UserService {
     } catch (e) {
       debugPrint('updateRaw failed: $e');
     }
+  }
+
+  /// Toggles [uid] in the current user's favourites: provider first,
+  /// Firestore arrayUnion/arrayRemove second, AppPrefs last.
+  /// [add] is derived from the provider state so UI and DB never diverge.
+  static Future<void> toggleFavourite(
+    UserProvider provider,
+    String uid,
+  ) async {
+    final bool add = !provider.user.favourites.contains(uid);
+    provider.toggleFavourite(uid);
+    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    final String? id = UserService.uid;
+    if (id == null) return;
+    try {
+      await _col.doc(id).set(<String, dynamic>{
+        'favourites': add
+            ? FieldValue.arrayUnion(<String>[uid])
+            : FieldValue.arrayRemove(<String>[uid]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('toggleFavourite failed: $e');
+    }
+  }
+
+  /// Star/unstar a donor AND notify them when they are newly favourited
+  /// ("X added you to favourites"). Un-starring stays silent.
+  static Future<void> toggleFavouriteWithNotice(
+    UserProvider provider,
+    String uid,
+  ) async {
+    final bool adding = !provider.user.favourites.contains(uid);
+    await toggleFavourite(provider, uid);
+    final String? myUid = UserService.uid;
+    if (!adding || myUid == null) return;
+    final String myName = provider.user.name.trim().isEmpty
+        ? 'Someone'
+        : provider.user.name.trim();
+    unawaited(NotificationService.notify(
+      userId: uid,
+      type: 'favourite',
+      title: 'New favourite',
+      body: '$myName added you to favourites.',
+      senderId: myUid,
+      senderName: myName,
+    ));
   }
 
   /// Fetches any user document (for viewing other profiles).

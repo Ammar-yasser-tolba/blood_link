@@ -35,6 +35,15 @@ class BloodRequestModel {
   /// 'normal' (default) or 'urgent'.
   final String urgency;
 
+  /// Denormalized count of donation pledges on this request
+  /// (`requests/{id}/pledges` is the source of truth; this mirrors it so
+  /// list cards can show "2/3 units" progress without extra reads).
+  final int pledgedUnits;
+
+  /// Carried only on donor-derived subjects (donor card -> profile/search
+  /// results): when that donor last completed a donation.
+  final DateTime? lastDonationAt;
+
   const BloodRequestModel({
     this.id,
     this.ownerId,
@@ -53,6 +62,8 @@ class BloodRequestModel {
     this.neededBy,
     this.createdAt,
     this.urgency = 'normal',
+    this.pledgedUnits = 0,
+    this.lastDonationAt,
   });
 
   bool get isDonor => phone != null;

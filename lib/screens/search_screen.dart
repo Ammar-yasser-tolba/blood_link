@@ -11,6 +11,7 @@ import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../services/blood_data_service.dart';
 import '../services/notification_service.dart';
+import '../services/user_service.dart';
 import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_directory.dart';
 import '../widgets/bl/bl_field.dart';
@@ -256,12 +257,22 @@ class _DonorRow extends StatelessWidget {
     final donors = context.watch<BloodDataProvider>().donors;
     if (donors.isEmpty) return const SizedBox.shrink();
     final donor = donors.first;
+    final UserModel user = context.watch<UserProvider>().user;
     return BlDonorCard(
       name: donor.name,
       bloodGroup: donor.bloodGroup,
       city: donor.city,
       phone: donor.phoneNumber,
       available: donor.available,
+      isFavourite:
+          donor.ownerId != null && user.favourites.contains(donor.ownerId),
+      onFavouriteTap: donor.ownerId == null
+          ? null
+          : () => UserService.toggleFavouriteWithNotice(
+                context.read<UserProvider>(),
+                donor.ownerId!,
+              ),
+      lastDonationAt: donor.lastDonationAt,
       // Flow: donor card -> User Profile (17) of THAT donor.
       onTap: () => AppNavigator.push(
         context,

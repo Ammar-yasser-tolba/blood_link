@@ -33,12 +33,22 @@ class AppNotification {
   final bool read;
 
   // Presentation derived from the notification type.
-  IconData get icon => type == 'message'
-      ? Icons.chat_bubble_outline
-      : Icons.bloodtype;
+  IconData get icon => switch (type) {
+        'message' => Icons.chat_bubble_outline,
+        'fulfilled' => Icons.volunteer_activism_outlined,
+        'donate-offer' => Icons.volunteer_activism_outlined,
+        'favourite' => Icons.star_outline,
+        'request-closed' => Icons.cancel_outlined,
+        _ => Icons.bloodtype,
+      };
   Color get badgeColor =>
       type == 'message' ? const Color(0xFFFF4747) : const Color(0xFF4FD08A);
-  String get badgeLabel => type == 'message' ? 'Message' : 'Blood Request';
+  String get badgeLabel => switch (type) {
+        'message' => 'Message',
+        'donate-offer' || 'fulfilled' || 'favourite' => 'Donation',
+        'request-closed' => 'Request',
+        _ => 'Blood Request',
+      };
   String? get linkLabel => type == 'message' ? 'click here' : null;
 }
 

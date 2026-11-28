@@ -8,6 +8,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
+import '../services/user_service.dart';
 import '../widgets/bl/bl_directory.dart';
 import '../widgets/bl/bl_field.dart';
 import '../widgets/empty_state_view.dart';
@@ -157,6 +158,16 @@ class _DonorSearchResultsScreenState
                         bloodGroup: donor.bloodType,
                         city: donor.city,
                         phone: donor.phone,
+                        isFavourite: donor.ownerId != null &&
+                            user.favourites.contains(donor.ownerId),
+                        onFavouriteTap: donor.ownerId == null
+                            ? null
+                            : () => UserService
+                                .toggleFavouriteWithNotice(
+                              context.read<UserProvider>(),
+                              donor.ownerId!,
+                            ),
+                        lastDonationAt: donor.lastDonationAt,
                         // Flow: donor card -> that donor's User Profile.
                         onTap: () => AppNavigator.push(
                           context,

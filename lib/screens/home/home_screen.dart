@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +16,7 @@ import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
 import '../../services/blood_data_provider.dart';
+import '../../services/donation_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/user_service.dart';
 import '../../widgets/bl/bl_card.dart';
@@ -325,10 +325,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final bool ready = data.statsReady;
-    final String? uid = FirebaseAuth.instance.currentUser?.uid;
-    final int myDonors = uid == null
-        ? 0
-        : data.donors.where((d) => d.ownerId == uid).length;
 
     Widget divider() => Container(
           width: 1,
@@ -416,7 +412,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           divider(),
-          stat('$myDonors', 'Blood given'),
+          // "Blood given" = real completed donations (users/{uid}/donations),
+          // not donor-profile entries.
+          StreamBuilder<int>(
+            stream: DonationService.donationCountStream(),
+            initialData: 0,
+            builder: (BuildContext context, AsyncSnapshot<int> snap) =>
+                stat('${snap.data ?? 0}', 'Blood given'),
+          ),
         ],
       ),
     );

@@ -17,6 +17,7 @@ class UserModel {
     this.avatarAsset = defaultAvatarAsset,
     this.avatarUrl,
     this.avatarPath,
+    this.favourites = const <String>[],
   });
 
   static const String defaultAvatarAsset = 'assets/images/avatar.png';
@@ -41,6 +42,10 @@ class UserModel {
 
   /// Local file path while the picked photo is uploading.
   final String? avatarPath;
+
+  /// Uids of donors the user starred (stored on the user document so they
+  /// sync across devices).
+  final List<String> favourites;
 
   int? get age {
     final DateTime? birthDate = dateOfBirth;
@@ -79,6 +84,56 @@ class UserModel {
       (avatarUrl != null && avatarUrl!.isNotEmpty) ||
       (avatarPath != null && avatarPath!.isNotEmpty);
 
+  // ---------------------------------------------------------------------------
+  // Profile completeness (More-screen meter)
+  // ---------------------------------------------------------------------------
+
+  bool get _hasName => name.trim().isNotEmpty;
+  bool get _hasMobile => mobile.trim().isNotEmpty;
+  bool get _hasBloodGroup =>
+      bloodGroup != null && bloodGroup!.trim().isNotEmpty;
+  bool get _hasCountry => country != null && country!.trim().isNotEmpty;
+  bool get _hasCity => city != null && city!.trim().isNotEmpty;
+  bool get _hasDob => dateOfBirth != null;
+  bool get _hasGender => gender != null && gender!.trim().isNotEmpty;
+  bool get _hasAbout => about != null && about!.trim().isNotEmpty;
+
+  /// Step-1 (Personal Information) fields.
+  bool get _step1Complete =>
+      _hasName && _hasMobile && _hasBloodGroup && _hasCountry && _hasCity;
+
+  /// Step-2 (Basic Information) fields.
+  bool get _step2Complete => _hasDob && _hasGender && _hasAbout;
+
+  /// 0-100 across the 9 completeness checks (5 step-1 + 3 step-2 + photo).
+  int get completenessPercent {
+    int done = 0;
+    for (final bool ok in <bool>[
+      _hasName,
+      _hasMobile,
+      _hasBloodGroup,
+      _hasCountry,
+      _hasCity,
+      _hasDob,
+      _hasGender,
+      _hasAbout,
+      hasCustomAvatar,
+    ]) {
+      if (ok) done++;
+    }
+    return (done * 100 / 9).round();
+  }
+
+  /// The profile-setup step that fills the first missing group:
+  /// 1 = Personal Information, 2 = Basic Information, 3 = photo.
+  /// Returns 0 when the profile is complete.
+  int get missingProfileStep {
+    if (!_step1Complete) return 1;
+    if (!_step2Complete) return 2;
+    if (!hasCustomAvatar) return 3;
+    return 0;
+  }
+
   UserModel copyWith({
     String? name,
     String? email,
@@ -93,6 +148,7 @@ class UserModel {
     String? avatarAsset,
     String? avatarUrl,
     String? avatarPath,
+    List<String>? favourites,
   }) {
     return UserModel(
       name: name ?? this.name,
@@ -108,6 +164,7 @@ class UserModel {
       avatarAsset: avatarAsset ?? this.avatarAsset,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       avatarPath: avatarPath ?? this.avatarPath,
+      favourites: favourites ?? this.favourites,
     );
   }
 }

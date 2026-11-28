@@ -246,6 +246,16 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
     );
   }
 
+  /// Star shown only on ANOTHER user's profile (never on your own).
+  bool get _canFavourite {
+    final String? otherUid = widget.subject?.ownerId;
+    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    return widget.subject != null &&
+        otherUid != null &&
+        otherUid.isNotEmpty &&
+        otherUid != myUid;
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -354,6 +364,12 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                               : null,
                         ),
                       ),
+                      if (_canFavourite) ...<Widget>[
+                        const SizedBox(width: 10),
+                        _FavouriteStar(
+                          uid: widget.subject!.ownerId!,
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -713,6 +729,47 @@ class _OtherUserRequests extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Circular star toggle for favouriting the viewed user (donor).
+class _FavouriteStar extends StatelessWidget {
+  const _FavouriteStar({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final bool fav =
+        context.watch<UserProvider>().isFavourite(uid);
+    return Semantics(
+      button: true,
+      label: fav
+          ? t(context, 'Remove from favourites')
+          : t(context, 'Add to favourites'),
+      child: Material(
+        color: fav ? c.badgeUrgentBg : c.field,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => UserService.toggleFavouriteWithNotice(
+            context.read<UserProvider>(),
+            uid,
+          ),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(
+              fav ? Icons.star_rounded : Icons.star_border_rounded,
+              size: 22,
+              color: fav ? c.amber : c.hint,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
