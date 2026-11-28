@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
 import '../core/constants/blood_groups.dart';
 import '../core/constants/profile_options.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
-import 'package:provider/provider.dart';
-import '../widgets/auth_widgets.dart';
-import '../widgets/profile_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_field.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import 'blood_request_screen.dart';
 
-/// Blood request form. UI only: all actions stay empty until the backend task.
+/// Blood request form (flow 23, edit mode on Post Details).
+///
+/// All validation and submit logic unchanged — only the widgets moved to
+/// the Bl* design system.
 class CreateRequestScreen extends StatefulWidget {
   const CreateRequestScreen({super.key, this.request});
 
@@ -124,34 +126,6 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     super.dispose();
   }
 
-  Widget _textField({
-    required String label,
-    required String hint,
-    required TextEditingController controller,
-    TextInputType keyboardType = TextInputType.text,
-    TextInputAction textInputAction = TextInputAction.next,
-    Iterable<String>? autofillHints,
-  }) {
-    return LabeledTextField(
-      label: label,
-      hint: hint,
-      controller: controller,
-      compact: true,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      autofillHints: autofillHints,
-      labelStyle: AppTextStyles.formLabel,
-      hintStyle: AppTextStyles.formHint,
-      valueStyle: AppTextStyles.formValue,
-      borderColor: AppColors.formBorder,
-      fieldHeight: AppSizes.createRequestTextFieldHeight,
-      labelGap: AppSizes.createRequestLabelGap - AppSizes.createRequestTapPadding,
-      tapPadding: const EdgeInsets.symmetric(
-        vertical: AppSizes.createRequestTapPadding,
-      ),
-    );
-  }
-
   Widget _dropdown({
     required String label,
     required String hint,
@@ -159,26 +133,14 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     String? value,
     required ValueChanged<String> onChanged,
   }) {
-    return LabeledDropdownField<String>(
+    return BlDropdownField<String>(
       label: label,
       hint: hint,
-      value: value,
       items: items,
-      itemLabel: (item) => item,
-      onChanged: onChanged,
-      height: AppSizes.createRequestDropdownHeight,
-      borderRadius: 6,
-      labelStyle: AppTextStyles.formLabel,
-      hintStyle: AppTextStyles.formHint,
-      valueStyle: AppTextStyles.formValue,
-      borderColor: AppColors.formBorder,
-      labelGap: AppSizes.createRequestLabelGap -
-          AppSizes.createRequestDropdownTapPadding,
-      chevronSize: AppSizes.createRequestChevronSize,
-      chevronColor: AppColors.iconMuted,
-      tapPadding: const EdgeInsets.symmetric(
-        vertical: AppSizes.createRequestDropdownTapPadding,
-      ),
+      value: value,
+      onChanged: (String? v) {
+        if (v != null) onChanged(v);
+      },
     );
   }
 
@@ -253,182 +215,133 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AuthTopBar(
-              title: t(context, 'Create Request'),
-              height: AppSizes.createRequestTopBarHeight,
-              dividerHeight: 1,
-              dividerColor: AppColors.divider,
-              // Existing shared 18px semibold exact-black top-bar style.
-              titleStyle: AppTextStyles.notificationTopBarTitle,
-            ),
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Create Request')),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSizes.pagePadding,
-                  AppSizes.createRequestTopPadding,
-                  AppSizes.pagePadding,
-                  AppSizes.createRequestBottomPadding,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _textField(
-                      label: t(context, 'post Title'),
-                      hint: t(context, 'Type title'),
-                      controller: _postTitleController,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: <Widget>[
+                  BlTextField(
+                    label: t(context, 'post Title'),
+                    hint: t(context, 'Type title'),
+                    controller: _postTitleController,
+                  ),
+                  const SizedBox(height: 16),
+                  _dropdown(
+                    label: t(context, 'Select Group'),
+                    hint: t(context, 'Blood group'),
+                    items: bloodGroups,
+                    value: _bloodGroup,
+                    onChanged: (String value) =>
+                        setState(() => _bloodGroup = value),
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Amount of Request Blood'),
+                    hint: t(context, 'Type how much'),
+                    controller: _amountController,
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  _dropdown(
+                    label: t(context, 'Date'),
+                    hint: t(context, 'Select Date'),
+                    items: _dateItems,
+                    value: _date,
+                    onChanged: (String value) =>
+                        setState(() => _date = value),
+                  ),
+                  const SizedBox(height: 16),
+                  _dropdown(
+                    label: t(context, 'Urgency'),
+                    hint: t(context, 'Select'),
+                    items: const <String>['Normal', 'Urgent'],
+                    value: _urgency,
+                    onChanged: (String value) =>
+                        setState(() => _urgency = value),
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Hospital Name'),
+                    hint: t(context, 'Type hospital'),
+                    controller: _hospitalController,
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Why do you need blood?'),
+                    hint: t(context, 'Type why'),
+                    controller: _whyController,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.newline,
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Contact person Name'),
+                    hint: t(context, 'Type name'),
+                    controller: _contactNameController,
+                    autofillHints: const <String>[AutofillHints.name],
+                  ),
+                  const SizedBox(height: 16),
+                  BlTextField(
+                    label: t(context, 'Mobile number'),
+                    hint: t(context, 'Type mobile number'),
+                    controller: _mobileController,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const <String>[
+                      AutofillHints.telephoneNumber,
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _dropdown(
+                    label: t(context, 'Country'),
+                    hint: t(context, 'Select country'),
+                    items: profileCountryOptions,
+                    value: _country,
+                    onChanged: (String value) => setState(() {
+                      _country = value;
+                      _city = null;
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  _dropdown(
+                    label: t(context, 'City'),
+                    hint: t(context, 'Select city'),
+                    items: profileCitiesFor(
+                      _country ?? profileCountryOptions.first,
                     ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestTapPadding,
-                    ),
-                    _dropdown(
-                      label: t(context, 'Select Group'),
-                      hint: t(context, 'Blood group'),
-                      items: bloodGroups,
-                      value: _bloodGroup,
-                      onChanged: (String value) =>
-                          setState(() => _bloodGroup = value),
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestDropdownTapPadding,
-                    ),
-                    _textField(
-                      label: t(context, 'Amount of Request Blood'),
-                      hint: t(context, 'Type how much'),
-                      controller: _amountController,
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestTapPadding,
-                    ),
-                    _dropdown(
-                      label: t(context, 'Date'),
-                      hint: t(context, 'Select Date'),
-                      items: _dateItems,
-                      value: _date,
-                      onChanged: (String value) =>
-                          setState(() => _date = value),
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestDropdownTapPadding,
-                    ),
-                    _dropdown(
-                      label: t(context, 'Urgency'),
-                      hint: t(context, 'Select'),
-                      items: const <String>['Normal', 'Urgent'],
-                      value: _urgency,
-                      onChanged: (String value) =>
-                          setState(() => _urgency = value),
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestDropdownTapPadding,
-                    ),
-                    _textField(
-                      label: t(context, 'Hospital Name'),
-                      hint: t(context, 'Select Date'),
-                      controller: _hospitalController,
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestTapPadding,
-                    ),
-                    LabeledTextArea(
-                      label: t(context, 'Why do you need blood?'),
-                      hint: t(context, 'Type why'),
-                      controller: _whyController,
-                      height: AppSizes.createRequestTextAreaHeight,
-                      labelStyle: AppTextStyles.formLabel,
-                      hintStyle: AppTextStyles.formHint,
-                      valueStyle: AppTextStyles.formValue,
-                      borderColor: AppColors.formBorder,
-                      labelGap: AppSizes.createRequestLabelGap,
-                      textInputAction: TextInputAction.newline,
-                    ),
-                    const SizedBox(height: AppSizes.createRequestFieldGap),
-                    _textField(
-                      label: t(context, 'Contact person Name'),
-                      hint: t(context, 'Type name'),
-                      controller: _contactNameController,
-                      autofillHints: const <String>[AutofillHints.name],
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestTapPadding,
-                    ),
-                    _textField(
-                      label: t(context, 'Mobile number'),
-                      hint: t(context, 'Type mobile number'),
-                      controller: _mobileController,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const <String>[
-                        AutofillHints.telephoneNumber,
-                      ],
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestTapPadding,
-                    ),
-                    _dropdown(
-                      label: t(context, 'Country'),
-                      hint: t(context, 'Select country'),
-                      items: profileCountryOptions,
-                      value: _country,
-                      onChanged: (String value) => setState(() {
-                        _country = value;
-                        _city = null;
-                      }),
-                    ),
-                    const SizedBox(
-                      height: AppSizes.createRequestFieldGap -
-                          AppSizes.createRequestDropdownTapPadding,
-                    ),
-                    _dropdown(
-                      label: t(context, 'City'),
-                      hint: t(context, 'Select city'),
-                      items: profileCitiesFor(
-                        _country ?? profileCountryOptions.first,
+                    value: _city,
+                    onChanged: (String value) =>
+                        setState(() => _city = value),
+                  ),
+                  const SizedBox(height: 24),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        _error!,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: c.danger),
                       ),
-                      value: _city,
-                      onChanged: (String value) =>
-                          setState(() => _city = value),
                     ),
-                    const SizedBox(
-                      height: AppSizes.createRequestButtonGap -
-                          AppSizes.createRequestDropdownTapPadding,
-                    ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          _error!,
-                          style: AppTextStyles.formValue.copyWith(
-                            color: Colors.red.shade700,
-                          ),
-                        ),
-                      ),
-                    PrimaryButton(
-                      label: _busy
-                          ? '...'
-                          : (_isEdit
-                              ? t(context, 'Save changes')
-                              : t(context, 'Get Started')),
-                      onPressed: _busy ? null : _submit,
-                      height: AppSizes.createRequestButtonHeight,
-                      borderRadius: 6,
-                    ),
-                  ],
-                ),
+                  BlButton(
+                    label: _busy
+                        ? '...'
+                        : (_isEdit
+                            ? t(context, 'Save changes')
+                            : t(context, 'Get Started')),
+                    onPressed: _busy ? null : _submit,
+                  ),
+                ],
               ),
             ),
           ],
