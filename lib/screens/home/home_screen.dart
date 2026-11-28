@@ -373,6 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return BlCard(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      borderColor: c.fieldBorder,
       child: Row(
         children: <Widget>[
           stat(ready ? '${data.availableDonorsCount}' : '—', 'Donors'),
@@ -430,12 +431,26 @@ class _HomeScreenState extends State<HomeScreen> {
     final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
 
-    // Live per-group counts of available donors.
+    // Header city: the user's selected city, falling back to their profile
+    // city, then the first city in the picker list.
+    String city = (AppPrefs.city ?? '').trim();
+    if (city.isEmpty) city = (user.city ?? '').trim();
+    if (city.isEmpty) {
+      city = profileCitiesFor().isEmpty ? '' : profileCitiesFor().first;
+    }
+    final String cityKey = city.toLowerCase();
+
+    // Live per-group counts of available donors in the user's city (all
+    // donors when no city is known).
     final Map<String, int> counts = <String, int>{
       for (final String g in bloodGroups) g: 0,
     };
     for (final d in data.donors) {
       if (!d.available) continue;
+      if (cityKey.isNotEmpty &&
+          (d.city ?? '').trim().toLowerCase() != cityKey) {
+        continue;
+      }
       if (counts.containsKey(d.bloodGroup)) {
         counts[d.bloodGroup] = counts[d.bloodGroup]! + 1;
       }
@@ -456,16 +471,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _ => (c.badgeVerifiedFg, c.badgeVerifiedBg),
     };
 
-    // Header city: the user's selected city, falling back to their profile
-    // city, then the first city in the picker list.
-    String city = (AppPrefs.city ?? '').trim();
-    if (city.isEmpty) city = (user.city ?? '').trim();
-    if (city.isEmpty) {
-      city = profileCitiesFor().isEmpty ? '' : profileCitiesFor().first;
-    }
-
     return BlCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      borderColor: c.fieldBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
