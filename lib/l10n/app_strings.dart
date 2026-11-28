@@ -352,6 +352,8 @@ class AppStrings {
     'unit': 'وحدة',
     'units': 'وحدات',
     'View': 'عرض',
+    'No blood requests yet. Be the first to create one!':
+        'لا توجد طلبات دم بعد. كن أول من ينشئ طلبًا!',
     'OK': 'حسنًا',
     'Donation age requirement': 'الحد الأدنى لسن التبرع',
     'Blood donation is allowed from 18 years old. '
