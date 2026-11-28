@@ -91,8 +91,8 @@ class _AmbulanceScreenState extends State<AmbulanceScreen> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned(
-            left: 8,
+          PositionedDirectional(
+            start: 8,
             child: IconButton(
               icon: const Icon(
                 Icons.arrow_back_ios_new,

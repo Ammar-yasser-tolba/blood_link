@@ -27,8 +27,8 @@ class HomePromoBanner extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Stack(
             children: <Widget>[
-              Positioned(
-                right: 5,
+              PositionedDirectional(
+                end: 5,
                 top: 14,
                 child: Image.asset(
                   'assets/images/banner_illustration.png',
@@ -46,7 +46,7 @@ class HomePromoBanner extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(left: 21, top: 19),
+                padding: const EdgeInsetsDirectional.only(start: 21, top: 19),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,

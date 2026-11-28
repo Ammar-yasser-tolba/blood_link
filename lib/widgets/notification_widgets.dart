@@ -151,7 +151,7 @@ class _InlineLink extends StatelessWidget {
       child: Stack(
         children: [
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(label, style: AppTextStyles.notificationSubtitle),
           ),
           Center(

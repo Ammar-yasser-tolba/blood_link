@@ -235,7 +235,7 @@ class ProfileDetailRow extends StatelessWidget {
             Flexible(
               child: Text(
                 value,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.body,

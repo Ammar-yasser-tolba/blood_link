@@ -431,7 +431,7 @@ class LabeledDropdownField<T extends Object> extends StatelessWidget {
             child: Container(
               width: double.infinity,
               height: height,
-              padding: const EdgeInsets.only(left: 14, right: 8),
+              padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(borderRadius),

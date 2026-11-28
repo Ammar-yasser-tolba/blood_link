@@ -108,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       obscureText: true,
                     ),
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: TextButton(
                         onPressed: () => AppNavigator.push(
                           context,

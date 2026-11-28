@@ -111,11 +111,17 @@ class _TopBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(24),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.all(12),
-                  child: SvgPicture.asset(
-                    'assets/images/Icons/ArrowBack.svg',
-                    width: 24,
-                    height: 24,
-                    fit: BoxFit.contain,
+                  child: Transform.scale(
+                    scaleX: Directionality.of(context) == TextDirection.rtl
+                        ? -1
+                        : 1,
+                    alignment: Alignment.center,
+                    child: SvgPicture.asset(
+                      'assets/images/Icons/ArrowBack.svg',
+                      width: 24,
+                      height: 24,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
               ),

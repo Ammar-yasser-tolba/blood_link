@@ -60,7 +60,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.profileAgeTopGap),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Text(
                 'Your age - ${user.age ?? 0}',
                 style: AppTextStyles.ageLabel,
