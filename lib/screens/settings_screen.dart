@@ -13,6 +13,7 @@ import 'delete_account_screen.dart';
 import 'language_screen.dart';
 import 'logout_screen.dart';
 import 'privacy_policy_screen.dart';
+import 'theme_screen.dart';
 import '../l10n/app_strings.dart';
 
 /// Settings screen rebuilt from the design (42_settings).
@@ -123,9 +124,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFFF5B82E),
                       background: const Color(0xFFFEF1D6),
                       // Flow: Settings -> Language (46).
-                      onTap: () => AppNavigator.pushThemed(
+                      onTap: () => AppNavigator.push(
                         context,
                         const LanguageScreen(),
+                      ),
+                    ),
+                    _Row(
+                      label: t(context, 'Theme'),
+                      icon: Icons.brightness_6_outlined,
+                      iconColor: const Color(0xFFCB1E3E),
+                      background: const Color(0xFFFBEFF1),
+                      // Theme picker: System / Light / Dark.
+                      onTap: () => AppNavigator.push(
+                        context,
+                        const ThemeScreen(),
                       ),
                     ),
                     _Row(
@@ -134,7 +146,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFF4DB8F5),
                       background: const Color(0xFFDDF0FD),
                       // Flow: Settings -> Country (47).
-                      onTap: () => AppNavigator.pushThemed(
+                      onTap: () => AppNavigator.push(
                         context,
                         const CountryScreen(),
                       ),
@@ -153,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFFF2708A),
                       background: const Color(0xFFFFE0E7),
                       // Flow: Settings -> Privacy Policy (49).
-                      onTap: () => AppNavigator.pushThemed(
+                      onTap: () => AppNavigator.push(
                         context,
                         const PrivacyPolicyScreen(),
                       ),
@@ -177,7 +189,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.lock_outline,
                       iconColor: const Color(0xFF2E9BF5),
                       background: const Color(0xFFD9EEFC),
-                      onTap: () => AppNavigator.pushThemed(
+                      onTap: () => AppNavigator.push(
                         context,
                         const ChangePasswordScreen(),
                       ),
@@ -188,7 +200,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFFE76BE0),
                       background: const Color(0xFFFCE3FB),
                       // Flow: Settings -> Delete Account (50).
-                      onTap: () => AppNavigator.pushThemed(
+                      onTap: () => AppNavigator.push(
                         context,
                         const DeleteAccountScreen(),
                       ),
@@ -199,7 +211,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       iconColor: const Color(0xFFF0605E),
                       background: const Color(0xFFFDE2E2),
                       // Flow: Settings -> Logout (51).
-                      onTap: () => AppNavigator.pushThemed(
+                      onTap: () => AppNavigator.push(
                         context,
                         const LogoutScreen(),
                       ),

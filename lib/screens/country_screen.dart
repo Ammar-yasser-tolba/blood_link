@@ -43,7 +43,7 @@ class CountryScreen extends StatelessWidget {
         } else {
           // City Save must land back on the CALLER (e.g. Settings), not on
           // this Country screen — pop City + Country together.
-          AppNavigator.pushThemed(
+          AppNavigator.push(
             context,
             SelectCityScreen(
               onSaved: () {

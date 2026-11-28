@@ -9,7 +9,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
+import 'core/theme/bl_theme.dart';
 import 'providers/locale_provider.dart';
+import 'providers/theme_provider.dart';
 import 'providers/user_provider.dart';
 import 'services/app_prefs.dart';
 import 'services/auth_service.dart';
@@ -41,20 +43,22 @@ class BloodLink extends StatelessWidget {
         ChangeNotifierProvider<LocaleProvider>(
           create: (_) => LocaleProvider(),
         ),
+        ChangeNotifierProvider<ThemeProvider>(
+          create: (_) => ThemeProvider(),
+        ),
         ChangeNotifierProvider<BloodDataProvider>(
           create: (_) => BloodDataProvider(),
         ),
       ],
       child: _AuthSync(
-        child: Consumer<LocaleProvider>(
-          builder: (context, localeProvider, _) {
+        child: Consumer2<LocaleProvider, ThemeProvider>(
+          builder: (context, localeProvider, themeProvider, _) {
             return MaterialApp(
               title: 'Blood Link',
               debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                useMaterial3: true,
-                colorSchemeSeed: const Color(0xFFFF4747),
-              ),
+              theme: BlTheme.light(),
+              darkTheme: BlTheme.dark(),
+              themeMode: themeProvider.mode,
               // English + Arabic; Arabic resolves to RTL through
               // GlobalWidgetsLocalizations' text direction.
               locale: localeProvider.locale,

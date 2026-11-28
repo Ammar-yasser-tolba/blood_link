@@ -59,7 +59,7 @@ class LogoutScreen extends StatelessWidget {
                   onBack: onBack ?? () => Navigator.of(context).maybePop(),
                   onLanguageTap: onLanguageTap,
                   onCountryTap: onCountryTap ??
-                      () => AppNavigator.pushThemed(
+                      () => AppNavigator.push(
                         context,
                         const CountryScreen(),
                       ),

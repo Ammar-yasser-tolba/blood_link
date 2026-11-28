@@ -66,7 +66,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       .toList(growable: false);
 
   void _pickBloodGroup() {
-    AppNavigator.pushThemed(
+    AppNavigator.push(
       context,
       OptionPickerScreen(
         title: t(context, 'Blood Group'),
@@ -104,7 +104,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                     ? t(context, 'All cities')
                     : _city,
                 onTap: () async {
-                  await AppNavigator.pushThemed(
+                  await AppNavigator.push(
                     context,
                     const SelectCityScreen(),
                   );
@@ -149,7 +149,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                                         label: t(context, 'Create Request'),
                                         enabled: true,
                                         onPressed: () =>
-                                            AppNavigator.pushThemed(
+                                            AppNavigator.push(
                                           context,
                                           const CreateRequestScreen(),
                                         ),

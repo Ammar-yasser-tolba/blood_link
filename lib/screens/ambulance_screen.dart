@@ -24,14 +24,14 @@ class _AmbulanceScreenState extends State<AmbulanceScreen> {
   late String _city = AppPrefs.city ?? 'Cairo';
 
   Future<void> _pickCountry() async {
-    await AppNavigator.pushThemed(context, const CountryScreen());
+    await AppNavigator.push(context, const CountryScreen());
     if (mounted) {
       setState(() => _country = AppPrefs.country ?? 'Egypt');
     }
   }
 
   Future<void> _pickCity() async {
-    await AppNavigator.pushThemed(context, const SelectCityScreen());
+    await AppNavigator.push(context, const SelectCityScreen());
     if (mounted) {
       setState(() => _city = AppPrefs.city ?? 'Cairo');
     }

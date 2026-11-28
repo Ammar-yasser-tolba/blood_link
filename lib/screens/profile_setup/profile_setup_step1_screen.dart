@@ -144,7 +144,7 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
             : user.isPersonalInfoComplete && _mobileError == null,
         onPressed: () {
           UserService.persistAll(provider);
-          AppNavigator.pushThemed(
+          AppNavigator.push(
             context,
             ProfileSetupStep2Screen(isEdit: widget.isEdit),
           );

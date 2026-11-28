@@ -63,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onSearchChanged(String value) {
     _searchDebouncer.run(() {
       if (!mounted || value.trim().isEmpty) return;
-      AppNavigator.pushThemed(
+      AppNavigator.push(
         context,
         SearchResultsScreen(query: value.trim()),
       );
@@ -175,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 // opens the results list (27) filtered by that query.
                 onSearchChanged: _onSearchChanged,
                 onSearchSubmitted: (String query) =>
-                    AppNavigator.pushThemed(
+                    AppNavigator.push(
                   context,
                   SearchResultsScreen(query: query),
                 ),
@@ -189,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const NotificationScreen(),
                 ),
                 // Flow: own avatar -> Profile Setup (edit mode, prefilled).
-                onProfilePressed: () => AppNavigator.pushThemed(
+                onProfilePressed: () => AppNavigator.push(
                   context,
                   const ProfileSetupStep1Screen(isEdit: true),
                 ),
@@ -285,14 +285,14 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar: HomeBottomNav(
           onItemSelected: (int index) {
             // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
-            // pushReplacementThemed swaps the tab without stacking dupes.
+            // pushReplacement swaps the tab without stacking dupes.
             if (index == 1) {
-              AppNavigator.pushReplacementThemed(
+              AppNavigator.pushReplacement(
                 context,
                 const SearchScreen(),
               );
             } else if (index == 2) {
-              AppNavigator.pushReplacementThemed(
+              AppNavigator.pushReplacement(
                 context,
                 const MoreScreen(),
               );
@@ -315,11 +315,11 @@ class _HomeScreenState extends State<HomeScreen> {
       t(context, "It's Easy! 1 Step"),
     ]);
     final List<VoidCallback> destinations = <VoidCallback>[
-      () => AppNavigator.pushThemed(context, const BloodDonorScreen()),
-      () => AppNavigator.pushThemed(context, const BloodRequestScreen()),
-      () => AppNavigator.pushThemed(context, const CreateRequestScreen()),
+      () => AppNavigator.push(context, const BloodDonorScreen()),
+      () => AppNavigator.push(context, const BloodRequestScreen()),
+      () => AppNavigator.push(context, const CreateRequestScreen()),
       () =>
-          AppNavigator.pushThemed(context, const CreateDonorBloodScreen()),
+          AppNavigator.push(context, const CreateDonorBloodScreen()),
     ];
     return Column(
       children: <Widget>[
@@ -383,7 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: BloodGroupChip(
               label: groups[index],
               // Each chip opens donor results for ITS OWN group.
-              onTap: () => AppNavigator.pushThemed(
+              onTap: () => AppNavigator.push(
                 context,
                 DonorSearchResultsScreen(bloodGroup: groups[index]),
               ),
