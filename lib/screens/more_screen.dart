@@ -91,7 +91,7 @@ class MoreScreen extends StatelessWidget {
                               // Flow: edit (pencil) icon -> Profile Setup (09-13).
                               onTap: () => AppNavigator.pushThemed(
                                 context,
-                                const ProfileSetupStep1Screen(),
+                                const ProfileSetupStep1Screen(isEdit: true),
                               ),
                               borderRadius: BorderRadius.circular(16),
                               child: const Padding(

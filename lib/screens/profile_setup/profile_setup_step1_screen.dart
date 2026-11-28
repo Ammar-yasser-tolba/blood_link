@@ -20,7 +20,11 @@ import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
 
 class ProfileSetupStep1Screen extends StatefulWidget {
-  const ProfileSetupStep1Screen({super.key});
+  const ProfileSetupStep1Screen({super.key, this.isEdit = false});
+
+  /// True when opened from More's edit pencil: back pops to the caller and
+  /// finishing returns there instead of resetting to Home.
+  final bool isEdit;
 
   @override
   State<ProfileSetupStep1Screen> createState() =>
@@ -39,8 +43,11 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
 
     return ProfileSetupPage(
       subtitle: profileSetupDescription,
-      // Back exits setup to Home — never returns to auth screens.
-      onBack: () => AppNavigator.resetTo(context, const HomeScreen()),
+      // Edit mode: back pops to More. First-time setup: back exits to Home
+      // — never returns to auth screens.
+      onBack: widget.isEdit
+          ? () => Navigator.of(context).maybePop()
+          : () => AppNavigator.resetTo(context, const HomeScreen()),
       content: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.screenPadding,
@@ -130,12 +137,16 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
       ),
       footer: AppPrimaryButton(
         label: t(context, 'Next'),
-        enabled: user.isPersonalInfoComplete && _mobileError == null,
+        // Edit mode only blocks on an actively-invalid mobile; first-time
+        // setup still requires every personal field.
+        enabled: widget.isEdit
+            ? _mobileError == null
+            : user.isPersonalInfoComplete && _mobileError == null,
         onPressed: () {
           UserService.persistAll(provider);
           AppNavigator.pushThemed(
             context,
-            const ProfileSetupStep2Screen(),
+            ProfileSetupStep2Screen(isEdit: widget.isEdit),
           );
         },
       ),
