@@ -19,10 +19,13 @@ class AvatarService {
   /// Lets the user pick a photo and uploads it. Returns true on success.
   /// The picked local path is applied to the provider immediately so the UI
   /// shows it while the upload runs.
-  static Future<bool> pickAndUpload(UserProvider provider) async {
+  static Future<bool> pickAndUpload(
+    UserProvider provider, {
+    ImageSource source = ImageSource.gallery,
+  }) async {
     try {
       final XFile? picked = await _picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         imageQuality: 85,
       );
       if (picked == null) return false;

@@ -28,6 +28,8 @@ class BlTextField extends StatefulWidget {
     this.enabled = true,
     this.textInputAction,
     this.autofillHints,
+    this.initialValue,
+    this.maxLength,
   });
 
   final TextEditingController controller;
@@ -48,12 +50,25 @@ class BlTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
 
+  /// Initial text — applied once when the field is created.
+  final String? initialValue;
+  final int? maxLength;
+
   @override
   State<BlTextField> createState() => _BlTextFieldState();
 }
 
 class _BlTextFieldState extends State<BlTextField> {
   bool _passwordVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final String? initial = widget.initialValue;
+    if (initial != null && initial.isNotEmpty) {
+      widget.controller.text = initial;
+    }
+  }
 
   bool get _obscured => widget.obscureText && !_passwordVisible;
 
@@ -102,6 +117,14 @@ class _BlTextFieldState extends State<BlTextField> {
           onSubmitted: widget.onSubmitted,
           enabled: widget.enabled,
           maxLines: widget.maxLines,
+          maxLength: widget.maxLength,
+          buildCounter: widget.maxLength == null
+              ? null
+              : (context,
+                      {required currentLength,
+                      required isFocused,
+                      required maxLength}) =>
+                  null,
           minLines: widget.maxLines == null ? null : 1,
           expands: widget.maxLines == null,
           textAlignVertical: widget.maxLines == null
@@ -232,6 +255,7 @@ class BlDropdownField<T> extends StatelessWidget {
     this.value,
     this.onChanged,
     this.itemLabel,
+    this.leading,
   });
 
   final String label;
@@ -240,6 +264,9 @@ class BlDropdownField<T> extends StatelessWidget {
   final T? value;
   final ValueChanged<T?>? onChanged;
   final String Function(T item)? itemLabel;
+
+  /// Optional widget rendered before the value text (e.g. a blood drop).
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +322,10 @@ class BlDropdownField<T> extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
+                if (leading != null) ...<Widget>[
+                  leading!,
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
                     hasValue ? labelOf(value as T) : hint,
