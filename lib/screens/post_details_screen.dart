@@ -18,6 +18,7 @@ import '../widgets/app_primary_button.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import 'chat_screen.dart';
+import 'create_request.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import 'tag_detail_screen.dart';
 import '../l10n/app_strings.dart';
@@ -246,13 +247,27 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     ),
                     if (_isOwner(item)) ...[
                       const SizedBox(height: 20),
-                      // Owner management row: Close/Reopen + Delete.
+                      // Owner management row: Edit + Close/Reopen + Delete.
                       Row(
                         children: [
                           Expanded(
                             child: _ManageButton(
+                              label: t(context, 'Edit'),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        CreateRequestScreen(request: item),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _ManageButton(
                               label: item.isOpen
-                                  ? t(context, 'Close request')
+                                  ? t(context, 'Close')
                                   : t(context, 'Reopen'),
                               onTap: () => _closeOrReopen(item),
                             ),
@@ -260,7 +275,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: _ManageButton(
-                              label: t(context, 'Delete request'),
+                              label: t(context, 'Delete'),
                               danger: true,
                               onTap: () => _deleteRequest(item),
                             ),
@@ -490,6 +505,8 @@ class _ManageButton extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
