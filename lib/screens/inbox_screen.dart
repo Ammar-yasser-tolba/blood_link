@@ -163,7 +163,9 @@ class _InboxScreenState extends State<InboxScreen> {
                                 const SizedBox(height: AppSizes.inboxRowGap),
                               InboxChatRow(
                                 name: chats[i].name,
-                                message: chats[i].lastMessage,
+                                message: chats[i].lastMessageIsImage
+                                    ? t(context, 'Photo')
+                                    : chats[i].lastMessage,
                                 timestamp: chats[i].timestamp,
                                 showBlueDot: chats[i].unread,
                                 avatar: RemoteUserAvatar(

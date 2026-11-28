@@ -398,6 +398,8 @@ class AppStrings {
         'حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.',
     'Conversation deleted.': 'تم حذف المحادثة.',
     'Expired': 'منتهي',
+    'Send photo': 'إرسال صورة',
+    'Photo': 'صورة',
     'Close request': 'إغلاق الطلب',
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',

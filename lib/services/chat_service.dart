@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 /// One row in the Inbox conversation list (22/34/35).
@@ -11,6 +14,7 @@ class ChatConversation {
     required this.lastMessage,
     required this.timestamp,
     this.unread = false,
+    this.lastMessageIsImage = false,
   });
 
   /// Firestore `conversations` document id.
@@ -22,6 +26,10 @@ class ChatConversation {
   final String lastMessage;
   final String timestamp;
   final bool unread;
+
+  /// True when the last message is an image — the inbox shows a localized
+  /// "Photo" label instead of raw text.
+  final bool lastMessageIsImage;
 }
 
 /// One bubble inside a chat thread (36).
@@ -32,6 +40,8 @@ class ChatMessage {
     this.senderId = '',
     this.outgoing = false,
     this.time = '',
+    this.type = 'text',
+    this.imageUrl,
   });
 
   final String id;
@@ -39,6 +49,12 @@ class ChatMessage {
   final String senderId;
   final bool outgoing;
   final String time;
+
+  /// 'text' or 'image'.
+  final String type;
+  final String? imageUrl;
+
+  bool get isImage => type == 'image' && (imageUrl?.isNotEmpty ?? false);
 }
 
 /// Firestore-backed chat: `conversations` docs hold both participant ids and
@@ -114,6 +130,7 @@ class ChatService {
       lastMessage: (m['lastMessage'] as String?) ?? '',
       timestamp: timestamp,
       unread: unread,
+      lastMessageIsImage: m['lastMessageType'] == 'image',
     );
   }
 
@@ -205,6 +222,8 @@ class ChatService {
             senderId: sender,
             outgoing: sender == _myUid,
             time: time,
+            type: (m['type'] as String?) ?? 'text',
+            imageUrl: m['imageUrl'] as String?,
           );
         }).toList(growable: false));
   }
@@ -250,6 +269,7 @@ class ChatService {
       });
       await convRef.set(<String, dynamic>{
         'lastMessage': trimmed,
+        'lastMessageType': 'text',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -275,6 +295,89 @@ class ChatService {
       return true;
     } catch (e) {
       debugPrint('sendMessage failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
+  /// Uploads a picked image to Storage under
+  /// `conversations/{conversationId}/` and returns its download URL.
+  /// [onProgress] receives 0..1 upload progress when provided.
+  static Future<String?> uploadChatImage(
+    String conversationId,
+    File file, {
+    void Function(double progress)? onProgress,
+  }) async {
+    try {
+      final String name =
+          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final Reference ref = FirebaseStorage.instance
+          .ref('conversations/$conversationId/$name');
+      final UploadTask task =
+          ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
+      if (onProgress != null) {
+        await for (final TaskSnapshot s in task.snapshotEvents) {
+          final int total = s.totalBytes;
+          if (total > 0) onProgress(s.bytesTransferred / total);
+        }
+      }
+      final TaskSnapshot snap = await task;
+      return await snap.ref.getDownloadURL();
+    } catch (e) {
+      debugPrint('uploadChatImage failed: ${_errorCode(e)} ($e)');
+      return null;
+    }
+  }
+
+  /// Sends an image message: writes an image-type message doc, updates the
+  /// conversation metadata and notifies the other participant.
+  static Future<bool> sendImageMessage(
+    String conversationId,
+    String imageUrl, {
+    required String otherUserId,
+    required String myName,
+  }) async {
+    final String? myUid = _myUid;
+    if (myUid == null ||
+        conversationId.isEmpty ||
+        imageUrl.isEmpty) {
+      return false;
+    }
+    try {
+      final DocumentReference<Map<String, dynamic>> convRef =
+          _conversations.doc(conversationId);
+      await convRef.collection('messages').add(<String, dynamic>{
+        'type': 'image',
+        'imageUrl': imageUrl,
+        'senderId': myUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await convRef.set(<String, dynamic>{
+        'lastMessage': 'Photo',
+        'lastMessageType': 'image',
+        'lastSenderId': myUid,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (otherUserId.isNotEmpty) {
+        try {
+          await _db.collection('notifications').add(
+              <String, dynamic>{
+            'userId': otherUserId,
+            'senderId': myUid,
+            'type': 'message',
+            'title': 'New message',
+            'body': 'Sent a photo',
+            'senderName': myName.isEmpty ? 'Someone' : myName,
+            'conversationId': conversationId,
+            'createdAt': FieldValue.serverTimestamp(),
+            'read': false,
+          });
+        } catch (e) {
+          debugPrint('chat notification failed: ${_errorCode(e)} ($e)');
+        }
+      }
+      return true;
+    } catch (e) {
+      debugPrint('sendImageMessage failed: ${_errorCode(e)} ($e)');
       return false;
     }
   }
