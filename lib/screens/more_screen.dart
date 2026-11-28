@@ -1,150 +1,278 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_colors.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
-import '../widgets/custom_bottom_nav_bar.dart';
+import '../screens/home/home_screen.dart';
+import '../screens/home/widgets/home_bottom_nav.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
+import '../screens/search_screen.dart';
 import '../widgets/more_menu_list.dart';
 import '../widgets/user_avatar.dart';
-import 'profile_setup/profile_setup_step1_screen.dart';
-import '../l10n/app_strings.dart';
 
-class MoreScreen extends StatelessWidget {
+/// More tab (design 29.1 expanded / 29.2 collapsed): a profile header that
+/// collapses on scroll into a compact row with an "Edit profile" action,
+/// followed by the menu list and the version footer.
+class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
 
-  static const Color _dividerColor = Color(0xFFF4F4F7);
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  final ScrollController _scroll = ScrollController();
+
+  static const double _expandedHeight = 240;
+  static const double _collapsedHeight = 64;
+
+  double get _headerHeight {
+    if (!_scroll.hasClients) return _expandedHeight;
+    final double offset = _scroll.offset.clamp(0.0, _expandedHeight);
+    return _expandedHeight - offset;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _openProfileEdit() {
+    AppNavigator.push(
+      context,
+      const ProfileSetupStep1Screen(isEdit: true),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     final user = context.watch<UserProvider>().user;
-    final bloodGroup = (user.bloodGroup ?? '').trim();
+    final String name = user.name.trim().isEmpty
+        ? t(context, 'User name')
+        : user.name;
+    final String city = user.city?.trim() ?? '';
+    final String country = user.country?.trim() ?? '';
+    final String bloodGroup = (user.bloodGroup ?? '').trim();
+
+    final String location = <String>[
+      if (city.isNotEmpty) city,
+      if (country.isNotEmpty) country,
+    ].join(', ');
+    final String subtitle = location.isNotEmpty
+        ? location
+        : (bloodGroup.isEmpty
+            ? ''
+            : '${t(context, 'Blood group')}: $bloodGroup');
+    final String collapsedSub = <String>[
+      if (bloodGroup.isNotEmpty) bloodGroup,
+      if (city.isNotEmpty) city,
+    ].join(' · ');
+
+    final double h = _headerHeight.clamp(_collapsedHeight, _expandedHeight);
+    final double t01 =
+        ((_expandedHeight - h) / (_expandedHeight - _collapsedHeight))
+            .clamp(0.0, 1.0);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            SizedBox(
-              height: 56,
-              child: Center(
-                child: Text(
-                  t(context, 'More'),
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-            ),
-            const Divider(height: 1, thickness: 1, color: _dividerColor),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(
-                  children: [
-                    // Header per Screen/29.2_More.png: circle avatar
-                    // overlapping a red container.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 56, 20, 12),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        alignment: Alignment.topCenter,
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.fromLTRB(16, 54, 16, 20),
-                            child: Column(
-                              children: [
-                                Text(
-                                  user.name.isEmpty
-                                      ? t(context, 'User name')
-                                      : user.name,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+        child: CustomScrollView(
+          controller: _scroll,
+          slivers: <Widget>[
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: h,
+                child: Stack(
+                  children: <Widget>[
+                    // Expanded profile card (29.1).
+                    Positioned.fill(
+                      child: Opacity(
+                        opacity: 1 - t01,
+                        child: IgnorePointer(
+                          ignoring: t01 > 0.5,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                            child: Row(
+                              children: <Widget>[
+                                GestureDetector(
+                                  onTap: _openProfileEdit,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      color: c.surface,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: UserAvatar(
+                                      size: 84,
+                                      avatarUrl: user.avatarUrl,
+                                      avatarPath: user.avatarPath,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  bloodGroup.isEmpty
-                                      ? 'Blood Group: Not set'
-                                      : 'Blood Group: $bloodGroup',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w400,
-                                    color: Colors.white,
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: <Widget>[
+                                      Text(
+                                        name,
+                                        style: tt.titleLarge?.copyWith(
+                                          color: c.ink,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (subtitle.isNotEmpty) ...<Widget>[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          subtitle,
+                                          style: tt.bodyMedium?.copyWith(
+                                            color: c.inkMuted,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          PositionedDirectional(
-                            top: 12,
-                            end: 12,
-                            child: InkWell(
-                              // Flow: edit (pencil) icon -> Profile Setup (09-13).
-                              onTap: () => AppNavigator.push(
-                                context,
-                                const ProfileSetupStep1Screen(isEdit: true),
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              child: const Padding(
-                                padding: EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 20,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: -40,
-                            child: GestureDetector(
-                              // Own avatar -> Profile Setup (edit mode).
-                              onTap: () => AppNavigator.push(
-                                context,
-                                const ProfileSetupStep1Screen(isEdit: true),
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: UserAvatar(
-                                  size: 76,
-                                  avatarUrl: user.avatarUrl,
-                                  avatarPath: user.avatarPath,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: 20,
-                      endIndent: 20,
-                      color: _dividerColor,
+                    // Collapsed row (29.2).
+                    Positioned.fill(
+                      child: Opacity(
+                        opacity: t01,
+                        child: IgnorePointer(
+                          ignoring: t01 < 0.5,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                GestureDetector(
+                                  onTap: _openProfileEdit,
+                                  child: UserAvatar(
+                                    size: 44,
+                                    avatarUrl: user.avatarUrl,
+                                    avatarPath: user.avatarPath,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        name,
+                                        style: tt.titleMedium?.copyWith(
+                                          color: c.ink,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (collapsedSub.isNotEmpty)
+                                        Text(
+                                          collapsedSub,
+                                          style: tt.bodySmall?.copyWith(
+                                            color: c.hint,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: _openProfileEdit,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      t(context, 'Edit profile'),
+                                      style: tt.labelLarge?.copyWith(
+                                        color: c.crimson,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    const MoreMenuList(),
                   ],
                 ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const MoreMenuList(),
+                  const SizedBox(height: 24),
+                  Center(
+                    child: Text(
+                      'BLOODLINK · V1.0.4',
+                      style: tt.labelSmall?.copyWith(color: c.hint),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 2),
+      bottomNavigationBar: HomeBottomNav(
+        selectedIndex: 2,
+        onItemSelected: (int index) {
+          // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
+          if (index == 0) {
+            AppNavigator.pushReplacement(
+              context,
+              const HomeScreen(),
+            );
+          } else if (index == 1) {
+            AppNavigator.pushReplacement(
+              context,
+              const SearchScreen(),
+            );
+          }
+        },
+      ),
     );
   }
 }

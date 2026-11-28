@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_field.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
 /// Change-password flow: current password -> re-auth -> updatePassword.
 /// Wrong current password changes nothing; all errors are localized.
@@ -91,38 +92,34 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: TextField(
+      child: BlTextField(
         controller: controller,
+        label: label,
         obscureText: true,
         textInputAction: action,
         onSubmitted: action == TextInputAction.done ? (_) => _submit() : null,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AuthTopBar(
+            BlTopBar(
               title: t(context, 'Change password'),
-              titleStyle:
-                  AppTextStyles.listSectionTitle.copyWith(color: Colors.black),
-              showDivider: true,
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
+                  horizontal: 20,
                   vertical: 20,
                 ),
                 child: Column(
@@ -144,31 +141,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     if (_error != null) ...[
                       Text(
                         _error!,
-                        style: AppTextStyles.body
-                            .copyWith(color: Colors.red.shade700),
+                        style: tt.bodyMedium?.copyWith(color: c.danger),
                       ),
                       const SizedBox(height: 10),
                     ],
-                    ElevatedButton(
+                    BlButton(
+                      label: t(context, 'Save changes'),
+                      expanded: true,
+                      loading: _busy,
                       onPressed: _busy ? null : _submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE53935),
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: _busy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(t(context, 'Save changes')),
                     ),
                   ],
                 ),

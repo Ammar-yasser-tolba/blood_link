@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../models/more_menu_item_model.dart';
 import '../navigation/app_navigator.dart';
@@ -16,100 +17,69 @@ import '../screens/settings_screen.dart';
 import '../screens/tags_screen.dart';
 import '../screens/work_as_volunteer_screen.dart';
 
+/// More-tab menu list (design 29.1/29.2): pastel icon circles + label +
+/// chevron rows separated by hairlines.
 class MoreMenuList extends StatelessWidget {
   final List<MoreMenuItemModel>? items;
 
   const MoreMenuList({super.key, this.items});
 
-  static const Color _iconCircleBg = Color(0xFFFCE8E8);
-  static const Color _dividerColor = Color(0xFFF4F4F7);
-  static const Color _chevronColor = Color(0xFF6E6B6B);
-
   static const List<MoreMenuItemModel> defaultItems = [
-    MoreMenuItemModel(icon: Icons.water_drop, title: 'Create Request Blood'),
-    MoreMenuItemModel(icon: Icons.add_box_rounded, title: 'Create Donot Blood'),
-    MoreMenuItemModel(icon: Icons.local_hospital, title: 'Blood Donat Organization'),
-    MoreMenuItemModel(icon: Icons.local_shipping, title: 'Ambulance'),
-    MoreMenuItemModel(icon: Icons.email, title: 'Inbox'),
-    MoreMenuItemModel(icon: Icons.person, title: 'Work as volunteer'),
-    MoreMenuItemModel(icon: Icons.sell, title: 'Tags'),
-    MoreMenuItemModel(icon: Icons.list_alt, title: 'FAQ'),
-    MoreMenuItemModel(icon: Icons.assignment, title: 'Blog'),
-    MoreMenuItemModel(icon: Icons.settings, title: 'Settings'),
-    MoreMenuItemModel(icon: Icons.swap_calls, title: 'Compatibility'),
-    MoreMenuItemModel(icon: Icons.volunteer_activism, title: 'Donate Us'),
+    MoreMenuItemModel(icon: Icons.water_drop_outlined, title: 'Create Request Blood'),
+    MoreMenuItemModel(icon: Icons.add_box_outlined, title: 'Create Donor Blood'),
+    MoreMenuItemModel(icon: Icons.local_hospital_outlined, title: 'Blood Donation Organization'),
+    MoreMenuItemModel(icon: Icons.local_shipping_outlined, title: 'Ambulance'),
+    MoreMenuItemModel(icon: Icons.mail_outline, title: 'Inbox'),
+    MoreMenuItemModel(icon: Icons.person_outline, title: 'Work as Volunteer'),
+    MoreMenuItemModel(icon: Icons.sell_outlined, title: 'Tags'),
+    MoreMenuItemModel(icon: Icons.help_outline, title: 'FAQ'),
+    MoreMenuItemModel(icon: Icons.article_outlined, title: 'Blog'),
+    MoreMenuItemModel(icon: Icons.settings_outlined, title: 'Settings'),
+    MoreMenuItemModel(icon: Icons.compare_arrows, title: 'Compatibility'),
+    MoreMenuItemModel(icon: Icons.volunteer_activism_outlined, title: 'Donate Us'),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     final menuItems = items ?? defaultItems;
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      itemCount: menuItems.length,
-      separatorBuilder: (_, _) => const Divider(
-        height: 1,
-        thickness: 1,
-        color: _dividerColor,
-      ),
-      itemBuilder: (context, index) {
-        final item = menuItems[index];
-        return InkWell(
-          onTap: item.onTap ?? () => _handleDefaultTap(context, item.title),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: const BoxDecoration(
-                    color: _iconCircleBg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    item.icon,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    // Titles stay English keys for routing; only the
-                    // displayed text is translated.
-                    t(context, item.title),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.text,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: _chevronColor,
-                ),
-              ],
-            ),
+    return Column(
+      children: <Widget>[
+        for (int i = 0; i < menuItems.length; i++) ...<Widget>[
+          _MenuRow(
+            item: menuItems[i],
+            colorIndex: i,
+            onTap: menuItems[i].onTap ??
+                () => _handleDefaultTap(context, menuItems[i].title),
           ),
-        );
-      },
+          if (i < menuItems.length - 1)
+            Divider(height: 1, thickness: 1, color: c.divider),
+        ],
+      ],
     );
   }
+
+  /// Pastel icon-circle palette drawn from theme tokens so both light and
+  /// dark themes stay readable.
+  static List<(Color, Color)> _palette(BlColors c) => <(Color, Color)>[
+        (c.badgeInfoBg, c.badgeInfoFg),
+        (c.badgeOpenBg, c.badgeOpenFg),
+        (c.badgeUrgentBg, c.badgeUrgentFg),
+        (c.badgeVerifiedBg, c.badgeVerifiedFg),
+        (c.blush, c.crimson),
+        (c.primarySoft, c.primarySoftFg),
+      ];
 
   /// Every menu row leads to its flow screen (29 More -> 23/31/32/33/22/37/38/40/41/42/43/45).
   void _handleDefaultTap(BuildContext context, String title) {
     final Widget? destination = switch (title) {
       'Create Request Blood' => const CreateRequestScreen(),
-      'Create Donot Blood' => const CreateDonorBloodScreen(),
-      'Blood Donat Organization' => const BloodDonateOrganizationScreen(),
+      'Create Donor Blood' => const CreateDonorBloodScreen(),
+      'Blood Donation Organization' => const BloodDonateOrganizationScreen(),
       'Ambulance' => const AmbulanceScreen(),
       'Inbox' => const InboxScreen(),
-      'Work as volunteer' => const WorkAsVolunteerScreen(),
+      'Work as Volunteer' => const WorkAsVolunteerScreen(),
       'Tags' => const TagsScreen(),
       'FAQ' => const FaqScreen(),
       'Blog' => const BlogScreen(),
@@ -121,5 +91,68 @@ class MoreMenuList extends StatelessWidget {
     if (destination != null) {
       AppNavigator.push(context, destination);
     }
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.item,
+    required this.colorIndex,
+    required this.onTap,
+  });
+
+  final MoreMenuItemModel item;
+  final int colorIndex;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final (Color bg, Color fg) =
+        MoreMenuList._palette(c)[colorIndex % 6];
+
+    return Semantics(
+      button: true,
+      label: t(context, item.title),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: bg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(item.icon, size: 18, color: fg),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  // Titles stay English keys for routing; only the
+                  // displayed text is translated.
+                  t(context, item.title),
+                  style: tt.bodyLarge?.copyWith(color: c.ink),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                size: 22,
+                color: c.hint,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
