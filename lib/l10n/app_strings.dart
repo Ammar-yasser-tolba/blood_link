@@ -349,6 +349,8 @@ class AppStrings {
 
     // --- Request lifecycle (owner manage row) ---
     'Closed': 'مغلق',
+    'unit': 'وحدة',
+    'units': 'وحدات',
     'Close': 'إغلاق',
     'Reopen': 'إعادة فتح',
     'Close request': 'إغلاق الطلب',

@@ -18,6 +18,14 @@ class BloodRequestCard extends StatelessWidget {
   static const Color _cardBorder = Color(0xFFE5E5E5);
   static const Color _cardShadow = Color(0x0F000000);
 
+  String? _amountLabel(BuildContext context) {
+    final String value = request.amount?.trim() ?? '';
+    if (value.isEmpty) return null;
+    final int? n = int.tryParse(value);
+    final String unit = n == 1 ? t(context, 'unit') : t(context, 'units');
+    return '$value $unit';
+  }
+
   @override
   Widget build(BuildContext context) {
     final String? dateLabel =
@@ -150,6 +158,26 @@ class BloodRequestCard extends StatelessWidget {
                               const SizedBox(width: 6),
                               Text(
                                 dateLabel,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: _subText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (_amountLabel(context) != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.water_drop_outlined,
+                                size: 15,
+                                color: _red,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _amountLabel(context)!,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   color: _subText,
