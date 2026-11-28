@@ -13,6 +13,7 @@ import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/notification_service.dart';
+import '../../l10n/app_strings.dart';
 import '../../services/user_service.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
@@ -225,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding,
                 ),
-                child: _buildContributionGrid(),
+                child: _buildContributionGrid(context),
               ),
               const SizedBox(height: 32),
               const Padding(
@@ -366,14 +367,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildContributionGrid() {
+  Widget _buildContributionGrid(BuildContext context) {
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final bool ready = data.statsReady;
+    final List<ContributionItem> items = contributionItemsFor(
+      <String>[
+        t(context, 'Available Donors'),
+        t(context, 'Blood Requests'),
+        t(context, 'Registered Users'),
+        t(context, 'Open Requests'),
+        t(context, 'Urgent Requests'),
+        t(context, 'Tags'),
+      ],
+      ready
+          ? <int>[
+              data.availableDonorsCount,
+              data.requests.length,
+              data.usersCount,
+              data.openRequestsCount,
+              data.urgentRequestsCount,
+              data.allTags.length,
+            ]
+          : const <int>[],
+      '—',
+    );
     return Column(
       children: <Widget>[
         Row(
           children: <Widget>[
             for (int index = 0; index < 3; index++) ...<Widget>[
               if (index > 0) const SizedBox(width: AppSpacing.contributionGap),
-              Expanded(child: ContributionTile(item: contributionItems[index])),
+              Expanded(child: ContributionTile(item: items[index])),
             ],
           ],
         ),
@@ -382,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             for (int index = 3; index < 6; index++) ...<Widget>[
               if (index > 3) const SizedBox(width: AppSpacing.contributionGap),
-              Expanded(child: ContributionTile(item: contributionItems[index])),
+              Expanded(child: ContributionTile(item: items[index])),
             ],
           ],
         ),

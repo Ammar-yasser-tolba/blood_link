@@ -97,6 +97,11 @@ class AppStrings {
     'Blood Given': 'دم متبرع به',
     'Blood Donar': 'المتبرعون بالدم',
     'Blood Request': 'طلبات الدم',
+    'Available Donors': 'المتبرعون المتاحون',
+    'Registered Users': 'المستخدمون المسجلون',
+    'Open Requests': 'الطلبات المفتوحة',
+    'Urgent Requests': 'الطلبات العاجلة',
+    'Blood Requests': 'طلبات الدم',
 
     // --- Search / results ---
     'Best Tags': 'أفضل الوسوم',

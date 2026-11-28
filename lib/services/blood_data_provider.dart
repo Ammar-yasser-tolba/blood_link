@@ -26,10 +26,27 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> _requests = const <BloodRequestModel>[];
   List<DonorModel> _donors = const <DonorModel>[];
+  int _usersCount = 0;
   bool _seeded = false;
+  bool _requestsLoaded = false;
+  bool _donorsLoaded = false;
+  bool _usersLoaded = false;
 
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
+
+  /// True once the first snapshots for requests, donors and users arrived —
+  /// stats tiles show a neutral placeholder until then.
+  bool get statsReady =>
+      _requestsLoaded && _donorsLoaded && _usersLoaded;
+
+  int get usersCount => _usersCount;
+  int get availableDonorsCount =>
+      _donors.where((DonorModel d) => d.available).length;
+  int get openRequestsCount =>
+      _requests.where((BloodRequestModel r) => r.isOpen).length;
+  int get urgentRequestsCount =>
+      _requests.where((BloodRequestModel r) => r.isUrgent).length;
 
   /// Requests visible to the CURRENT user: all open ones plus their own
   /// closed/fulfilled ones. Every public list must use this.
@@ -53,6 +70,7 @@ class BloodDataProvider extends ChangeNotifier {
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                 _requestFromDoc(d))
             .toList();
+        _requestsLoaded = true;
         notifyListeners();
         _maybeSeed();
       },
@@ -64,9 +82,18 @@ class BloodDataProvider extends ChangeNotifier {
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                 _donorFromDoc(d))
             .toList();
+        _donorsLoaded = true;
         notifyListeners();
       },
       onError: (Object e) => debugPrint('donors stream error: $e'),
+    );
+    _db.collection('users').snapshots().listen(
+      (QuerySnapshot<Map<String, dynamic>> snap) {
+        _usersCount = snap.size;
+        _usersLoaded = true;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('users stream error: $e'),
     );
   }
 
