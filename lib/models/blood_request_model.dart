@@ -21,6 +21,7 @@ class BloodRequestModel {
   final String? city;
   final String? contactName;
   final String? description;
+  final String? amount;
   final List<String> tags;
 
   /// Lifecycle status: 'open' (default), 'fulfilled' or 'closed'.
@@ -46,6 +47,7 @@ class BloodRequestModel {
     this.city,
     this.contactName,
     this.description,
+    this.amount,
     this.tags = const <String>[],
     this.status = 'open',
     this.neededBy,

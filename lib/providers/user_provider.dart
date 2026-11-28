@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/user_model.dart';
+import '../services/app_prefs.dart';
 
 /// The app-wide source of truth for the signed-in user.
 ///
@@ -93,6 +94,12 @@ class UserProvider extends ChangeNotifier {
 
   /// Applies a Firestore `users` document.
   void applyFirestoreProfile(Map<String, dynamic> data) {
+    // Sync the notifications toggle from the user document so the gate
+    // follows the account across devices (AppPrefs stays the fast path).
+    final Object? notify = data['notificationsEnabled'];
+    if (notify is bool) {
+      AppPrefs.setNotificationsEnabled(notify);
+    }
     applyProfileCache(data);
   }
 

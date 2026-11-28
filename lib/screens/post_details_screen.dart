@@ -296,6 +296,7 @@ class _RequestHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final String? neededByLabel =
         item.dateLabel(Localizations.localeOf(context).languageCode);
+    final String? amountLabel = _amountLabel(context, item.amount);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -356,6 +357,10 @@ class _RequestHeader extends StatelessWidget {
                 const SizedBox(height: 10),
                 if (item.hospitalName != null)
                   _MetaRow(icon: Icons.local_hospital_outlined, text: item.hospitalName!),
+                if (amountLabel != null) ...[
+                  const SizedBox(height: 6),
+                  _MetaRow(icon: Icons.water_drop_outlined, text: amountLabel),
+                ],
                 if (neededByLabel != null) ...[
                   const SizedBox(height: 6),
                   _MetaRow(
@@ -374,6 +379,14 @@ class _RequestHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _amountLabel(BuildContext context, String? amount) {
+  final String value = amount?.trim() ?? '';
+  if (value.isEmpty) return null;
+  final int? n = int.tryParse(value);
+  final String unit = n == 1 ? t(context, 'unit') : t(context, 'units');
+  return '$value $unit';
 }
 
 class _MetaRow extends StatelessWidget {

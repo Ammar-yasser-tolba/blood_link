@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Single place for all SharedPreferences access in the app.
@@ -14,7 +15,6 @@ class AppPrefs {
   static const _kCountry = 'selected_country';
   static const _kCity = 'selected_city';
   static const _kLoggedIn = 'auth_logged_in';
-  static const _kMood = 'settings_mood';
   static const _kNotify = 'settings_notifications';
   static const _kProfileCache = 'profile_cache';
   static const _kRecentIds = 'recently_viewed_ids';
@@ -22,8 +22,14 @@ class AppPrefs {
 
   static SharedPreferences? _prefs;
 
+  /// Live mirror of the notifications toggle — lets the UI react the moment
+  /// the user flips it without a restart.
+  static final ValueNotifier<bool> notificationsEnabledListenable =
+      ValueNotifier<bool>(true);
+
   static Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
+    notificationsEnabledListenable.value = notificationsEnabled;
   }
 
   // ---- Language ----
@@ -50,13 +56,12 @@ class AppPrefs {
       _prefs?.setBool(_kLoggedIn, value) ?? Future.value();
 
   // ---- Settings toggles ----
-  static bool get mood => _prefs?.getBool(_kMood) ?? false;
   static bool get notificationsEnabled =>
       _prefs?.getBool(_kNotify) ?? true;
-  static Future<void> setMood(bool value) =>
-      _prefs?.setBool(_kMood, value) ?? Future.value();
-  static Future<void> setNotificationsEnabled(bool value) =>
-      _prefs?.setBool(_kNotify, value) ?? Future.value();
+  static Future<void> setNotificationsEnabled(bool value) {
+    notificationsEnabledListenable.value = value;
+    return _prefs?.setBool(_kNotify, value) ?? Future.value();
+  }
 
   // ---- Cached profile (instant start before Firestore responds) ----
   static Map<String, dynamic>? get profileCache {

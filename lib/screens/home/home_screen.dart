@@ -12,6 +12,7 @@ import '../../models/blood_request_model.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
+import '../../services/app_prefs.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/notification_service.dart';
 import '../../l10n/app_strings.dart';
@@ -26,6 +27,7 @@ import '../inbox_screen.dart';
 import '../more_screen.dart';
 import '../notification_screen.dart';
 import '../post_details_screen.dart';
+import '../../widgets/donation_age_notice.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
 import '../../widgets/avatar_photo_dialog.dart';
@@ -92,11 +94,18 @@ class _HomeScreenState extends State<HomeScreen> {
       return; // don't banner notifications that already existed
     }
     if (fresh.isEmpty || !mounted) return;
+    // Notifications switch OFF: documents are still written and the screen
+    // stays live — only the banner is gated.
+    if (!AppPrefs.notificationsEnabled) return;
     final AppNotification n = fresh.first;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${n.title} — ${n.subtitle}'),
         behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: t(context, 'View'),
+          onPressed: () => openNotificationTarget(context, n),
+        ),
       ),
     );
   }
@@ -119,6 +128,11 @@ class _HomeScreenState extends State<HomeScreen> {
           city: u.city,
           phone: u.mobile,
         );
+    // Soft notice only — the toggle is never blocked.
+    final int? age = u.age;
+    if (value && age != null && age < 18 && mounted) {
+      await showDonationAgeNotice(context);
+    }
   }
 
   @override
@@ -149,7 +163,10 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              StreamBuilder<int>(
+              ValueListenableBuilder<bool>(
+                valueListenable: AppPrefs.notificationsEnabledListenable,
+                builder: (BuildContext context, bool notifyOn, Widget? _) {
+                  return StreamBuilder<int>(
                 stream: NotificationService.unreadCountStream(),
                 initialData: 0,
                 builder: (BuildContext context, AsyncSnapshot<int> snap) {
@@ -174,8 +191,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 // Flow: own avatar -> Change photo dialog (gallery upload).
                 onProfilePressed: () => showChangePhotoDialog(context),
-                notificationBadgeCount: snap.data ?? 0,
+                notificationBadgeCount: notifyOn ? (snap.data ?? 0) : 0,
                 onDonateChanged: _setDonateAvailability,
+                  );
+                },
                   );
                 },
               ),
@@ -355,9 +374,10 @@ class _HomeScreenState extends State<HomeScreen> {
             // group (25 Blood Search).
             child: BloodGroupChip(
               label: groups[index],
+              // Each chip opens donor results for ITS OWN group.
               onTap: () => AppNavigator.pushThemed(
                 context,
-                const DonorSearchResultsScreen(),
+                DonorSearchResultsScreen(bloodGroup: groups[index]),
               ),
             ),
           ),

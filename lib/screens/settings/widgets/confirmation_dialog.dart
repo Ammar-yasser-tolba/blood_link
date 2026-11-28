@@ -14,7 +14,7 @@ class SettingsConfirmationDialog extends StatelessWidget {
     required this.title,
     required this.message,
     required this.leftLabel,
-    required this.rightLabel,
+    this.rightLabel,
     this.onLeft,
     this.onRight,
     this.titleStyle,
@@ -23,7 +23,10 @@ class SettingsConfirmationDialog extends StatelessWidget {
   final String title;
   final String message;
   final String leftLabel;
-  final String rightLabel;
+
+  /// When null the dialog shows a single full-width primary action
+  /// ([leftLabel]) — used for informational notices.
+  final String? rightLabel;
   final VoidCallback? onLeft;
   final VoidCallback? onRight;
   final TextStyle? titleStyle;
@@ -59,6 +62,25 @@ class SettingsConfirmationDialog extends StatelessWidget {
               style: AppTextStyles.dialogMessage,
             ),
             const SizedBox(height: AppSpacing.dialogButtonTopGap),
+            if (rightLabel == null)
+              SizedBox(
+                height: AppSpacing.dialogButtonHeight,
+                child: ElevatedButton(
+                  onPressed: onLeft ?? () {},
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.profileFieldRadius,
+                      ),
+                    ),
+                  ),
+                  child: Text(leftLabel, style: AppTextStyles.primaryButton),
+                ),
+              )
+            else
             Row(
               children: <Widget>[
                 Expanded(
@@ -98,7 +120,7 @@ class SettingsConfirmationDialog extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: Text(rightLabel, style: AppTextStyles.primaryButton),
+                      child: Text(rightLabel!, style: AppTextStyles.primaryButton),
                     ),
                   ),
                 ),

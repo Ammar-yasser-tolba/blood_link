@@ -14,6 +14,7 @@ import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_picker_field.dart';
 import '../../widgets/app_primary_button.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/donation_age_notice.dart';
 import 'profile_setup_step3_screen.dart';
 import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
@@ -29,9 +30,11 @@ class ProfileSetupStep2Screen extends StatelessWidget {
   Widget build(BuildContext context) {
     final UserModel user = context.watch<UserProvider>().user;
     final UserProvider provider = context.read<UserProvider>();
+    // Items are the raw 'Yes'/'No' catalogue values — the dropdown matches
+    // `value` against them, so it must stay untranslated here.
     final String? donateValue = user.donateBloodEnabled == null
         ? null
-        : (user.donateBloodEnabled! ? t(context, 'Yes') : t(context, 'No'));
+        : (user.donateBloodEnabled! ? 'Yes' : 'No');
 
     return ProfileSetupPage(
       subtitle: profileOptionalDescription,
@@ -89,10 +92,14 @@ class ProfileSetupStep2Screen extends StatelessWidget {
               hint: t(context, 'Select'),
               items: profileDonateOptions,
               value: donateValue,
-              onChanged: (String? value) {
+              onChanged: (String? value) async {
                 if (value != null) {
                   provider.updateProfile(donateBloodEnabled: value == 'Yes');
                   UserService.persistAll(provider);
+                  final int? age = user.age;
+                  if (value == 'Yes' && age != null && age < 18) {
+                    await showDonationAgeNotice(context);
+                  }
                 }
               },
             ),

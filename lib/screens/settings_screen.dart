@@ -25,20 +25,12 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late bool _moodEnabled;
   late bool _notificationsEnabled;
 
   @override
   void initState() {
     super.initState();
-    _moodEnabled = AppPrefs.mood;
     _notificationsEnabled = AppPrefs.notificationsEnabled;
-  }
-
-  void _setMood(bool value) {
-    setState(() => _moodEnabled = value);
-    AppPrefs.setMood(value);
-    UserService.updateRaw(<String, Object?>{'mood': value});
   }
 
   void _setNotifications(bool value) {
@@ -145,14 +137,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context,
                         const CountryScreen(),
                       ),
-                    ),
-                    _Row(
-                      label: t(context, 'Mood'),
-                      icon: Icons.interests,
-                      iconColor: const Color(0xFF4FD08A),
-                      background: const Color(0xFFDDF7E8),
-                      switchValue: _moodEnabled,
-                      onSwitchChanged: _setMood,
                     ),
                     _Row(
                       label: t(context, 'notification Received'),
