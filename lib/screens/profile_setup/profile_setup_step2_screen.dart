@@ -1,33 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_spacing.dart';
 import '../../core/constants/profile_options.dart';
-import '../../core/constants/profile_setup_copy.dart';
-import '../../core/theme/app_text_styles.dart';
+import '../../core/theme/bl_colors.dart';
+import '../../core/theme/bl_theme.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/user_service.dart';
-import '../../widgets/app_dropdown_field.dart';
-import '../../widgets/app_picker_field.dart';
-import '../../widgets/app_primary_button.dart';
-import '../../widgets/app_text_field.dart';
+import '../../widgets/bl/bl_button.dart';
+import '../../widgets/bl/bl_field.dart';
 import '../../widgets/donation_age_notice.dart';
 import 'profile_setup_step3_screen.dart';
-import 'widgets/profile_setup_avatar_header.dart';
 import 'widgets/profile_setup_page.dart';
-import '../../l10n/app_strings.dart';
 
-class ProfileSetupStep2Screen extends StatelessWidget {
+class ProfileSetupStep2Screen extends StatefulWidget {
   const ProfileSetupStep2Screen({super.key, this.isEdit = false});
 
   /// Forwarded to step 3 — see [ProfileSetupStep1Screen.isEdit].
   final bool isEdit;
 
   @override
+  State<ProfileSetupStep2Screen> createState() =>
+      _ProfileSetupStep2ScreenState();
+}
+
+class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
+  late final TextEditingController _aboutController;
+
+  @override
+  void initState() {
+    super.initState();
+    _aboutController = TextEditingController(
+      text: context.read<UserProvider>().user.about,
+    );
+  }
+
+  @override
+  void dispose() {
+    _aboutController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     final UserModel user = context.watch<UserProvider>().user;
     final UserProvider provider = context.read<UserProvider>();
     // Items are the raw 'Yes'/'No' catalogue values — the dropdown matches
@@ -35,101 +55,173 @@ class ProfileSetupStep2Screen extends StatelessWidget {
     final String? donateValue = user.donateBloodEnabled == null
         ? null
         : (user.donateBloodEnabled! ? 'Yes' : 'No');
-
     return ProfileSetupPage(
-      subtitle: profileOptionalDescription,
+      stepLabel: 'STEP 2 OF 3',
+      tag: 'BASIC',
+      title: t(context, 'Basic Information'),
+      subtitle: t(
+        context,
+        'A few details that help hospitals and donors know you better.',
+      ),
       showSkip: true,
       onBack: () => Navigator.of(context).maybePop(),
       onSkip: () {
         AppNavigator.push(
-            context, ProfileSetupStep3Screen(isEdit: isEdit));
+          context,
+          ProfileSetupStep3Screen(isEdit: widget.isEdit),
+        );
       },
-      content: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.screenPadding,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            ProfileSetupAvatarHeader(
-              icon: Icons.cake_outlined,
-              title: t(context, 'Basic Information'),
-            ),
-            const SizedBox(height: AppSpacing.profileBasicFormTopGap),
-            AppPickerField(
-              label: t(context, 'Date of Birth'),
-              hint: t(context, 'Select date'),
-              icon: Icons.calendar_today_outlined,
-              value: user.dateOfBirth == null
-                  ? null
-                  : formatProfileDate(user.dateOfBirth!),
-              onTap: () => _pickDate(context),
-            ),
-            const SizedBox(height: AppSpacing.profileAgeTopGap),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(
-                'Your age - ${user.age ?? 0}',
-                style: AppTextStyles.ageLabel,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // ----- Date of birth + age -----
+          BlPickerField(
+            label: t(context, 'Date of Birth'),
+            hint: t(context, 'Select date'),
+            icon: Icons.calendar_today_outlined,
+            value: user.dateOfBirth == null
+                ? null
+                : formatProfileDate(user.dateOfBirth!),
+            onTap: () => _pickDate(context),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                t(context, 'Your age'),
+                style: tt.bodySmall?.copyWith(color: c.hint),
               ),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${user.age ?? 0} ${t(context, 'years')}',
+                  style: tt.bodySmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          BlDropdownField<String>(
+            label: t(context, 'Gender'),
+            hint: t(context, 'Select gender'),
+            items: profileGenderOptions,
+            value: user.gender,
+            onChanged: (String? value) {
+              if (value != null) {
+                provider.updateProfile(gender: value);
+                UserService.persistAll(provider);
+              }
+            },
+          ),
+          const SizedBox(height: 20),
+          // ----- I want to donate blood: Yes / Not now -----
+          Text(
+            t(context, 'I Want to donate blood').toUpperCase(),
+            style: tt.labelMedium?.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
             ),
-            const SizedBox(height: AppSpacing.profileAgeBottomGap),
-            AppDropdownField<String>(
-              label: t(context, 'Gender'),
-              hint: t(context, 'Select gender'),
-              items: profileGenderOptions,
-              value: user.gender,
-              onChanged: (String? value) {
-                if (value != null) {
-                  provider.updateProfile(gender: value);
-                  UserService.persistAll(provider);
-                }
-              },
+          ),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: c.field,
+              borderRadius: BorderRadius.circular(BlTheme.radiusField),
+              border: Border.all(color: c.fieldBorder),
             ),
-            const SizedBox(height: AppSpacing.profilePickerGroupGap),
-            AppDropdownField<String>(
-              label: t(context, 'I Want to donate blood'),
-              hint: t(context, 'Select'),
-              items: profileDonateOptions,
-              value: donateValue,
-              onChanged: (String? value) async {
-                if (value != null) {
-                  provider.updateProfile(donateBloodEnabled: value == 'Yes');
-                  UserService.persistAll(provider);
-                  final int? age = user.age;
-                  if (value == 'Yes' && age != null && age < 18) {
-                    await showDonationAgeNotice(context);
-                  }
-                }
-              },
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: <Widget>[
+                _DonateOption(
+                  label: t(context, 'Yes'),
+                  selected: donateValue == 'Yes',
+                  onTap: () => _setDonate(context, true),
+                ),
+                _DonateOption(
+                  label: t(context, 'Not now'),
+                  selected: donateValue == 'No',
+                  onTap: () => _setDonate(context, false),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.profilePickerGroupGap),
-            AppTextField(
-              label: t(context, 'About yourself'),
-              hint: t(context, 'Type about yourself'),
-              initialValue: user.about,
-              height: AppSpacing.profileAboutFieldHeight,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              onChanged: (String value) {
-                provider.updateProfile(about: value);
-              },
+          ),
+          const SizedBox(height: 20),
+          // ----- About yourself -----
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                t(context, 'About yourself').toUpperCase(),
+                style: tt.labelMedium?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _aboutController,
+                builder: (context, value, _) => Text(
+                  '${value.text.length}/200',
+                  style: tt.labelSmall?.copyWith(color: c.hint),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          BlTextField(
+            label: null,
+            hint: t(context, 'Type about yourself'),
+            controller: _aboutController,
+            initialValue: user.about,
+            maxLines: null,
+            maxLength: 200,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            onChanged: (String value) {
+              provider.updateProfile(about: value);
+            },
+          ),
+          const SizedBox(height: 20),
+          Text(
+            t(
+              context,
+              "Your date of birth is only used to confirm you're 18 or older. It never shows on your profile.",
             ),
-          ],
-        ),
+            style: tt.bodySmall?.copyWith(color: c.hint),
+          ),
+        ],
       ),
-      footer: AppPrimaryButton(
-        label: t(context, 'Next'),
+      footer: BlButton(
+        label: '${t(context, 'Next')} >',
         // Edit mode does not require completing optional fields.
-        enabled: isEdit || user.isBasicInfoComplete,
-        onPressed: () {
-          UserService.persistAll(context.read<UserProvider>());
-          AppNavigator.push(
-              context, ProfileSetupStep3Screen(isEdit: isEdit));
-        },
+        expanded: true,
+        height: 56,
+        onPressed: (widget.isEdit || user.isBasicInfoComplete)
+            ? () {
+                UserService.persistAll(context.read<UserProvider>());
+                AppNavigator.push(
+                  context,
+                  ProfileSetupStep3Screen(isEdit: widget.isEdit),
+                );
+              }
+            : null,
       ),
     );
+  }
+
+  Future<void> _setDonate(BuildContext context, bool yes) async {
+    final UserProvider provider = context.read<UserProvider>();
+    provider.updateProfile(donateBloodEnabled: yes);
+    UserService.persistAll(provider);
+    final int? age = provider.user.age;
+    if (yes && age != null && age < 18) {
+      await showDonationAgeNotice(context);
+    }
   }
 
   Future<void> _pickDate(BuildContext context) async {
@@ -151,5 +243,48 @@ class ProfileSetupStep2Screen extends StatelessWidget {
       provider.updateProfile(dateOfBirth: picked);
       UserService.persistAll(provider);
     }
+  }
+}
+
+/// One half of the Yes / Not now segmented control.
+class _DonateOption extends StatelessWidget {
+  const _DonateOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Expanded(
+      child: Material(
+        color: selected ? c.crimson : Colors.transparent,
+        borderRadius: BorderRadius.circular(BlTheme.radiusField - 4),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BlTheme.radiusField - 4),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: tt.labelMedium?.copyWith(
+                color: selected ? c.onPrimary : c.inkMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -349,6 +349,33 @@ class AppStrings {
         'سجّل الخروج وأنشئ الحساب من جديد بالعنوان الصحيح.',
     "Enter your email address and we'll send you a reset link. The link expires in 30 minutes.":
         'أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين. تنتهي صلاحية الرابط خلال 30 دقيقة.',
+    'Profile setup': 'إعداد الملف الشخصي',
+    'This is what other donors and requesters will see on your profile.':
+        'هذا ما سيراه المتبرعون والمحتاجون الآخرون في ملفك الشخصي.',
+    'Your blood group is used to match you with requests near you. You can change it later.':
+        'تُستخدم فصيلة دمك لمطابقتك مع الطلبات القريبة منك. يمكنك تغييرها لاحقًا.',
+    'Did you know': 'هل تعلم',
+    'O- donors can give to any blood group. One donation can help up to three patients.':
+        'يمكن لمتبرعي O- التبرع لأي فصيلة دم. التبرع الواحد قد يساعد حتى ثلاثة مرضى.',
+    'Step 1 takes about 30 seconds': 'الخطوة الأولى تستغرق نحو 30 ثانية',
+    'A few details that help hospitals and donors know you better.':
+        'بعض التفاصيل التي تساعد المستشفيات والمتبرعين على التعرف عليك بشكل أفضل.',
+    'years': 'سنوات',
+    'Not now': 'ليس الآن',
+    "Your date of birth is only used to confirm you're 18 or older. It never shows on your profile.":
+        'يُستخدم تاريخ ميلادك فقط للتأكد من أنك تبلغ 18 عامًا أو أكثر. لا يظهر أبدًا في ملفك الشخصي.',
+    'Upload your photo': 'ارفع صورتك',
+    'A clear face photo helps people trust the person on the other side.':
+        'الصورة الواضحة للوجه تساعد الآخرين على الوثوق بالشخص في الطرف الآخر.',
+    'Add photo': 'أضف صورة',
+    'Tap to upload': 'اضغط للرفع',
+    'Take photo': 'التقط صورة',
+    'Gallery': 'المعرض',
+    'Face visible': 'الوجه واضح',
+    'Good light': 'إضاءة جيدة',
+    'No filters': 'بدون فلاتر',
+    'Your photo is optional. You can add or change it anytime from your profile.':
+        'صورتك اختيارية. يمكنك إضافتها أو تغييرها في أي وقت من ملفك الشخصي.',
     'Reset link sent! Check your email.': 'تم إرسال رابط إعادة التعيين! تحقق من بريدك الإلكتروني.',
     'Verify your email': 'تحقق من بريدك الإلكتروني',
     'Email is required': 'البريد الإلكتروني مطلوب',
