@@ -71,6 +71,8 @@ class BloodRequestCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               request.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,

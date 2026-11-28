@@ -39,48 +39,50 @@ class HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final double topInset = MediaQuery.paddingOf(context).top;
 
-    return SizedBox(
-      height: topInset + 147,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topInset + AppSpacing.headerHeightBelowStatusBar,
-            child: ClipRect(
-              child: ColoredBox(
-                color: AppColors.headerBackground,
-                child: Stack(
-                  children: <Widget>[
-                    PositionedDirectional(
-                      top: -146,
-                      end: -141,
-                      child: Container(
-                        width: 272,
-                        height: 272,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.headerRing,
-                            width: 31,
-                          ),
+    // Adaptive height: the Stack sizes to the Column below, so the header
+    // grows instead of overflowing when text scales up (Arabic, large
+    // system font). Offsets below reproduce the original 147px layout at
+    // scale 1.0: 20 top pad + 48 avatar row + 31 gap + 48 search.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(
+          child: ClipRect(
+            child: ColoredBox(
+              color: AppColors.headerBackground,
+              child: Stack(
+                children: <Widget>[
+                  PositionedDirectional(
+                    top: -146,
+                    end: -141,
+                    child: Container(
+                      width: 272,
+                      height: 272,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.headerRing,
+                          width: 31,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
-          Positioned(
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(
             top: topInset + AppSpacing.headerProfileTop,
-            left: AppSpacing.screenPadding,
-            right: AppSpacing.screenPadding,
-            child: SizedBox(
-              height: AppSpacing.headerAvatarSize,
-              child: Row(
+            start: AppSpacing.screenPadding,
+            end: AppSpacing.screenPadding,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   Semantics(
                     button: true,
@@ -103,22 +105,28 @@ class HomeHeader extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          user.name.isEmpty ? t(context, 'User name') : user.name,
+                          user.name.isEmpty
+                              ? t(context, 'User name')
+                              : user.name,
                           style: AppTextStyles.userName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 7),
                         // Donate Blood is a REAL switch: its state is the
-                        // user's donor availability.
+                        // user's donor availability. FittedBox shrinks the
+                        // label instead of letting it push the row wider.
                         Row(
                           children: <Widget>[
                             Flexible(
-                              child: Text(
-                                '${t(context, 'Donate Blood')} :',
-                                style: AppTextStyles.userSubtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  '${t(context, 'Donate Blood')} :',
+                                  style: AppTextStyles.userSubtitle,
+                                  maxLines: 1,
+                                ),
                               ),
                             ),
                             Transform.scale(
@@ -129,7 +137,8 @@ class HomeHeader extends StatelessWidget {
                                 activeThumbColor: Colors.white,
                                 activeTrackColor: AppColors.primary,
                                 inactiveThumbColor: Colors.white,
-                                inactiveTrackColor: AppColors.primaryDisabled,
+                                inactiveTrackColor:
+                                    AppColors.primaryDisabled,
                               ),
                             ),
                           ],
@@ -152,19 +161,15 @@ class HomeHeader extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 31),
+              AppSearchField(
+                onChanged: onSearchChanged,
+                onSubmitted: onSearchSubmitted,
+              ),
+            ],
           ),
-          Positioned(
-            top: topInset + AppSpacing.headerSearchTop,
-            left: AppSpacing.screenPadding,
-            right: AppSpacing.screenPadding,
-            child: AppSearchField(
-              onChanged: onSearchChanged,
-              onSubmitted: onSearchSubmitted,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -67,6 +67,19 @@ class BloodLink extends StatelessWidget {
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
               ],
+              // Guard against oversized system font scales: clamp the whole
+              // app to 1.3 so layouts stay intact on devices set higher.
+              builder: (BuildContext context, Widget? child) {
+                final MediaQueryData mq = MediaQuery.of(context);
+                final double scale =
+                    mq.textScaler.scale(1.0).clamp(1.0, 1.3);
+                return MediaQuery(
+                  data: mq.copyWith(
+                    textScaler: TextScaler.linear(scale),
+                  ),
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
               home: const SplashScreen(),
             );
           },
