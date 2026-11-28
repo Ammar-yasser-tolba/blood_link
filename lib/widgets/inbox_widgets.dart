@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import '../l10n/app_strings.dart';
 import 'profile_widgets.dart';
 
@@ -33,9 +32,9 @@ class InboxSearchField extends StatefulWidget {
   const InboxSearchField({
     super.key,
     this.hintText = 'Search name',
-    this.height = AppSizes.inboxSearchHeight,
-    this.radius = AppSizes.inboxSearchRadius,
-    this.iconColor = AppColors.hint,
+    this.height = 48,
+    this.radius = BlTheme.radiusField,
+    this.iconColor = Colors.transparent,
     this.hintStyle,
     this.borderColor,
     this.autofillHints = const [AutofillHints.name],
@@ -69,15 +68,25 @@ class _InboxSearchFieldState extends State<InboxSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final border = OutlineInputBorder(
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final Color iconColor = widget.iconColor == Colors.transparent
+        ? c.hint
+        : widget.iconColor;
+    final OutlineInputBorder border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(widget.radius),
       borderSide: widget.borderColor == null
           ? BorderSide.none
           : BorderSide(color: widget.borderColor!, width: 1),
     );
 
-    return SizedBox(
+    return Container(
       height: widget.height,
+      decoration: BoxDecoration(
+        color: c.field,
+        borderRadius: BorderRadius.circular(widget.radius),
+        border: Border.all(color: c.fieldBorder),
+      ),
       child: TextField(
         controller: _controller,
         focusNode: _focusNode,
@@ -86,29 +95,32 @@ class _InboxSearchFieldState extends State<InboxSearchField> {
         autofillHints: widget.autofillHints,
         onChanged: widget.onChanged,
         onSubmitted: widget.onSubmitted,
-        style: AppTextStyles.body,
+        style: tt.bodyMedium?.copyWith(color: c.ink),
+        cursorColor: c.crimson,
         decoration: InputDecoration(
           hintText: widget.hintText,
-          hintStyle: widget.hintStyle ?? AppTextStyles.inboxSearchHint,
-          filled: true,
-          fillColor: AppColors.inboxSearchBackground,
-          isDense: true,
+          hintStyle: widget.hintStyle ??
+              tt.bodyMedium?.copyWith(color: c.hint),
+          isCollapsed: true,
+          filled: false,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.inboxSearchHorizontalPadding,
-            vertical: 10,
+            horizontal: 16,
+            vertical: 12,
           ),
           prefixIcon: Icon(
-            Icons.search,
-            size: AppSizes.inboxSearchIconSize,
-            color: widget.iconColor,
+            Icons.search_rounded,
+            size: 22,
+            color: iconColor,
           ),
-          prefixIconConstraints: BoxConstraints(
-            minWidth: AppSizes.inboxSearchIconSize + AppSizes.inboxSearchIconGap,
-            minHeight: widget.height,
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 44,
+            minHeight: 24,
           ),
           border: border,
           enabledBorder: border,
-          focusedBorder: border,
+          focusedBorder: border.copyWith(
+            borderSide: BorderSide(color: c.crimson),
+          ),
         ),
       ),
     );
@@ -147,61 +159,66 @@ class InboxChatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       label: name,
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.pagePadding,
-            vertical: AppSizes.inboxRowVerticalPadding,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              avatar ??
-                  ProfileAvatar(size: AppSizes.inboxAvatarSize),
-              const SizedBox(width: AppSizes.inboxTextGap),
+            children: <Widget>[
+              avatar ?? ProfileAvatar(size: 48),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                  children: <Widget>[
                     Row(
-                      children: [
+                      children: <Widget>[
                         Flexible(
                           child: Text(
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.notificationTitle,
+                            style: tt.titleSmall?.copyWith(
+                              color: c.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        if (showBlueDot) ...[
-                          const SizedBox(width: AppSizes.inboxBadgeGap),
+                        if (showBlueDot) ...<Widget>[
+                          const SizedBox(width: 6),
                           Semantics(
                             label: blueDotSemanticLabel,
                             child: Container(
-                              width: AppSizes.inboxBadgeSize,
-                              height: AppSizes.inboxBadgeSize,
-                              decoration: const BoxDecoration(
-                                color: AppColors.inboxBadgeBlue,
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: c.crimson,
                                 shape: BoxShape.circle,
                               ),
                             ),
                           ),
                         ],
-                        const SizedBox(width: AppSizes.inboxTitleTimestampGap),
-                        Text(timestamp, style: AppTextStyles.inboxTime),
+                        const SizedBox(width: 8),
+                        Text(
+                          timestamp,
+                          style: tt.labelSmall?.copyWith(color: c.hint),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: AppSizes.inboxNameMessageGap),
+                    const SizedBox(height: 2),
                     Text(
                       message,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.notificationSubtitle,
+                      style: tt.bodySmall?.copyWith(color: c.hint),
                     ),
                   ],
                 ),
@@ -209,10 +226,10 @@ class InboxChatRow extends StatelessWidget {
               if (onDelete != null)
                 IconButton(
                   onPressed: onDelete,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
                     size: 20,
-                    color: Color(0xFF8A8A8E),
+                    color: c.hint,
                   ),
                   tooltip: t(context, 'Delete conversation'),
                   visualDensity: VisualDensity.compact,

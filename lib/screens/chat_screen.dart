@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import '../l10n/app_strings.dart';
 import '../providers/user_provider.dart';
 import '../services/chat_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/user_avatar.dart';
 
@@ -219,20 +218,15 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     final String? convId = _conversationId;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
           children: [
-            AuthTopBar(
+            BlTopBar(
               title: widget.otherName ?? t(context, 'Chat'),
-              avatar: RemoteUserAvatar(
-                userId: _otherUserId,
-                size: AppDimens.chatAvatarSize,
-              ),
-              titleStyle:
-                  AppTextStyles.listSectionTitle.copyWith(color: Colors.black),
               showDivider: false,
               onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
             ),
@@ -258,14 +252,17 @@ class _ChatScreenState extends State<ChatScreen> {
                           return Center(
                             child: Text(
                               t(context, 'No messages yet. Say hello!'),
-                              style: AppTextStyles.bodyMuted,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: c.inkMuted),
                             ),
                           );
                         }
                         return ListView.builder(
                           controller: _scrollController,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimens.screenPadding,
+                            horizontal: 16,
                             vertical: 12,
                           ),
                           itemCount: messages.length + _pendingImages.length,
@@ -293,7 +290,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     messages[i - 1].outgoing != m.outgoing,
                                 avatar: RemoteUserAvatar(
                                   userId: _otherUserId,
-                                  size: AppDimens.chatAvatarSize,
+                                  size: 40,
                                 ),
                                 imageUrl: m.isImage ? m.imageUrl : null,
                               ),
@@ -338,17 +335,19 @@ class _ComposerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
       child: Container(
-        height: AppDimens.composerHeight,
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
         decoration: BoxDecoration(
-          color: AppColors.chatBubbleIncoming,
-          borderRadius: BorderRadius.circular(AppDimens.composerRadius),
+          color: c.field,
+          borderRadius: BorderRadius.circular(BlTheme.radiusField),
         ),
         child: Row(
           children: [
-            const SizedBox(width: 8),
             Semantics(
               button: true,
               label: t(context, 'Send photo'),
@@ -360,7 +359,7 @@ class _ComposerBar extends StatelessWidget {
                   child: Icon(
                     Icons.image_outlined,
                     size: 22,
-                    color: AppColors.iconMuted,
+                    color: c.hint,
                   ),
                 ),
               ),
@@ -374,14 +373,14 @@ class _ComposerBar extends StatelessWidget {
                 keyboardType: TextInputType.text,
                 decoration: InputDecoration(
                   hintText: t(context, 'Type Message'),
-                  hintStyle: AppTextStyles.chatHint,
+                  hintStyle: tt.bodyMedium?.copyWith(color: c.hint),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   isDense: true,
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                style: AppTextStyles.chatMessage,
+                style: tt.bodyMedium?.copyWith(color: c.ink),
                 onSubmitted: (_) => onSend(),
               ),
             ),
@@ -391,27 +390,27 @@ class _ComposerBar extends StatelessWidget {
               child: InkWell(
                 onTap: onSend,
                 borderRadius: BorderRadius.circular(24),
-                child: const SizedBox(
+                child: SizedBox(
                   width: 48,
                   height: 48,
                   child: Center(
-                    child: SizedBox(
-                      width: AppDimens.sendButtonSize,
-                      height: AppDimens.sendButtonSize,
-                      child: CircleAvatar(
-                        backgroundColor: AppColors.primary,
-                        child: Icon(
-                          Icons.send,
-                          size: 11,
-                          color: Colors.white,
-                        ),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: c.crimson,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.send,
+                        size: 14,
+                        color: c.onPrimary,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 16),
           ],
         ),
       ),

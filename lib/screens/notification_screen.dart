@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/chat_screen.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/post_details_screen.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_top_bar.dart';
+import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/notification_widgets.dart';
-import 'package:provider/provider.dart';
-import '../l10n/app_strings.dart';
 
-/// Notification list backed by the Firestore `notifications` collection.
+/// Notification list backed by the Firestore `notifications` collection
+/// (flow 20/21).
 ///
 /// Live stream grouped Today / Yesterday by real dates; empty state when the
 /// user has none. Message rows open that conversation; request rows open the
@@ -38,17 +37,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            AuthTopBar(
-              title: t(context, 'Notification'),
-              titleStyle: AppTextStyles.notificationTopBarTitle,
-              height: AppSizes.profileDetailsTopBarHeight,
-              dividerHeight: AppSizes.notificationDividerHeight,
-              dividerColor: AppColors.divider,
-            ),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Notification')),
             Expanded(
               child: StreamBuilder<List<AppNotification>>(
                 stream: NotificationService.notificationsStream(),
@@ -68,7 +61,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   }
                   final List<AppNotification> items =
                       snapshot.data ?? const <AppNotification>[];
-                  if (items.isEmpty && snapshot.hasData) {
+                  if (items.isEmpty) {
                     return RefreshIndicator(
                       onRefresh: () async {
                         setState(() {});
@@ -79,15 +72,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: <Widget>[
-                          const SizedBox(height: 120),
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(32),
-                              child: Text(
-                                t(context, 'No notifications yet'),
-                                style: AppTextStyles.bodyMuted,
-                              ),
-                            ),
+                          const SizedBox(height: 100),
+                          EmptyStateView(
+                            message: t(context, 'No notifications yet'),
                           ),
                         ],
                       ),
@@ -103,27 +90,23 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         const Duration(milliseconds: 300),
                       );
                     },
-                    child: SingleChildScrollView(
+                    child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.only(
-                      left: AppSizes.pagePadding,
-                      right: AppSizes.pagePadding,
-                      bottom: AppSizes.notificationBottomPadding,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final String section in groups.keys) ...[
-                          SizedBox(height: AppSizes.notificationSectionTopGap),
-                          NotificationSectionLabel(section),
-                          SizedBox(height: AppSizes.notificationSectionBottomGap),
-                          for (int i = 0; i < groups[section]!.length; i++) ...[
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      children: <Widget>[
+                        for (final String section in groups.keys) ...<Widget>[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16, bottom: 4),
+                            child: NotificationSectionLabel(section),
+                          ),
+                          for (int i = 0;
+                              i < groups[section]!.length;
+                              i++)
                             NotificationRow(
                               icon: groups[section]![i].icon,
                               badgeColor: groups[section]![i].badgeColor,
-                              badgeLabel: groups[section]![i].badgeLabel,
+                              badgeLabel:
+                                  groups[section]![i].badgeLabel,
                               title: groups[section]![i].title,
                               subtitle: groups[section]![i].subtitle,
                               time: groups[section]![i].time,
@@ -132,23 +115,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 context,
                                 groups[section]![i],
                               ),
-                              onLinkTap: groups[section]![i].linkLabel != null
+                              onLinkTap: groups[section]![i]
+                                          .linkLabel !=
+                                      null
                                   ? () => AppNavigator.push(
                                         context,
                                         const InboxScreen(),
                                       )
                                   : null,
                             ),
-                            if (i < groups[section]!.length - 1)
-                              SizedBox(height: AppSizes.notificationRowGap),
-                          ],
                         ],
                       ],
                     ),
-                    ),
                   );
-                  },
-                ),
+                },
+              ),
             ),
           ],
         ),
