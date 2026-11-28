@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
@@ -9,6 +10,7 @@ import '../services/app_prefs.dart';
 import '../services/blood_data_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
+import 'chat_screen.dart';
 import 'tag_detail_screen.dart';
 import '../l10n/app_strings.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -17,8 +19,8 @@ import 'package:url_launcher/url_launcher.dart';
 ///
 /// Shows the request title, blood group, hospital, date and city, a short
 /// description, tappable #tag chips that open the matching tag-results
-/// screen, and the contact mobile number (phone dialer is outside the app,
-/// so the tap stays a placeholder for now).
+/// screen, the contact person (opens a chat with the requester), and the
+/// contact phone number (opens the `tel:` dialer).
 class PostDetailsScreen extends StatefulWidget {
   const PostDetailsScreen({super.key, this.request});
 
@@ -43,6 +45,12 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   BloodRequestModel get _request =>
       widget.request ?? BloodDataService.fallbackRequest;
+
+  bool _canChatWithOwner(BloodRequestModel item) {
+    final String? ownerId = item.ownerId;
+    if (ownerId == null || ownerId.isEmpty) return false;
+    return ownerId != FirebaseAuth.instance.currentUser?.uid;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +104,18 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     _ContactRow(
                       icon: Icons.person_outline,
                       text: item.contactName ?? t(context, 'Contact person'),
+                      // Chat Now with the request's owner (skipped on own posts).
+                      onTap: _canChatWithOwner(item)
+                          ? () => AppNavigator.push(
+                                context,
+                                ChatScreen(
+                                  otherUserId: item.ownerId,
+                                  otherName: item.contactName ??
+                                      item.ownerName ??
+                                      'User',
+                                ),
+                              )
+                          : null,
                     ),
                     const SizedBox(height: 8),
                     _ContactRow(
