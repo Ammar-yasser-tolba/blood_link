@@ -23,9 +23,7 @@ class RecentlyViewedCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: AppSpacing.recentCardHeight,
-          child: Padding(
+        child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +74,6 @@ class RecentlyViewedCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

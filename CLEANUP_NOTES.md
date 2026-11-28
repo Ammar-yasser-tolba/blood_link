@@ -473,3 +473,22 @@ Two parallel "universes" were merged:
   updated but Storage bucket still needs console "Get Started".
 - flutter analyze: 0 issues at every commit. flutter build apk --debug:
   OK at every commit. Nothing pushed.
+
+## ROUND 7 (cleanup branch) — responsive overflow fixes
+- T1 4cebbfc home header: fixed topInset+147 height + fixed 48px avatar
+  row replaced by intrinsic Column layout (Stack sizes to content);
+  Donate label wrapped in Flexible+FittedBox(scaleDown); same 147px
+  footprint at scale 1.0, grows instead of overflowing.
+- T2 f669ba3 request/donor cards: SearchRequestCard + SearchDonorCard
+  fixed heights (103/77) removed -> intrinsic height; request titles
+  capped at 2 lines + ellipsis (SearchRequestCard + BloodRequestCard).
+- T3 4e413ce text-scale guard: MaterialApp builder clamps textScaler
+  to max 1.3 app-wide.
+- T4 device check (SM A245F, Android 16): APK installed + launched,
+  flutter logcat clean — no RenderFlex/overflow errors; the
+  "loadCurrentUser failed: Timestamp" cache bug found during the check
+  was fixed (AppPrefs.setProfileCache now JSON-sanitizes Timestamps).
+  Authenticated screens could not be walked without login credentials —
+  needs a signed-in device pass.
+- flutter analyze: 0 issues; flutter build apk --debug: OK every commit.
+  Nothing pushed.
