@@ -32,7 +32,6 @@ class UserService {
         'about': u.about,
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
-        'mood': false,
         'notificationsEnabled': true,
         'createdAt': FieldValue.serverTimestamp(),
       };

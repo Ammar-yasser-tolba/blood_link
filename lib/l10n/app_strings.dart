@@ -260,7 +260,6 @@ class AppStrings {
     'No phone number': 'لا يوجد رقم هاتف',
     'Contact person': 'جهة الاتصال',
     'Select Date': 'اختر التاريخ',
-    'Mood': 'المزاج',
     'notification Received': 'استلام الإشعارات',
     'Welcome': 'مرحبًا',
     'About User': 'عن المستخدم',
