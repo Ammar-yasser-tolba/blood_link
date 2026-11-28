@@ -96,6 +96,7 @@ class BloodDataProvider extends ChangeNotifier {
         _hasError = false;
         notifyListeners();
         _maybeSeed();
+        _maybeSeedVolunteers();
       },
       onError: (Object e) {
         debugPrint('requests stream error: $e');
@@ -493,6 +494,48 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
+  /// One-time backfill: projects seeded before volunteers existed get the
+  /// three demo volunteers exactly once (own marker, independent of the
+  /// main seed marker).
+  Future<void> _maybeSeedVolunteers() async {
+    try {
+      final FirebaseFirestore seedDb = await _seedDb();
+      final DocumentSnapshot<Map<String, dynamic>> marker = await seedDb
+          .collection('settings')
+          .doc('volunteers_seeded')
+          .get();
+      if (marker.exists) return;
+      final bool empty =
+          (await seedDb.collection('volunteers').limit(1).get()).docs.isEmpty;
+      if (empty) {
+        const List<List<String>> volunteers = <List<String>>[
+          <String>['Mostafa Adel', 'Blood collector'],
+          <String>['Sara Nabil', 'Social media coordinator'],
+          <String>['Hany Samy', 'Event organizer'],
+        ];
+        final WriteBatch batch = seedDb.batch();
+        for (int i = 0; i < volunteers.length; i++) {
+          batch.set(seedDb.collection('volunteers').doc('seed_vol_$i'),
+              <String, dynamic>{
+                'name': volunteers[i][0],
+                'role': volunteers[i][1],
+                'mobile': '01${300000000 + i}',
+                'city': 'Cairo',
+                'country': 'Egypt',
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+        }
+        await batch.commit();
+      }
+      await seedDb.collection('settings').doc('volunteers_seeded').set(
+          <String, dynamic>{
+            'seededAt': FieldValue.serverTimestamp(),
+          });
+    } catch (e) {
+      debugPrint('volunteer seed check failed: $e');
+    }
+  }
+
   /// Demo password for the seeded accounts (emails user01..user10@bloodlink.app).
   static const String _seedPassword = '123456';
 
@@ -646,5 +689,28 @@ class BloodDataProvider extends ChangeNotifier {
           });
     }
     await donorBatch.commit();
+
+    // Demo volunteers so the Work-as-volunteer list is never empty.
+    final WriteBatch volBatch = seedDb.batch();
+    const List<List<String>> volunteers = <List<String>>[
+      <String>['Mostafa Adel', 'Blood collector'],
+      <String>['Sara Nabil', 'Social media coordinator'],
+      <String>['Hany Samy', 'Event organizer'],
+    ];
+    for (int i = 0; i < volunteers.length; i++) {
+      volBatch.set(seedDb.collection('volunteers').doc('seed_vol_$i'),
+          <String, dynamic>{
+            'name': volunteers[i][0],
+            'role': volunteers[i][1],
+            'mobile': '01${300000000 + i}',
+            'city': cities[i % cities.length],
+            'country': 'Egypt',
+            'bloodGroup': groups[i % groups.length],
+            'ownerId': uids[i % uids.length],
+            'createdAt': Timestamp.fromDate(
+                DateTime.now().subtract(Duration(minutes: i * 90 + 5))),
+          });
+    }
+    await volBatch.commit();
   }
 }

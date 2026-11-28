@@ -353,6 +353,11 @@ class AppStrings {
     'Delete request': 'حذف الطلب',
     'Something went wrong. Try again.': 'حدث خطأ ما. حاول مرة أخرى.',
     'This request is no longer available': 'هذا الطلب لم يعد متاحًا',
+    'No volunteers yet.': 'لا يوجد متطوعون بعد.',
+    'Volunteer': 'متطوع',
+    'Blood collector': 'جامع دماء',
+    'Social media coordinator': 'منسق وسائل التواصل',
+    'Event organizer': 'منظم فعاليات',
     'Close this request? It will be hidden from other users.':
         'إغلاق هذا الطلب؟ سيُخفى عن باقي المستخدمين.',
     'Reopen this request? It will be visible to everyone again.':

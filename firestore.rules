@@ -98,7 +98,8 @@ service cloud.firestore {
     // Only the seed marker document is used; readable/writable by any
     // signed-in user (the value itself is harmless).
     match /settings/{docId} {
-      allow read, write: if signedIn() && docId == 'seeded';
+      allow read, write: if signedIn()
+          && (docId == 'seeded' || docId == 'volunteers_seeded');
     }
 
     // Default deny for anything else.
