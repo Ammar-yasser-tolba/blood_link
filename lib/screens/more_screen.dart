@@ -89,7 +89,7 @@ class MoreScreen extends StatelessWidget {
                             end: 12,
                             child: InkWell(
                               // Flow: edit (pencil) icon -> Profile Setup (09-13).
-                              onTap: () => AppNavigator.pushThemed(
+                              onTap: () => AppNavigator.push(
                                 context,
                                 const ProfileSetupStep1Screen(isEdit: true),
                               ),
@@ -108,7 +108,7 @@ class MoreScreen extends StatelessWidget {
                             top: -40,
                             child: GestureDetector(
                               // Own avatar -> Profile Setup (edit mode).
-                              onTap: () => AppNavigator.pushThemed(
+                              onTap: () => AppNavigator.push(
                                 context,
                                 const ProfileSetupStep1Screen(isEdit: true),
                               ),

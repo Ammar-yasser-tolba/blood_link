@@ -408,7 +408,7 @@ class _MyRequestsTab extends StatelessWidget {
           AppPrimaryButton(
             label: t(context, 'Create Request'),
             enabled: true,
-            onPressed: () => AppNavigator.pushThemed(
+            onPressed: () => AppNavigator.push(
               context,
               const CreateRequestScreen(),
             ),

@@ -41,7 +41,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
       showSkip: true,
       onBack: () => Navigator.of(context).maybePop(),
       onSkip: () {
-        AppNavigator.pushThemed(
+        AppNavigator.push(
             context, ProfileSetupStep3Screen(isEdit: isEdit));
       },
       content: Padding(
@@ -125,7 +125,7 @@ class ProfileSetupStep2Screen extends StatelessWidget {
         enabled: isEdit || user.isBasicInfoComplete,
         onPressed: () {
           UserService.persistAll(context.read<UserProvider>());
-          AppNavigator.pushThemed(
+          AppNavigator.push(
               context, ProfileSetupStep3Screen(isEdit: isEdit));
         },
       ),

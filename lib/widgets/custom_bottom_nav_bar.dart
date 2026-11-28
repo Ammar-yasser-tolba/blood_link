@@ -80,17 +80,17 @@ class CustomBottomNavBar extends StatelessWidget {
             if (index == currentIndex) return;
             // Bottom navigation goes to 14.2 Home, 24 Search, 29 More.
             if (index == 0) {
-              AppNavigator.pushReplacementThemed(
+              AppNavigator.pushReplacement(
                 context,
                 const HomeScreen(),
               );
             } else if (index == 1) {
-              AppNavigator.pushReplacementThemed(
+              AppNavigator.pushReplacement(
                 context,
                 const SearchScreen(),
               );
             } else if (index == 2) {
-              AppNavigator.pushReplacementThemed(
+              AppNavigator.pushReplacement(
                 context,
                 const MoreScreen(),
               );

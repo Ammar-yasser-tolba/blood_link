@@ -247,11 +247,6 @@ abstract final class BlTheme {
               : IconThemeData(color: c.navInactive),
         ),
       ),
-      dropdownButtonTheme: DropdownButtonThemeData(
-        dropdownColor: c.surface,
-        iconEnabledColor: c.inkMuted,
-        style: text.bodyMedium?.copyWith(color: c.ink),
-      ),
       tabBarTheme: TabBarThemeData(
         labelColor: c.crimson,
         unselectedLabelColor: c.inkMuted,

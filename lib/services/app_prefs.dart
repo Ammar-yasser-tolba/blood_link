@@ -20,6 +20,7 @@ class AppPrefs {
   static const _kProfileCache = 'profile_cache';
   static const _kRecentIds = 'recently_viewed_ids';
   static const _kRating = 'app_rating';
+  static const _kTheme = 'app_theme';
 
   static SharedPreferences? _prefs;
 
@@ -131,6 +132,12 @@ class AppPrefs {
 
   static Future<void> clearRecentlyViewed() =>
       _prefs?.remove(_kRecentIds) ?? Future.value();
+
+  // ---- Theme mode ----
+  /// One of 'system', 'light', 'dark'.
+  static String? get theme => _prefs?.getString(_kTheme);
+  static Future<void> setTheme(String mode) =>
+      _prefs?.setString(_kTheme, mode) ?? Future.value();
 
   // ---- Rate Us ----
   static int? get rating => _prefs?.getInt(_kRating);

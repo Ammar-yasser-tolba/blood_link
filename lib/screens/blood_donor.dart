@@ -46,7 +46,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
       .toList(growable: false);
 
   void _pickBloodGroup() {
-    AppNavigator.pushThemed(
+    AppNavigator.push(
       context,
       OptionPickerScreen(
         title: t(context, 'Blood Group'),
@@ -89,7 +89,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                     : _city,
                 // Flow: place selector -> Select City (48).
                 onTap: () async {
-                  await AppNavigator.pushThemed(
+                  await AppNavigator.push(
                     context,
                     const SelectCityScreen(),
                   );
@@ -134,7 +134,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                                         label: t(context, 'Create Donor'),
                                         enabled: true,
                                         onPressed: () =>
-                                            AppNavigator.pushThemed(
+                                            AppNavigator.push(
                                           context,
                                           const CreateDonorBloodScreen(),
                                         ),

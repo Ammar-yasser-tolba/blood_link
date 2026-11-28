@@ -76,7 +76,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
                   onLanguageTap: widget.onLanguageTap,
                   onCountryTap: widget.onCountryTap ??
-                      () => AppNavigator.pushThemed(
+                      () => AppNavigator.push(
                         context,
                         const CountryScreen(),
                       ),
