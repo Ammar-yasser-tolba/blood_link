@@ -47,13 +47,13 @@ class BlogFeaturedCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Positioned.fill(
+                Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0xAA000000)],
+                        colors: [Colors.transparent, c.imageScrim],
                       ),
                     ),
                   ),
@@ -69,7 +69,7 @@ class BlogFeaturedCard extends StatelessWidget {
                       Text(
                         title,
                         style: tt.titleMedium?.copyWith(
-                          color: Colors.white,
+                          color: c.onOverlay,
                           fontWeight: FontWeight.w800,
                         ),
                         maxLines: 2,
@@ -79,7 +79,7 @@ class BlogFeaturedCard extends StatelessWidget {
                       Text(
                         date,
                         style: tt.bodySmall?.copyWith(
-                          color: Colors.white70,
+                          color: c.onOverlay.withValues(alpha: 0.7),
                         ),
                       ),
                     ],

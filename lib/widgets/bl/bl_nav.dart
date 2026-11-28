@@ -93,7 +93,7 @@ class _NavButton extends StatelessWidget {
             isLabelVisible: badge > 0,
             label: Text(
               badge > 99 ? '99+' : '$badge',
-              style: const TextStyle(fontSize: 9, color: Colors.white),
+              style: TextStyle(fontSize: 9, color: c.onPrimary),
             ),
             backgroundColor: c.crimson,
             child: Icon(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_colors.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 
 /// Shared loading / error state for list screens.
@@ -28,6 +28,8 @@ class ListStatusView extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (error) {
+      final BlColors c = context.bl;
+      final TextTheme tt = Theme.of(context).textTheme;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -37,16 +39,16 @@ class ListStatusView extends StatelessWidget {
               Text(
                 t(context, 'Something went wrong. Try again.'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF6E6B6B)),
+                style: tt.bodyMedium?.copyWith(color: c.inkMuted),
               ),
               const SizedBox(height: 16),
               TextButton(
                 onPressed: onRetry,
                 child: Text(
                   t(context, 'Retry'),
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
+                  style: tt.bodyMedium?.copyWith(
+                    color: c.crimson,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

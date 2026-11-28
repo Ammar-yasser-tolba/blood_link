@@ -58,10 +58,11 @@ class ChatImageBubble extends StatelessWidget {
   final bool outgoing;
 
   void _openFullScreen(BuildContext context) {
+    final BlColors c = context.bl;
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) => Dialog(
-        backgroundColor: Colors.black,
+        backgroundColor: c.overlay,
         insetPadding: EdgeInsets.zero,
         child: Stack(
           children: [
@@ -76,14 +77,15 @@ class ChatImageBubble extends StatelessWidget {
                             (context, child, loadingProgress) =>
                                 loadingProgress == null
                                     ? child
-                                    : const Center(
+                                    : Center(
                                         child: CircularProgressIndicator(
-                                          color: Colors.white,
+                                          color: c.onOverlay,
                                         ),
                                       ),
-                        errorBuilder: (_, _, _) => const Center(
+                        errorBuilder: (_, _, _) => Center(
                           child: Icon(Icons.broken_image,
-                              color: Colors.white54, size: 48),
+                              color: c.onOverlay.withValues(alpha: 0.7),
+                              size: 48),
                         ),
                       ),
               ),
@@ -92,7 +94,7 @@ class ChatImageBubble extends StatelessWidget {
               top: 12,
               end: 12,
               child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: Icon(Icons.close, color: c.onOverlay),
                 onPressed: () => Navigator.of(dialogContext).pop(),
               ),
             ),
@@ -144,15 +146,15 @@ class ChatImageBubble extends StatelessWidget {
               image,
               if (progress != null)
                 Container(
-                  color: Colors.black38,
+                  color: c.scrim,
                   child: SizedBox(
                     width: 120,
                     height: 90,
                     child: Center(
                       child: CircularProgressIndicator(
                         value: progress,
-                        color: Colors.white,
-                        backgroundColor: Colors.white24,
+                        color: c.onOverlay,
+                        backgroundColor: c.onOverlay.withValues(alpha: 0.24),
                       ),
                     ),
                   ),

@@ -67,7 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 IconButton(
                   icon: Icon(
                     i <= selected ? Icons.star : Icons.star_border,
-                    color: const Color(0xFFF5B82E),
+                    color: context.bl.amber,
                     size: 32,
                   ),
                   onPressed: () => setDialogState(() => selected = i),

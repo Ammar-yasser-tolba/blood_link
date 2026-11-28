@@ -31,6 +31,9 @@ class BlColors extends ThemeExtension<BlColors> {
     required this.badgeInfoBg,
     required this.badgeInfoFg,
     required this.scrim,
+    required this.imageScrim,
+    required this.overlay,
+    required this.onOverlay,
     required this.success,
     required this.bubbleIncoming,
     required this.bubbleOutgoing,
@@ -84,6 +87,13 @@ class BlColors extends ThemeExtension<BlColors> {
 
   // Misc
   final Color scrim;
+
+  /// Bottom gradient over article/cover imagery; identical in both themes.
+  final Color imageScrim;
+
+  /// Full-screen photo viewer chrome; identical in both themes.
+  final Color overlay;
+  final Color onOverlay;
   final Color success;
   final Color bubbleIncoming;
   final Color bubbleOutgoing;
@@ -129,6 +139,9 @@ class BlColors extends ThemeExtension<BlColors> {
     badgeInfoBg: Color(0xFFFBEFF1),
     badgeInfoFg: Color(0xFF7C0F24),
     scrim: Color(0x74000000),
+    imageScrim: Color(0xAA000000),
+    overlay: Color(0xFF000000),
+    onOverlay: Color(0xFFFFFFFF),
     success: Color(0xFF0F7B72),
     bubbleIncoming: Color(0xFFF5F0EE),
     bubbleOutgoing: Color(0xFFCB1E3E),
@@ -173,6 +186,9 @@ class BlColors extends ThemeExtension<BlColors> {
     badgeInfoBg: Color(0xFF331419),
     badgeInfoFg: Color(0xFFF3B9C4),
     scrim: Color(0x74000000),
+    imageScrim: Color(0xAA000000),
+    overlay: Color(0xFF000000),
+    onOverlay: Color(0xFFFFFFFF),
     success: Color(0xFF4FD1C5),
     bubbleIncoming: Color(0xFF2A1C1F),
     bubbleOutgoing: Color(0xFFCB1E3E),
