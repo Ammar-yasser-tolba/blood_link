@@ -6,6 +6,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/user_service.dart';
+import '../core/constants/profile_options.dart';
 import '../widgets/option_picker_screen.dart';
 import 'select_city_screen.dart';
 import '../l10n/app_strings.dart';
@@ -20,13 +21,7 @@ class CountryScreen extends StatelessWidget {
   final VoidCallback? onBack;
   final VoidCallback? onNext;
 
-  static const List<String> _countries = <String>[
-    'United States',
-    'Egypt',
-    'India',
-    'Canada',
-    'Egypt',
-  ];
+  static const List<String> _countries = profileCountryOptions;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +41,18 @@ class CountryScreen extends StatelessWidget {
         if (onNext != null) {
           onNext!();
         } else {
-          AppNavigator.pushThemed(context, const SelectCityScreen());
+          // City Save must land back on the CALLER (e.g. Settings), not on
+          // this Country screen — pop City + Country together.
+          AppNavigator.pushThemed(
+            context,
+            SelectCityScreen(
+              onSaved: () {
+                final NavigatorState nav = Navigator.of(context);
+                nav.pop(); // Select City
+                nav.pop(); // Country
+              },
+            ),
+          );
         }
       },
     );
