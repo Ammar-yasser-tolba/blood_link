@@ -27,21 +27,38 @@ import '../l10n/app_strings.dart';
 /// selector is styled as a blood drop and opens the shared option picker;
 /// the chosen group filters the list. Tapping a card opens Post Details.
 class BloodRequestScreen extends StatefulWidget {
-  const BloodRequestScreen({super.key});
+  const BloodRequestScreen({
+    super.key,
+    this.status,
+    this.urgentOnly = false,
+    this.allGroups = false,
+  });
+
+  /// Optional lifecycle filter ('open' / 'fulfilled' / 'closed').
+  final String? status;
+
+  /// When true only urgent requests are listed.
+  final bool urgentOnly;
+
+  /// When true the blood-group filter starts on "all groups" instead of 'B+'.
+  final bool allGroups;
 
   @override
   State<BloodRequestScreen> createState() => _BloodRequestScreenState();
 }
 
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
-  String _bloodGroup = 'B+';
+  late String _bloodGroup = widget.allGroups ? '' : 'B+';
   late String _city = AppPrefs.city ?? '';
 
-  // Public list = open requests + own closed ones (provider.visibleRequests).
+  // Public list = open requests + own closed ones (provider.visibleRequests),
+  // then the optional status / urgency / group / city filters.
   List<BloodRequestModel> _requests(BloodDataProvider data) =>
       data.visibleRequests
       .where((BloodRequestModel r) =>
-          r.bloodType == _bloodGroup &&
+          (_bloodGroup.isEmpty || r.bloodType == _bloodGroup) &&
+          (widget.status == null || r.status == widget.status) &&
+          (!widget.urgentOnly || r.isUrgent) &&
           (_city.isEmpty ||
               (r.city ?? '').toLowerCase() == _city.toLowerCase()))
       .toList(growable: false);
@@ -53,7 +70,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
         title: t(context, 'Blood Group'),
         options: BloodDataProvider.bloodGroups,
         confirmLabel: t(context, 'Select'),
-        initialSelection: _bloodGroup,
+        initialSelection:
+            _bloodGroup.isEmpty ? null : _bloodGroup,
         onConfirm: (String group) {
           setState(() => _bloodGroup = group);
           Navigator.of(context).maybePop();
@@ -232,23 +250,30 @@ class _BloodGroupFilterButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                BloodGroupDrop(
-                  bloodGroup: bloodGroup,
-                  width: 20,
-                  height: 24,
-                  filled: true,
-                  color: AppColors.primary,
-                  textColor: Colors.white,
-                  textSize: 9,
-                ),
-                const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    '${t(context, bloodGroup)} ${t(context, 'Blood')}',
+                if (bloodGroup.isEmpty)
+                  Text(
+                    t(context, 'All groups'),
                     style: AppTextStyles.filterLabel,
+                  )
+                else ...[
+                  BloodGroupDrop(
+                    bloodGroup: bloodGroup,
+                    width: 20,
+                    height: 24,
+                    filled: true,
+                    color: AppColors.primary,
+                    textColor: Colors.white,
+                    textSize: 9,
                   ),
-                ),
+                  const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${t(context, bloodGroup)} ${t(context, 'Blood')}',
+                      style: AppTextStyles.filterLabel,
+                    ),
+                  ),
+                ],
                 const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
                 const Icon(
                   Icons.keyboard_arrow_down,

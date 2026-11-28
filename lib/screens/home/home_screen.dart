@@ -27,6 +27,8 @@ import '../more_screen.dart';
 import '../notification_screen.dart';
 import '../post_details_screen.dart';
 import '../recent_posts_screen.dart';
+import '../registered_users_screen.dart';
+import '../tags_screen.dart';
 import '../../widgets/donation_age_notice.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
@@ -439,13 +441,20 @@ class _HomeScreenState extends State<HomeScreen> {
           : const <int>[],
       '—',
     );
+    // Each tile opens its own live list (see _contributionDestination).
+    Widget tile(int index) => Expanded(
+          child: ContributionTile(
+            item: items[index],
+            onTap: () => _openContribution(context, index),
+          ),
+        );
     return Column(
       children: <Widget>[
         Row(
           children: <Widget>[
             for (int index = 0; index < 3; index++) ...<Widget>[
               if (index > 0) const SizedBox(width: AppSpacing.contributionGap),
-              Expanded(child: ContributionTile(item: items[index])),
+              tile(index),
             ],
           ],
         ),
@@ -454,7 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             for (int index = 3; index < 6; index++) ...<Widget>[
               if (index > 3) const SizedBox(width: AppSpacing.contributionGap),
-              Expanded(child: ContributionTile(item: items[index])),
+              tile(index),
             ],
           ],
         ),
@@ -466,6 +475,21 @@ class _HomeScreenState extends State<HomeScreen> {
   /// blood-drop asset stands in (spec: posts need no image).
   static const String _postFallbackImage =
       'assets/images/Icons/blood_drop_avatar.png';
+
+  /// Routes each "Our Contribution" tile to its live list:
+  /// donors / requests / users / open / urgent / tags (same order as
+  /// [contributionItemsFor]).
+  void _openContribution(BuildContext context, int index) {
+    final Widget screen = switch (index) {
+      0 => const BloodDonorScreen(),
+      1 => const BloodRequestScreen(allGroups: true),
+      2 => const RegisteredUsersScreen(),
+      3 => const BloodRequestScreen(status: 'open', allGroups: true),
+      4 => const BloodRequestScreen(urgentOnly: true, allGroups: true),
+      _ => const TagsScreen(),
+    };
+    AppNavigator.push(context, screen);
+  }
 
   /// Recent Post: newest REAL requests in a two-column compact grid (up to
   /// 4 on Home); "See All" opens [RecentPostsScreen] with the full list.

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/donor_model.dart';
 import '../models/blood_request_model.dart';
+import '../models/user_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'notification_service.dart';
@@ -24,6 +25,7 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> _requests = const <BloodRequestModel>[];
   List<DonorModel> _donors = const <DonorModel>[];
+  List<UserModel> _users = const <UserModel>[];
   int _usersCount = 0;
   bool _requestsLoaded = false;
   bool _donorsLoaded = false;
@@ -34,6 +36,10 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
+
+  /// Registered users (public profile fields) for the users list screen.
+  List<UserModel> get users => _users;
+  bool get usersLoaded => _usersLoaded;
 
   /// True once the first snapshots for requests, donors and users arrived —
   /// stats tiles show a neutral placeholder until then.
@@ -119,11 +125,20 @@ class BloodDataProvider extends ChangeNotifier {
     ));
     _subs.add(_db.collection('users').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
+        _users = snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                _userFromDoc(d))
+            .toList();
         _usersCount = snap.size;
         _usersLoaded = true;
         notifyListeners();
       },
-      onError: (Object e) => debugPrint('users stream error: $e'),
+      onError: (Object e) {
+        debugPrint('users stream error: $e');
+        _usersLoaded = true;
+        _hasError = true;
+        notifyListeners();
+      },
     ));
   }
 
@@ -156,6 +171,22 @@ class BloodDataProvider extends ChangeNotifier {
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
       urgency: (m['urgency'] as String?) ?? 'normal',
+    );
+  }
+
+  static UserModel _userFromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final Map<String, dynamic> m = d.data();
+    return UserModel(
+      name: (m['name'] as String?) ?? '',
+      email: (m['email'] as String?) ?? '',
+      mobile: (m['mobile'] as String?) ?? '',
+      bloodGroup: m['bloodGroup'] as String?,
+      country: m['country'] as String?,
+      city: m['city'] as String?,
+      gender: m['gender'] as String?,
+      about: m['about'] as String?,
+      avatarUrl: m['avatarUrl'] as String?,
     );
   }
 

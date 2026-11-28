@@ -360,6 +360,8 @@ class AppStrings {
     'About': 'حول',
     'Create Ads': 'إعلاناتي',
     'Blood': 'دم',
+    'All groups': 'كل الفصائل',
+    'No users yet.': 'لا يوجد مستخدمون بعد.',
     'New Blood Request': 'طلب دم جديد',
     'New message': 'رسالة جديدة',
     'B+ Blood': 'دم B+',
