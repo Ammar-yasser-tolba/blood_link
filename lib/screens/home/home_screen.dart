@@ -1,13 +1,15 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/app_spacing.dart';
-import '../../core/utils/debouncer.dart';
 import '../../core/constants/blood_groups.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/bl_colors.dart';
+import '../../core/theme/bl_theme.dart';
+import '../../core/utils/debouncer.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/blood_request_model.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
@@ -15,8 +17,10 @@ import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/notification_service.dart';
-import '../../l10n/app_strings.dart';
 import '../../services/user_service.dart';
+import '../../widgets/bl/bl_card.dart';
+import '../../widgets/donation_age_notice.dart';
+import '../../widgets/empty_state_view.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../create_donor_blood_screen.dart';
@@ -28,14 +32,10 @@ import '../notification_screen.dart';
 import '../post_details_screen.dart';
 import '../recent_posts_screen.dart';
 import '../registered_users_screen.dart';
-import '../tags_screen.dart';
-import '../../widgets/donation_age_notice.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
 import '../profile_setup/profile_setup_step1_screen.dart';
-import '../../widgets/empty_state_view.dart';
 import 'home_content.dart';
-import 'widgets/activity_card.dart';
 import 'widgets/blood_group_chip.dart';
 import 'widgets/contribution_tile.dart';
 import 'widgets/home_bottom_nav.dart';
@@ -146,18 +146,22 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // Watches the single app-wide user state. Any update made anywhere in the
     // app rebuilds this screen automatically.
+    final BlColors c = context.bl;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final UserModel user = context.watch<UserProvider>().user;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: AppColors.background,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: c.background,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: c.background,
         body: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,6 +183,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   SearchResultsScreen(query: query),
                 ),
+                onFilterPressed: () =>
+                    AppNavigator.push(context, const SearchScreen()),
                 // Flow: mail icon -> Inbox (22), bell icon -> Notification (21).
                 onMessagesPressed: () => AppNavigator.push(
                   context,
@@ -200,85 +206,95 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
-              const SizedBox(height: AppSpacing.contentTopGap),
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                child: HomePromoBanner(),
-              ),
-              const SizedBox(height: AppSpacing.sectionTopGap),
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                child: HomeSectionHeader(title: 'Activity As'),
-              ),
-              const SizedBox(height: AppSpacing.sectionHeaderGap),
+              const SizedBox(height: 16),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: HomePromoBanner(
+                  onDonateNow: () => AppNavigator.push(
+                    context,
+                    const CreateDonorBloodScreen(),
+                  ),
                 ),
-                child: _buildActivityGrid(context),
               ),
-              const SizedBox(height: AppSpacing.sectionTopGap),
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                child: HomeSectionHeader(title: 'Blood Group'),
-              ),
-              const SizedBox(height: AppSpacing.sectionHeaderGap),
+              const SizedBox(height: 24),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                child: _buildBloodGroupGrid(context),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: _buildStatsRow(context),
               ),
-              const SizedBox(height: AppSpacing.sectionTopGap),
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                child: HomeSectionHeader(title: 'Recently Viewed'),
-              ),
-              const SizedBox(height: AppSpacing.sectionHeaderGap),
+              const SizedBox(height: 24),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: HomeSectionHeader(
+                  title: 'Blood group',
+                  onSeeAll: () =>
+                      AppNavigator.push(context, const BloodDonorScreen()),
                 ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: _buildBloodSupply(context, user),
+              ),
+              const SizedBox(height: 16),
+              _buildBloodGroupGrid(context),
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: HomeSectionHeader(
+                  title: 'Recently viewed',
+                  onSeeAll: () => AppNavigator.push(
+                    context,
+                    const BloodRequestScreen(allGroups: true),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildRecentlyViewedList(context),
               ),
-              const SizedBox(height: AppSpacing.sectionTopGap),
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
-                child: HomeSectionHeader(title: 'Our Contribution'),
-              ),
-              const SizedBox(height: AppSpacing.sectionHeaderGap),
+              const SizedBox(height: 24),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: HomeSectionHeader(title: 'Our contribution'),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildContributionGrid(context),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: HomeSectionHeader(
-                  title: 'Recent Post',
+                  title: 'Recent posts',
+                  seeAllLabel: 'View more',
                   onSeeAll: () => AppNavigator.push(
                     context,
                     const RecentPostsScreen(),
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sectionHeaderGap),
+              const SizedBox(height: 12),
               _buildRecentPosts(context),
-              const SizedBox(height: AppSpacing.contentTopGap),
+              const SizedBox(height: 16),
+              if (context
+                  .watch<BloodDataProvider>()
+                  .visibleRequests
+                  .isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Center(
+                    child: Text(
+                      t(context, "You're all caught up"),
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelMedium
+                          ?.copyWith(color: c.hint),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -303,107 +319,222 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// "Activity As" cards in design order:
-  /// Blood Donor -> 19, Blood Recepent -> 15, Create Post -> 23, Blood Given -> 31.
-  Widget _buildActivityGrid(BuildContext context) {
+  /// Stats row (design 14.2): Donors / Requests live counts, "Create post"
+  /// shortcut and the user's own registered-donor count ("Blood given").
+  Widget _buildStatsRow(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final bool ready = data.statsReady;
-    final List<ActivityItem> items = activityItemsFor(<String>[
-      ready ? '${data.availableDonorsCount}' : '—',
-      ready ? '${data.openRequestsCount}' : '—',
-      t(context, "It's Easy! 3 Step"),
-      t(context, "It's Easy! 1 Step"),
-    ]);
-    final List<VoidCallback> destinations = <VoidCallback>[
-      () => AppNavigator.push(context, const BloodDonorScreen()),
-      () => AppNavigator.push(context, const BloodRequestScreen()),
-      () => AppNavigator.push(context, const CreateRequestScreen()),
-      () =>
-          AppNavigator.push(context, const CreateDonorBloodScreen()),
-    ];
-    return Column(
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    final int myDonors = uid == null
+        ? 0
+        : data.donors.where((d) => d.ownerId == uid).length;
+
+    Widget stat(String value, String label, {VoidCallback? onTap}) {
+      final Widget content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            value,
+            style: tt.headlineSmall?.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w800,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            t(context, label),
+            style: tt.labelSmall?.copyWith(color: c.hint),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      );
+      if (onTap == null) return Expanded(child: content);
+      return Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    return Row(
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: ActivityCard(
-                item: items[0],
-                onTap: destinations[0],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.activityGridGap),
-            Expanded(
-              child: ActivityCard(
-                item: items[1],
-                onTap: destinations[1],
-              ),
-            ),
-          ],
+        stat(ready ? '${data.availableDonorsCount}' : '—', 'Donors'),
+        stat(ready ? '${data.openRequestsCount}' : '—', 'Requests'),
+        stat(
+          '',
+          'Create post',
+          onTap: () =>
+              AppNavigator.push(context, const CreateRequestScreen()),
         ),
-        const SizedBox(height: AppSpacing.activityRowGap),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: ActivityCard(
-                item: items[2],
-                onTap: destinations[2],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.activityGridGap),
-            Expanded(
-              child: ActivityCard(
-                item: items[3],
-                onTap: destinations[3],
-              ),
-            ),
-          ],
-        ),
+        stat('$myDonors', 'Blood given'),
       ],
+    );
+  }
+
+  /// "BLOODSUPPLY.{CITY}" card: real per-group counts of available donors in
+  /// the user's city (all donors when the city is unknown) plus a supply
+  /// level computed from the total.
+  Widget _buildBloodSupply(BuildContext context, UserModel user) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+
+    final String city = (user.city ?? '').trim();
+    final String cityKey = city.toLowerCase();
+    final Map<String, int> counts = <String, int>{
+      for (final String g in bloodGroups) g: 0,
+    };
+    int total = 0;
+    for (final d in data.donors) {
+      if (!d.available) continue;
+      if (cityKey.isNotEmpty &&
+          (d.city ?? '').trim().toLowerCase() != cityKey) {
+        continue;
+      }
+      if (counts.containsKey(d.bloodGroup)) {
+        counts[d.bloodGroup] = counts[d.bloodGroup]! + 1;
+        total++;
+      }
+    }
+
+    final String level = total < 15
+        ? 'LOW'
+        : total < 40
+            ? 'MEDIUM'
+            : 'HIGH';
+    final Color levelColor = level == 'LOW'
+        ? c.badgeUrgentFg
+        : level == 'MEDIUM'
+            ? c.badgeVerifiedFg
+            : c.badgeOpenFg;
+    final Color levelBg = level == 'LOW'
+        ? c.badgeUrgentBg
+        : level == 'MEDIUM'
+            ? c.badgeVerifiedBg
+            : c.badgeOpenBg;
+
+    return BlCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'BLOODSUPPLY.${city.isEmpty ? 'EGYPT' : city.toUpperCase()}',
+                  style: tt.labelMedium?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: levelBg,
+                  borderRadius: BorderRadius.circular(BlTheme.radiusBadge),
+                ),
+                child: Text(
+                  t(context, level),
+                  style: tt.labelSmall?.copyWith(
+                    color: levelColor,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Counts stay LTR so A+..O- never mirror in Arabic.
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              children: <Widget>[
+                for (int i = 0; i < bloodGroups.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      children: <Widget>[
+                        Text(
+                          '${counts[bloodGroups[i]]}',
+                          style: tt.titleMedium?.copyWith(
+                            color: c.ink,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          bloodGroups[i],
+                          style: tt.labelSmall?.copyWith(color: c.hint),
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildBloodGroupGrid(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        _buildBloodGroupRow(context, bloodGroups.sublist(0, 4)),
-        const SizedBox(height: AppSpacing.bloodChipGap),
-        _buildBloodGroupRow(context, bloodGroups.sublist(4, 8)),
-      ],
-    );
-  }
-
-  Widget _buildBloodGroupRow(BuildContext context, List<String> groups) {
-    return Row(
-      children: <Widget>[
-        for (int index = 0; index < groups.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(width: AppSpacing.bloodChipGap),
-          Expanded(
-            // Flow: a blood-group chip opens the donor results for that
-            // group (25 Blood Search).
-            child: BloodGroupChip(
-              label: groups[index],
-              // Each chip opens donor results for ITS OWN group.
-              onTap: () => AppNavigator.push(
-                context,
-                DonorSearchResultsScreen(bloodGroup: groups[index]),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: <Widget>[
+          for (final String group in bloodGroups)
+            // Each chip opens donor results for ITS OWN group (25).
+            SizedBox(
+              width: (MediaQuery.sizeOf(context).width - 48 - 30) / 4,
+              child: BloodGroupChip(
+                label: group,
+                onTap: () => AppNavigator.push(
+                  context,
+                  DonorSearchResultsScreen(bloodGroup: group),
+                ),
               ),
             ),
-          ),
         ],
-      ],
+      ),
     );
   }
 
   Widget _buildRecentlyViewedList(BuildContext context) {
     final items = recentlyViewedItems(
       context.watch<BloodDataProvider>().visibleRequests,
+      unitsSuffix: t(context, 'units'),
+      unitSuffix: t(context, 'unit'),
       languageCode: Localizations.localeOf(context).languageCode,
     );
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
       children: <Widget>[
         for (int index = 0; index < items.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(height: AppSpacing.recentCardGap),
+          if (index > 0) const SizedBox(height: 12),
           // Flow: Recently Viewed card -> Post Details (16).
           RecentlyViewedCard(
             item: items[index],
@@ -417,83 +548,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// "Our Contribution": 4 live tiles — Donors / Requests / Urgent / Users.
   Widget _buildContributionGrid(BuildContext context) {
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final bool ready = data.statsReady;
     final List<ContributionItem> items = contributionItemsFor(
       <String>[
-        t(context, 'Available Donors'),
-        t(context, 'Blood Requests'),
-        t(context, 'Registered Users'),
-        t(context, 'Open Requests'),
-        t(context, 'Urgent Requests'),
-        t(context, 'Tags'),
+        'Donors',
+        'Requests',
+        'Urgent',
+        'Users',
       ],
       ready
           ? <int>[
-              data.availableDonorsCount,
+              data.donors.length,
               data.requests.length,
-              data.usersCount,
-              data.openRequestsCount,
               data.urgentRequestsCount,
-              data.allTags.length,
+              data.usersCount,
             ]
           : const <int>[],
       '—',
     );
-    // Each tile opens its own live list (see _contributionDestination).
+    // Each tile opens its own live list (see _openContribution).
     Widget tile(int index) => Expanded(
           child: ContributionTile(
             item: items[index],
             onTap: () => _openContribution(context, index),
           ),
         );
-    return Column(
+    return Row(
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            for (int index = 0; index < 3; index++) ...<Widget>[
-              if (index > 0) const SizedBox(width: AppSpacing.contributionGap),
-              tile(index),
-            ],
-          ],
-        ),
-        const SizedBox(height: AppSpacing.contributionGap),
-        Row(
-          children: <Widget>[
-            for (int index = 3; index < 6; index++) ...<Widget>[
-              if (index > 3) const SizedBox(width: AppSpacing.contributionGap),
-              tile(index),
-            ],
-          ],
-        ),
+        for (int index = 0; index < items.length; index++) ...<Widget>[
+          if (index > 0) const SizedBox(width: 10),
+          tile(index),
+        ],
       ],
     );
   }
 
-  /// Neutral image for request cards — requests have no photo, so the
-  /// blood-drop asset stands in (spec: posts need no image).
-  static const String _postFallbackImage =
-      'assets/images/Icons/blood_drop_avatar.png';
-
   /// Routes each "Our Contribution" tile to its live list:
-  /// donors / requests / users / open / urgent / tags (same order as
-  /// [contributionItemsFor]).
+  /// donors / requests / urgent / users.
   void _openContribution(BuildContext context, int index) {
     final Widget screen = switch (index) {
       0 => const BloodDonorScreen(),
       1 => const BloodRequestScreen(allGroups: true),
-      2 => const RegisteredUsersScreen(),
-      3 => const BloodRequestScreen(status: 'open', allGroups: true),
-      4 => const BloodRequestScreen(urgentOnly: true, allGroups: true),
-      _ => const TagsScreen(),
+      2 => const BloodRequestScreen(urgentOnly: true, allGroups: true),
+      _ => const RegisteredUsersScreen(),
     };
     AppNavigator.push(context, screen);
   }
 
-  /// Recent Post: newest REAL requests in a two-column compact grid (up to
-  /// 4 on Home); "See All" opens [RecentPostsScreen] with the full list.
+  /// Recent posts: newest REAL requests in a two-column grid (up to 4 on
+  /// Home); "View more" opens [RecentPostsScreen] with the full list.
   Widget _buildRecentPosts(BuildContext context) {
+    final String languageCode = Localizations.localeOf(context).languageCode;
     final List<BloodRequestModel> posts = context
         .watch<BloodDataProvider>()
         .visibleRequests
@@ -501,9 +609,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList(growable: false);
     if (posts.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.screenPadding,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         child: EmptyStateView(
           message: t(
             context,
@@ -513,9 +619,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.screenPadding,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -530,10 +634,8 @@ class _HomeScreenState extends State<HomeScreen> {
           final BloodRequestModel post = posts[index];
           // Flow: a request card -> Post Details (16).
           return RecentPostCard(
-            item: RecentPostItem(
-              title: post.title,
-              imageAsset: _postFallbackImage,
-            ),
+            request: post,
+            languageCode: languageCode,
             onTap: () => AppNavigator.push(
               context,
               PostDetailsScreen(request: post),

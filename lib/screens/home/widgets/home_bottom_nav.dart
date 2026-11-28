@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/bl_colors.dart';
 import '../../../l10n/app_strings.dart';
 
+/// Bottom navigation (design 14.2): Home / Search / More. Active item is
+/// crimson, inactive is muted. Sizes to content; honours the bottom inset.
 class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({super.key, this.selectedIndex = 0, this.onItemSelected});
 
@@ -13,21 +13,18 @@ class HomeBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Container(
-      height: AppSpacing.bottomNavHeight + bottomInset,
-      padding: EdgeInsets.only(bottom: bottomInset),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.divider)),
         boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 16,
-            offset: Offset(0, -2),
-          ),
+          BoxShadow(color: c.shadow, blurRadius: 16, offset: const Offset(0, -2)),
         ],
       ),
+      padding: EdgeInsets.only(bottom: bottomInset),
       child: Row(
         children: <Widget>[
           _NavItem(
@@ -69,36 +66,39 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = selected
-        ? AppColors.navActive
-        : AppColors.navInactiveLabel;
-    final Color iconColor = selected
-        ? AppColors.navActive
-        : AppColors.navInactiveIcon;
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final Color color = selected ? c.crimson : c.navInactive;
 
     return Expanded(
       child: InkResponse(
         onTap: onTap,
         radius: 34,
-        child: Column(
-          children: <Widget>[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: 26,
-              height: 26,
-              child: IconTheme(
-                data: IconThemeData(color: iconColor),
-                child: icon,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                width: 26,
+                height: 26,
+                child: IconTheme(
+                  data: IconThemeData(color: color),
+                  child: icon,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              t(context, label),
-              style: AppTextStyles.navLabel.copyWith(color: color),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                t(context, label),
+                style: tt.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -113,7 +113,7 @@ class _MoreIcon extends StatelessWidget {
     return CustomPaint(
       size: const Size(22, 22),
       painter: _MoreIconPainter(
-        color: IconTheme.of(context).color ?? AppColors.navInactiveIcon,
+        color: IconTheme.of(context).color ?? context.bl.navInactive,
       ),
     );
   }
