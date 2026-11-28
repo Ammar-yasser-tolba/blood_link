@@ -112,7 +112,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                         return SearchRequestCard(
                           title: request.title,
                           hospital: request.hospitalName ?? '',
-                          date: request.date ?? '',
+                          date: request.dateLabel(
+                                Localizations.localeOf(context)
+                                    .languageCode,
+                              ) ??
+                              '',
                           onTap: () => AppNavigator.push(
                             context,
                             PostDetailsScreen(request: request),

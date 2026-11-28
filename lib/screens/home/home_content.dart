@@ -78,8 +78,9 @@ class RecentlyViewedItem {
 /// ids in [AppPrefs]), resolved against the live request list. Falls back to
 /// the newest requests when nothing was viewed yet.
 List<RecentlyViewedItem> recentlyViewedItems(
-  List<BloodRequestModel> requests,
-) {
+  List<BloodRequestModel> requests, {
+  String languageCode = 'en',
+}) {
   final Map<String, BloodRequestModel> byId = <String, BloodRequestModel>{
     for (final BloodRequestModel r in requests)
       if (r.id != null) r.id!: r,
@@ -96,7 +97,7 @@ List<RecentlyViewedItem> recentlyViewedItems(
       title: request.title,
       bloodGroup: request.bloodType,
       hospital: request.hospitalName ?? '',
-      date: request.date ?? '',
+      date: request.dateLabel(languageCode) ?? '',
       request: request,
     );
   }).toList(growable: false);

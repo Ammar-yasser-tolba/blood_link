@@ -1,3 +1,5 @@
+import '../core/utils/date_formatter.dart';
+
 class BloodRequestModel {
   /// Firestore document id (null for local/sample entries).
   final String? id;
@@ -25,6 +27,10 @@ class BloodRequestModel {
   /// Closed/fulfilled requests are hidden from everyone except the owner.
   final String status;
 
+  /// Real Firestore timestamps.
+  final DateTime? neededBy;
+  final DateTime? createdAt;
+
   const BloodRequestModel({
     this.id,
     this.ownerId,
@@ -39,6 +45,8 @@ class BloodRequestModel {
     this.description,
     this.tags = const <String>[],
     this.status = 'open',
+    this.neededBy,
+    this.createdAt,
   });
 
   bool get isDonor => phone != null;
@@ -49,4 +57,11 @@ class BloodRequestModel {
   /// Visible to [viewerUid] when open, or always to the owner.
   bool visibleTo(String? viewerUid) =>
       isOpen || (ownerId != null && ownerId == viewerUid);
+
+  /// Localized display date: prefers the real [neededBy] timestamp, falls
+  /// back to the legacy [date] string for old docs.
+  String? dateLabel(String languageCode) {
+    if (neededBy != null) return formatDateLocalized(neededBy!, languageCode);
+    return date;
+  }
 }

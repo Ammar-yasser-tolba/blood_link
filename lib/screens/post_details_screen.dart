@@ -296,6 +296,8 @@ class _RequestHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? neededByLabel =
+        item.dateLabel(Localizations.localeOf(context).languageCode);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -329,9 +331,12 @@ class _RequestHeader extends StatelessWidget {
                 const SizedBox(height: 10),
                 if (item.hospitalName != null)
                   _MetaRow(icon: Icons.local_hospital_outlined, text: item.hospitalName!),
-                if (item.date != null) ...[
+                if (neededByLabel != null) ...[
                   const SizedBox(height: 6),
-                  _MetaRow(icon: Icons.calendar_month_outlined, text: item.date!),
+                  _MetaRow(
+                    icon: Icons.calendar_month_outlined,
+                    text: neededByLabel,
+                  ),
                 ],
                 if (item.city != null) ...[
                   const SizedBox(height: 6),

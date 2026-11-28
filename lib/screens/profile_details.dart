@@ -498,7 +498,10 @@ class _OtherUserRequests extends StatelessWidget {
               bloodType: r.bloodType,
               title: r.title,
               hospital: r.hospitalName ?? '',
-              date: r.date ?? '',
+              date: r.dateLabel(
+                    Localizations.localeOf(context).languageCode,
+                  ) ??
+                  '',
             ),
           ),
       ],

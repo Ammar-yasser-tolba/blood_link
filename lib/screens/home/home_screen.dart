@@ -346,6 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildRecentlyViewedList(BuildContext context) {
     final items = recentlyViewedItems(
       context.watch<BloodDataProvider>().visibleRequests,
+      languageCode: Localizations.localeOf(context).languageCode,
     );
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(

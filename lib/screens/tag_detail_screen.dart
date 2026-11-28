@@ -57,7 +57,11 @@ class TagDetailScreen extends StatelessWidget {
                         child: TagDetailCard(
                           title: request.title,
                           hospital: request.hospitalName ?? '',
-                          date: request.date ?? '',
+                          date: request.dateLabel(
+                                Localizations.localeOf(context)
+                                    .languageCode,
+                              ) ??
+                              '',
                         ),
                       ),
                       const SizedBox(height: AppDimens.tagDetailCardGap),

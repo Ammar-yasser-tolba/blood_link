@@ -78,6 +78,8 @@ class BloodDataProvider extends ChangeNotifier {
       title: (m['title'] as String?) ?? '',
       hospitalName: m['hospitalName'] as String?,
       date: _fmtDate(m['date']),
+      neededBy: _tsDate(m['neededBy'] ?? m['date']),
+      createdAt: _tsDate(m['createdAt']),
       city: m['city'] as String?,
       contactName: m['contactName'] as String?,
       phone: m['phone'] as String?,
@@ -111,6 +113,9 @@ class BloodDataProvider extends ChangeNotifier {
     }
     return v as String?;
   }
+
+  static DateTime? _tsDate(Object? v) =>
+      v is Timestamp ? v.toDate() : null;
 
   static const List<String> _months = <String>[
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -191,7 +196,7 @@ class BloodDataProvider extends ChangeNotifier {
         'bloodType': bloodType,
         'amount': amount,
         'hospitalName': hospitalName,
-        'date': date != null ? Timestamp.fromDate(date) : null,
+        'neededBy': date != null ? Timestamp.fromDate(date) : null,
         'city': city,
         'contactName': contactName,
         'phone': phone,

@@ -19,6 +19,8 @@ class BloodRequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? dateLabel =
+        request.dateLabel(Localizations.localeOf(context).languageCode);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -108,7 +110,7 @@ class BloodRequestCard extends StatelessWidget {
                             ],
                           ),
                         ],
-                        if (request.date != null) ...[
+                        if (dateLabel != null) ...[
                           const SizedBox(height: 6),
                           Row(
                             children: [
@@ -119,7 +121,7 @@ class BloodRequestCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                request.date!,
+                                dateLabel,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   color: _subText,
