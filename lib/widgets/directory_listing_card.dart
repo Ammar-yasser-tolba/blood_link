@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import '../models/directory_listing_model.dart';
+import 'bl/bl_button.dart';
 
 /// Card for Blood Donate Organization and Ambulance directory screens.
 class DirectoryListingCard extends StatelessWidget {
@@ -13,31 +16,22 @@ class DirectoryListingCard extends StatelessWidget {
     this.onActionTap,
   });
 
-  static const Color _subText = Color(0xFF6E6B6B);
-  static const Color _cardBorder = Color(0xFFE5E5E5);
-  static const Color _cardShadow = Color(0x0F000000);
-
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _cardBorder, width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: _cardShadow,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        color: c.surface,
+        borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+        border: Border.all(color: c.divider, width: 1),
       ),
       padding: const EdgeInsets.all(14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(BlTheme.radiusField),
             child: Image.asset(
               item.imageAsset,
               width: 56,
@@ -52,46 +46,28 @@ class DirectoryListingCard extends StatelessWidget {
               children: [
                 Text(
                   item.title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                    height: 1.25,
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w700,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 _DetailRow(
                   icon: item.firstRowIcon,
                   text: item.firstRowText,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 _DetailRow(
                   icon: item.secondRowIcon,
                   text: item.secondRowText,
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: 112,
+                const SizedBox(height: 10),
+                BlButton(
+                  label: item.actionLabel,
                   height: 36,
-                  child: ElevatedButton(
-                    onPressed: onActionTap ?? () {},
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    child: Text(
-                      item.actionLabel,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
+                  onPressed: onActionTap,
                 ),
               ],
             ),
@@ -110,21 +86,16 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 15,
-          color: AppColors.primary,
-        ),
+        Icon(icon, size: 15, color: c.crimson),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: DirectoryListingCard._subText,
-            ),
+            style: tt.bodySmall?.copyWith(color: c.inkMuted),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

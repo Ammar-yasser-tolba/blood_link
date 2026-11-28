@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../core/theme/bl_colors.dart';
 import '../models/directory_listing_model.dart';
 import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
 import '../services/directory_service.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/country_city_filter_row.dart';
 import '../widgets/directory_listing_card.dart';
 import 'chat_screen.dart';
@@ -36,23 +37,21 @@ class _BloodDonateOrganizationScreenState extends State<BloodDonateOrganizationS
     }
   }
 
-  static const Color _dividerColor = Color(0xFFF4F4F7);
-
   List<DirectoryListingModel> get _organizations =>
       DirectoryService.organizations;
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
           children: [
-            _buildAppBar(context),
-            const Divider(height: 1, thickness: 1, color: _dividerColor),
+            BlTopBar(title: t(context, 'Blood Donation Organization')),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
                   // Flow: Country dropdown -> 47, City dropdown -> 48.
                   CountryCityFilterRow(
@@ -85,39 +84,6 @@ class _BloodDonateOrganizationScreenState extends State<BloodDonateOrganizationS
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildAppBar(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PositionedDirectional(
-            start: 8,
-            child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new,
-                size: 20,
-                color: AppColors.text,
-              ),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          ),
-          Center(
-            child: Text(
-              t(context, 'Blood Donat Organization'),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

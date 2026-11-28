@@ -1,59 +1,59 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 
 /// Reusable bordered list card used by several design screens.
-/// Defaults match the Tags screen; callers can override the height/radius.
+/// Sizes to its content; callers can override the radius.
 class LabeledListCard extends StatelessWidget {
   final String title;
   final String? subtitle;
-  final double height;
   final double radius;
 
   const LabeledListCard({
     super.key,
     required this.title,
     this.subtitle,
-    this.height = AppDimens.tagCardHeight,
-    this.radius = AppDimens.tagCardRadius,
+    this.radius = BlTheme.radiusCard,
   });
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Container(
       width: double.infinity,
-      // Adaptive height: [height] is the MINIMUM — the card grows if the
-      // text needs more room (fixes the 1px tag-row overflow).
-      constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsetsDirectional.only(
         start: 16,
         end: 16,
-        top: 20,
+        top: 16,
         bottom: 12,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: AppColors.fieldBorder, width: 1),
+        border: Border.all(color: c.fieldBorder, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             title,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.listTitle,
+            style: tt.titleSmall?.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           if (subtitle != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
             Text(
               subtitle!,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.listSubtitle,
+              style: tt.bodySmall?.copyWith(color: c.hint),
             ),
           ],
         ],

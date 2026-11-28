@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
 import '../core/donor_model.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import 'profile_widgets.dart';
 import '../l10n/app_strings.dart';
 
@@ -22,6 +21,8 @@ class DonorPlaceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       label: 'Select place, current $place',
@@ -34,17 +35,21 @@ class DonorPlaceSelector extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSizes.bloodDonorPlaceMinHeight,
-              ),
+              constraints: const BoxConstraints(minHeight: 48),
               child: Row(
                 children: [
-                  Text(t(context, 'Select place'), style: AppTextStyles.listHeader),
+                  Text(
+                    t(context, 'Select place'),
+                    style: tt.titleSmall?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  const Icon(
+                  Icon(
                     Icons.location_on,
                     size: 18,
-                    color: AppColors.primary,
+                    color: c.crimson,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -52,7 +57,10 @@ class DonorPlaceSelector extends StatelessWidget {
                       place,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.listHeaderValue,
+                      style: tt.titleSmall?.copyWith(
+                        color: c.crimson,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -78,23 +86,26 @@ class BloodGroupDrop extends StatelessWidget {
   final double width;
   final double height;
   final bool filled;
-  final Color color;
-  final Color textColor;
+  final Color? color;
+  final Color? textColor;
   final double textSize;
 
   const BloodGroupDrop({
     super.key,
     required this.bloodGroup,
-    this.width = AppSizes.bloodDonorDropWidth,
-    this.height = AppSizes.bloodDonorDropHeight,
+    this.width = 40,
+    this.height = 52,
     this.filled = false,
-    this.color = AppColors.primary,
-    this.textColor = AppColors.primary,
-    this.textSize = AppSizes.bloodDonorDropTextSize,
+    this.color,
+    this.textColor,
+    this.textSize = 13,
   });
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final Color dropColor = color ?? c.crimson;
+    final Color labelColor = textColor ?? dropColor;
     return SizedBox(
       width: width,
       height: height,
@@ -103,8 +114,8 @@ class BloodGroupDrop extends StatelessWidget {
           Positioned.fill(
             child: CustomPaint(
               painter: _BloodDropPainter(
-                color: color,
-                strokeWidth: AppSizes.bloodDonorDropStrokeWidth,
+                color: dropColor,
+                strokeWidth: 1.6,
                 filled: filled,
               ),
             ),
@@ -124,7 +135,7 @@ class BloodGroupDrop extends StatelessWidget {
                       fontSize: textSize,
                       height: 1,
                       fontWeight: FontWeight.w700,
-                      color: textColor,
+                      color: labelColor,
                     ),
                   ),
                 ),
@@ -196,7 +207,9 @@ class BloodDonorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppSizes.bloodDonorCardRadius);
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(BlTheme.radiusCard);
 
     return Semantics(
       button: onTap != null,
@@ -204,31 +217,29 @@ class BloodDonorCard extends StatelessWidget {
           '${donor.name}, ${donor.bloodGroup} blood, ${donor.phoneNumber}',
       excludeSemantics: true,
       child: Material(
-        color: Colors.white,
+        color: c.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: const BorderSide(color: AppColors.fieldBorder),
+          side: BorderSide(color: c.fieldBorder),
         ),
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSizes.bloodDonorCardMinHeight,
-            ),
+            constraints: const BoxConstraints(minHeight: 72),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSizes.bloodDonorCardHorizontalPadding,
-                vertical: AppSizes.bloodDonorCardVerticalPadding,
+                horizontal: 14,
+                vertical: 12,
               ),
               child: Row(
                 children: [
                   ProfileAvatar(
-                    size: AppSizes.bloodDonorAvatarSize,
+                    size: 44,
                     child: BloodGroupDrop(bloodGroup: donor.bloodGroup),
                   ),
-                  const SizedBox(width: AppSizes.bloodDonorAvatarTextGap),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -238,27 +249,28 @@ class BloodDonorCard extends StatelessWidget {
                           donor.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.donorName,
+                          style: tt.titleSmall?.copyWith(
+                            color: c.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(
-                          height: AppSizes.bloodDonorNamePhoneGap,
-                        ),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.phone_outlined,
-                              size: AppSizes.bloodDonorPhoneIconSize,
-                              color: AppColors.primary,
+                              size: 15,
+                              color: c.crimson,
                             ),
-                            const SizedBox(
-                              width: AppSizes.bloodDonorPhoneIconGap,
-                            ),
+                            const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 donor.phoneNumber,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.donorPhone,
+                                style: tt.bodySmall?.copyWith(
+                                  color: c.inkMuted,
+                                ),
                               ),
                             ),
                           ],
@@ -290,7 +302,9 @@ class BloodFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppSizes.bloodDonorFilterRadius);
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(BlTheme.radiusButton);
 
     return Semantics(
       button: true,
@@ -300,23 +314,21 @@ class BloodFilterChip extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSizes.bloodDonorFilterTapPadding,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Container(
-            height: AppSizes.bloodDonorFilterHeight,
+            constraints: const BoxConstraints(minHeight: 36),
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.bloodDonorFilterHorizontalPadding,
+              horizontal: 14,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: c.surface,
               borderRadius: radius,
-              border: Border.all(color: AppColors.primary),
-              boxShadow: const [
+              border: Border.all(color: c.crimson),
+              boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: AppColors.cardShadow,
+                  color: c.shadow,
                   blurRadius: 12,
-                  offset: Offset(0, 4),
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -325,13 +337,19 @@ class BloodFilterChip extends StatelessWidget {
               children: [
                 Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Text(label, style: AppTextStyles.filterLabel),
+                  child: Text(
+                    label,
+                    style: tt.labelLarge?.copyWith(
+                      color: c.crimson,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: AppSizes.bloodDonorFilterTextGap),
-                const Icon(
+                const SizedBox(width: 6),
+                Icon(
                   Icons.keyboard_arrow_down,
                   size: 18,
-                  color: AppColors.primary,
+                  color: c.crimson,
                 ),
               ],
             ),

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import '../navigation/app_navigator.dart';
 import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
 import '../screens/tag_detail_screen.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/labeled_list_card.dart';
 import '../l10n/app_strings.dart';
 
@@ -19,30 +18,27 @@ class TagsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AuthTopBar(
+              BlTopBar(
                 title: t(context, 'Tags'),
-                titleStyle: AppTextStyles.listSectionTitle.copyWith(
-                  color: Colors.black,
-                ),
-                showDivider: false,
                 onBack: onBack ?? () {
                   Navigator.of(context).maybePop();
                 },
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
+                  horizontal: 20,
                 ),
                 child: Column(
                   children: [
-                    const SizedBox(height: 36),
+                    const SizedBox(height: 24),
                     for (final item in context.watch<BloodDataProvider>().allTags) ...[
                       InkWell(
                         // Flow: tag row (38) -> Tag results (39).
@@ -56,11 +52,12 @@ class TagsScreen extends StatelessWidget {
                               '${item.count} ${t(context, item.count == 1 ? 'Request' : 'Requests')}',
                         ),
                       ),
-                      const SizedBox(height: AppDimens.conversationGap),
+                      const SizedBox(height: 12),
                     ],
                   ],
                 ),
               ),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -68,4 +65,3 @@ class TagsScreen extends StatelessWidget {
     );
   }
 }
-
