@@ -164,6 +164,10 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             AuthTopBar(
               title: widget.otherName ?? t(context, 'Chat'),
+              avatar: RemoteUserAvatar(
+                userId: _otherUserId,
+                size: AppDimens.chatAvatarSize,
+              ),
               titleStyle:
                   AppTextStyles.listSectionTitle.copyWith(color: Colors.black),
               showDivider: false,
