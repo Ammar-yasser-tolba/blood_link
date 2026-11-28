@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/blood_groups.dart';
 import '../../core/theme/app_colors.dart';
+import '../../models/blood_request_model.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
@@ -318,18 +319,54 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Neutral image for request cards — requests have no photo, so the
+  /// blood-drop asset stands in (spec: posts need no image).
+  static const String _postFallbackImage =
+      'assets/images/Icons/blood_drop_avatar.png';
+
   Widget _buildRecentPosts(BuildContext context) {
+    // "Recent Post" shows the newest REAL requests from Firestore (visible
+    // to every user). When there are none yet, the promo cards remain.
+    final List<BloodRequestModel> posts = context
+        .watch<BloodDataProvider>()
+        .requests
+        .take(5)
+        .toList(growable: false);
+    final bool usePosts = posts.isNotEmpty;
+    final int count = usePosts ? posts.length : recentPostItems.length;
     return Column(
       children: <Widget>[
         SizedBox(
           height: AppSpacing.postCardHeight,
           child: PageView.builder(
             controller: _postsController,
-            itemCount: recentPostItems.length,
+            itemCount: count,
             onPageChanged: (int index) {
               setState(() => _currentPostPage = index);
             },
             itemBuilder: (BuildContext context, int index) {
+              if (usePosts) {
+                final BloodRequestModel post = posts[index];
+                // Flow: a request card -> Post Details (16).
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenPadding,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: RecentPostCard(
+                      item: RecentPostItem(
+                        title: post.title,
+                        imageAsset: _postFallbackImage,
+                      ),
+                      onTap: () => AppNavigator.push(
+                        context,
+                        PostDetailsScreen(request: post),
+                      ),
+                    ),
+                  ),
+                );
+              }
               // Flow: Recent Post card -> Blog (41).
               return Padding(
                 padding: const EdgeInsets.symmetric(
@@ -352,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            for (int i = 0; i < recentPostItems.length; i++) ...<Widget>[
+            for (int i = 0; i < count; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: 6),
               GestureDetector(
                 onTap: () => _postsController.animateToPage(
