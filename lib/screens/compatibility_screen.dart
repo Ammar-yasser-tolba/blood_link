@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import '../services/blood_data_service.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/blood_donor_widgets.dart';
 import '../l10n/app_strings.dart';
 
@@ -35,18 +35,30 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildTopBar(),
+            BlTopBar(
+              title: t(context, 'Compatibility'),
+              actions: [
+                IconButton(
+                  tooltip: _tableView ? t(context, 'Grid view') : t(context, 'Table view'),
+                  icon: Icon(
+                    _tableView ? Icons.grid_view_rounded : Icons.table_chart_outlined,
+                    size: 22,
+                    color: c.crimson,
+                  ),
+                  onPressed: () => setState(() => _tableView = !_tableView),
+                ),
+              ],
+            ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _tableView ? _buildTable() : _buildGrid(),
               ),
             ),
@@ -56,61 +68,19 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
     );
   }
 
-  Widget _buildTopBar() {
-    return SizedBox(
-      height: 56,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PositionedDirectional(
-            start: 8,
-            child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new,
-                size: 20,
-                color: AppColors.text,
-              ),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          ),
-          Center(
-            child: Text(
-              t(context, 'Compatibility'),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ),
-          PositionedDirectional(
-            end: 8,
-            child: IconButton(
-              tooltip: _tableView ? t(context, 'Grid view') : t(context, 'Table view'),
-              icon: Icon(
-                _tableView ? Icons.grid_view_rounded : Icons.table_chart_outlined,
-                size: 22,
-                color: AppColors.primary,
-              ),
-              onPressed: () => setState(() => _tableView = !_tableView),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Grid view (43): one card per recipient blood group listing the donor
   /// groups that can give to it.
   Widget _buildGrid() {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 16),
         Text(
           t(context, 'Recipient can receive from'),
-          style: AppTextStyles.bodyMuted,
+          style: tt.bodySmall?.copyWith(color: c.inkMuted),
         ),
         const SizedBox(height: 14),
         for (int i = 0; i < _groups.length; i++) ...[
@@ -120,7 +90,7 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        const SizedBox(height: AppDimens.xl),
+        const SizedBox(height: 32),
       ],
     );
   }
@@ -128,8 +98,11 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
   /// Table view (44): donor groups down the side, recipient groups across
   /// the top; a red drop marks a compatible pair.
   Widget _buildTable() {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 16),
         SingleChildScrollView(
@@ -144,12 +117,14 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
                     SizedBox(
                       width: 44,
                       child: Center(
-                        child: Text(
-                          group,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.text,
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            group,
+                            style: tt.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: c.ink,
+                            ),
                           ),
                         ),
                       ),
@@ -165,12 +140,14 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
                       SizedBox(
                         width: 44,
                         child: Center(
-                          child: Text(
-                            donor,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.text,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              donor,
+                              style: tt.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: c.ink,
+                              ),
                             ),
                           ),
                         ),
@@ -181,15 +158,15 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
                           height: 30,
                           child: Center(
                             child: _canDonate(donor, recipient)
-                                ? const Icon(
+                                ? Icon(
                                     Icons.favorite,
                                     size: 14,
-                                    color: AppColors.primary,
+                                    color: c.crimson,
                                   )
-                                : const Icon(
+                                : Icon(
                                     Icons.remove,
                                     size: 12,
-                                    color: AppColors.hint,
+                                    color: c.hint,
                                   ),
                           ),
                         ),
@@ -199,7 +176,7 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppDimens.xl),
+        const SizedBox(height: 32),
       ],
     );
   }
@@ -213,12 +190,14 @@ class _RecipientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.formBorder),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+        border: Border.all(color: c.fieldBorder),
       ),
       child: Row(
         children: [
@@ -227,19 +206,19 @@ class _RecipientCard extends StatelessWidget {
             width: 44,
             height: 44,
             filled: true,
-            textColor: Colors.white,
+            textColor: c.onPrimary,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Recipient $recipient',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -254,15 +233,17 @@ class _RecipientCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryWash,
-                          borderRadius: BorderRadius.circular(12),
+                          color: c.primarySoft,
+                          borderRadius: BorderRadius.circular(BlTheme.radiusChip),
                         ),
-                        child: Text(
-                          donor,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            donor,
+                            style: tt.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: c.crimson,
+                            ),
                           ),
                         ),
                       ),

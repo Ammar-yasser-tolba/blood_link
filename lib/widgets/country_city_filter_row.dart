@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../l10n/app_strings.dart';
 
 /// Two-column Country and City dropdown filter row.
 class CountryCityFilterRow extends StatelessWidget {
@@ -16,15 +19,13 @@ class CountryCityFilterRow extends StatelessWidget {
     this.onCityTap,
   });
 
-  static const Color _fillColor = Color(0xFFF5F5F8);
-
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Expanded(
           child: _FilterDropdownBox(
-            label: 'Country',
+            label: t(context, 'Country'),
             value: country,
             onTap: onCountryTap,
           ),
@@ -32,7 +33,7 @@ class CountryCityFilterRow extends StatelessWidget {
         const SizedBox(width: 16),
         Expanded(
           child: _FilterDropdownBox(
-            label: 'City',
+            label: t(context, 'City'),
             value: city,
             onTap: onCityTap,
           ),
@@ -55,44 +56,40 @@ class _FilterDropdownBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: AppColors.text,
-          ),
+          style: tt.labelMedium?.copyWith(color: c.inkMuted),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Material(
-          color: CountryCityFilterRow._fillColor,
-          borderRadius: BorderRadius.circular(6),
+          color: c.field,
+          borderRadius: BorderRadius.circular(BlTheme.radiusField),
           child: InkWell(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(BlTheme.radiusField),
             onTap: onTap,
             child: Container(
-              height: 44,
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       value,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.text,
-                      ),
+                      style: tt.bodyMedium?.copyWith(color: c.ink),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down,
                     size: 20,
-                    color: AppColors.text,
+                    color: c.hint,
                   ),
                 ],
               ),

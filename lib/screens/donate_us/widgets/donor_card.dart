@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/bl_colors.dart';
 
 /// One donor row on the Donate Us screen.
-///
-/// The avatar is a placeholder because the design's photo assets are not in
-/// the repository. Tapping is reserved for the later wiring task.
 class DonorCard extends StatelessWidget {
   const DonorCard({
     super.key,
@@ -22,52 +17,61 @@ class DonorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Semantics(
       label: '$name, $phone',
-      child: InkResponse(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpacing.donateDonorCardHeight,
-          ),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              border: Border(
-                top: BorderSide(color: AppColors.border, width: 1),
-                bottom: BorderSide(color: AppColors.border, width: 1),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                _DonorAvatar(name: name),
-                const SizedBox(width: AppSpacing.donateDonorTextGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Align(
-                        alignment: AlignmentDirectional.center,
-                        child: Text(
-                          name,
-                          style: AppTextStyles.donorName,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        phone,
-                        style: AppTextStyles.donorPhone,
-                        textAlign: TextAlign.start,
-                      ),
-                    ],
-                  ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: c.divider, width: 1),
+                  bottom: BorderSide(color: c.divider, width: 1),
                 ),
-              ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  _DonorAvatar(name: name),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Align(
+                          alignment: AlignmentDirectional.center,
+                          child: Text(
+                            name,
+                            style: tt.titleSmall?.copyWith(
+                              color: c.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          phone,
+                          style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -83,17 +87,18 @@ class _DonorAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Container(
-      width: AppSpacing.donateDonorAvatarSize,
-      height: AppSpacing.donateDonorAvatarSize,
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
-        color: AppColors.donorAvatarBackground,
+        color: c.avatarFallback,
         shape: BoxShape.circle,
       ),
       child: Icon(
         Icons.person,
-        size: 34,
-        color: AppColors.navInactiveIcon,
+        size: 30,
+        color: c.hint,
         semanticLabel: '$name avatar placeholder',
       ),
     );
