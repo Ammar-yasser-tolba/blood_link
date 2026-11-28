@@ -89,6 +89,7 @@ class BloodDataProvider extends ChangeNotifier {
       ownerId: m['ownerId'] as String?,
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
+      urgency: (m['urgency'] as String?) ?? 'normal',
     );
   }
 
@@ -187,6 +188,7 @@ class BloodDataProvider extends ChangeNotifier {
     String? description,
     String? ownerName,
     List<String> tags = const <String>[],
+    String? urgency,
   }) async {
     final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
     try {
@@ -205,6 +207,7 @@ class BloodDataProvider extends ChangeNotifier {
         'ownerId': ownerId,
         'ownerName': ownerName,
         'status': 'open',
+        'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
         'createdAt': FieldValue.serverTimestamp(),
       });
       // Notification for the owner: their request was posted (Stage 8).
@@ -473,6 +476,8 @@ class BloodDataProvider extends ChangeNotifier {
             'ownerId': uids[i % names.length],
             'ownerName': names[i % names.length],
             'status': 'open',
+            // A few seeded requests demo the urgent badge.
+            'urgency': i == 4 || i == 6 ? 'urgent' : 'normal',
             'createdAt': FieldValue.serverTimestamp(),
           });
     }

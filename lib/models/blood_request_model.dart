@@ -31,6 +31,9 @@ class BloodRequestModel {
   final DateTime? neededBy;
   final DateTime? createdAt;
 
+  /// 'normal' (default) or 'urgent'.
+  final String urgency;
+
   const BloodRequestModel({
     this.id,
     this.ownerId,
@@ -47,12 +50,16 @@ class BloodRequestModel {
     this.status = 'open',
     this.neededBy,
     this.createdAt,
+    this.urgency = 'normal',
   });
 
   bool get isDonor => phone != null;
 
   /// True while the request is publicly visible (open).
   bool get isOpen => status == 'open';
+
+  /// Urgent requests show a red badge on cards and Post Details.
+  bool get isUrgent => urgency == 'urgent';
 
   /// Visible to [viewerUid] when open, or always to the owner.
   bool visibleTo(String? viewerUid) =>

@@ -35,6 +35,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   String? _date;
   String? _country;
   String? _city;
+  String _urgency = 'Normal';
   bool _busy = false;
   String? _error;
 
@@ -144,6 +145,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           phone: _mobileController.text.trim(),
           description: _whyController.text.trim(),
           ownerName: context.read<UserProvider>().user.name,
+          urgency: _urgency == 'Urgent' ? 'urgent' : 'normal',
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -229,6 +231,18 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       value: _date,
                       onChanged: (String value) =>
                           setState(() => _date = value),
+                    ),
+                    const SizedBox(
+                      height: AppSizes.createRequestFieldGap -
+                          AppSizes.createRequestDropdownTapPadding,
+                    ),
+                    _dropdown(
+                      label: t(context, 'Urgency'),
+                      hint: t(context, 'Select'),
+                      items: const <String>['Normal', 'Urgent'],
+                      value: _urgency,
+                      onChanged: (String value) =>
+                          setState(() => _urgency = value),
                     ),
                     const SizedBox(
                       height: AppSizes.createRequestFieldGap -
