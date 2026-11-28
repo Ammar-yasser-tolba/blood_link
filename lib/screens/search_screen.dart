@@ -1,30 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../core/theme/bl_colors.dart';
 import '../core/utils/debouncer.dart';
-
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
+import '../l10n/app_strings.dart';
+import '../models/blood_request_model.dart';
+import '../models/user_model.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../services/blood_data_service.dart';
-import 'package:provider/provider.dart';
-import '../widgets/auth_widgets.dart';
-import '../widgets/inbox_widgets.dart';
-import '../widgets/search_widgets.dart';
-import 'donor_search_results_screen.dart';
-import 'home/home_screen.dart';
-import 'more_screen.dart';
-import 'post_details_screen.dart';
-import 'profile_details.dart';
-import 'search_results_screen.dart';
-import 'tag_detail_screen.dart';
-import '../l10n/app_strings.dart';
+import '../services/notification_service.dart';
+import '../widgets/bl/bl_chips.dart';
+import '../widgets/bl/bl_directory.dart';
+import '../widgets/bl/bl_field.dart';
+import '../screens/home/widgets/blood_group_chip.dart';
+import '../screens/home/widgets/home_bottom_nav.dart';
+import '../screens/home/home_screen.dart';
+import '../screens/more_screen.dart';
+import '../screens/post_details_screen.dart';
+import '../screens/profile_details.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
+import '../screens/donor_search_results_screen.dart';
+import '../screens/search_results_screen.dart';
+import '../screens/tag_detail_screen.dart';
 
-/// Search screen rebuilt from `Screen/24_Search.png`.
-///
-/// UI only: every tappable element has an empty callback until the navigation
-/// and backend phases attach behaviour.
+/// Search tab (flow 24/27): themed search field, blood-group grid, best
+/// tags, recent requests and a recent donor — all wired to live data.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, this.initialQuery});
 
@@ -38,10 +40,18 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final Debouncer _debouncer = Debouncer();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialQuery ?? '');
+  }
 
   @override
   void dispose() {
     _debouncer.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -57,253 +67,205 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-
   @override
   Widget build(BuildContext context) {
+    final UserModel user = context.watch<UserProvider>().user;
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            AuthTopBar(
-              title: t(context, 'Search'),
-              height: AppSizes.searchTopBarHeight,
-              dividerHeight: 1,
-              dividerColor: AppColors.divider,
-              titleStyle: AppTextStyles.notificationTopBarTitle,
-              showBackButton: false,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            StreamBuilder<int>(
+              stream: NotificationService.unreadCountStream(),
+              initialData: 0,
+              builder: (context, snapshot) => BlDirectoryHeader(
+                title: t(context, 'Search'),
+                user: user,
+                badgeCount: snapshot.data ?? 0,
+                showBack: false,
+                onAvatarTap: () => AppNavigator.push(
+                  context,
+                  const ProfileSetupStep1Screen(isEdit: true),
+                ),
+              ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(
-                  bottom: AppSizes.searchBottomPadding,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: AppSizes.searchFieldTopGap),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSizes.pagePadding,
-                      ),
-                      child: InboxSearchField(
-                        hintText: t(context, 'Search Blood'),
-                        height: AppSizes.searchFieldHeight,
-                        radius: AppSizes.searchFieldRadius,
-                        iconColor: AppColors.searchNavInactive,
-                        hintStyle: AppTextStyles.searchFieldHint,
-                        borderColor: AppColors.searchFieldBorder,
-                        autofillHints: <String>[AutofillHints.name],
-                        // Live search: typing opens results after a debounce;
-                        // submitting still works for the keyboard action.
-                        onChanged: _onQueryChanged,
-                        onSubmitted: (String query) => AppNavigator.push(
-                          context,
-                          SearchResultsScreen(query: query),
-                        ),
-                        initialQuery: widget.initialQuery,
-                      ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: <Widget>[
+                  BlSearchBar(
+                    controller: _controller,
+                    hint: t(context, 'Search Blood'),
+                    onChanged: _onQueryChanged,
+                    onSubmitted: (String query) => AppNavigator.push(
+                      context,
+                      SearchResultsScreen(query: query),
                     ),
-                    const SizedBox(height: AppSizes.searchSectionGap),
-                    _SectionTitle(t(context, 'Blood Group')),
-                    const SizedBox(height: AppSizes.searchSectionContentGap),
-                    const _BloodGroupGrid(),
-                    const SizedBox(height: AppSizes.searchSectionGap),
-                    _SectionTitle(t(context, 'Best Tags')),
-                    const SizedBox(height: AppSizes.searchTagsTopGap),
-                    const _TagRow(),
-                    const SizedBox(height: AppSizes.searchRequestTopGap),
-                    _SectionTitle(t(context, 'Recent Blood Request')),
-                    const SizedBox(height: AppSizes.searchSectionContentGap),
-                    const _RequestList(),
-                    const SizedBox(height: AppSizes.searchDonorTopGap),
-                    _SectionTitle(t(context, 'Recent Blood Donor')),
-                    const SizedBox(height: AppSizes.searchSectionContentGap),
-                    const _DonorRow(),
-                  ],
-                ),
-              ),
-            ),
-            SearchBottomNav(
-              // Bottom navigation (24/27/28) -> Home (14.2) / Search / More
-              // (29). pushReplacement keeps tabs from stacking duplicates.
-              onHomeTap: () => AppNavigator.pushReplacement(
-                context,
-                const HomeScreen(),
-              ),
-              onSearchTap: () => AppNavigator.pushReplacement(
-                context,
-                const SearchScreen(),
-              ),
-              onMoreTap: () => AppNavigator.pushReplacement(
-                context,
-                const MoreScreen(),
+                  ),
+                  const SizedBox(height: 20),
+                  _SectionLabel(t(context, 'Blood Group')),
+                  const SizedBox(height: 10),
+                  _BloodGroupGrid(),
+                  const SizedBox(height: 20),
+                  _SectionLabel(t(context, 'Best Tags')),
+                  const SizedBox(height: 10),
+                  _TagRow(),
+                  const SizedBox(height: 24),
+                  _SectionLabel(t(context, 'Recent Blood Request')),
+                  const SizedBox(height: 10),
+                  _RequestList(languageCode: languageCode),
+                  const SizedBox(height: 24),
+                  _SectionLabel(t(context, 'Recent Blood Donor')),
+                  const SizedBox(height: 10),
+                  _DonorRow(),
+                ],
               ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: HomeBottomNav(
+        selectedIndex: 1,
+        onItemSelected: (int index) {
+          // Bottom navigation -> Home (14.2) / Search / More (29).
+          // pushReplacement keeps tabs from stacking duplicates.
+          switch (index) {
+            case 0:
+              AppNavigator.pushReplacement(context, const HomeScreen());
+            case 2:
+              AppNavigator.pushReplacement(context, const MoreScreen());
+          }
+        },
+      ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String text;
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
 
-  const _SectionTitle(this.text);
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: Text(text, style: AppTextStyles.searchSectionTitle),
+    return Text(
+      text,
+      style: Theme.of(context)
+          .textTheme
+          .titleSmall
+          ?.copyWith(
+            color: context.bl.ink,
+            fontWeight: FontWeight.w800,
+          ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }
 
 class _BloodGroupGrid extends StatelessWidget {
-  const _BloodGroupGrid();
-
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // The first warm-up frame can report width 0; do not build negative
-          // chip constraints until a real width arrives.
-          if (constraints.maxWidth <= 0) {
-            return const SizedBox.shrink();
-          }
-          final gap = AppSizes.searchChipGap;
-          final width = ((constraints.maxWidth - gap * 3) / 4)
-              .clamp(
-                AppSizes.bloodDonorPlaceMinHeight,
-                AppSizes.searchChipWidth,
-              )
-              .toDouble();
-          return Column(
-            children: [
-              for (var start = 0; start < BloodDataProvider.bloodGroups.length; start += 4)
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: start == 0 ? 0 : AppSizes.searchChipGap + 1,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (final label in BloodDataProvider.bloodGroups.sublist(start, start + 4))
-                        SearchBloodGroupChip(
-                          label: label,
-                          width: width,
-                          // Flow: a blood-group chip opens the donor results
-                          // list for that group (25).
-                          onTap: () => AppNavigator.push(
-                            context,
-                            DonorSearchResultsScreen(bloodGroup: label),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 0.72,
+      children: <Widget>[
+        for (final String label in BloodDataProvider.bloodGroups)
+          BloodGroupChip(
+            label: label,
+            // Flow: a blood-group chip opens the donor results list (25).
+            onTap: () => AppNavigator.push(
+              context,
+              DonorSearchResultsScreen(bloodGroup: label),
+            ),
+          ),
+      ],
     );
   }
 }
 
 class _TagRow extends StatelessWidget {
-  const _TagRow();
-
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: Wrap(
-        spacing: AppSizes.searchTagGap,
-        runSpacing: 4,
-        children: [
-          for (final tag in context.watch<BloodDataProvider>().bestTags)
-            SearchTagChip(
-              label: tag,
-              // Flow: tag chip -> Tag results (39).
-              onTap: () => AppNavigator.push(
-                context,
-                TagDetailScreen(tag: tag),
-              ),
+    final List<String> tags = context.watch<BloodDataProvider>().bestTags;
+    if (tags.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        for (final String tag in tags)
+          BlTagChip(
+            label: tag,
+            // Flow: tag chip -> Tag results (39).
+            onTap: () => AppNavigator.push(
+              context,
+              TagDetailScreen(tag: tag),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
 class _RequestList extends StatelessWidget {
-  const _RequestList();
+  const _RequestList({required this.languageCode});
+
+  final String languageCode;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: Column(
-        children: [
-          for (final request in context
-              .watch<BloodDataProvider>()
-              .visibleRequests
-              .take(3))
-            Padding(
-              padding: EdgeInsets.only(
-                top: identical(request, context
-                    .read<BloodDataProvider>()
-                    .visibleRequests
-                    .first)
-                    ? 0
-                    : AppSizes.searchCardGap,
-              ),
-              child: SearchRequestCard(
-                title: request.title,
-                hospital: request.hospitalName ?? '',
-                date: request.dateLabel(
-                      Localizations.localeOf(context).languageCode,
-                    ) ??
-                    '',
-                // Flow: request card -> Post Details (16).
-                onTap: () => AppNavigator.push(
-                  context,
-                  PostDetailsScreen(request: request),
-                ),
+    final List<BloodRequestModel> requests = context
+        .watch<BloodDataProvider>()
+        .visibleRequests
+        .take(3)
+        .toList(growable: false);
+    if (requests.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: <Widget>[
+        for (final BloodRequestModel request in requests)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            // Flow: request card -> Post Details (16).
+            child: BlRequestCard(
+              request: request,
+              languageCode: languageCode,
+              onTap: () => AppNavigator.push(
+                context,
+                PostDetailsScreen(request: request),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
 class _DonorRow extends StatelessWidget {
-  const _DonorRow();
-
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.pagePadding),
-      child: Builder(
-        builder: (context) {
-          final donors = context.watch<BloodDataProvider>().donors;
-          if (donors.isEmpty) return const SizedBox.shrink();
-          return SearchDonorCard(
-            donor: donors.first,
-            // Flow: donor card -> User Profile (17) of THAT donor.
-            onTap: () => AppNavigator.push(
-              context,
-              ProfileDetailsScreen(subject: BloodDataService.donorSubject(donors.first)),
-            ),
-          );
-        },
+    final donors = context.watch<BloodDataProvider>().donors;
+    if (donors.isEmpty) return const SizedBox.shrink();
+    final donor = donors.first;
+    return BlDonorCard(
+      name: donor.name,
+      bloodGroup: donor.bloodGroup,
+      city: donor.city,
+      phone: donor.phoneNumber,
+      available: donor.available,
+      // Flow: donor card -> User Profile (17) of THAT donor.
+      onTap: () => AppNavigator.push(
+        context,
+        ProfileDetailsScreen(subject: BloodDataService.donorSubject(donor)),
       ),
     );
   }
 }
-

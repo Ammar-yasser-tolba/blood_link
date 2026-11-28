@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
-
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
-import '../navigation/app_navigator.dart';
-import '../models/blood_request_model.dart';
-import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
-import '../screens/post_details_screen.dart';
-import '../widgets/auth_widgets.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
+import '../models/blood_request_model.dart';
+import '../models/user_model.dart';
+import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
+import '../services/blood_data_provider.dart';
+import '../services/notification_service.dart';
+import '../widgets/bl/bl_directory.dart';
+import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/paged_list_view.dart';
-import '../widgets/tag_detail_card.dart';
-import '../l10n/app_strings.dart';
+import '../screens/post_details_screen.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
 
-/// Tag detail screen rebuilt from docs/specs/39_tag.md.
+/// Tag results screen (flow 26/39): every request carrying [tag], newest
+/// first, as request cards.
 class TagDetailScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -31,103 +35,94 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.bl;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final UserModel user = context.watch<UserProvider>().user;
     final List<BloodRequestModel> items =
         data.requestsByTag(widget.tag);
-    final bool loading = data.isLoading;
-    final bool error = data.hasError;
-    final bool empty = !loading && !error && items.isEmpty;
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            setState(() => _refreshKey++);
-            data.retry();
-            await Future<void>.delayed(const Duration(milliseconds: 300));
-          },
-          child: PagedListView(
-            resetKey: _refreshKey,
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: empty || loading || error ? 1 : items.length + 1,
-            itemBuilder: (BuildContext context, int index) {
-              if (index == 0) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AuthTopBar(
-                      title: widget.tag,
-                      titleStyle: AppTextStyles.listSectionTitle
-                          .copyWith(color: Colors.black),
-                      showDivider: false,
-                      onBack: widget.onBack ??
-                          () {
-                            Navigator.of(context).maybePop();
-                          },
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimens.screenPadding,
-                      ),
-                      child: Column(
-                        children: [
-                          const SizedBox(height: 36),
-                          if (loading)
-                            const ListStatusView(
-                              loading: true,
-                              child: SizedBox(height: 120),
-                            )
-                          else if (error)
-                            ListStatusView(
-                              error: true,
-                              onRetry: data.retry,
-                              child: const SizedBox(height: 120),
-                            )
-                          else if (empty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 24),
-                              child: Center(
-                                child: Text(
-                                    t(context, 'Sorry nothing found')),
-                              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            StreamBuilder<int>(
+              stream: NotificationService.unreadCountStream(),
+              initialData: 0,
+              builder: (context, snapshot) => BlDirectoryHeader(
+                title: widget.tag,
+                user: user,
+                badgeCount: snapshot.data ?? 0,
+                onBack: widget.onBack,
+                onAvatarTap: () => AppNavigator.push(
+                  context,
+                  const ProfileSetupStep1Screen(isEdit: true),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                '${items.length} ${t(context, 'results for')} ${widget.tag}',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: c.hint),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Expanded(
+              child: ListStatusView(
+                loading: data.isLoading,
+                error: data.hasError,
+                onRetry: data.retry,
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    setState(() => _refreshKey++);
+                    data.retry();
+                    await Future<void>.delayed(
+                        const Duration(milliseconds: 300));
+                  },
+                  child: items.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
+                          children: <Widget>[
+                            const SizedBox(height: 60),
+                            EmptyStateView(
+                              message: t(context, 'Nothing found'),
                             ),
-                          const SizedBox(height: AppDimens.xl),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              }
-              final request = items[index - 1];
-              return Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
+                          ],
+                        )
+                      : PagedListView(
+                          resetKey: _refreshKey,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(
+                              16, 12, 16, 24),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final BloodRequestModel request =
+                                items[index];
+                            // Flow: request card -> Post Details (16).
+                            return BlRequestCard(
+                              request: request,
+                              languageCode: languageCode,
+                              onTap: () => AppNavigator.push(
+                                context,
+                                PostDetailsScreen(request: request),
+                              ),
+                            );
+                          },
+                        ),
                 ),
-                child: Column(
-                  children: [
-                    InkWell(
-                      // Flow: request card (39) -> Post Details (16).
-                      onTap: () => AppNavigator.push(
-                        context,
-                        PostDetailsScreen(request: request),
-                      ),
-                      child: TagDetailCard(
-                        title: request.title,
-                        hospital: request.hospitalName ?? '',
-                        date: request.dateLabel(
-                              Localizations.localeOf(context)
-                                  .languageCode,
-                            ) ??
-                            '',
-                      ),
-                    ),
-                    const SizedBox(height: AppDimens.tagDetailCardGap),
-                  ],
-                ),
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );
