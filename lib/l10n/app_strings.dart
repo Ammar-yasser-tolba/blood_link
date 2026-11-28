@@ -216,8 +216,6 @@ class AppStrings {
     'Blood Needed for oldman (B*)': 'دم مطلوب لكبير في السن (B*)',
     'Emergency Blood Need for oldman': 'حاجة عاجلة للدم لكبير في السن',
     'Select place': 'اختر المكان',
-    'Dhaka': 'القاهرة',
-    'Bangladesh': 'بنغلاديش',
     'Egypt': 'مصر',
     'Blood Group: Not set': 'فصيلة الدم: غير محدد',
     'Blood group not set': 'فصيلة الدم غير محددة',

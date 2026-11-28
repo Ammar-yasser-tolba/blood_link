@@ -18,6 +18,7 @@ class AppPrefs {
   static const _kNotify = 'settings_notifications';
   static const _kProfileCache = 'profile_cache';
   static const _kRecentIds = 'recently_viewed_ids';
+  static const _kRating = 'app_rating';
 
   static SharedPreferences? _prefs;
 
@@ -88,4 +89,9 @@ class AppPrefs {
 
   static Future<void> clearRecentlyViewed() =>
       _prefs?.remove(_kRecentIds) ?? Future.value();
+
+  // ---- Rate Us ----
+  static int? get rating => _prefs?.getInt(_kRating);
+  static Future<void> setRating(int value) =>
+      _prefs?.setInt(_kRating, value) ?? Future.value();
 }

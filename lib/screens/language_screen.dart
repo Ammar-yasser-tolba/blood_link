@@ -9,27 +9,16 @@ import '../widgets/option_picker_screen.dart';
 /// Language picker — flow screen 46.
 ///
 /// English and Arabic are fully supported; the choice is applied live through
-/// [LocaleProvider] and persisted via [AppPrefs]. Other listed languages are
-/// remembered but fall back to English until translations exist.
+/// [LocaleProvider] and persisted via [AppPrefs]. Arabic renders RTL.
 class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
-  /// Locale code stored for the last confirmed language.
   static const Map<String, String> _languageCodes = <String, String>{
     'English': 'en',
     'العربية': 'ar',
-    'Français': 'fr',
-    'Español': 'es',
-    'Deutsch': 'de',
   };
 
-  static const List<String> languages = <String>[
-    'English',
-    'العربية',
-    'Français',
-    'Español',
-    'Deutsch',
-  ];
+  static const List<String> languages = <String>['English', 'العربية'];
 
   @override
   Widget build(BuildContext context) {
@@ -46,10 +35,7 @@ class LanguageScreen extends StatelessWidget {
       onConfirm: (String language) {
         final String code = _languageCodes[language] ?? 'en';
         AppPrefs.setLanguage(code);
-        // Only en/ar have translations; anything else falls back to English.
-        context.read<LocaleProvider>().setLanguageCode(
-              code == 'ar' ? 'ar' : 'en',
-            );
+        context.read<LocaleProvider>().setLanguageCode(code);
         Navigator.of(context).maybePop();
       },
     );

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
+import '../services/user_service.dart';
 import '../widgets/option_picker_screen.dart';
 import 'select_city_screen.dart';
 import '../l10n/app_strings.dart';
@@ -18,7 +22,7 @@ class CountryScreen extends StatelessWidget {
 
   static const List<String> _countries = <String>[
     'United States',
-    'Bangladesh',
+    'Egypt',
     'India',
     'Canada',
     'Egypt',
@@ -34,6 +38,11 @@ class CountryScreen extends StatelessWidget {
       initialSelection: AppPrefs.country,
       onConfirm: (String country) {
         AppPrefs.setCountry(country);
+        UserService.updateField(
+          context.read<UserProvider>(),
+          field: 'country',
+          value: country,
+        );
         if (onNext != null) {
           onNext!();
         } else {
