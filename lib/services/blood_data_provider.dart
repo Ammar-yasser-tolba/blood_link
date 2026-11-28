@@ -203,6 +203,13 @@ class BloodDataProvider extends ChangeNotifier {
           requestId: ref.id,
         ));
       }
+      // Demo broadcast: every other user is notified of the new request.
+      unawaited(NotificationService.notifyNewRequestToAll(
+        title: title,
+        requestId: ref.id,
+        excludeUid: ownerId,
+        requesterName: ownerName,
+      ));
       return ref.id;
     } catch (e) {
       debugPrint('createRequest failed: $e');

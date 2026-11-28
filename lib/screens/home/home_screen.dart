@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +12,7 @@ import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/blood_data_provider.dart';
+import '../../services/notification_service.dart';
 import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../blog_screen.dart';
@@ -44,8 +47,46 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _postsController = PageController();
   int _currentPostPage = 0;
 
+  StreamSubscription<List<AppNotification>>? _notifSub;
+  final Set<String> _seenNotificationIds = <String>{};
+  bool _notifPrimed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // In-app banner: while Home is open, a newly arrived unread notification
+    // shows a SnackBar (real push while closed needs FCM/Blaze — out of scope).
+    _notifSub = NotificationService.notificationsStream().listen(
+      _onNotifications,
+      onError: (Object e) => debugPrint('notifications listener: $e'),
+    );
+  }
+
+  void _onNotifications(List<AppNotification> items) {
+    final List<AppNotification> fresh = items
+        .where((AppNotification n) =>
+            !n.read && !_seenNotificationIds.contains(n.id))
+        .toList();
+    for (final AppNotification n in items) {
+      _seenNotificationIds.add(n.id);
+    }
+    if (!_notifPrimed) {
+      _notifPrimed = true;
+      return; // don't banner notifications that already existed
+    }
+    if (fresh.isEmpty || !mounted) return;
+    final AppNotification n = fresh.first;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${n.title} — ${n.subtitle}'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _notifSub?.cancel();
     _postsController.dispose();
     super.dispose();
   }
@@ -70,7 +111,11 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              HomeHeader(
+              StreamBuilder<int>(
+                stream: NotificationService.unreadCountStream(),
+                initialData: 0,
+                builder: (BuildContext context, AsyncSnapshot<int> snap) {
+                  return HomeHeader(
                 user: user,
                 // Flow: "Search Blood" bar -> Search (24); a submitted query
                 // opens the results list (27) filtered by that query.
@@ -93,6 +138,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   const MoreScreen(),
                 ),
+                notificationBadgeCount: snap.data ?? 0,
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.contentTopGap),
               const Padding(
