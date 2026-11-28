@@ -292,12 +292,14 @@ class BloodDataProvider extends ChangeNotifier {
           title: 'Blood Request',
           body: 'Your request "$title" was posted.',
           requestId: ref.id,
+          requestOwnerId: ownerId,
         ));
       }
       // Demo broadcast: every other user is notified of the new request.
       unawaited(NotificationService.notifyNewRequestToAll(
         title: title,
         requestId: ref.id,
+        requestOwnerId: ownerId,
         excludeUid: ownerId,
         requesterName: ownerName,
       ));
@@ -332,6 +334,30 @@ class BloodDataProvider extends ChangeNotifier {
     try {
       await _db.collection('requests').doc(id).delete();
       await AppPrefs.removeRecentlyViewedId(id);
+      // Best-effort: remove THIS user's notifications that point at the
+      // deleted request. Rules only let a user read/delete their own
+      // notification docs, so other recipients' copies are left in place —
+      // the notification screen guards taps on missing requests instead.
+      final String? uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        try {
+          final QuerySnapshot<Map<String, dynamic>> stale = await _db
+              .collection('notifications')
+              .where('userId', isEqualTo: uid)
+              .where('requestId', isEqualTo: id)
+              .get();
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+              in stale.docs) {
+            try {
+              await doc.reference.delete();
+            } catch (_) {
+              // Ignore per-doc failures.
+            }
+          }
+        } catch (e) {
+          debugPrint('notification cleanup failed: $e');
+        }
+      }
       return true;
     } catch (e) {
       debugPrint('deleteRequest failed: $e');
