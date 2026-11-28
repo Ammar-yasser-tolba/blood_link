@@ -67,6 +67,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   bool _canChatWithOwner(BloodRequestModel item) {
+    // Expired requests are hidden publicly — no new donation chats.
+    if (item.isExpired) return false;
     final String? ownerId = item.ownerId;
     if (ownerId == null || ownerId.isEmpty) return false;
     return ownerId != FirebaseAuth.instance.currentUser?.uid;

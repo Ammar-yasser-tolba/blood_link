@@ -397,6 +397,7 @@ class AppStrings {
     'Delete this conversation? This cannot be undone.':
         'حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.',
     'Conversation deleted.': 'تم حذف المحادثة.',
+    'Expired': 'منتهي',
     'Close request': 'إغلاق الطلب',
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',
