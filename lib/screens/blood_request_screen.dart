@@ -8,11 +8,14 @@ import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_provider.dart';
 import 'package:provider/provider.dart';
+import '../widgets/app_primary_button.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
+import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
 import '../widgets/search_widgets.dart';
+import 'create_request.dart';
 import 'post_details_screen.dart';
 import 'select_city_screen.dart';
 import '../l10n/app_strings.dart';
@@ -104,9 +107,31 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               children: <Widget>[
-                                const SizedBox(height: 120),
-                                Center(
-                                  child: Text(t(context, 'Sorry nothing found')),
+                                SizedBox(
+                                  height: MediaQuery.of(context).size.height *
+                                      0.4,
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: <Widget>[
+                                      EmptyStateView(
+                                        message: t(
+                                          context,
+                                          'No blood requests yet. Be the first to create one!',
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      AppPrimaryButton(
+                                        label: t(context, 'Create Request'),
+                                        enabled: true,
+                                        onPressed: () =>
+                                            AppNavigator.pushThemed(
+                                          context,
+                                          const CreateRequestScreen(),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             )

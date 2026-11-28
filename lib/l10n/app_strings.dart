@@ -354,6 +354,8 @@ class AppStrings {
     'View': 'عرض',
     'No blood requests yet. Be the first to create one!':
         'لا توجد طلبات دم بعد. كن أول من ينشئ طلبًا!',
+    'No donors yet. Be the first to donate!':
+        'لا يوجد متبرعون بعد. كن أول من يتبرع!',
     'OK': 'حسنًا',
     'Donation age requirement': 'الحد الأدنى لسن التبرع',
     'Blood donation is allowed from 18 years old. '

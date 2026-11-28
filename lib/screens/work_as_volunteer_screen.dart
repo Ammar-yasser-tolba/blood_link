@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_colors.dart';
 import '../core/app_dimens.dart';
 import '../core/app_text_styles.dart';
 import '../navigation/app_navigator.dart';
@@ -65,25 +66,46 @@ class WorkAsVolunteerScreen extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 22),
-                    // Live volunteers from Firestore; the static demo list
-                    // shows only until the first snapshot arrives.
+                    // Live volunteers from Firestore only — no demo fallback.
                     StreamBuilder<List<Volunteer>>(
                       stream: VolunteerService.volunteersStream(),
                       builder: (BuildContext context,
                           AsyncSnapshot<List<Volunteer>> snap) {
-                        final List<Volunteer> volunteers = snap.hasData
-                            ? snap.data!
-                            : ContentService.volunteers;
+                        if (!snap.hasData) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
+                        final List<Volunteer> volunteers = snap.data!;
                         if (volunteers.isEmpty) {
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Center(
-                              child: Text(
-                                t(context, 'No volunteers yet.'),
-                                style: AppTextStyles.body.copyWith(
-                                  color: Colors.black54,
+                            child: Column(
+                              children: <Widget>[
+                                Text(
+                                  t(context, 'No volunteers yet.'),
+                                  style: AppTextStyles.body.copyWith(
+                                    color: Colors.black54,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 12),
+                                TextButton(
+                                  onPressed: () => AppNavigator.push(
+                                    context,
+                                    const VolunteerFormScreen(),
+                                  ),
+                                  child: Text(
+                                    t(context, 'Join our volunteer team'),
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         }
