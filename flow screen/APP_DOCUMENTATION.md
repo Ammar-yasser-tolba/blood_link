@@ -655,3 +655,47 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   uploads, tap -> full-screen InteractiveViewer). Inbox shows localized
   "Photo" for image last-messages (`lastMessageType`). Storage rules
   updated for the conversations/ path.
+
+## 14. DONATION LIFECYCLE (redesign round — pledges / fulfilment / history / favourites)
+
+Data model (Firestore):
+- `requests/{id}/pledges/{pledgerUid}` — one pledge per user (doc id = uid,
+  fields: uid, name, avatarUrl, status:'pending', createdAt).
+- `requests/{id}.pledgedUnits` — denormalized pledge counter; non-owners
+  may only change it by exactly +/-1 while their pledge doc exists/doesn't
+  (firestore.rules `pledgeCountUpdate`).
+- `users/{uid}/donations/{requestId}` — one record per completed donation
+  (requestTitle, hospitalName, bloodType, amount, city, donorUid,
+  markedByUid, createdAt). Written ONLY by the fulfilled request's owner.
+- `donors/{id}.lastDonationAt` — stamped on fulfilment; non-owners may
+  change only this field.
+- `users/{uid}.favourites` — array of donor owner uids.
+
+Flow:
+- Post Details "I can donate" -> `PledgeService.pledge` (doc + counter +
+  owner "pledged to donate" notification) then opens chat as before.
+  Already-pledged users see "You pledged to donate" + Cancel pledge
+  (confirm -> delete doc + decrement). Contact card shows
+  "N people pledged to donate" -> pledges dialog (avatar/name/date).
+- Owner manage row gains "Mark fulfilled" (hint appears when
+  pledgedUnits >= requested amount) -> `BloodDataProvider
+  .markRequestFulfilled`: status='fulfilled', then per pledger a
+  donation record + lastDonationAt stamp + thank-you notification.
+  Closing a request notifies every pledger ("closed before your
+  donation"). Fulfilled requests stay visible only to the owner.
+- "My donations" (More menu -> `MyDonationsScreen`): donation history +
+  90-day eligibility countdown from the newest record.
+- Home stats "Blood given" = live count of `users/{uid}/donations`
+  (`DonationService.donationCountStream`), not donor entries.
+- Donor cards (`BlDonorCard`) show a star (favourites, synced on the
+  user doc via `UserService.toggleFavouriteWithNotice` — starring
+  notifies the donor) and "Last donation: Xd ago" when stamped.
+  Blood Donar screen has a "Favourites" filter pill; Profile Details
+  shows a star on other users' profiles.
+- More screen profile header shows a live completeness bar
+  (`UserModel.completenessPercent`, 9 fields across the 3 setup steps);
+  tapping it opens the first incomplete step.
+
+New files: `lib/models/pledge_model.dart`, `lib/models/donation_record.dart`,
+`lib/services/pledge_service.dart`, `lib/services/donation_service.dart`,
+`lib/screens/my_donations_screen.dart`.

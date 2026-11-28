@@ -510,3 +510,22 @@ Two parallel "universes" were merged:
   Zero Colors.white/black/Color(0x..) remain in lib/screens|widgets.
 - flutter analyze: 0 issues at every commit. flutter build apk --debug:
   OK. Nothing pushed; cleanup branch frozen.
+
+## ROUND 9 (redesign branch) — donation lifecycle + community features
+- Pledges: requests/{id}/pledges/{uid} subcollection (uid doc id = no
+  double-pledge); pledgedUnits counter on the request doc, writable by
+  non-owners only as +/-1 gated on pledge existence (rules deployed).
+- Fulfilment: owner "Mark fulfilled" -> donation records under
+  users/{uid}/donations, lastDonationAt on donor docs, thank-you
+  notifications; close notifies pledgers. Rules verify markedByUid owns
+  a fulfilled request before accepting donation writes.
+- History: MyDonationsScreen (More menu) + 90-day eligibility
+  countdown; Home "Blood given" now counts donation records.
+- Favourites: users/{uid}.favourites array; star on donor cards +
+  profiles, Favourites filter pill, star-notification to the donor.
+- Completeness: live % bar on More profile header -> first missing
+  profile-setup step.
+- firestore.rules updated AND deployed (firebase deploy --only
+  firestore:rules — compiled + released). No index changes needed.
+- flutter analyze: 0 issues; flutter build apk --debug: OK.
+  Nothing pushed; cleanup branch frozen.
