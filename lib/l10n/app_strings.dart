@@ -240,6 +240,52 @@ class AppStrings {
     'Upload your profile photo': 'ارفع صورة ملفك الشخصي',
     'Upload upto 1MP': 'ارفع حتى 1 ميجابكسل',
     'Create Request Blood': 'إنشاء طلب دم',
+
+    // --- Email / verification (real auth) ---
+    'We sent a verification link to': 'أرسلنا رابط تحقق إلى',
+    'Please check your inbox and spam folder, then tap the link to verify your email.':
+        'يرجى التحقق من بريدك الوارد ومجلد الرسائل غير المرغوبة، ثم اضغط على الرابط لتأكيد بريدك الإلكتروني.',
+    'Open mail app': 'فتح تطبيق البريد',
+    'Resend email': 'إعادة إرسال البريد',
+    'I have verified': 'لقد قمت بالتحقق',
+    'Email not verified yet. Please open the link we sent you, then try again.':
+        'لم يتم تأكيد البريد الإلكتروني بعد. يرجى فتح الرابط الذي أرسلناه ثم حاول مرة أخرى.',
+    'Verification email resent.': 'تمت إعادة إرسال بريد التحقق.',
+    'Enter your email address and we will send you a link to reset your password.':
+        'أدخل بريدك الإلكتروني وسنرسل لك رابطًا لإعادة تعيين كلمة المرور.',
+    'Reset link sent! Check your email.': 'تم إرسال رابط إعادة التعيين! تحقق من بريدك الإلكتروني.',
+    'Verify your email': 'تحقق من بريدك الإلكتروني',
+    'Email is required': 'البريد الإلكتروني مطلوب',
+    'Enter a valid email address': 'أدخل بريدًا إلكترونيًا صحيحًا',
+    'Name is required': 'الاسم مطلوب',
+    'Mobile number must be 11 digits': 'يجب أن يتكون رقم الهاتف من 11 رقمًا',
+    'Invalid number': 'رقم غير صالح',
+    'Password must be longer than 6 characters': 'يجب أن تكون كلمة المرور أطول من 6 أحرف',
+    'Password must contain at least one capital letter': 'يجب أن تحتوي كلمة المرور على حرف كبير واحد على الأقل',
+    'Password must contain at least one digit': 'يجب أن تحتوي كلمة المرور على رقم واحد على الأقل',
+    'Password must contain at least one special character (@ # \$ ! % & *)':
+        'يجب أن تحتوي كلمة المرور على رمز خاص واحد على الأقل (@ # \$ ! % & *)',
+    'Wrong email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+    'No account found with this email.': 'لا يوجد حساب بهذا البريد الإلكتروني.',
+    'Wrong password.': 'كلمة المرور غير صحيحة.',
+    'An account with this email already exists.': 'يوجد حساب بهذا البريد الإلكتروني بالفعل.',
+    'Password is too weak (min 6 characters).': 'كلمة المرور ضعيفة جدًا (6 أحرف على الأقل).',
+    'Invalid email address.': 'بريد إلكتروني غير صالح.',
+    'Too many attempts. Please try again later.': 'محاولات كثيرة جدًا. يرجى المحاولة لاحقًا.',
+    'Something went wrong. Please try again.': 'حدث خطأ ما. يرجى المحاولة مرة أخرى.',
+    'Please enter your account password to delete it.':
+        'يرجى إدخال كلمة مرور حسابك لحذفه.',
+    'Wrong password — account was not deleted.':
+        'كلمة المرور غير صحيحة — لم يتم حذف الحساب.',
+    'Account deleted.': 'تم حذف الحساب.',
+    'Could not delete the account. Please try again.':
+        'تعذر حذف الحساب. يرجى المحاولة مرة أخرى.',
+
+    // --- Post Details accept action ---
+    'I can donate': 'يمكنني التبرع',
+    'Thanks! The requester has been notified. Starting chat…':
+        'شكرًا! تم إخطار مقدم الطلب. جارٍ فتح المحادثة…',
+    'You can donate for this request': 'يمكنك التبرع لهذا الطلب',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,
@@ -265,3 +311,25 @@ class AppStrings {
 
 /// Short alias: `t(context, 'Login')`.
 String t(BuildContext context, String text) => AppStrings.tr(context, text);
+
+/// Maps a Firebase Auth error code (returned by AuthService) to a localized
+/// message. Unknown codes fall back to a generic error.
+String authErrorText(BuildContext context, String? code) {
+  switch (code) {
+    case 'wrong-password':
+    case 'invalid-credential':
+      return t(context, 'Wrong email or password.');
+    case 'user-not-found':
+      return t(context, 'No account found with this email.');
+    case 'email-already-in-use':
+      return t(context, 'An account with this email already exists.');
+    case 'weak-password':
+      return t(context, 'Password is too weak (min 6 characters).');
+    case 'invalid-email':
+      return t(context, 'Invalid email address.');
+    case 'too-many-requests':
+      return t(context, 'Too many attempts. Please try again later.');
+    default:
+      return t(context, 'Something went wrong. Please try again.');
+  }
+}

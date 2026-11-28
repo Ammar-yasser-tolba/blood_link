@@ -257,7 +257,7 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
-  /// Demo password for the seeded accounts (mobiles 010000000001-010).
+  /// Demo password for the seeded accounts (emails user01..user10@bloodlink.app).
   static const String _seedPassword = '123456';
 
   /// Auth instance on a SECONDARY FirebaseApp, so creating demo accounts does
@@ -275,11 +275,10 @@ class BloodDataProvider extends ChangeNotifier {
     return _seedAuth!;
   }
 
-  /// Creates (or resolves) the Firebase Auth account for a demo mobile and
+  /// Creates (or resolves) the Firebase Auth account for a demo email and
   /// returns its uid. Returns null when the account cannot be resolved.
-  Future<String?> _seedAuthUid(String mobile) async {
+  Future<String?> _seedAuthUid(String email) async {
     final FirebaseAuth auth = await _seedAuthInstance();
-    final String email = '$mobile@bloodlink.app';
     try {
       final UserCredential cred = await auth.createUserWithEmailAndPassword(
           email: email, password: _seedPassword);
@@ -294,10 +293,10 @@ class BloodDataProvider extends ChangeNotifier {
           return null;
         }
       }
-      debugPrint('seed auth failed for $mobile: ${e.code}');
+      debugPrint('seed auth failed for $email: ${e.code}');
       return null;
     } catch (e) {
-      debugPrint('seed auth failed for $mobile: $e');
+      debugPrint('seed auth failed for $email: $e');
       return null;
     }
   }
@@ -328,7 +327,7 @@ class BloodDataProvider extends ChangeNotifier {
     final Map<int, String> uids = <int, String>{};
     for (int i = 0; i < names.length; i++) {
       final String? uid =
-          await _seedAuthUid('01000000000${i + 1}');
+          await _seedAuthUid('user${(i + 1).toString().padLeft(2, '0')}@bloodlink.app');
       if (uid != null) uids[i] = uid;
     }
 
@@ -339,7 +338,7 @@ class BloodDataProvider extends ChangeNotifier {
       if (uid == null) continue; // could not create/resolves account
       usersBatch.set(_db.collection('users').doc(uid), <String, dynamic>{
         'name': names[i],
-        'email': '$mobile@bloodlink.app',
+        'email': 'user${(i + 1).toString().padLeft(2, '0')}@bloodlink.app',
         'mobile': mobile,
         'bloodGroup': groups[i % groups.length],
         'city': cities[i % cities.length],
