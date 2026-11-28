@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/app_colors.dart';
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/bl_colors.dart';
+import '../../../core/theme/bl_theme.dart';
+import '../../../widgets/bl/bl_button.dart';
 
 /// White confirmation panel used by the Settings overlays.
 ///
-/// The left action is outlined and the right action is solid red, exactly as
+/// The left action is outlined and the right action is solid, exactly as
 /// shown in the designs. Both callbacks are optional UI-only hooks.
 class SettingsConfirmationDialog extends StatelessWidget {
   const SettingsConfirmationDialog({
@@ -33,19 +33,16 @@ class SettingsConfirmationDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppSpacing.dialogWidth),
+      constraints: const BoxConstraints(maxWidth: 340),
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppSpacing.dialogRadius),
+          color: c.surface,
+          borderRadius: BorderRadius.circular(BlTheme.radiusCard),
         ),
-        padding: const EdgeInsetsDirectional.only(
-          start: AppSpacing.settingsRowInset,
-          end: AppSpacing.settingsRowInset,
-          top: AppSpacing.dialogTitleTopGap,
-          bottom: AppSpacing.dialogBottomPadding,
-        ),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,79 +50,46 @@ class SettingsConfirmationDialog extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: titleStyle ?? AppTextStyles.dialogTitle,
+              style: titleStyle ??
+                  tt.titleMedium?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
             ),
-            const SizedBox(height: AppSpacing.dialogMessageTopGap),
+            const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: AppTextStyles.dialogMessage,
+              style: tt.bodyMedium?.copyWith(color: c.inkMuted),
             ),
-            const SizedBox(height: AppSpacing.dialogButtonTopGap),
+            const SizedBox(height: 20),
             if (rightLabel == null)
-              SizedBox(
-                height: AppSpacing.dialogButtonHeight,
-                child: ElevatedButton(
-                  onPressed: onLeft ?? () {},
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        AppSpacing.profileFieldRadius,
-                      ),
-                    ),
-                  ),
-                  child: Text(leftLabel, style: AppTextStyles.primaryButton),
-                ),
+              BlButton(
+                label: leftLabel,
+                expanded: true,
+                onPressed: onLeft,
               )
             else
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: SizedBox(
-                    height: AppSpacing.dialogButtonHeight,
-                    child: OutlinedButton(
-                      onPressed: onLeft ?? () {},
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(
-                          color: AppColors.primary,
-                          width: 2,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.profileFieldRadius,
-                          ),
-                        ),
-                      ),
-                      child: Text(leftLabel, style: AppTextStyles.dialogButton),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: BlButton(
+                      label: leftLabel,
+                      variant: BlButtonVariant.secondary,
+                      expanded: true,
+                      onPressed: onLeft,
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.dialogButtonGap),
-                Expanded(
-                  child: SizedBox(
-                    height: AppSpacing.dialogButtonHeight,
-                    child: ElevatedButton(
-                      onPressed: onRight ?? () {},
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.profileFieldRadius,
-                          ),
-                        ),
-                      ),
-                      child: Text(rightLabel!, style: AppTextStyles.primaryButton),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: BlButton(
+                      label: rightLabel!,
+                      expanded: true,
+                      onPressed: onRight,
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),

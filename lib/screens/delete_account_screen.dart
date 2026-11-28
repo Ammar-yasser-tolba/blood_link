@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../services/auth_service.dart';
+import '../widgets/bl/bl_field.dart';
 import 'country_screen.dart';
 import 'login_screen.dart';
 import 'logout_screen.dart';
@@ -54,16 +54,20 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: AppColors.background,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: c.background,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: c.background,
         body: SafeArea(
           child: Stack(
             children: <Widget>[
@@ -89,7 +93,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                       ),
                 ),
               ),
-              const ModalBarrier(color: AppColors.dialogScrim, dismissible: false),
+              ModalBarrier(color: c.scrim, dismissible: false),
               Center(
                 child: SettingsConfirmationDialog(
                   title: t(context, 'Delete Account'),
@@ -176,31 +180,33 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return AlertDialog(
-      title: Text(t(context, 'Delete Account')),
+      title: Text(
+        t(context, 'Delete Account'),
+        style: tt.titleMedium?.copyWith(color: c.ink),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             t(context, 'Please enter your account password to delete it.'),
-            style: AppTextStyles.body,
+            style: tt.bodyMedium?.copyWith(color: c.inkMuted),
           ),
           const SizedBox(height: 12),
-          TextField(
+          BlTextField(
             controller: _passwordController,
+            label: t(context, 'Password'),
             obscureText: true,
-            decoration: InputDecoration(
-              labelText: t(context, 'Password'),
-              border: const OutlineInputBorder(),
-            ),
             onSubmitted: (_) => _delete(),
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text(
               _error!,
-              style: AppTextStyles.body.copyWith(color: Colors.red.shade700),
+              style: tt.bodySmall?.copyWith(color: c.danger),
             ),
           ],
         ],
@@ -218,7 +224,10 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(t(context, 'Delete')),
+              : Text(
+                  t(context, 'Delete'),
+                  style: TextStyle(color: c.danger),
+                ),
         ),
       ],
     );

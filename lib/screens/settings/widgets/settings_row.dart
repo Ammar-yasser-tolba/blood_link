@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_spacing.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/bl_colors.dart';
 
 /// One tappable row on the Settings page.
 ///
@@ -22,26 +21,43 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Semantics(
           button: true,
           label: label,
-          child: SizedBox(
-            height: AppSpacing.settingsRowHeight,
-            child: InkWell(
-              onTap: onTap ?? () {},
+          child: InkWell(
+            onTap: onTap ?? () {},
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
                 padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: AppSpacing.settingsRowInset,
+                  horizontal: 20,
+                  vertical: 10,
                 ),
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text(label, style: AppTextStyles.settingsRowLabel),
+                      child: Text(
+                        label,
+                        style: tt.bodyLarge?.copyWith(color: c.ink),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     ?trailing,
+                    const SizedBox(width: 8),
+                    Icon(
+                      rtl
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded,
+                      size: 20,
+                      color: c.hint,
+                    ),
                   ],
                 ),
               ),
@@ -49,12 +65,7 @@ class SettingsRow extends StatelessWidget {
           ),
         ),
         if (showDivider)
-          const Padding(
-            padding: EdgeInsetsDirectional.symmetric(
-              horizontal: AppSpacing.settingsRowInset,
-            ),
-            child: Divider(height: 1, thickness: 1),
-          ),
+          Divider(height: 1, thickness: 1, color: c.divider),
       ],
     );
   }

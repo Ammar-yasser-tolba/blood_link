@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/app_colors.dart';
 import '../core/auth_session.dart';
-import '../core/theme/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
 import '../navigation/app_navigator.dart';
 import 'country_screen.dart';
 import 'delete_account_screen.dart';
@@ -40,16 +39,20 @@ class LogoutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: AppColors.background,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: c.background,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: c.background,
         body: SafeArea(
           child: Stack(
             children: <Widget>[
@@ -72,11 +75,10 @@ class LogoutScreen extends StatelessWidget {
                   onLogoutTap: onLogoutTap,
                 ),
               ),
-              const ModalBarrier(color: AppColors.dialogScrim, dismissible: false),
+              ModalBarrier(color: c.scrim, dismissible: false),
               Center(
                 child: SettingsConfirmationDialog(
                   title: t(context, 'Logout'),
-                  titleStyle: AppTextStyles.settingsTitle,
                   message: t(
                     context,
                     'Are you Sure, you want to logout?',
