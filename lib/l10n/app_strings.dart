@@ -394,6 +394,7 @@ class AppStrings {
     'All posts': 'جميع المنشورات',
     'requests, newest first': 'طلبًا، الأحدث أولًا',
     'Registered users': 'المستخدمون المسجلون',
+    'Profile Details': 'تفاصيل الملف الشخصي',
     'A+ donors': 'متبرعو A+',
     'min ago': 'دقيقة مضت',
     'h ago': 'ساعة مضت',

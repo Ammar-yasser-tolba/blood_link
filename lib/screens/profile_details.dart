@@ -2,30 +2,32 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_sizes.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/user_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/chat_screen.dart';
 import '../services/user_service.dart';
-import '../widgets/app_primary_button.dart';
-import '../widgets/auth_widgets.dart';
-import '../widgets/blood_request_card.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_card.dart';
+import '../widgets/bl/bl_chips.dart';
+import '../widgets/bl/bl_directory.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
-import '../widgets/profile_details_widgets.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/blood_drop.dart';
 import '../services/blood_data_provider.dart';
 import 'create_request.dart';
 import 'post_details_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
-import '../l10n/app_strings.dart';
 import '../core/utils/phone_launcher.dart';
 
-/// Public profile screen with two states: About and Create Ads.
+/// Public profile screen (flow 17) with two tabs: About and Create Ads
+/// (the viewed person's / own requests — flow 18/55).
 ///
 /// [subject] carries the tapped person's identity (a donor or requester).
 /// When present the screen shows THEIR data — fetched from the `users`
@@ -123,198 +125,333 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
     return about.isEmpty ? t(context, 'No description yet.') : about;
   }
 
-  Widget _rowDivider() {
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSizes.profileDetailsRowDividerLeft,
-        right: AppSizes.profileDetailsRowDividerRight,
+  Widget _detailRow(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String value,
+    VoidCallback? onTap,
+  }) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20, color: c.hint),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: tt.bodyMedium?.copyWith(color: c.hint),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                value,
+                style: tt.bodyMedium?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
       ),
-      child: Container(height: 1, color: AppColors.divider),
     );
   }
 
-  Widget _buildAboutTab(UserModel user) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.profileDetailsBottomPadding,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(
-                AppSizes.profileDetailsCardRadius,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.cardShadow,
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                ProfileDetailsTabBar(
-                  selectedIndex: _selectedTab,
-                  onChanged: _onTabChanged,
-                ),
-                const SizedBox(height: AppSizes.profileDetailsTabListGap),
-                ProfileDetailRow(
-                  icon: Icons.person_outline,
+  Widget _buildAboutTab(BuildContext context, UserModel user) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const SizedBox(height: 16),
+        BlCard(
+          padding: const EdgeInsets.symmetric(
+              horizontal: 16, vertical: 4),
+          child: Column(
+            children: <Widget>[
+              _detailRow(context,
+                  icon: Icons.cake_outlined,
                   label: t(context, 'Age'),
-                  value: _age(user),
-                ),
-                _rowDivider(),
-                ProfileDetailRow(
-                  icon: Icons.location_on_outlined,
+                  value: _age(user)),
+              _Divider(),
+              _detailRow(context,
+                  icon: Icons.wc_outlined,
                   label: t(context, 'Gender'),
-                  value: _value(user.gender),
-                ),
-                _rowDivider(),
-                ProfileDetailRow(
+                  value: _value(user.gender)),
+              _Divider(),
+              _detailRow(context,
                   icon: Icons.play_arrow_outlined,
                   label: t(context, 'City'),
-                  value: _value(user.city),
-                ),
-                _rowDivider(),
-                ProfileDetailRow(
+                  value: _value(user.city)),
+              _Divider(),
+              _detailRow(context,
                   icon: Icons.public,
                   label: t(context, 'Country'),
-                  value: _value(user.country),
-                ),
-                _rowDivider(),
-                ProfileDetailRow(
+                  value: _value(user.country)),
+              _Divider(),
+              _detailRow(context,
                   icon: Icons.phone_outlined,
                   label: t(context, 'Mobile'),
                   value: _value(user.mobile),
                   onTap: user.mobile.isNotEmpty
                       ? () => launchPhoneDialer(context, user.mobile)
-                      : null,
-                ),
-                _rowDivider(),
-                ProfileDetailRow(
+                      : null),
+              _Divider(),
+              _detailRow(context,
                   icon: Icons.email_outlined,
                   label: t(context, 'Email'),
-                  value: _value(user.email),
-                ),
-                const SizedBox(
-                  height: AppSizes.profileDetailsCardBottomPadding,
-                ),
-              ],
-            ),
+                  value: _value(user.email)),
+            ],
           ),
-          const SizedBox(height: AppSizes.profileDetailsSectionGap),
-          Text(t(context, 'About User'), style: AppTextStyles.sectionTitle),
-          const SizedBox(height: AppSizes.profileDetailsParagraphGap),
-          Text(_about(user), style: AppTextStyles.bodyMutedDark),
-        ],
-      ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          t(context, 'About User'),
+          style: tt.titleSmall?.copyWith(
+            color: c.ink,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _about(user),
+          style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+        ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 
-  Widget _buildCreateAdsTab(UserModel user) {
+  Widget _buildCreateAdsTab(BuildContext context, UserModel user) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.pagePadding,
-        0,
-        AppSizes.pagePadding,
-        AppSizes.profileDetailsBottomPadding,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ProfileDetailsTabBar(
-            selectedIndex: _selectedTab,
-            onChanged: _onTabChanged,
-          ),
-          const SizedBox(height: AppSizes.profileDetailsAdCardGap),
+      padding: const EdgeInsets.only(top: 16),
+      child: widget.subject == null
           // Viewing YOURSELF: live own requests with Close/Delete actions.
-          // Viewing someone else: their public requests.
-          if (widget.subject == null)
-            const _MyRequestsTab()
-          else if (widget.subject?.ownerId != null)
-            _OtherUserRequests(ownerId: widget.subject!.ownerId!)
-          else
-            ProfileAdCard(
-              bloodType: user.bloodGroup ?? 'O+',
-              title: user.name,
-              hospital: user.city ?? '',
-              date: '',
-            ),
-        ],
-      ),
+          ? const _MyRequestsTab()
+          : widget.subject?.ownerId != null
+              ? _OtherUserRequests(ownerId: widget.subject!.ownerId!)
+              : _SingleAdCard(user: user),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     final UserModel me = context.watch<UserProvider>().user;
     final UserModel user = _displayUser(me);
     final bool viewingOther = widget.subject != null;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          children: [
-            AuthTopBar(
-              title: viewingOther ? _otherName() : 'Profile Details',
-              height: AppSizes.profileDetailsTopBarHeight,
-              dividerHeight: 1,
-              dividerColor: AppColors.divider,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(
+              title: viewingOther ? _otherName() : t(context, 'Profile Details'),
             ),
-            ProfileDetailsHeader(
-              name: _value(user.name),
-              bloodGroup: _bloodLine(user),
-              avatar: UserAvatar(
-                size: AppSizes.profileDetailsAvatarSize,
-                avatarUrl: user.avatarUrl,
-                avatarPath: user.avatarPath,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      UserAvatar(
+                        size: 64,
+                        avatarUrl: user.avatarUrl,
+                        avatarPath: user.avatarPath,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              _value(user.name),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    color: c.ink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: <Widget>[
+                                BloodDrop(
+                                  width: 16,
+                                  height: 20,
+                                  color: c.crimson,
+                                  label: (user.bloodGroup ?? '').isEmpty
+                                      ? null
+                                      : user.bloodGroup,
+                                  labelStyle: TextStyle(
+                                    color: c.onPrimary,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    _bloodLine(user),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(color: c.hint),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: BlButton(
+                          label: t(context, 'Chat Now'),
+                          onPressed: () => AppNavigator.push(
+                            context,
+                            ChatScreen(
+                              otherUserId: viewingOther
+                                  ? widget.subject?.ownerId
+                                  : null,
+                              otherName: viewingOther
+                                  ? _otherName()
+                                  : user.name,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: BlButton(
+                          label: t(context, 'Call'),
+                          variant: BlButtonVariant.secondary,
+                          onPressed: user.mobile.isNotEmpty
+                              ? () => launchPhoneDialer(
+                                  context, user.mobile)
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _ProfileTabs(
+                    selectedIndex: _selectedTab,
+                    onChanged: _onTabChanged,
+                  ),
+                ],
               ),
-              // Flow: Chat Now (17) -> Chat (36) with this person.
-              onChat: () => AppNavigator.push(
-                context,
-                ChatScreen(
-                  otherUserId: viewingOther ? widget.subject?.ownerId : null,
-                  otherName: viewingOther ? _otherName() : user.name,
-                ),
-              ),
-              onCall: user.mobile.isNotEmpty
-                  ? () => launchPhoneDialer(context, user.mobile)
-                  : null,
             ),
             Expanded(
               child: _loadingOther && viewingOther
                   ? const Center(child: CircularProgressIndicator())
-                  : ColoredBox(
-                      color: AppColors.profileBodyBackground,
-                      child: RefreshIndicator(
-                        onRefresh: () async {
-                          context.read<BloodDataProvider>().retry();
-                          await Future<void>.delayed(
-                            const Duration(milliseconds: 300),
-                          );
-                        },
-                        child: SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          child: _selectedTab == 0
-                              ? _buildAboutTab(user)
-                              : _buildCreateAdsTab(user),
-                        ),
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        context.read<BloodDataProvider>().retry();
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 300),
+                        );
+                      },
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        children: <Widget>[
+                          if (_selectedTab == 0)
+                            _buildAboutTab(context, user)
+                          else
+                            _buildCreateAdsTab(context, user),
+                        ],
                       ),
                     ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(height: 1, color: context.bl.divider);
+  }
+}
+
+/// Segmented About / Create Ads tab bar.
+class _ProfileTabs extends StatelessWidget {
+  const _ProfileTabs({required this.selectedIndex, required this.onChanged});
+
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    Widget tab(int index, String label) {
+      final bool selected = selectedIndex == index;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+          onTap: () => onChanged(index),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? c.crimson : Colors.transparent,
+              borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+            ),
+            child: Text(
+              label,
+              style: tt.labelMedium?.copyWith(
+                color: selected ? c.onPrimary : c.inkMuted,
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.field,
+        borderRadius: BorderRadius.circular(BlTheme.radiusChip),
+        border: Border.all(color: c.fieldBorder),
+      ),
+      child: Row(
+        children: <Widget>[
+          tab(0, t(context, 'About')),
+          tab(1, t(context, 'Create Ads')),
+        ],
       ),
     );
   }
@@ -382,6 +519,9 @@ class _MyRequestsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final List<BloodRequestModel> mine = data.requests
@@ -402,30 +542,34 @@ class _MyRequestsTab extends StatelessWidget {
     }
     if (mine.isEmpty) {
       return Column(
-        children: [
+        children: <Widget>[
+          const SizedBox(height: 24),
           EmptyStateView(message: t(context, 'No requests yet')),
-          const SizedBox(height: 12),
-          AppPrimaryButton(
-            label: t(context, 'Create Request'),
-            enabled: true,
-            onPressed: () => AppNavigator.push(
-              context,
-              const CreateRequestScreen(),
+          const SizedBox(height: 16),
+          Center(
+            child: BlButton(
+              label: t(context, 'Create Request'),
+              onPressed: () => AppNavigator.push(
+                context,
+                const CreateRequestScreen(),
+              ),
             ),
           ),
         ],
       );
     }
     return Column(
-      children: [
+      children: <Widget>[
+        const SizedBox(height: 16),
         for (final BloodRequestModel r in mine)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                BloodRequestCard(
+              children: <Widget>[
+                BlRequestCard(
                   request: r,
+                  languageCode: languageCode,
                   onTap: () => AppNavigator.push(
                     context,
                     PostDetailsScreen(request: r),
@@ -434,21 +578,28 @@ class _MyRequestsTab extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (r.isExpired) ...[
-                      _ExpiredChip(label: t(context, 'Expired')),
+                  children: <Widget>[
+                    if (r.isExpired) ...<Widget>[
+                      const BlBadge(kind: BlBadgeKind.neutral,
+                          label: 'Expired'),
                       const SizedBox(width: 8),
-                    ],
+                    ] else if (!r.isOpen)
+                      BlStatusChip(
+                        status: r.status == 'fulfilled'
+                            ? BlStatus.fulfilled
+                            : BlStatus.closed,
+                      ),
+                    const SizedBox(width: 8),
                     _MiniAction(
                       label: r.isOpen
                           ? t(context, 'Close request')
                           : t(context, 'Reopen'),
                       onTap: () => _toggleStatus(context, r),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     _MiniAction(
                       label: t(context, 'Delete request'),
-                      danger: true,
+                      color: c.danger,
                       onTap: () => _delete(context, r),
                     ),
                   ],
@@ -456,34 +607,8 @@ class _MyRequestsTab extends StatelessWidget {
               ],
             ),
           ),
+        const SizedBox(height: 8),
       ],
-    );
-  }
-}
-
-/// Small "Expired" chip shown on the owner's My Requests rows.
-class _ExpiredChip extends StatelessWidget {
-  const _ExpiredChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E6),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF5B82E)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFFB8860B),
-        ),
-      ),
     );
   }
 }
@@ -493,16 +618,16 @@ class _MiniAction extends StatelessWidget {
   const _MiniAction({
     required this.label,
     required this.onTap,
-    this.danger = false,
+    this.color,
   });
 
   final String label;
   final VoidCallback onTap;
-  final bool danger;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = danger ? const Color(0xFFFF4747) : AppColors.primary;
+    final BlColors c = context.bl;
     return InkWell(
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
@@ -513,9 +638,31 @@ class _MiniAction extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: color,
+            color: color ?? c.crimson,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Fallback single ad card when the viewed person has no resolvable ownerId.
+class _SingleAdCard extends StatelessWidget {
+  const _SingleAdCard({required this.user});
+
+  final UserModel user;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: BlRequestCard(
+        request: BloodRequestModel(
+          title: user.name,
+          bloodType: user.bloodGroup ?? 'O+',
+          city: user.city,
+        ),
+        languageCode: Localizations.localeOf(context).languageCode,
       ),
     );
   }
@@ -529,32 +676,40 @@ class _OtherUserRequests extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
     final List<BloodRequestModel> mine = context
         .watch<BloodDataProvider>()
         .visibleRequests
         .where((BloodRequestModel r) => r.ownerId == ownerId)
         .toList(growable: false);
     if (mine.isEmpty) {
-      return ProfileAdCard(
-        bloodType: 'O+',
-        title: t(context, 'No posts yet'),
-        hospital: '',
-        date: '',
+      return Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Center(
+          child: Text(
+            t(context, 'No posts yet'),
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: context.bl.hint),
+          ),
+        ),
       );
     }
     return Column(
-      children: [
+      children: <Widget>[
+        const SizedBox(height: 16),
         for (final BloodRequestModel r in mine)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: ProfileAdCard(
-              bloodType: r.bloodType,
-              title: r.title,
-              hospital: r.hospitalName ?? '',
-              date: r.dateLabel(
-                    Localizations.localeOf(context).languageCode,
-                  ) ??
-                  '',
+            child: BlRequestCard(
+              request: r,
+              languageCode: languageCode,
+              onTap: () => AppNavigator.push(
+                context,
+                PostDetailsScreen(request: r),
+              ),
             ),
           ),
       ],
