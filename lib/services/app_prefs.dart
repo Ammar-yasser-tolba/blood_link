@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Single place for all SharedPreferences access in the app.
@@ -21,8 +22,14 @@ class AppPrefs {
 
   static SharedPreferences? _prefs;
 
+  /// Live mirror of the notifications toggle — lets the UI react the moment
+  /// the user flips it without a restart.
+  static final ValueNotifier<bool> notificationsEnabledListenable =
+      ValueNotifier<bool>(true);
+
   static Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
+    notificationsEnabledListenable.value = notificationsEnabled;
   }
 
   // ---- Language ----
@@ -51,8 +58,10 @@ class AppPrefs {
   // ---- Settings toggles ----
   static bool get notificationsEnabled =>
       _prefs?.getBool(_kNotify) ?? true;
-  static Future<void> setNotificationsEnabled(bool value) =>
-      _prefs?.setBool(_kNotify, value) ?? Future.value();
+  static Future<void> setNotificationsEnabled(bool value) {
+    notificationsEnabledListenable.value = value;
+    return _prefs?.setBool(_kNotify, value) ?? Future.value();
+  }
 
   // ---- Cached profile (instant start before Firestore responds) ----
   static Map<String, dynamic>? get profileCache {
