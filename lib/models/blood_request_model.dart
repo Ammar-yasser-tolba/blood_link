@@ -63,9 +63,20 @@ class BloodRequestModel {
   /// Urgent requests show a red badge on cards and Post Details.
   bool get isUrgent => urgency == 'urgent';
 
-  /// Visible to [viewerUid] when open, or always to the owner.
+  /// Expired: the needed-by date is more than 7 days in the past. Expired
+  /// requests disappear from every public list but stay visible to the
+  /// owner in "My Requests" (with an Expired chip) until closed/deleted.
+  bool get isExpired {
+    final DateTime? by = neededBy;
+    if (by == null) return false;
+    return by.isBefore(DateTime.now().subtract(const Duration(days: 7)));
+  }
+
+  /// Visible to [viewerUid] when open and not expired, or always to the
+  /// owner (owners keep seeing their own expired/closed requests).
   bool visibleTo(String? viewerUid) =>
-      isOpen || (ownerId != null && ownerId == viewerUid);
+      (isOpen && !isExpired) ||
+      (ownerId != null && ownerId == viewerUid);
 
   /// Localized display date: prefers the real [neededBy] timestamp, falls
   /// back to the legacy [date] string for old docs.

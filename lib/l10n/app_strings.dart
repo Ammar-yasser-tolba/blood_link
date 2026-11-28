@@ -380,6 +380,26 @@ class AppStrings {
         'يُسمح بالتبرع بالدم اعتبارًا من سن 18 عامًا. سيتم حفظ اختيارك على أي حال.',
     'Close': 'إغلاق',
     'Reopen': 'إعادة فتح',
+    'Edit': 'تعديل',
+    'Save changes': 'حفظ التغييرات',
+    'Change password': 'تغيير كلمة المرور',
+    'Current password': 'كلمة المرور الحالية',
+    'New password': 'كلمة المرور الجديدة',
+    'Confirm new password': 'تأكيد كلمة المرور الجديدة',
+    'Password must be at least 6 characters':
+        'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل',
+    'Passwords do not match': 'كلمتا المرور غير متطابقتين',
+    'Password changed successfully.': 'تم تغيير كلمة المرور بنجاح.',
+    'Wrong current password.': 'كلمة المرور الحالية غير صحيحة.',
+    'Your session expired. Please re-enter your current password.':
+        'انتهت الجلسة، يرجى إعادة إدخال كلمة المرور الحالية.',
+    'Delete conversation': 'حذف المحادثة',
+    'Delete this conversation? This cannot be undone.':
+        'حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.',
+    'Conversation deleted.': 'تم حذف المحادثة.',
+    'Expired': 'منتهي',
+    'Send photo': 'إرسال صورة',
+    'Photo': 'صورة',
     'Close request': 'إغلاق الطلب',
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',
@@ -438,6 +458,9 @@ String authErrorText(BuildContext context, String? code) {
       return t(context, 'An account with this email already exists.');
     case 'weak-password':
       return t(context, 'Password is too weak (min 6 characters).');
+    case 'requires-recent-login':
+      return t(context,
+          'Your session expired. Please re-enter your current password.');
     case 'invalid-email':
       return t(context, 'Invalid email address.');
     case 'too-many-requests':

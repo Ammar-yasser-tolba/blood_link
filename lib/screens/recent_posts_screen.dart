@@ -10,12 +10,20 @@ import '../widgets/auth_widgets.dart';
 import '../widgets/blood_request_card.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
+import '../widgets/paged_list_view.dart';
 import 'post_details_screen.dart';
 
 /// "View more" behind the Home Recent Post section: every visible request,
 /// newest first, as full [BloodRequestCard] rows with pull-to-refresh.
-class RecentPostsScreen extends StatelessWidget {
+class RecentPostsScreen extends StatefulWidget {
   const RecentPostsScreen({super.key});
+
+  @override
+  State<RecentPostsScreen> createState() => _RecentPostsScreenState();
+}
+
+class _RecentPostsScreenState extends State<RecentPostsScreen> {
+  int _refreshKey = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -41,8 +49,13 @@ class RecentPostsScreen extends StatelessWidget {
                         ),
                       )
                     : RefreshIndicator(
-                        onRefresh: () async => data.retry(),
-                        child: ListView.separated(
+                        onRefresh: () async {
+                          setState(() => _refreshKey++);
+                          data.retry();
+                        await Future<void>.delayed(const Duration(milliseconds: 300));
+                        },
+                        child: PagedListView(
+                          resetKey: _refreshKey,
                           padding: const EdgeInsets.all(
                             AppSpacing.screenPadding,
                           ),

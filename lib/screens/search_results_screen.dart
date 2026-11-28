@@ -10,6 +10,7 @@ import '../widgets/custom_bottom_nav_bar.dart';
 import '../widgets/custom_search_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
+import '../widgets/paged_list_view.dart';
 import 'post_details_screen.dart';
 import 'profile_details.dart';
 import '../l10n/app_strings.dart';
@@ -36,6 +37,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   late final TextEditingController _controller;
   final Debouncer _debouncer = Debouncer();
   late String _query;
+  int _refreshKey = 0;
 
   @override
   void initState() {
@@ -93,7 +95,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 error: data.hasError,
                 onRetry: data.retry,
                 child: RefreshIndicator(
-                  onRefresh: () async => data.retry(),
+                  onRefresh: () async {
+                    setState(() => _refreshKey++);
+                    data.retry();
+                        await Future<void>.delayed(const Duration(milliseconds: 300));
+                  },
                   child: entries.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -107,39 +113,47 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             const EmptyStateView(),
                           ],
                         )
-                      : ListView(
+                      : PagedListView(
+                          resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
-                          children: [
-                            _searchBar(context, displayQuery),
-                            const SizedBox(height: 28),
-                            _ResultHeading(query: displayQuery),
-                            _ResultCount(count: entries.length),
-                            const SizedBox(height: 24),
-                            for (int i = 0; i < entries.length; i++) ...[
-                              Builder(
-                                builder: (context) {
-                                  final BloodRequestModel entry = entries[i];
-                                  // Flow: request card -> Post Details (16);
-                                  // donor card -> User Profile (17).
-                                  return BloodRequestCard(
-                                    request: entry,
-                                    onTap: () => entry.isDonor
-                                        ? AppNavigator.push(
-                                            context,
-                                            ProfileDetailsScreen(subject: entry),
-                                          )
-                                        : AppNavigator.push(
-                                            context,
-                                            PostDetailsScreen(request: entry),
-                                          ),
-                                  );
-                                },
+                          itemCount: entries.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.stretch,
+                                children: [
+                                  _searchBar(context, displayQuery),
+                                  const SizedBox(height: 28),
+                                  _ResultHeading(query: displayQuery),
+                                  _ResultCount(count: entries.length),
+                                  const SizedBox(height: 24),
+                                ],
+                              );
+                            }
+                            final BloodRequestModel entry =
+                                entries[index - 1];
+                            // Flow: request card -> Post Details (16);
+                            // donor card -> User Profile (17).
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: BloodRequestCard(
+                                request: entry,
+                                onTap: () => entry.isDonor
+                                    ? AppNavigator.push(
+                                        context,
+                                        ProfileDetailsScreen(
+                                            subject: entry),
+                                      )
+                                    : AppNavigator.push(
+                                        context,
+                                        PostDetailsScreen(
+                                            request: entry),
+                                      ),
                               ),
-                              if (i < entries.length - 1)
-                                const SizedBox(height: 12),
-                            ],
-                          ],
+                            );
+                          },
                         ),
                 ),
               ),

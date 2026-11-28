@@ -17,6 +17,7 @@ import '../widgets/blood_donor_widgets.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
+import '../widgets/paged_list_view.dart';
 import '../l10n/app_strings.dart';
 
 /// Blood donor list reached from the Home / search flow.
@@ -34,6 +35,7 @@ class BloodDonorScreen extends StatefulWidget {
 class _BloodDonorScreenState extends State<BloodDonorScreen> {
   String _bloodGroup = 'B+';
   late String _city = AppPrefs.city ?? '';
+  int _refreshKey = 0;
 
   List<DonorModel> _donors(BloodDataProvider data) => data.donors
       .where((DonorModel d) =>
@@ -105,7 +107,11 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                     error: data.hasError,
                     onRetry: data.retry,
                     child: RefreshIndicator(
-                      onRefresh: () async => data.retry(),
+                      onRefresh: () async {
+                        setState(() => _refreshKey++);
+                        data.retry();
+                        await Future<void>.delayed(const Duration(milliseconds: 300));
+                      },
                       child: donors.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -138,7 +144,8 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                                 ),
                               ],
                             )
-                          : ListView.separated(
+                          : PagedListView(
+                              resetKey: _refreshKey,
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.fromLTRB(
                                 AppSizes.pagePadding,

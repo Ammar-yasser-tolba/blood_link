@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_colors.dart';
@@ -46,6 +49,10 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _conversationId;
   String? _otherUserId;
   bool _resolving = false;
+
+  /// Optimistic image uploads shown as outgoing bubbles with progress
+  /// until the Firestore message arrives through the stream.
+  final List<_PendingImage> _pendingImages = <_PendingImage>[];
 
   @override
   void initState() {
@@ -138,6 +145,62 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToEnd();
   }
 
+  /// Gallery pick -> Storage upload (progress on the pending bubble) ->
+  /// image-type message. Every failure surfaces a snackbar.
+  Future<void> _sendImage() async {
+    String? convId = _conversationId;
+    if (convId == null && widget.otherUserId != null) {
+      await _resolveConversation();
+      convId = _conversationId;
+    }
+    if (!mounted) return;
+    if (convId == null) {
+      _showSendError();
+      return;
+    }
+    final XFile? picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+    if (picked == null || !mounted) return;
+    final File file = File(picked.path);
+    final _PendingImage pending = _PendingImage(file);
+    setState(() => _pendingImages.add(pending));
+    _scrollToEnd();
+
+    final String? url = await ChatService.uploadChatImage(
+      convId,
+      file,
+      onProgress: (double p) {
+        if (mounted) setState(() => pending.progress = p);
+      },
+    );
+    if (!mounted) return;
+    if (url == null) {
+      setState(() => _pendingImages.remove(pending));
+      _showSendError();
+      return;
+    }
+    String? otherId = _otherUserId ?? widget.otherUserId;
+    if (otherId == null || otherId.isEmpty) {
+      otherId = await ChatService.otherParticipantId(convId);
+      if (otherId != null && mounted) {
+        setState(() => _otherUserId = otherId);
+      }
+    }
+    if (!mounted) return;
+    final bool sent = await ChatService.sendImageMessage(
+      convId,
+      url,
+      otherUserId: otherId ?? '',
+      myName: context.read<UserProvider>().user.name,
+    );
+    if (!mounted) return;
+    setState(() => _pendingImages.remove(pending));
+    if (!sent) _showSendError();
+    _scrollToEnd();
+  }
+
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -205,8 +268,21 @@ class _ChatScreenState extends State<ChatScreen> {
                             horizontal: AppDimens.screenPadding,
                             vertical: 12,
                           ),
-                          itemCount: messages.length,
+                          itemCount: messages.length + _pendingImages.length,
                           itemBuilder: (context, i) {
+                            if (i >= messages.length) {
+                              final _PendingImage p =
+                                  _pendingImages[i - messages.length];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: ChatMessageRow(
+                                  text: '',
+                                  outgoing: true,
+                                  localImageFile: p.file,
+                                  uploadProgress: p.progress,
+                                ),
+                              );
+                            }
                             final ChatMessage m = messages[i];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
@@ -219,6 +295,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   userId: _otherUserId,
                                   size: AppDimens.chatAvatarSize,
                                 ),
+                                imageUrl: m.isImage ? m.imageUrl : null,
                               ),
                             );
                           },
@@ -230,6 +307,7 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _messageController,
               focusNode: _messageFocus,
               onSend: _send,
+              onImageTap: _sendImage,
             ),
           ],
         ),
@@ -238,15 +316,24 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+class _PendingImage {
+  _PendingImage(this.file);
+
+  final File file;
+  double progress = 0;
+}
+
 class _ComposerBar extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSend;
+  final VoidCallback onImageTap;
 
   const _ComposerBar({
     required this.controller,
     required this.focusNode,
     required this.onSend,
+    required this.onImageTap,
   });
 
   @override
@@ -261,7 +348,24 @@ class _ComposerBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(width: 14),
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              label: t(context, 'Send photo'),
+              child: InkWell(
+                onTap: onImageTap,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.image_outlined,
+                    size: 22,
+                    color: AppColors.iconMuted,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
             Expanded(
               child: TextField(
                 controller: controller,

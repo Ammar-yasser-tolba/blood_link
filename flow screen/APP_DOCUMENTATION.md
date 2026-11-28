@@ -625,3 +625,33 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 - **Tiles**: `ContributionTile.onTap` routes to live lists;
   `BloodRequestScreen(status/urgentOnly/allGroups)`; new
   `RegisteredUsersScreen`; provider exposes `users`/`usersLoaded`.
+
+## 13. ROUND 6 ADDITIONS
+
+- **Edit request**: Post Details owner row = Edit + Close/Reopen + Delete.
+  `CreateRequestScreen(request:)` prefills and calls
+  `BloodDataProvider.updateRequest` (merge-set on the SAME doc); button
+  reads "Save changes"; pops back to Post Details (live stream).
+- **Change password**: Settings row -> `ChangePasswordScreen`
+  (current/new/confirm). `AuthService.changePassword` re-auths with
+  EmailAuthProvider, `updatePassword`, one `requires-recent-login` retry;
+  errors via `authErrorText` + dedicated wrong-current-password text.
+- **Delete conversation**: Inbox row trailing icon -> confirm dialog ->
+  `ChatService.deleteConversation` (messages subcollection batched, then
+  doc). Rules now allow participant delete on conversations + messages.
+- **Pagination**: `PagedListView` renders 20/page, auto-loads near the
+  end with a loader row, `resetKey` resets on pull-to-refresh. Applied to
+  BloodRequestScreen, BloodDonorScreen, RegisteredUsersScreen,
+  RecentPostsScreen, SearchResultsScreen, DonorSearchResultsScreen,
+  TagDetailScreen. (Client-side paging over the live provider lists;
+  counts/search/tags still see full data.)
+- **Expiry**: `BloodRequestModel.isExpired` (neededBy >7d past) hides
+  requests from `visibleRequests`/all public surfaces; owner still sees
+  them in My Requests with an "Expired" chip and can close/delete;
+  "I can donate" disabled on expired Post Details.
+- **Image messages**: composer image button -> gallery -> Storage
+  `conversations/{id}/` -> message `type:'image'` + `imageUrl`.
+  `ChatImageBubble` (rounded, capped width, progress overlay for pending
+  uploads, tap -> full-screen InteractiveViewer). Inbox shows localized
+  "Photo" for image last-messages (`lastMessageType`). Storage rules
+  updated for the conversations/ path.

@@ -179,6 +179,57 @@ class AuthService {
     return null;
   }
 
+  /// Changes the signed-in user's password: re-authenticates with the
+  /// current password first (wrong password -> nothing changes), then
+  /// `updatePassword`. On `requires-recent-login` the re-auth is retried
+  /// once before giving up. Returns null on success, error code otherwise.
+  static Future<String?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final User? user = _auth.currentUser;
+    final String? email = user?.email;
+    if (user == null || email == null) return 'unknown';
+
+    Future<void> reauth() => user.reauthenticateWithCredential(
+          EmailAuthProvider.credential(
+            email: email,
+            password: currentPassword,
+          ),
+        );
+
+    try {
+      await reauth();
+    } on FirebaseAuthException catch (e) {
+      return e.code; // wrong-password etc. — nothing changed
+    } catch (e) {
+      debugPrint('changePassword reauth failed: $e');
+      return 'unknown';
+    }
+
+    try {
+      await user.updatePassword(newPassword);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        try {
+          await reauth();
+          await user.updatePassword(newPassword);
+          return null;
+        } on FirebaseAuthException catch (e2) {
+          return e2.code;
+        } catch (e2) {
+          debugPrint('changePassword retry failed: $e2');
+          return 'unknown';
+        }
+      }
+      return e.code;
+    } catch (e) {
+      debugPrint('changePassword failed: $e');
+      return 'unknown';
+    }
+  }
+
   static Future<void> _deleteAvatar(String uid) async {
     try {
       await FirebaseStorage.instance

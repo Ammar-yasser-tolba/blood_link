@@ -65,7 +65,9 @@ service cloud.firestore {
           && request.auth.uid in request.resource.data.participantIds;
       allow update: if signedIn()
           && request.auth.uid in resource.data.participantIds;
-      allow delete: if false;
+      // Participants may delete a conversation (inbox delete action).
+      allow delete: if signedIn()
+          && request.auth.uid in resource.data.participantIds;
 
       match /messages/{messageId} {
         allow read: if signedIn()
@@ -73,7 +75,11 @@ service cloud.firestore {
         allow create: if signedIn()
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.senderId == request.auth.uid;
-        allow update, delete: if false;
+        // Messages are only ever appended; deletion happens with the
+        // parent conversation delete (best-effort subcollection cleanup).
+        allow update: if false;
+        allow delete: if signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
       }
     }
 
