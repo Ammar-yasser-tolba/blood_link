@@ -24,36 +24,34 @@ class ActivityItem {
   final double iconGap;
 }
 
-const List<ActivityItem> activityItems = <ActivityItem>[
-  ActivityItem(
-    title: 'Blood Donor',
-    subtitle: '120 post',
-    artwork: ActivityArtwork.bloodDonor,
-    iconWidth: 36,
-    iconGap: 7,
-  ),
-  ActivityItem(
-    title: 'Blood Recepent',
-    subtitle: '120 post',
-    artwork: ActivityArtwork.bloodRecipient,
-    iconWidth: 20,
-    iconGap: 10,
-  ),
-  ActivityItem(
-    title: 'Create Post',
-    subtitle: "It's Easy! 3 Step",
-    artwork: ActivityArtwork.createPost,
-    iconWidth: 30,
-    iconGap: 12,
-  ),
-  ActivityItem(
-    title: 'Blood Given',
-    subtitle: "It's Easy! 1 Step",
-    artwork: ActivityArtwork.bloodGiven,
-    iconWidth: 20,
-    iconGap: 10,
-  ),
-];
+/// "Activity As" cards. Subtitles 0/1 are live Firestore counts supplied by
+/// the caller; 2/3 are static hints.
+List<ActivityItem> activityItemsFor(List<String> subtitles) {
+  const List<ActivityArtwork> artworks = <ActivityArtwork>[
+    ActivityArtwork.bloodDonor,
+    ActivityArtwork.bloodRecipient,
+    ActivityArtwork.createPost,
+    ActivityArtwork.bloodGiven,
+  ];
+  const List<String> titles = <String>[
+    'Blood Donor',
+    'Blood Recepent',
+    'Create Post',
+    'Blood Given',
+  ];
+  const List<double> iconWidths = <double>[36, 20, 30, 20];
+  const List<double> iconGaps = <double>[7, 10, 12, 10];
+  return <ActivityItem>[
+    for (int i = 0; i < titles.length; i++)
+      ActivityItem(
+        title: titles[i],
+        subtitle: subtitles[i],
+        artwork: artworks[i],
+        iconWidth: iconWidths[i],
+        iconGap: iconGaps[i],
+      ),
+  ];
+}
 
 @immutable
 class RecentlyViewedItem {

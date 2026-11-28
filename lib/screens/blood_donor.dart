@@ -79,7 +79,9 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                 AppSizes.bloodDonorPlaceBottomPadding,
               ),
               child: DonorPlaceSelector(
-                place: _city.isEmpty ? 'All cities' : _city,
+                place: _city.isEmpty
+                    ? t(context, 'All cities')
+                    : _city,
                 // Flow: place selector -> Select City (48).
                 onTap: () async {
                   await AppNavigator.pushThemed(

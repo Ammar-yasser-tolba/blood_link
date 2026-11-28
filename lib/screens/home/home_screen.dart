@@ -265,6 +265,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// "Activity As" cards in design order:
   /// Blood Donor -> 19, Blood Recepent -> 15, Create Post -> 23, Blood Given -> 31.
   Widget _buildActivityGrid(BuildContext context) {
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final bool ready = data.statsReady;
+    final List<ActivityItem> items = activityItemsFor(<String>[
+      ready ? '${data.availableDonorsCount}' : '—',
+      ready ? '${data.openRequestsCount}' : '—',
+      t(context, "It's Easy! 3 Step"),
+      t(context, "It's Easy! 1 Step"),
+    ]);
     final List<VoidCallback> destinations = <VoidCallback>[
       () => AppNavigator.pushThemed(context, const BloodDonorScreen()),
       () => AppNavigator.pushThemed(context, const BloodRequestScreen()),
@@ -278,14 +286,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             Expanded(
               child: ActivityCard(
-                item: activityItems[0],
+                item: items[0],
                 onTap: destinations[0],
               ),
             ),
             const SizedBox(width: AppSpacing.activityGridGap),
             Expanded(
               child: ActivityCard(
-                item: activityItems[1],
+                item: items[1],
                 onTap: destinations[1],
               ),
             ),
@@ -296,14 +304,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: <Widget>[
             Expanded(
               child: ActivityCard(
-                item: activityItems[2],
+                item: items[2],
                 onTap: destinations[2],
               ),
             ),
             const SizedBox(width: AppSpacing.activityGridGap),
             Expanded(
               child: ActivityCard(
-                item: activityItems[3],
+                item: items[3],
                 onTap: destinations[3],
               ),
             ),
