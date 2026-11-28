@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../core/utils/debouncer.dart';
 
-import '../core/app_colors.dart';
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../services/content_service.dart';
-import '../widgets/auth_widgets.dart';
+import '../widgets/bl/bl_field.dart';
+import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/blog_cards.dart';
 import 'blog_article_screen.dart';
-import '../l10n/app_strings.dart';
 
 /// Blog screen rebuilt from docs/specs/41_blog.md.
 ///
@@ -41,135 +40,89 @@ class _BlogScreenState extends State<BlogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: RefreshIndicator(
           // Articles are bundled demo content; pull still gives feedback.
           onRefresh: () =>
               Future<void>.delayed(const Duration(milliseconds: 300)),
-          child: SingleChildScrollView(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AuthTopBar(
-                title: t(context, 'Blog'),
-                titleStyle: AppTextStyles.listSectionTitle.copyWith(
-                  color: Colors.black,
-                ),
-                showDivider: false,
-                onBack: widget.onBack ?? () {
-                  Navigator.of(context).maybePop();
-                },
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
-                ),
+            slivers: <Widget>[
+              SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 36),
-                    _SearchField(
-                      controller: _searchController,
-                      focusNode: _searchFocus,
-                      onChanged: (String value) => _debouncer.run(() {
-                        if (mounted) setState(() => _query = value);
-                      }),
-                      onSubmitted: (String value) {
-                        _debouncer.cancel();
-                        setState(() => _query = value);
-                      },
+                  children: <Widget>[
+                    BlTopBar(
+                      title: t(context, 'Blog'),
+                      showDivider: false,
+                      onBack: widget.onBack ??
+                          () {
+                            Navigator.of(context).maybePop();
+                          },
                     ),
-                    const SizedBox(height: 32),
-                    for (final article
-                        in ContentService.searchArticles(_query)) ...[
-                      if (article.featured)
-                        BlogFeaturedCard(
-                          title: article.title,
-                          date: article.date,
-                          onTap: () => AppNavigator.push(
-                            context,
-                            BlogArticleScreen(article: article),
-                          ),
-                        )
-                      else
-                        BlogArticleRow(
-                          title: article.title,
-                          date: article.date,
-                          onTap: () => AppNavigator.push(
-                            context,
-                            BlogArticleScreen(article: article),
-                          ),
-                        ),
-                      const SizedBox(height: 16),
-                    ],
-                    const SizedBox(height: AppDimens.xl),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 20,
+                      ),
+                      child: BlSearchBar(
+                        controller: _searchController,
+                        hint: t(context, 'Search topics'),
+                        onChanged: (String value) => _debouncer.run(() {
+                          if (mounted) setState(() => _query = value);
+                        }),
+                        onSubmitted: (String value) {
+                          _debouncer.cancel();
+                          setState(() => _query = value);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
+              SliverPadding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 20,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final article =
+                          ContentService.searchArticles(_query)[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: article.featured
+                            ? BlogFeaturedCard(
+                                title: article.title,
+                                date: article.date,
+                                onTap: () => AppNavigator.push(
+                                  context,
+                                  BlogArticleScreen(article: article),
+                                ),
+                              )
+                            : BlogArticleRow(
+                                title: article.title,
+                                date: article.date,
+                                onTap: () => AppNavigator.push(
+                                  context,
+                                  BlogArticleScreen(article: article),
+                                ),
+                              ),
+                      );
+                    },
+                    childCount:
+                        ContentService.searchArticles(_query).length,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
-            ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final ValueChanged<String>? onChanged;
-  final ValueChanged<String>? onSubmitted;
-
-  const _SearchField({
-    required this.controller,
-    required this.focusNode,
-    this.onChanged,
-    this.onSubmitted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: AppDimens.blogSearchHeight,
-      decoration: BoxDecoration(
-        color: AppColors.chatBubbleIncoming,
-        borderRadius: BorderRadius.circular(AppDimens.blogSearchRadius),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 17),
-          const Icon(
-            Icons.search,
-            size: AppDimens.blogSearchIconSize,
-            color: Colors.black,
-          ),
-          const SizedBox(width: 17),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              textInputAction: TextInputAction.search,
-              keyboardType: TextInputType.text,
-              decoration: InputDecoration(
-                hintText: t(context, 'Search topics'),
-                hintStyle: AppTextStyles.listSubtitle,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-              style: AppTextStyles.listTitle,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-            ),
-          ),
-          const SizedBox(width: 17),
-        ],
       ),
     );
   }

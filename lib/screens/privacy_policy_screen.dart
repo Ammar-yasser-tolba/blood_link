@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_dimens.dart';
-import '../core/app_text_styles.dart';
-import '../widgets/auth_widgets.dart';
+import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
+import '../widgets/bl/bl_top_bar.dart';
 
 /// Privacy Policy — flow screen 49.
 ///
@@ -52,24 +51,27 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.background,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AuthTopBar(title: t(context, 'Privacy Policy')),
+            BlTopBar(title: t(context, 'Privacy Policy')),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimens.screenPadding,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: 16,
-                    bottom: AppDimens.xl,
+                  padding: const EdgeInsets.only(top: 16, bottom: 32),
+                  child: SelectableText(
+                    _policy,
+                    style: tt.bodyMedium?.copyWith(
+                      color: c.ink,
+                      height: 1.6,
+                    ),
                   ),
-                  child: Text(_policy, style: AppTextStyles.body),
                 ),
               ),
             ),
