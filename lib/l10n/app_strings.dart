@@ -276,6 +276,9 @@ class AppStrings {
     'Upload Your Image': 'ارفع صورتك',
     'Upload your profile photo': 'ارفع صورة ملفك الشخصي',
     'Upload upto 1MP': 'ارفع حتى 1 ميجابكسل',
+    'Profile photo': 'صورة الملف الشخصي',
+    'Choose a photo from your gallery.': 'اختر صورة من المعرض.',
+    'Change photo': 'تغيير الصورة',
     'Create Request Blood': 'إنشاء طلب دم',
 
     // --- Email / verification (real auth) ---

@@ -28,6 +28,7 @@ import '../notification_screen.dart';
 import '../post_details_screen.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
+import '../../widgets/avatar_photo_dialog.dart';
 import 'home_content.dart';
 import 'widgets/activity_card.dart';
 import 'widgets/blood_group_chip.dart';
@@ -171,11 +172,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   const NotificationScreen(),
                 ),
-                // Flow: avatar -> More tab (29, own profile).
-                onProfilePressed: () => AppNavigator.pushThemed(
-                  context,
-                  const MoreScreen(),
-                ),
+                // Flow: own avatar -> Change photo dialog (gallery upload).
+                onProfilePressed: () => showChangePhotoDialog(context),
                 notificationBadgeCount: snap.data ?? 0,
                 onDonateChanged: _setDonateAvailability,
                   );
