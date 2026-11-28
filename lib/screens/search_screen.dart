@@ -223,13 +223,13 @@ class _RequestList extends StatelessWidget {
         children: [
           for (final request in context
               .watch<BloodDataProvider>()
-              .requests
+              .visibleRequests
               .take(3))
             Padding(
               padding: EdgeInsets.only(
                 top: identical(request, context
                     .read<BloodDataProvider>()
-                    .requests
+                    .visibleRequests
                     .first)
                     ? 0
                     : AppSizes.searchCardGap,

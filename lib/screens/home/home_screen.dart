@@ -323,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildRecentlyViewedList(BuildContext context) {
     final items = recentlyViewedItems(
-      context.watch<BloodDataProvider>().requests,
+      context.watch<BloodDataProvider>().visibleRequests,
     );
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -377,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // to every user). When there are none yet, the promo cards remain.
     final List<BloodRequestModel> posts = context
         .watch<BloodDataProvider>()
-        .requests
+        .visibleRequests
         .take(5)
         .toList(growable: false);
     final bool usePosts = posts.isNotEmpty;

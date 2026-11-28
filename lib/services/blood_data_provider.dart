@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../core/donor_model.dart';
 import '../firebase_options.dart';
 import '../models/blood_request_model.dart';
+import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'notification_service.dart';
 
@@ -29,6 +30,13 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
+
+  /// Requests visible to the CURRENT user: all open ones plus their own
+  /// closed/fulfilled ones. Every public list must use this.
+  List<BloodRequestModel> get visibleRequests => _requests
+      .where((BloodRequestModel r) =>
+          r.visibleTo(FirebaseAuth.instance.currentUser?.uid))
+      .toList(growable: false);
 
   // Blood-group constants still live in BloodDataService (pure data).
   static List<String> get bloodGroups => BloodDataService.bloodGroups;
@@ -78,6 +86,7 @@ class BloodDataProvider extends ChangeNotifier {
       tags: (m['tags'] as List?)?.cast<String>() ?? const <String>[],
       ownerId: m['ownerId'] as String?,
       ownerName: m['ownerName'] as String?,
+      status: (m['status'] as String?) ?? 'open',
     );
   }
 
@@ -113,16 +122,16 @@ class BloodDataProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   List<BloodRequestModel> searchRequests(String query) =>
-      BloodDataService.searchRequestsIn(requests, query);
+      BloodDataService.searchRequestsIn(visibleRequests, query);
 
   List<DonorModel> searchDonors(String query) =>
       BloodDataService.searchDonorsIn(donors, query);
 
   List<BloodRequestModel> searchAll(String query) =>
-      BloodDataService.searchAllIn(requests, donors, query);
+      BloodDataService.searchAllIn(visibleRequests, donors, query);
 
   List<BloodRequestModel> requestsByTag(String tag) =>
-      BloodDataService.requestsByTagIn(requests, tag);
+      BloodDataService.requestsByTagIn(visibleRequests, tag);
 
   List<BloodRequestModel> donorResults({String? bloodGroup}) =>
       BloodDataService.donorResultsFrom(donors, bloodGroup: bloodGroup);
@@ -214,6 +223,37 @@ class BloodDataProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('createRequest failed: $e');
       return null;
+    }
+  }
+
+  /// Owner-only lifecycle writes (Post Details manage row / My Requests).
+  Future<bool> setRequestStatus(String requestId, String status) async {
+    try {
+      await _db
+          .collection('requests')
+          .doc(requestId)
+          .set(<String, dynamic>{
+            'status': status,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('setRequestStatus failed: $e');
+      return false;
+    }
+  }
+
+  /// Deletes a request document and drops it from Recently Viewed ids.
+  Future<bool> deleteRequest(BloodRequestModel request) async {
+    final String? id = request.id;
+    if (id == null) return false;
+    try {
+      await _db.collection('requests').doc(id).delete();
+      await AppPrefs.removeRecentlyViewedId(id);
+      return true;
+    } catch (e) {
+      debugPrint('deleteRequest failed: $e');
+      return false;
     }
   }
 

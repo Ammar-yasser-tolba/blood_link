@@ -311,7 +311,7 @@ class _OtherUserRequests extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<BloodRequestModel> mine = context
         .watch<BloodDataProvider>()
-        .requests
+        .visibleRequests
         .where((BloodRequestModel r) => r.ownerId == ownerId)
         .toList(growable: false);
     if (mine.isEmpty) {

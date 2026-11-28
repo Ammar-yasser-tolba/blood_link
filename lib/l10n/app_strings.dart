@@ -308,6 +308,21 @@ class AppStrings {
         'تسجيل الدخول عبر فيسبوك غير متاح بعد',
     'Google login is not available yet':
         'تسجيل الدخول عبر جوجل غير متاح بعد',
+
+    // --- Request lifecycle (owner manage row) ---
+    'Closed': 'مغلق',
+    'Close': 'إغلاق',
+    'Reopen': 'إعادة فتح',
+    'Close request': 'إغلاق الطلب',
+    'Reopen request': 'إعادة فتح الطلب',
+    'Delete request': 'حذف الطلب',
+    'Something went wrong. Try again.': 'حدث خطأ ما. حاول مرة أخرى.',
+    'Close this request? It will be hidden from other users.':
+        'إغلاق هذا الطلب؟ سيُخفى عن باقي المستخدمين.',
+    'Reopen this request? It will be visible to everyone again.':
+        'إعادة فتح هذا الطلب؟ سيظهر للجميع مرة أخرى.',
+    'Delete this request permanently? This cannot be undone.':
+        'حذف هذا الطلب نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

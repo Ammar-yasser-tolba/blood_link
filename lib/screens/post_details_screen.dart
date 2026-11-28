@@ -12,11 +12,13 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_service.dart';
+import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
 import '../widgets/app_primary_button.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/blood_donor_widgets.dart';
 import 'chat_screen.dart';
+import 'settings/widgets/confirmation_dialog.dart';
 import 'tag_detail_screen.dart';
 import '../l10n/app_strings.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -49,13 +51,90 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     }
   }
 
-  BloodRequestModel get _request =>
-      widget.request ?? BloodDataService.fallbackRequest;
+  /// Resolves the LIVE request from the provider so status changes
+  /// (close/reopen/delete by the owner) reflect immediately.
+  BloodRequestModel _resolveRequest(BuildContext context) {
+    final BloodRequestModel base =
+        widget.request ?? BloodDataService.fallbackRequest;
+    final String? id = base.id;
+    if (id != null && id.isNotEmpty) {
+      final BloodRequestModel? live =
+          context.read<BloodDataProvider>().requestById(id);
+      if (live != null) return live;
+    }
+    return base;
+  }
 
   bool _canChatWithOwner(BloodRequestModel item) {
     final String? ownerId = item.ownerId;
     if (ownerId == null || ownerId.isEmpty) return false;
     return ownerId != FirebaseAuth.instance.currentUser?.uid;
+  }
+
+  bool _isOwner(BloodRequestModel item) {
+    final String? ownerId = item.ownerId;
+    return ownerId != null &&
+        ownerId.isNotEmpty &&
+        ownerId == FirebaseAuth.instance.currentUser?.uid;
+  }
+
+  /// Owner lifecycle actions: Close/Reopen + Delete, each confirmed through
+  /// the shared confirmation dialog.
+  Future<void> _confirmAndRun({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Future<bool> Function() action,
+    bool popOnSuccess = false,
+  }) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => SettingsConfirmationDialog(
+        title: t(dialogContext, title),
+        message: t(dialogContext, message),
+        leftLabel: t(dialogContext, 'Cancel'),
+        rightLabel: t(dialogContext, confirmLabel),
+        onLeft: () => Navigator.of(dialogContext).pop(false),
+        onRight: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final bool done = await action();
+    if (!mounted) return;
+    if (!done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Something went wrong. Try again.'))),
+      );
+      return;
+    }
+    if (popOnSuccess) {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  void _closeOrReopen(BloodRequestModel item) {
+    final bool closing = item.isOpen;
+    _confirmAndRun(
+      title: closing ? 'Close request' : 'Reopen request',
+      message: closing
+          ? 'Close this request? It will be hidden from other users.'
+          : 'Reopen this request? It will be visible to everyone again.',
+      confirmLabel: closing ? 'Close' : 'Reopen',
+      action: () => context.read<BloodDataProvider>().setRequestStatus(
+            item.id ?? '',
+            closing ? 'closed' : 'open',
+          ),
+    );
+  }
+
+  void _deleteRequest(BloodRequestModel item) {
+    _confirmAndRun(
+      title: 'Delete request',
+      message: 'Delete this request permanently? This cannot be undone.',
+      confirmLabel: 'Delete',
+      popOnSuccess: true,
+      action: () => context.read<BloodDataProvider>().deleteRequest(item),
+    );
   }
 
   /// "I can donate": notifies the request owner, then opens the chat.
@@ -88,7 +167,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final BloodRequestModel item = _request;
+    // Watch the provider so owner status changes rebuild this screen.
+    context.watch<BloodDataProvider>();
+    final BloodRequestModel item = _resolveRequest(context);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -107,6 +188,10 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                   children: [
                     const SizedBox(height: 24),
                     _RequestHeader(item: item),
+                    if (_isOwner(item) && !item.isOpen) ...[
+                      const SizedBox(height: 10),
+                      _StatusChip(label: t(context, 'Closed')),
+                    ],
                     const SizedBox(height: 20),
                     if (item.description != null) ...[
                       Text(t(context, 'Description'), style: AppTextStyles.sectionTitle),
@@ -161,7 +246,30 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                 Uri(scheme: 'tel', path: item.phone),
                               ),
                     ),
-                    if (_canChatWithOwner(item)) ...[
+                    if (_isOwner(item)) ...[
+                      const SizedBox(height: 20),
+                      // Owner management row: Close/Reopen + Delete.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ManageButton(
+                              label: item.isOpen
+                                  ? t(context, 'Close request')
+                                  : t(context, 'Reopen'),
+                              onTap: () => _closeOrReopen(item),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _ManageButton(
+                              label: t(context, 'Delete request'),
+                              danger: true,
+                              onTap: () => _deleteRequest(item),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else if (_canChatWithOwner(item)) ...[
                       const SizedBox(height: 20),
                       AppPrimaryButton(
                         label: t(context, 'I can donate'),
@@ -276,6 +384,70 @@ class _TagChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Text(label, style: AppTextStyles.searchTagLabel),
         ),
+      ),
+    );
+  }
+}
+
+/// Small "Closed"/status chip shown to the owner on a non-open request.
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF1F1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFFF4747)),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFFFF4747),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small outlined manage button for the request owner. [danger] renders the
+/// red accent used for destructive actions.
+class _ManageButton extends StatelessWidget {
+  const _ManageButton({
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = danger ? const Color(0xFFFF4747) : AppColors.primary;
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }
