@@ -34,6 +34,7 @@ class BloodRequestScreen extends StatefulWidget {
     this.urgentOnly = false,
     this.allGroups = false,
     this.initialGroup,
+    this.initialGovernorate,
   });
 
   /// Optional lifecycle filter ('open' / 'fulfilled' / 'closed').
@@ -48,6 +49,10 @@ class BloodRequestScreen extends StatefulWidget {
   /// Optional blood group to preselect (e.g. the donation-reminder
   /// shortcut opens requests matching the user's own group).
   final String? initialGroup;
+
+  /// Optional governorate to preselect (e.g. the demand-ranking screen
+  /// opens one governorate's open requests).
+  final String? initialGovernorate;
 
   @override
   State<BloodRequestScreen> createState() => _BloodRequestScreenState();
@@ -66,9 +71,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
     // synced, identical on every device); AppPrefs is only a fallback.
     final String? profileCity =
         context.read<UserProvider>().user.city?.trim();
-    _city = (profileCity != null && profileCity.isNotEmpty)
-        ? profileCity
-        : (AppPrefs.city ?? '');
+    _city = (widget.initialGovernorate?.trim().isNotEmpty ?? false)
+        ? widget.initialGovernorate!.trim()
+        : (profileCity != null && profileCity.isNotEmpty)
+            ? profileCity
+            : (AppPrefs.city ?? '');
   }
 
   /// Governorate scope picker: "All governorates" or one governorate.

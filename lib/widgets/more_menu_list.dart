@@ -16,6 +16,7 @@ import '../screens/create_request.dart';
 import '../screens/donate_us_screen.dart';
 import '../screens/faq_screen.dart';
 import '../screens/health_tips_screen.dart';
+import '../screens/governorate_demand_screen.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/leaderboard_screen.dart';
 import '../screens/my_donations_screen.dart';
@@ -55,6 +56,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.favorite_outline, title: 'Thank-you Wall'),
     MoreMenuItemModel(icon: Icons.bookmark_outline, title: 'Saved searches'),
     MoreMenuItemModel(icon: Icons.volunteer_activism, title: 'My pledges'),
+    MoreMenuItemModel(icon: Icons.insights_outlined, title: 'Where blood is needed'),
   ];
 
   @override
@@ -113,6 +115,7 @@ class MoreMenuList extends StatelessWidget {
       'Thank-you Wall' => const ThankYouWallScreen(),
       'Saved searches' => const WatchlistScreen(),
       'My pledges' => const MyPledgesScreen(),
+      'Where blood is needed' => const GovernorateDemandScreen(),
       _ => null,
     };
     if (destination != null) {
