@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/bl_colors.dart';
 import 'option_tile.dart';
 import '../l10n/app_strings.dart';
+import '../services/blood_data_service.dart';
 import 'bl/bl_button.dart';
 import 'bl/bl_field.dart';
 import 'bl/bl_top_bar.dart';
@@ -53,10 +54,12 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
   }
 
   List<String> get _visibleOptions {
-    final String query = _searchController.text.trim().toLowerCase();
+    final String query = BloodDataService.normalizeArabic(
+        _searchController.text);
     if (query.isEmpty) return widget.options;
     return widget.options
-        .where((String option) => option.toLowerCase().contains(query))
+        .where((String option) =>
+            BloodDataService.normalizeArabic(option).contains(query))
         .toList(growable: false);
   }
 

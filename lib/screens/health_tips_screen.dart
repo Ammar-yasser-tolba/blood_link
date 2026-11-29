@@ -5,6 +5,7 @@ import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
 import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_field.dart';
 import '../widgets/bl/bl_top_bar.dart';
@@ -68,9 +69,8 @@ class _HealthTipsScreenState extends State<HealthTipsScreen> {
 
   bool _matches(HealthTip tip, String q, bool isAr) {
     if (q.isEmpty) return true;
-    final String hay =
-        '${isAr ? tip.titleAr : tip.title} ${isAr ? tip.bodyAr : tip.body} ${tip.category ?? ''}'
-            .toLowerCase();
+    final String hay = BloodDataService.normalizeArabic(
+        '${isAr ? tip.titleAr : tip.title} ${isAr ? tip.bodyAr : tip.body} ${tip.category ?? ''}');
     return hay.contains(q);
   }
 
@@ -81,7 +81,7 @@ class _HealthTipsScreenState extends State<HealthTipsScreen> {
         Localizations.localeOf(context).languageCode == 'ar';
     final String languageCode =
         Localizations.localeOf(context).languageCode;
-    final String q = _query.trim().toLowerCase();
+    final String q = BloodDataService.normalizeArabic(_query);
 
     return Scaffold(
       backgroundColor: c.background,
