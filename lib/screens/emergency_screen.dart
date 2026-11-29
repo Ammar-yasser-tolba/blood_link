@@ -227,25 +227,50 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        if ((user.emergencyPhone ?? '').trim().isNotEmpty)
-                          Row(
+                        if ((user.emergencyPhone ?? '').trim().isNotEmpty ||
+                            (user.emergencyContactName ?? '')
+                                .trim()
+                                .isNotEmpty)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  user.emergencyPhone!,
-                                  style: tt.titleMedium?.copyWith(
-                                    color: c.ink,
-                                    fontWeight: FontWeight.w700,
+                              // T16: saved contact name shown with the number.
+                              if ((user.emergencyContactName ?? '')
+                                  .trim()
+                                  .isNotEmpty)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    user.emergencyContactName!,
+                                    style: tt.titleSmall?.copyWith(
+                                      color: c.inkMuted,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              BlButton(
-                                label: t(context, 'Call'),
-                                variant: BlButtonVariant.secondary,
-                                height: 36,
-                                onPressed: () => launchPhoneDialer(
-                                    context, user.emergencyPhone!),
-                              ),
+                              if ((user.emergencyPhone ?? '')
+                                  .trim()
+                                  .isNotEmpty)
+                                Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        user.emergencyPhone!,
+                                        style: tt.titleMedium?.copyWith(
+                                          color: c.ink,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    BlButton(
+                                      label: t(context, 'Call'),
+                                      variant: BlButtonVariant.secondary,
+                                      height: 36,
+                                      onPressed: () => launchPhoneDialer(
+                                          context, user.emergencyPhone!),
+                                    ),
+                                  ],
+                                ),
                             ],
                           )
                         else ...<Widget>[

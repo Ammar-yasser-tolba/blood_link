@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
+import '../models/user_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/locale_provider.dart';
 import '../providers/theme_provider.dart';
@@ -93,6 +94,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
               : authErrorText(context, error),
         ),
       ),
+    );
+  }
+
+  /// T16: name + phone emergency contact, saved on the user document and
+  /// shown on the donor QR card and the SOS screen.
+  Future<void> _editEmergencyContact() async {
+    final UserModel user = context.read<UserProvider>().user;
+    final TextEditingController nameCtrl =
+        TextEditingController(text: user.emergencyContactName ?? '');
+    final TextEditingController phoneCtrl =
+        TextEditingController(text: user.emergencyPhone ?? '');
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t(dialogContext, 'Emergency contact')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(
+                labelText: t(dialogContext, 'Contact name'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: t(dialogContext, 'Phone number'),
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t(dialogContext, 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t(dialogContext, 'Save')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final UserProvider users = context.read<UserProvider>();
+    await UserService.updateFields(
+      users,
+      <String, Object?>{
+        'emergencyContactName': nameCtrl.text.trim(),
+        'emergencyPhone': phoneCtrl.text.trim(),
+      },
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(t(context, 'Emergency contact saved.'))),
     );
   }
 
@@ -351,6 +411,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _emailVerified! ? 'Verified' : 'Not verified'),
                 onTap: _resendBusy ? null : _resendVerification,
               ),
+            // T16: emergency contact (name + phone) for SOS & QR card.
+            _SettingsRow(
+              label: t(context, 'Emergency contact'),
+              icon: Icons.contact_phone_outlined,
+              value: (() {
+                final UserModel u =
+                    context.watch<UserProvider>().user;
+                final String label = <String>[
+                  u.emergencyContactName ?? '',
+                  u.emergencyPhone ?? '',
+                ].where((String s) => s.trim().isNotEmpty).join(' · ');
+                return label.isEmpty ? null : label;
+              })(),
+              onTap: _editEmergencyContact,
+            ),
             // T7: unblock management — chat safety.
             _SettingsRow(
               label: t(context, 'Blocked users'),

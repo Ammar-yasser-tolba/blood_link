@@ -900,6 +900,8 @@ class AppStrings {
         'احفظ جهة اتصال يمكننا الاتصال بها في حالة الطوارئ.',
     'Save contact': 'حفظ جهة الاتصال',
     'Emergency contact saved.': 'تم حفظ جهة اتصال الطوارئ.',
+    'Contact name': 'اسم جهة الاتصال',
+    'Phone number': 'رقم الهاتف',
     'Share my location': 'مشاركة موقعي',
     'Sends your live coordinates to a contact via WhatsApp or SMS.':
         'يرسل إحداثياتك الحالية إلى جهة اتصال عبر واتساب أو الرسائل القصيرة.',

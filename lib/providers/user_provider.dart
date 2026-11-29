@@ -25,6 +25,7 @@ class UserProvider extends ChangeNotifier {
     String? gender,
     String? about,
     String? emergencyPhone,
+    String? emergencyContactName,
     String? avatarAsset,
     String? avatarUrl,
     String? avatarPath,
@@ -46,6 +47,7 @@ class UserProvider extends ChangeNotifier {
       gender: gender,
       about: about,
       emergencyPhone: emergencyPhone,
+      emergencyContactName: emergencyContactName,
       avatarAsset: avatarAsset,
       avatarUrl: avatarUrl,
       avatarPath: avatarPath,
@@ -75,6 +77,9 @@ class UserProvider extends ChangeNotifier {
       about: field == 'about' ? value as String? : null,
       emergencyPhone:
           field == 'emergencyPhone' ? value as String? : null,
+      emergencyContactName: field == 'emergencyContactName'
+          ? value as String?
+          : null,
       avatarAsset: field == 'avatarAsset' ? value as String? : null,
       avatarUrl: field == 'avatarUrl' ? value as String? : null,
       avatarPath: field == 'avatarPath' ? value as String? : null,
@@ -118,6 +123,8 @@ class UserProvider extends ChangeNotifier {
       'gender': cache['gender'] as String?,
       'about': cache['about'] as String?,
       'emergencyPhone': cache['emergencyPhone'] as String?,
+      'emergencyContactName':
+          cache['emergencyContactName'] as String?,
       'inviteCode': cache['inviteCode'] as String?,
       'referredByUid': cache['referredByUid'] as String?,
       'invitedCount': cache['invitedCount'] as int?,
@@ -164,6 +171,7 @@ class UserProvider extends ChangeNotifier {
         'gender': _user.gender,
         'about': _user.about,
         'emergencyPhone': _user.emergencyPhone,
+        'emergencyContactName': _user.emergencyContactName,
         'inviteCode': _user.inviteCode,
         'referredByUid': _user.referredByUid,
         'invitedCount': _user.invitedCount,
