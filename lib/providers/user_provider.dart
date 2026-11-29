@@ -32,6 +32,7 @@ class UserProvider extends ChangeNotifier {
     String? inviteCode,
     String? referredByUid,
     int? invitedCount,
+    bool? supplyScopeAll,
   }) {
     _user = _user.copyWith(
       name: name,
@@ -52,6 +53,7 @@ class UserProvider extends ChangeNotifier {
       inviteCode: inviteCode,
       referredByUid: referredByUid,
       invitedCount: invitedCount,
+      supplyScopeAll: supplyScopeAll,
     );
     notifyListeners();
   }
@@ -84,6 +86,8 @@ class UserProvider extends ChangeNotifier {
           field == 'referredByUid' ? value as String? : null,
       invitedCount:
           field == 'invitedCount' ? value as int? : null,
+      supplyScopeAll:
+          field == 'supplyScopeAll' ? value as bool? : null,
     );
   }
 
@@ -117,6 +121,7 @@ class UserProvider extends ChangeNotifier {
       'inviteCode': cache['inviteCode'] as String?,
       'referredByUid': cache['referredByUid'] as String?,
       'invitedCount': cache['invitedCount'] as int?,
+      'supplyScopeAll': cache['supplyScopeAll'] as bool?,
       if (cache['dateOfBirth'] is String)
         'dateOfBirth': DateTime.tryParse(cache['dateOfBirth'] as String),
     });
@@ -162,6 +167,7 @@ class UserProvider extends ChangeNotifier {
         'inviteCode': _user.inviteCode,
         'referredByUid': _user.referredByUid,
         'invitedCount': _user.invitedCount,
+        'supplyScopeAll': _user.supplyScopeAll,
         'dateOfBirth': _user.dateOfBirth?.toIso8601String(),
       };
 

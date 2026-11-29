@@ -57,9 +57,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final Debouncer _searchDebouncer = Debouncer();
 
-  /// Blood Supply card scope: false = user's governorate, true = all Egypt.
-  bool _supplyAllEgypt = false;
-
   /// Governorate prompt bookkeeping — the sheet is one-time per device.
   int _govPromptAttempts = 0;
 
@@ -806,9 +803,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (governorate.isEmpty) {
       governorate = (AppPrefs.city ?? '').trim();
     }
-    // "All Egypt" counts every governorate; with no governorate set the
-    // card can only show the nationwide view.
-    final bool allEgypt = _supplyAllEgypt || governorate.isEmpty;
+    // Scope is stored on the USER DOCUMENT (T1) — every device signed
+    // into the same account shows the same selection and therefore the
+    // same live counts. With no governorate set only "All Egypt" works.
+    final bool supplyAll = user.supplyScopeAll;
+    final bool allEgypt = supplyAll || governorate.isEmpty;
     final String govKey = governorate.toLowerCase();
     final String scopeLabel =
         allEgypt ? t(context, 'All Egypt') : governorate;
@@ -893,8 +892,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _ScopeChip(
                   label: t(context, 'My governorate'),
                   selected: !allEgypt,
-                  onTap: () =>
-                      setState(() => _supplyAllEgypt = false),
+                  onTap: () => UserService.updateField(
+                    context.read<UserProvider>(),
+                    field: 'supplyScopeAll',
+                    value: false,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -902,8 +904,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _ScopeChip(
                   label: t(context, 'All Egypt'),
                   selected: allEgypt,
-                  onTap: () =>
-                      setState(() => _supplyAllEgypt = true),
+                  onTap: governorate.isEmpty
+                      ? null
+                      : () => UserService.updateField(
+                            context.read<UserProvider>(),
+                            field: 'supplyScopeAll',
+                            value: true,
+                          ),
                 ),
               ),
             ],
@@ -1068,7 +1075,7 @@ class _ScopeChip extends StatelessWidget {
 
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

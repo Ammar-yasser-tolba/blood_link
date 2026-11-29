@@ -22,6 +22,7 @@ class UserModel {
     this.inviteCode,
     this.referredByUid,
     this.invitedCount = 0,
+    this.supplyScopeAll = false,
   });
 
   static const String defaultAvatarAsset = 'assets/images/avatar.png';
@@ -59,6 +60,11 @@ class UserModel {
   final String? inviteCode;
   final String? referredByUid;
   final int invitedCount;
+
+  /// Blood Supply card scope (T1): true = "All Egypt", false = "My
+  /// governorate". Stored on the user document so every device shows the
+  /// same selection and therefore the same live counts.
+  final bool supplyScopeAll;
 
   int? get age {
     final DateTime? birthDate = dateOfBirth;
@@ -166,6 +172,7 @@ class UserModel {
     String? inviteCode,
     String? referredByUid,
     int? invitedCount,
+    bool? supplyScopeAll,
   }) {
     return UserModel(
       name: name ?? this.name,
@@ -186,6 +193,7 @@ class UserModel {
       inviteCode: inviteCode ?? this.inviteCode,
       referredByUid: referredByUid ?? this.referredByUid,
       invitedCount: invitedCount ?? this.invitedCount,
+      supplyScopeAll: supplyScopeAll ?? this.supplyScopeAll,
     );
   }
 }
