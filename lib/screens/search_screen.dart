@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
 import '../core/utils/debouncer.dart';
 import '../l10n/app_strings.dart';
@@ -25,6 +26,7 @@ import '../screens/profile_setup/profile_setup_step1_screen.dart';
 import '../screens/donor_search_results_screen.dart';
 import '../screens/search_results_screen.dart';
 import '../screens/tag_detail_screen.dart';
+import '../widgets/option_picker_screen.dart';
 
 /// Search tab (flow 24/27): themed search field, blood-group grid, best
 /// tags, recent requests and a recent donor — all wired to live data.
@@ -42,6 +44,65 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final Debouncer _debouncer = Debouncer();
   late final TextEditingController _controller;
+
+  /// U2 combined filter bar: blood group + governorate + urgent + tag,
+  /// applied live to the request list below.
+  String? _filterGroup;
+  String? _filterGov;
+  bool _filterUrgent = false;
+  String? _filterTag;
+
+  void _pickGroup() {
+    AppNavigator.push(
+      context,
+      OptionPickerScreen(
+        title: t(context, 'Blood Group'),
+        options: <String>[t(context, 'All'), ...BloodDataProvider.bloodGroups],
+        confirmLabel: t(context, 'Select'),
+        initialSelection: _filterGroup ?? t(context, 'All'),
+        onConfirm: (String v) {
+          setState(() =>
+              _filterGroup = v == t(context, 'All') ? null : v);
+          Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  }
+
+  void _pickGovernorate() {
+    AppNavigator.push(
+      context,
+      OptionPickerScreen(
+        title: t(context, 'Governorate'),
+        options: profileGovernorates,
+        confirmLabel: t(context, 'Select'),
+        initialSelection: _filterGov,
+        onConfirm: (String v) {
+          setState(() => _filterGov = v);
+          Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  }
+
+  void _pickTag() {
+    final List<String> tags =
+        context.read<BloodDataProvider>().bestTags;
+    if (tags.isEmpty) return;
+    AppNavigator.push(
+      context,
+      OptionPickerScreen(
+        title: t(context, 'Tags'),
+        options: tags,
+        confirmLabel: t(context, 'Select'),
+        initialSelection: _filterTag,
+        onConfirm: (String v) {
+          setState(() => _filterTag = v);
+          Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -109,6 +170,24 @@ class _SearchScreenState extends State<SearchScreen> {
                       SearchResultsScreen(query: query),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _FilterBar(
+                    group: _filterGroup,
+                    gov: _filterGov,
+                    urgent: _filterUrgent,
+                    tag: _filterTag,
+                    onGroup: _pickGroup,
+                    onGov: _pickGovernorate,
+                    onUrgent: () =>
+                        setState(() => _filterUrgent = !_filterUrgent),
+                    onTag: _pickTag,
+                    onClear: () => setState(() {
+                      _filterGroup = null;
+                      _filterGov = null;
+                      _filterUrgent = false;
+                      _filterTag = null;
+                    }),
+                  ),
                   const SizedBox(height: 20),
                   _SectionLabel(t(context, 'Blood Group')),
                   const SizedBox(height: 10),
@@ -120,7 +199,13 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(height: 24),
                   _SectionLabel(t(context, 'Recent Blood Request')),
                   const SizedBox(height: 10),
-                  _RequestList(languageCode: languageCode),
+                  _RequestList(
+                    languageCode: languageCode,
+                    group: _filterGroup,
+                    gov: _filterGov,
+                    urgentOnly: _filterUrgent,
+                    tag: _filterTag,
+                  ),
                   const SizedBox(height: 24),
                   _SectionLabel(t(context, 'Recent Blood Donor')),
                   const SizedBox(height: 10),
@@ -218,16 +303,137 @@ class _TagRow extends StatelessWidget {
   }
 }
 
-class _RequestList extends StatelessWidget {
-  const _RequestList({required this.languageCode});
+/// U2: combined filter bar — group / governorate / urgent / tag chips
+/// that apply live to the request list. A clear button resets all.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.group,
+    required this.gov,
+    required this.urgent,
+    required this.tag,
+    required this.onGroup,
+    required this.onGov,
+    required this.onUrgent,
+    required this.onTag,
+    required this.onClear,
+  });
 
-  final String languageCode;
+  final String? group;
+  final String? gov;
+  final bool urgent;
+  final String? tag;
+  final VoidCallback onGroup;
+  final VoidCallback onGov;
+  final VoidCallback onUrgent;
+  final VoidCallback onTag;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
+    final bool active =
+        group != null || gov != null || urgent || tag != null;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        _filterChip(
+          context,
+          icon: Icons.bloodtype_outlined,
+          label: group ?? t(context, 'Blood Group'),
+          active: group != null,
+          onTap: onGroup,
+        ),
+        _filterChip(
+          context,
+          icon: Icons.place_outlined,
+          label: gov ?? t(context, 'Governorate'),
+          active: gov != null,
+          onTap: onGov,
+        ),
+        _filterChip(
+          context,
+          icon: Icons.local_fire_department_outlined,
+          label: t(context, 'Urgent'),
+          active: urgent,
+          onTap: onUrgent,
+        ),
+        _filterChip(
+          context,
+          icon: Icons.sell_outlined,
+          label: tag ?? t(context, 'Tags'),
+          active: tag != null,
+          onTap: onTag,
+        ),
+        if (active)
+          IconButton(
+            onPressed: onClear,
+            icon: Icon(Icons.close, size: 18, color: context.bl.hint),
+            tooltip: t(context, 'Clear'),
+            padding: EdgeInsets.zero,
+            constraints:
+                const BoxConstraints(minWidth: 32, minHeight: 32),
+          ),
+      ],
+    );
+  }
+
+  Widget _filterChip(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final BlColors c = context.bl;
+    return ActionChip(
+      avatar: Icon(icon, size: 16, color: active ? c.onPrimary : c.hint),
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: active ? c.onPrimary : c.inkMuted,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+      backgroundColor: active ? c.crimson : c.surface,
+      side: BorderSide(color: active ? c.crimson : c.fieldBorder),
+      onPressed: onTap,
+    );
+  }
+}
+
+class _RequestList extends StatelessWidget {
+  const _RequestList({
+    required this.languageCode,
+    this.group,
+    this.gov,
+    this.urgentOnly = false,
+    this.tag,
+  });
+
+  final String languageCode;
+  final String? group;
+  final String? gov;
+  final bool urgentOnly;
+  final String? tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? govKey = gov?.trim().toLowerCase();
+    final String? tagKey =
+        tag?.replaceAll('#', '').trim().toLowerCase();
     final List<BloodRequestModel> requests = context
         .watch<BloodDataProvider>()
         .visibleRequests
+        .where((BloodRequestModel r) =>
+            (group == null || r.bloodType == group) &&
+            (govKey == null ||
+                (r.city ?? '').trim().toLowerCase() == govKey) &&
+            (!urgentOnly || r.isUrgent) &&
+            (tagKey == null ||
+                r.tags.any((String t) =>
+                    t.replaceAll('#', '').toLowerCase() == tagKey)))
         .take(3)
         .toList(growable: false);
     if (requests.isEmpty) return const SizedBox.shrink();
