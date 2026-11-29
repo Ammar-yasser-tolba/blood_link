@@ -11,6 +11,7 @@ import '../../core/theme/bl_theme.dart';
 import '../../core/utils/debouncer.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/blood_request_model.dart';
+import '../../models/donation_record.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
@@ -32,6 +33,7 @@ import '../watchlist_screen.dart';
 import '../donor_search_results_screen.dart';
 import '../inbox_screen.dart';
 import '../more_screen.dart';
+import '../my_donations_screen.dart';
 import '../notification_screen.dart';
 import '../post_details_screen.dart';
 import '../recent_posts_screen.dart';
@@ -383,6 +385,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildWatchCard(context),
               ),
+              // Eligibility reminder — appears once the 90-day countdown
+              // completes after the donor's latest donation (F13).
+              _buildReminderSlot(context, user),
               const SizedBox(height: 24),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -586,6 +591,87 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Get notified when matching requests appear'),
                   style: tt.bodySmall?.copyWith(color: c.hint),
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left
+                : Icons.chevron_right,
+            color: c.hint,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Donation-eligibility reminder (F13): once the latest donation is
+  /// 90+ days old the card invites the donor back with a shortcut to
+  /// requests matching their blood group (city scope is already the
+  /// profile governorate inside BloodRequestScreen).
+  Widget _buildReminderSlot(BuildContext context, UserModel user) {
+    final String? group = user.bloodGroup?.trim();
+    if (group == null || group.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return StreamBuilder<List<DonationRecord>>(
+      stream: DonationService.donationsStream(),
+      builder: (BuildContext context,
+          AsyncSnapshot<List<DonationRecord>> snap) {
+        final List<DonationRecord> donations = snap.data ??
+            const <DonationRecord>[];
+        if (donations.isEmpty) return const SizedBox.shrink();
+        final int daysLeft = MyDonationsScreen.daysUntilEligible(
+            donations.first.createdAt);
+        if (daysLeft > 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          child: _buildReminderCard(context, group),
+        );
+      },
+    );
+  }
+
+  Widget _buildReminderCard(BuildContext context, String group) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return BlCard(
+      color: c.badgeOpenBg,
+      onTap: () => AppNavigator.push(
+        context,
+        BloodRequestScreen(initialGroup: group),
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.badgeOpenFg.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.favorite_outline,
+                color: c.badgeOpenFg, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  t(context, 'You are eligible to donate again'),
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  t(context,
+                      'Patients may need your blood group — see open requests'),
+                  style: tt.bodySmall?.copyWith(color: c.inkMuted),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
