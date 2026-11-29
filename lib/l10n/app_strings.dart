@@ -194,6 +194,8 @@ class AppStrings {
     'Contact': 'جهة الاتصال',
     'Description': 'الوصف',
     'Tags': 'الوسوم',
+    'Add a tag': 'أضف وسمًا',
+    'Enter a valid amount (1 or more).': 'أدخل كمية صحيحة (1 أو أكثر).',
 
     // --- Inbox / chat / notifications ---
     'Type Message': 'اكتب رسالة',

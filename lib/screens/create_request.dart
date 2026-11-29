@@ -10,6 +10,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_field.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import 'blood_request_screen.dart';
@@ -36,6 +37,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   final TextEditingController _whyController = TextEditingController();
   final TextEditingController _contactNameController = TextEditingController();
   final TextEditingController _mobileController = TextEditingController();
+  final TextEditingController _tagController = TextEditingController();
+
+  /// Selected tags, stored normalized with a single leading '#'.
+  final List<String> _tags = <String>[];
 
   // Dropdown selections are kept in state so the chosen value is committed
   // and visible on the field.
@@ -64,6 +69,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _contactNameController.text = r.contactName ?? '';
     _mobileController.text = r.phone ?? '';
     _bloodGroup = r.bloodType;
+    _tags.addAll(r.tags);
     _neededByOverride = r.neededBy;
     _date = r.neededBy != null ? _formatDate(r.neededBy!) : null;
     _urgency = r.isUrgent ? 'Urgent' : 'Normal';
@@ -116,6 +122,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _whyController.dispose();
     _contactNameController.dispose();
     _mobileController.dispose();
+    _tagController.dispose();
     super.dispose();
   }
 
@@ -137,12 +144,55 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     );
   }
 
+  /// Normalizes a raw tag to '#name' (single leading '#', trimmed). Returns
+  /// null for empty input.
+  static String? _normalizeTag(String raw) {
+    final String clean = raw.trim().replaceAll('#', '').trim();
+    return clean.isEmpty ? null : '#$clean';
+  }
+
+  static String _tagKey(String tag) =>
+      tag.replaceAll('#', '').trim().toLowerCase();
+
+  void _toggleTag(String tag) {
+    setState(() {
+      final String? normalized = _normalizeTag(tag);
+      if (normalized == null) return;
+      final int index = _tags.indexWhere(
+          (String t) => _tagKey(t) == _tagKey(normalized));
+      if (index >= 0) {
+        _tags.removeAt(index);
+      } else {
+        _tags.add(normalized);
+      }
+    });
+  }
+
+  void _addCustomTag() {
+    final String? normalized = _normalizeTag(_tagController.text);
+    if (normalized == null) return;
+    _tagController.clear();
+    setState(() {
+      if (!_tags.any((String t) => _tagKey(t) == _tagKey(normalized))) {
+        _tags.add(normalized);
+      }
+    });
+  }
+
   Future<void> _submit() async {
     setState(() => _error = null);
     if (_postTitleController.text.trim().isEmpty ||
         _bloodGroup == null ||
         _mobileController.text.trim().isEmpty) {
       setState(() => _error = t(context, 'Please fill the required fields.'));
+      return;
+    }
+    // Amount must be a positive whole number (1 or more).
+    final String amountText = _amountController.text.trim();
+    final int? amount = int.tryParse(amountText);
+    if (amountText.isEmpty || amount == null || amount < 1) {
+      setState(
+          () => _error = t(context, 'Enter a valid amount (1 or more).'));
       return;
     }
     setState(() => _busy = true);
@@ -159,6 +209,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             phone: _mobileController.text.trim(),
             description: _whyController.text.trim(),
             urgency: _urgency == 'Urgent' ? 'urgent' : 'normal',
+            tags: List<String>.of(_tags),
           );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -186,6 +237,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           description: _whyController.text.trim(),
           ownerName: context.read<UserProvider>().user.name,
           urgency: _urgency == 'Urgent' ? 'urgent' : 'normal',
+          tags: List<String>.of(_tags),
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -209,6 +261,17 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final List<({String title, int count})> tagCatalogue =
+        context.watch<BloodDataProvider>().allTags;
+    final Set<String> catalogueKeys = tagCatalogue
+        .map((({String title, int count}) e) => _tagKey(e.title))
+        .toSet();
+    // Selected tags that are not in the catalogue (custom ones) still show
+    // as removable chips.
+    final List<String> customSelected = _tags
+        .where((String tag) => !catalogueKeys.contains(_tagKey(tag)))
+        .toList();
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -273,6 +336,48 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     controller: _whyController,
                     maxLines: 4,
                     textInputAction: TextInputAction.newline,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    t(context, 'Tags').toUpperCase(),
+                    style: tt.labelMedium?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      for (final ({String title, int count}) e
+                          in tagCatalogue)
+                        BlTagChip(
+                          label: e.title,
+                          selected: _tags.any((String tag) =>
+                              _tagKey(tag) == _tagKey(e.title)),
+                          onTap: () => _toggleTag(e.title),
+                        ),
+                      for (final String tag in customSelected)
+                        BlTagChip(
+                          label: tag,
+                          selected: true,
+                          onTap: () => _toggleTag(tag),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  BlTextField(
+                    hint: t(context, 'Add a tag'),
+                    controller: _tagController,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addCustomTag(),
+                    suffixIcon: IconButton(
+                      icon: Icon(Icons.add, size: 20, color: c.hint),
+                      tooltip: t(context, 'Add a tag'),
+                      onPressed: _addCustomTag,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   BlTextField(
