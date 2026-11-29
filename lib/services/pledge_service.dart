@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
+import '../widgets/donation_quiz_dialog.dart';
 
 /// Firestore access for request pledges
 /// (`requests/{requestId}/pledges/{pledgerUid}`).
@@ -64,6 +65,7 @@ class PledgeService {
     required BloodRequestModel request,
     required String name,
     String? avatarUrl,
+    Map<String, String>? quizAnswers,
   }) async {
     final String? requestId = request.id;
     final String? uid = _myUid;
@@ -81,6 +83,12 @@ class PledgeService {
         'name': name,
         'avatarUrl': avatarUrl,
         'status': 'pending',
+        // T3: readiness-quiz result stored with the pledge for the owner.
+        if (quizAnswers != null) ...<String, dynamic>{
+          'quizPassed': DonationQuizDialog.isPassed(quizAnswers),
+          'quiz': quizAnswers,
+          'quizAt': FieldValue.serverTimestamp(),
+        },
         'createdAt': FieldValue.serverTimestamp(),
       });
       // Denormalized counter — rules allow exactly +1 while the pledge

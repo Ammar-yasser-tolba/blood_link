@@ -10,6 +10,7 @@ class PledgeModel {
     this.avatarUrl,
     this.createdAt,
     this.status = 'pending',
+    this.quizPassed,
   });
 
   final String uid;
@@ -21,6 +22,10 @@ class PledgeModel {
   /// lifecycle can reuse the same document shape.
   final String status;
 
+  /// T3: result of the pre-donation readiness quiz stored on the pledge.
+  /// Null on pledges created before the quiz existed.
+  final bool? quizPassed;
+
   factory PledgeModel.fromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
@@ -31,6 +36,7 @@ class PledgeModel {
       avatarUrl: m['avatarUrl'] as String?,
       createdAt: at is Timestamp ? at.toDate() : null,
       status: (m['status'] as String?) ?? 'pending',
+      quizPassed: m['quizPassed'] as bool?,
     );
   }
 }
