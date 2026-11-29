@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../core/theme/bl_colors.dart';
+import '../core/utils/image_pipeline.dart';
 import '../services/user_service.dart';
 import 'profile_widgets.dart';
 
@@ -79,6 +81,21 @@ class _UserAvatarState extends State<UserAvatar> {
     final String? url = widget.avatarUrl;
     final Widget fallback =
         widget.fallback ?? ProfileAvatar(size: widget.size);
+    // Firestore-backed avatar (fix round 2): `avatarUrl` may hold a
+    // `data:image/...;base64,...` URI produced by ImagePipeline — render
+    // it from memory, no network involved.
+    if (url != null && url.startsWith('data:')) {
+      final Uint8List? bytes = ImagePipeline.decodeBytes(url);
+      if (bytes != null) {
+        return CircleAvatar(
+          radius: widget.size / 2,
+          backgroundColor: c.avatarFallback,
+          backgroundImage: MemoryImage(bytes),
+          child: null,
+        );
+      }
+      return fallback;
+    }
     if (url != null && url.isNotEmpty && !_networkFailed) {
       _watch(url);
       return CircleAvatar(

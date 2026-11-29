@@ -1,24 +1,27 @@
-import 'dart:io';
-
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/utils/image_pipeline.dart';
 import '../providers/user_provider.dart';
 import 'user_service.dart';
 
-/// Profile-photo flow (Stage 7): pick from gallery -> show local file while
-/// uploading -> Firebase Storage `users/{uid}/avatar.jpg` -> save the download
-/// URL to the user document, [UserProvider] and the AppPrefs cache.
+/// Profile-photo flow: pick from gallery -> ImagePipeline compress
+/// (≤1024 px, <250 KB JPEG -> base64 data URI) -> store the data URI in
+/// the user document's `avatarUrl` field.
+///
+/// Firebase Storage is not provisioned on the Spark plan, so the image
+/// travels inside the `users` doc itself — every viewer (profile, post
+/// author, chat header/bubbles, pledges) then sees the same photo via
+/// the existing avatarUrl plumbing.
 class AvatarService {
   AvatarService._();
 
   static final ImagePicker _picker = ImagePicker();
 
-  /// Lets the user pick a photo and uploads it. Returns true on success.
-  /// The picked local path is applied to the provider immediately so the UI
-  /// shows it while the upload runs.
+  /// Lets the user pick a photo and stores it. Returns true on success.
+  /// The picked local path is applied to the provider immediately so the
+  /// UI shows it while the encode runs.
   static Future<bool> pickAndUpload(
     UserProvider provider, {
     ImageSource source = ImageSource.gallery,
@@ -26,7 +29,7 @@ class AvatarService {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
-        imageQuality: 85,
+        imageQuality: 90,
       );
       if (picked == null) return false;
       final String? uid = FirebaseAuth.instance.currentUser?.uid;
@@ -36,16 +39,16 @@ class AvatarService {
       provider.updateProfile(avatarPath: picked.path);
       await UserService.persistAll(provider);
 
-      final Reference ref =
-          FirebaseStorage.instance.ref('users/$uid/avatar.jpg');
-      await ref.putFile(File(picked.path));
-      final String url = await ref.getDownloadURL();
+      final Uint8List bytes = await picked.readAsBytes();
+      final String dataUri = ImagePipeline.toBase64(
+        ImagePipeline.compress(bytes),
+      );
 
-      provider.updateProfile(avatarUrl: url, avatarPath: '');
+      provider.updateProfile(avatarUrl: dataUri, avatarPath: '');
       await UserService.persistAll(provider);
       return true;
     } catch (e) {
-      debugPrint('pickAndUpload failed: $e');
+      debugPrint('pickAndUpload failed: ${e.runtimeType} $e');
       return false;
     }
   }
