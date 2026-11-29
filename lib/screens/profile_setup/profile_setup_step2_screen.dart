@@ -9,6 +9,7 @@ import '../../l10n/app_strings.dart';
 import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
+import '../../services/blood_data_provider.dart';
 import '../../services/user_service.dart';
 import '../../widgets/bl/bl_button.dart';
 import '../../widgets/bl/bl_field.dart';
@@ -104,6 +105,16 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          // DOB privacy note lives directly under the date/age fields,
+          // not at the bottom of the scroll content near the Next button.
+          Text(
+            t(
+              context,
+              "Your date of birth is only used to confirm you're 18 or older. It never shows on your profile.",
+            ),
+            style: tt.bodySmall?.copyWith(color: c.hint),
+          ),
           const SizedBox(height: 20),
           BlDropdownField<String>(
             label: t(context, 'Gender'),
@@ -186,14 +197,6 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
               provider.updateProfile(about: value);
             },
           ),
-          const SizedBox(height: 20),
-          Text(
-            t(
-              context,
-              "Your date of birth is only used to confirm you're 18 or older. It never shows on your profile.",
-            ),
-            style: tt.bodySmall?.copyWith(color: c.hint),
-          ),
         ],
       ),
       footer: BlButton(
@@ -216,10 +219,21 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
 
   Future<void> _setDonate(BuildContext context, bool yes) async {
     final UserProvider provider = context.read<UserProvider>();
+    final BloodDataProvider data = context.read<BloodDataProvider>();
     provider.updateProfile(donateBloodEnabled: yes);
-    UserService.persistAll(provider);
+    // Same write pattern as the Home Donate switch: user doc + AppPrefs,
+    // then the donors collection so availability actually drives results.
+    await UserService.persistAll(provider);
+    final UserModel u = provider.user;
+    await data.setDonorAvailability(
+          available: yes,
+          name: u.name,
+          bloodGroup: u.bloodGroup,
+          city: u.city,
+          phone: u.mobile,
+        );
     final int? age = provider.user.age;
-    if (yes && age != null && age < 18) {
+    if (yes && age != null && age < 18 && context.mounted) {
       await showDonationAgeNotice(context);
     }
   }
