@@ -5,6 +5,7 @@ import '../core/theme/bl_colors.dart';
 import '../models/blood_request_model.dart';
 import '../models/user_model.dart';
 import '../navigation/app_navigator.dart';
+import '../navigation/home_tabs.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
@@ -193,7 +194,10 @@ class _DonorSearchResultsScreenState
           ],
         ),
       ),
-      bottomNavigationBar: const HomeBottomNav(selectedIndex: 1),
+      bottomNavigationBar: HomeBottomNav(
+        selectedIndex: 1,
+        onItemSelected: (int index) => goToHomeTab(context, index),
+      ),
     );
   }
 }
