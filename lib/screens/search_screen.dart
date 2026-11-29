@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
-import '../core/utils/debouncer.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/user_model.dart';
@@ -42,7 +41,6 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final Debouncer _debouncer = Debouncer();
   late final TextEditingController _controller;
 
   /// U2 combined filter bar: blood group + governorate + urgent + tag,
@@ -112,21 +110,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
-    _debouncer.dispose();
     _controller.dispose();
     super.dispose();
-  }
-
-  /// Live search: after a short pause with a non-empty query, open the
-  /// results screen — no submit required.
-  void _onQueryChanged(String value) {
-    _debouncer.run(() {
-      if (!mounted || value.trim().isEmpty) return;
-      AppNavigator.push(
-        context,
-        SearchResultsScreen(query: value.trim()),
-      );
-    });
   }
 
   @override
@@ -164,7 +149,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   BlSearchBar(
                     controller: _controller,
                     hint: t(context, 'Search Blood'),
-                    onChanged: _onQueryChanged,
+                    // Typing never navigates — only the keyboard search
+                    // action opens the results screen.
                     onSubmitted: (String query) => AppNavigator.push(
                       context,
                       SearchResultsScreen(query: query),

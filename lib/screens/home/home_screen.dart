@@ -6,7 +6,6 @@ import '../../core/constants/blood_groups.dart';
 import '../../core/constants/profile_options.dart';
 import '../../core/theme/bl_colors.dart';
 import '../../core/theme/bl_theme.dart';
-import '../../core/utils/debouncer.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/blood_request_model.dart';
 import '../../models/donation_record.dart';
@@ -56,8 +55,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final Debouncer _searchDebouncer = Debouncer();
-
   /// Governorate prompt bookkeeping — the sheet is one-time per device.
   int _govPromptAttempts = 0;
 
@@ -194,18 +191,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Live search: typing in the header field opens/updates the results
-  /// screen after a short debounce — no submit needed.
-  void _onSearchChanged(String value) {
-    _searchDebouncer.run(() {
-      if (!mounted || value.trim().isEmpty) return;
-      AppNavigator.push(
-        context,
-        SearchResultsScreen(query: value.trim()),
-      );
-    });
-  }
-
   @override
   void initState() {
     super.initState();
@@ -241,7 +226,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _searchDebouncer.dispose();
     super.dispose();
   }
 
@@ -281,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 user: user,
                 // Flow: "Search Blood" bar -> Search (24); a submitted query
                 // opens the results list (27) filtered by that query.
-                onSearchChanged: _onSearchChanged,
+                // Typing never navigates — only the keyboard search action.
                 onSearchSubmitted: (String query) =>
                     AppNavigator.push(
                   context,
