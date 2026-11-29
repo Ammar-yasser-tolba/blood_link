@@ -183,8 +183,15 @@ class DirectoryService {
   }
 
   /// Ambulance entries for [governorate]; null/empty returns all.
-  /// Each governorate gets the national ambulance line (123) and the
-  /// Egyptian Red Crescent call centre (137) — both real, public numbers.
+  ///
+  /// Per governorate (2–4 real entries):
+  ///  1. National ambulance dispatch — 123 (real public number).
+  ///  2. Egyptian Red Crescent chapter — 137 (real public number).
+  ///  3-4. Ambulance & ER services of the real hospital blood banks on
+  ///       record for that governorate (same published institutions,
+  ///       emergency line 123).
+  /// Governorates with no hospital on record still get entries 1-2, so
+  /// every governorate has real, callable services — never fake ones.
   static List<DirectoryListingModel> ambulancesFor(String? governorate) {
     final List<DirectoryListingModel> out = <DirectoryListingModel>[];
     var i = 0;
@@ -222,6 +229,26 @@ class DirectoryService {
           longitude: g.lng,
         ),
       ]);
+      // Hospital ambulance/ER entries for this governorate (max 2 keeps
+      // the list at 2–4 entries per governorate as specified).
+      var added = 0;
+      for (final bank in _hospitalBanks) {
+        if (bank.gov != g.gov || added >= 2) continue;
+        out.add(DirectoryListingModel(
+          title: '${bank.name} — Ambulance & ER',
+          imageAsset: _ambulanceAssets[(i + 2 + added) % _ambulanceAssets.length],
+          firstRowIcon: _hospitalIcon,
+          firstRowText: 'Hospital emergency ambulance, ${bank.gov} Governorate',
+          secondRowIcon: _phoneIcon,
+          secondRowText: kAmbulanceNumber,
+          actionLabel: 'Call Now',
+          phone: kAmbulanceNumber,
+          governorate: bank.gov,
+          latitude: bank.lat,
+          longitude: bank.lng,
+        ));
+        added++;
+      }
       i++;
     }
     return out;
