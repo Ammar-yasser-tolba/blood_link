@@ -29,6 +29,9 @@ class UserProvider extends ChangeNotifier {
     String? avatarUrl,
     String? avatarPath,
     List<String>? favourites,
+    String? inviteCode,
+    String? referredByUid,
+    int? invitedCount,
   }) {
     _user = _user.copyWith(
       name: name,
@@ -46,6 +49,9 @@ class UserProvider extends ChangeNotifier {
       avatarUrl: avatarUrl,
       avatarPath: avatarPath,
       favourites: favourites,
+      inviteCode: inviteCode,
+      referredByUid: referredByUid,
+      invitedCount: invitedCount,
     );
     notifyListeners();
   }
@@ -73,6 +79,11 @@ class UserProvider extends ChangeNotifier {
       favourites: field == 'favourites'
           ? (value as List?)?.whereType<String>().toList()
           : null,
+      inviteCode: field == 'inviteCode' ? value as String? : null,
+      referredByUid:
+          field == 'referredByUid' ? value as String? : null,
+      invitedCount:
+          field == 'invitedCount' ? value as int? : null,
     );
   }
 
@@ -103,6 +114,9 @@ class UserProvider extends ChangeNotifier {
       'gender': cache['gender'] as String?,
       'about': cache['about'] as String?,
       'emergencyPhone': cache['emergencyPhone'] as String?,
+      'inviteCode': cache['inviteCode'] as String?,
+      'referredByUid': cache['referredByUid'] as String?,
+      'invitedCount': cache['invitedCount'] as int?,
       if (cache['dateOfBirth'] is String)
         'dateOfBirth': DateTime.tryParse(cache['dateOfBirth'] as String),
     });
@@ -145,6 +159,9 @@ class UserProvider extends ChangeNotifier {
         'gender': _user.gender,
         'about': _user.about,
         'emergencyPhone': _user.emergencyPhone,
+        'inviteCode': _user.inviteCode,
+        'referredByUid': _user.referredByUid,
+        'invitedCount': _user.invitedCount,
         'dateOfBirth': _user.dateOfBirth?.toIso8601String(),
       };
 

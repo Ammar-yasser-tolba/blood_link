@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
@@ -347,6 +348,45 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                     isSelf: !viewingOther,
                     ownerId: viewingOther ? widget.subject?.ownerId : null,
                   ),
+                  // F16 referral stats (own profile only): shareable
+                  // invite code + live invited count.
+                  if (!viewingOther &&
+                      (user.inviteCode?.isNotEmpty ?? false)) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Icon(Icons.card_giftcard_outlined,
+                            size: 16, color: c.hint),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${t(context, 'Invite code')}: ${user.inviteCode}  •  ${t(context, 'Invited')}: ${user.invitedCount}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: c.inkMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.copy_outlined,
+                              size: 16, color: c.hint),
+                          tooltip: t(context, 'Copy invite code'),
+                          onPressed: () {
+                            Clipboard.setData(
+                                ClipboardData(text: user.inviteCode!));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                    t(context, 'Invite code copied')),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     children: <Widget>[

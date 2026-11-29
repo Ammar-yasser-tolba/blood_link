@@ -47,7 +47,15 @@ service cloud.firestore {
     // Profile Details). Only the owner can create/update/delete their doc.
     match /users/{uid} {
       allow read: if signedIn();
-      allow create, update, delete: if isSelf(uid);
+      allow create, delete: if isSelf(uid);
+      allow update: if isSelf(uid) || (
+          // Referral program (F16): anyone may bump ONLY invitedCount by
+          // exactly +1 (and touch updatedAt) — used when a new account
+          // redeems their invite code.
+          request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['invitedCount', 'updatedAt'])
+          && request.resource.data.invitedCount
+              == resource.data.get('invitedCount', 0) + 1);
 
       // Completed donations. Readable only by the donor; written ONLY by
       // the owner of a fulfilled request (verified against the request

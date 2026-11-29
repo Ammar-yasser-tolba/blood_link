@@ -3,7 +3,15 @@ import 'package:flutter/material.dart';
 /// Donor badge kinds. Level badges are earned automatically from the
 /// completed-donation count; [verified] marks any donor with at least
 /// one fulfilled donation; [topDonor] is the monthly leaderboard winner.
-enum BadgeKind { firstDrop, lifesaver, guardian, legend, topDonor, verified }
+enum BadgeKind {
+  firstDrop,
+  lifesaver,
+  guardian,
+  legend,
+  topDonor,
+  verified,
+  communityBuilder,
+}
 
 class BadgeSpec {
   const BadgeSpec({
@@ -72,17 +80,28 @@ class BadgeService {
     labelKey: 'Top Donor',
   );
 
+  /// Referral badge (F16): earned by the invited user and by anyone who
+  /// has invited at least one member.
+  static const BadgeSpec communityBuilderBadge = BadgeSpec(
+    kind: BadgeKind.communityBuilder,
+    minCount: 0,
+    icon: Icons.group_add_outlined,
+    labelKey: 'Community Builder',
+  );
+
   /// All badges earned for [donationCount] completed donations.
   /// [topDonor] adds the monthly badge (set by the leaderboard feature).
   static List<BadgeSpec> badgesFor(
     int donationCount, {
     bool topDonor = false,
+    bool communityBuilder = false,
   }) {
     return <BadgeSpec>[
       for (final BadgeSpec b in levelBadges)
         if (donationCount >= b.minCount) b,
       if (donationCount > 0) verifiedBadge,
       if (topDonor) topDonorBadge,
+      if (communityBuilder) communityBuilderBadge,
     ];
   }
 

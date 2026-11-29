@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -37,6 +38,9 @@ class UserService {
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
         'notificationsEnabled': true,
+        'inviteCode': u.inviteCode,
+        'referredByUid': u.referredByUid,
+        'invitedCount': u.invitedCount,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
@@ -46,6 +50,11 @@ class UserService {
     if (id == null) return;
     try {
       final Map<String, dynamic> data = toMap(user);
+      // Referral program: every account gets a shareable invite code.
+      data['inviteCode'] =
+          (data['inviteCode'] as String?)?.isNotEmpty == true
+              ? data['inviteCode']
+              : generateInviteCode();
       final String? email = FirebaseAuth.instance.currentUser?.email;
       if (email != null) data['email'] = email;
       if ((data['mobile'] as String?)?.isEmpty ?? true) {
@@ -57,6 +66,45 @@ class UserService {
       await _col.doc(id).set(data);
     } catch (e) {
       debugPrint('createUserDoc failed: $e');
+    }
+  }
+
+  /// Short human-friendly invite code, e.g. "BL-4K9X2Q".
+  static String generateInviteCode() {
+    const String alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final Random random = Random.secure();
+    return 'BL-${List<String>.generate(6, (_) => alphabet[random.nextInt(alphabet.length)]).join()}';
+  }
+
+  /// F16: links a brand-new account to the inviter behind [code].
+  /// Sets the new user's `referredByUid`, bumps the inviter's
+  /// `invitedCount`, and refreshes the local provider. Invalid or
+  /// self codes are ignored silently (sign-up must never fail on it).
+  static Future<void> applyReferral(
+      UserProvider provider, String? code) async {
+    final String clean = (code ?? '').trim().toUpperCase();
+    final String? myUid = uid;
+    if (clean.isEmpty || myUid == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _col
+          .where('inviteCode', isEqualTo: clean)
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) return;
+      final String referrerUid = snap.docs.first.id;
+      if (referrerUid == myUid) return;
+      await _col.doc(myUid).set(<String, dynamic>{
+        'referredByUid': referrerUid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await _col.doc(referrerUid).set(<String, dynamic>{
+        'invitedCount': FieldValue.increment(1),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      provider.updateProfileField('referredByUid', referrerUid);
+      await AppPrefs.setProfileCache(provider.profileCacheMap());
+    } catch (e) {
+      debugPrint('applyReferral failed: $e');
     }
   }
 

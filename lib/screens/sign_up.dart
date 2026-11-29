@@ -30,6 +30,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   late final AuthFormController _form;
   bool _busy = false;
   bool _agreed = false;
+  final TextEditingController _inviteController = TextEditingController();
   String? _authError;
   String? _termsError;
 
@@ -57,6 +58,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void dispose() {
     _users.removeListener(_syncFromSharedState);
     _form.dispose();
+    _inviteController.dispose();
     super.dispose();
   }
 
@@ -99,6 +101,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
     // Item 6: the users doc must exist the moment the account is created —
     // write it before the verification gate, then cache the profile locally.
     await UserService.createUserDoc(_users.user);
+    // F16: optional invite code links this account to its inviter.
+    await UserService.applyReferral(_users, _inviteController.text);
+    // Reload so the generated inviteCode lands in the provider + cache.
+    await UserService.loadCurrentUser(_users);
     await AppPrefs.setProfileCache(_users.profileCacheMap());
     if (!mounted) return;
 
@@ -199,6 +205,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     LengthLimitingTextInputFormatter(11),
                   ],
                   onChanged: (value) => _users.updateProfile(mobile: value),
+                ),
+                const SizedBox(height: 20),
+                BlTextField(
+                  label: t(context, 'Invite code (optional)'),
+                  hint: t(context, 'Type invite code'),
+                  controller: _inviteController,
                 ),
                 const SizedBox(height: 20),
                 BlTextField(
