@@ -128,8 +128,13 @@ service cloud.firestore {
           && request.auth.uid in resource.data.participantIds;
 
       match /messages/{messageId} {
+        // Conversations are created lazily on first send, so a chat screen
+        // may listen to messages of a not-yet-existing parent. Reads on a
+        // missing parent are safe: the create rule below requires the
+        // parent to exist, so no messages can ever live under it.
         allow read: if signedIn()
-            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+            && (!exists(/databases/$(database)/documents/conversations/$(conversationId))
+                || request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds);
         allow create: if signedIn()
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.senderId == request.auth.uid;
