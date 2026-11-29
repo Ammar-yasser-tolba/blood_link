@@ -262,6 +262,8 @@ class AppStrings {
     'hour': 'ساعة',
     'hours': 'ساعات',
     'minutes': 'دقيقة',
+    'My donor card': 'بطاقة المتبرع',
+    'Share card': 'مشاركة البطاقة',
     'Type why': 'اكتب السبب',
     'Contact person Name': 'اسم جهة الاتصال',
     'Type name': 'اكتب الاسم',
