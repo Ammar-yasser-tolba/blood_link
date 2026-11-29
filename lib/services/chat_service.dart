@@ -239,6 +239,22 @@ class ChatService {
     });
   }
 
+  /// Count of my conversations with unread incoming messages — powers the
+  /// inbox badge on the Home header. Uses the same unread computation as
+  /// [conversationsStream] but skips the per-snapshot user-existence
+  /// checks, so it stays cheap.
+  static Stream<int> unreadConversationsStream() {
+    final String? uid = _myUid;
+    if (uid == null) return Stream<int>.value(0);
+    return _conversations
+        .where('participantIds', arrayContains: uid)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+            .map(_conversationFromDoc)
+            .where((ChatConversation c) => c.unread)
+            .length);
+  }
+
   /// Deterministic conversation id for a pair — returned WITHOUT creating
   /// any document. Conversations only come into existence when the first
   /// message is sent (see [_ensureConversation]); opening a chat and
