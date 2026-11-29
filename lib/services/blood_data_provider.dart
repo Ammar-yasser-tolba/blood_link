@@ -503,6 +503,7 @@ class BloodDataProvider extends ChangeNotifier {
     String? phone,
     String? description,
     String? urgency,
+    List<String>? tags,
   }) async {
     try {
       await _db.collection('requests').doc(requestId).set(
@@ -518,6 +519,7 @@ class BloodDataProvider extends ChangeNotifier {
             'phone': phone,
             'description': description,
             'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
+            'tags': tags ?? const <String>[],
             'updatedAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true));
