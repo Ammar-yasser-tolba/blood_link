@@ -269,6 +269,11 @@ class AppStrings {
     'Auto dark mode': 'الوضع الداكن التلقائي',
     'Dark from': 'يبدأ من',
     'Dark until': 'ينتهي عند',
+    'Good morning': 'صباح الخير',
+    'Good afternoon': 'مساء الخير',
+    'Good evening': 'مساء الخير',
+    'Almost eligible — thank you for donating':
+        'أوشكت على الأهلية — شكرًا لتبرعك',
     'Type why': 'اكتب السبب',
     'Contact person Name': 'اسم جهة الاتصال',
     'Type name': 'اكتب الاسم',
