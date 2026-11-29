@@ -83,6 +83,10 @@ class DonationService {
       if (snap.docs.isEmpty) return;
       await snap.docs.first.reference.set(<String, dynamic>{
         'lastDonationAt': FieldValue.serverTimestamp(),
+        // Public badge counters — rules allow the fulfiller to change
+        // exactly these display fields on a donor doc.
+        'donationCount': FieldValue.increment(1),
+        'verifiedDonor': true,
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('stampLastDonation failed: $e');

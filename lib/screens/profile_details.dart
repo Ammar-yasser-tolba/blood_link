@@ -19,6 +19,7 @@ import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/badge_chip.dart';
 import '../widgets/blood_drop.dart';
 import '../services/blood_data_provider.dart';
 import 'create_request.dart';
@@ -337,6 +338,14 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Earned donor badges — own profile reads private
+                  // donation records; other profiles read the public
+                  // donors-doc counter.
+                  DonorBadgesRow(
+                    isSelf: !viewingOther,
+                    ownerId: viewingOther ? widget.subject?.ownerId : null,
                   ),
                   const SizedBox(height: 14),
                   Row(

@@ -540,6 +540,12 @@ class AppStrings {
     'This certifies a life-saving blood donation':
         'تشهد هذه الشهادة بتبرع بالدم أنقذ حياة',
     'Share certificate': 'مشاركة الشهادة',
+    'First Drop': 'أول قطرة',
+    'Lifesaver': 'منقذ الأرواح',
+    'Guardian': 'الحارس',
+    'Legend': 'أسطورة',
+    'Top Donor': 'أفضل متبرع',
+    'Verified Donor': 'متبرع موثّق',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

@@ -12,6 +12,7 @@ class DonorModel {
     this.city,
     this.available = true,
     this.lastDonationAt,
+    this.donationCount = 0,
   });
 
   final String? id;
@@ -25,4 +26,11 @@ class DonorModel {
   /// When this donor last completed a donation (stamped by the request
   /// owner on fulfilment). Null until the first completed donation.
   final DateTime? lastDonationAt;
+
+  /// Completed donations count, maintained on the donors doc at
+  /// fulfilment. Drives badge levels and the verified-donor mark.
+  final int donationCount;
+
+  /// Verified donor = at least one fulfilled donation as pledger.
+  bool get isVerified => donationCount > 0;
 }
