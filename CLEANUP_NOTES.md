@@ -708,3 +708,22 @@ Two parallel "universes" were merged:
   (Gradle toolchain warnings only).
 - Two-device/two-language retest still pending — no physical device
   connected in this environment.
+
+## Final polish round (evolution)
+
+- T1 theme: last 8 hard-coded Colors.* literals in screens/widgets
+  replaced with BlColors tokens (scrim/onPrimary/overlay/onOverlay);
+  grep proof: zero remaining hits.
+- T2 supply scope: verified already complete from T1 — persisted
+  supplyScopeAll on the user doc, live donor counts filtered by
+  governorate, capsule taps pass the same scope to donor results.
+- T3 ratings: 'Mark fulfilled' now chains into a per-pledger rating
+  prompt for every unrated pledger; create-only doc id keeps it
+  one-per-request-per-donor; aggregates render on cards + profiles.
+- T4 edge guards: booking duplicate (same bank+day) returns a
+  localized message; on-my-way auto-resets on fulfil/close (new narrow
+  owner clause in firestore.rules — DEPLOYED); passed readiness quiz
+  cached per (uid, requestId) so it is not repeated, failures retaken.
+- T5 sweep: no TODOs, no empty callbacks, all t() literals have Arabic
+  translations (3 gaps fixed), flutter analyze 0 issues, debug APK OK.
+- Two-device retest still pending — no physical device connected here.
