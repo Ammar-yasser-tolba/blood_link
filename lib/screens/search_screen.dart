@@ -269,22 +269,29 @@ class _BloodGroupGrid extends StatelessWidget {
 class _TagRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final List<String> tags = context.watch<BloodDataProvider>().bestTags;
+    // All tags (not just the top-3 bestTags) in a horizontal row, each
+    // chip carrying its real request count.
+    final List<({String title, int count})> tags =
+        context.watch<BloodDataProvider>().allTags;
     if (tags.isEmpty) return const SizedBox.shrink();
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
-        for (final String tag in tags)
-          BlTagChip(
-            label: tag,
+    return SizedBox(
+      height: 34,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: tags.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (BuildContext context, int i) {
+          final ({String title, int count}) tag = tags[i];
+          return BlTagChip(
+            label: '${tag.title} (${tag.count})',
             // Flow: tag chip -> Tag results (39).
             onTap: () => AppNavigator.push(
               context,
-              TagDetailScreen(tag: tag),
+              TagDetailScreen(tag: tag.title),
             ),
-          ),
-      ],
+          );
+        },
+      ),
     );
   }
 }

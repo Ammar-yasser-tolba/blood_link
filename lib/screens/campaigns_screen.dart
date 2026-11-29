@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -228,6 +229,10 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
     final int goal = CampaignsScreen._goalOf(r);
     final double progress = goal <= 0 ? 0 : r.pledgedUnits / goal;
     final String? requestId = r.id;
+    // Privacy: only the campaign OWNER may see who pledged — names,
+    // avatars and pledge rows. Everyone else gets the count only.
+    final bool isOwner = r.ownerId != null &&
+        r.ownerId == FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
       backgroundColor: c.background,
@@ -302,6 +307,22 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 24),
                             child: EmptyStateView(
                               message: t(context, 'No pledges yet'),
+                            ),
+                          );
+                        }
+                        if (!isOwner) {
+                          // Non-owners: pledger COUNT only — never
+                          // names or avatars.
+                          return Padding(
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: Text(
+                                '${pledges.length} ${t(context, 'people pledged to donate')}',
+                                style: tt.bodyMedium
+                                    ?.copyWith(color: c.inkMuted),
+                                textAlign: TextAlign.center,
+                              ),
                             ),
                           );
                         }
