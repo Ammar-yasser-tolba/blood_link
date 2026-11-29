@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -18,6 +19,7 @@ import '../screens/logout_screen.dart';
 import '../screens/privacy_policy_screen.dart';
 import '../screens/theme_screen.dart';
 import '../services/app_prefs.dart';
+import '../services/auth_service.dart';
 import '../services/user_service.dart';
 import '../widgets/bl/bl_top_bar.dart';
 
@@ -36,6 +38,11 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notificationsEnabled;
   late bool _leaderboardOptIn;
+
+  /// T12: fresh email-verification state, reloaded on open so a user who
+  /// just clicked the link sees Verified without restarting.
+  bool? _emailVerified;
+  bool _resendBusy = false;
 
   /// F22 per-type notification switches, keyed by AppPrefs category.
   /// Loaded from the user doc (cross-device source of truth).
@@ -56,6 +63,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _notificationsEnabled = AppPrefs.notificationsEnabled;
     _leaderboardOptIn = AppPrefs.leaderboardOptIn;
     _loadNotifyPrefs();
+    _loadVerification();
+  }
+
+  Future<void> _loadVerification() async {
+    final User? user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.email == null) return;
+    final bool? verified = await AuthService.reloadEmailVerified();
+    if (!mounted || verified == null) return;
+    setState(() => _emailVerified = verified);
+  }
+
+  Future<void> _resendVerification() async {
+    if (_emailVerified == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Email is already verified.'))),
+      );
+      return;
+    }
+    setState(() => _resendBusy = true);
+    final String? error = await AuthService.sendVerificationEmail();
+    if (!mounted) return;
+    setState(() => _resendBusy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error == null
+              ? t(context, 'Verification email resent.')
+              : authErrorText(context, error),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadNotifyPrefs() async {
@@ -304,6 +342,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             _SectionLabel(t(context, 'Account').toUpperCase()),
+            // T12: verification status + resend for unverified emails.
+            if (_emailVerified != null)
+              _SettingsRow(
+                label: t(context, 'Email verification'),
+                icon: Icons.mark_email_read_outlined,
+                value: t(context,
+                    _emailVerified! ? 'Verified' : 'Not verified'),
+                onTap: _resendBusy ? null : _resendVerification,
+              ),
             // T7: unblock management — chat safety.
             _SettingsRow(
               label: t(context, 'Blocked users'),
