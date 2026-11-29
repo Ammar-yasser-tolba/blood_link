@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/auth_form_controller.dart';
 import '../core/auth_session.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../screens/forget_password.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/sign_up.dart';
+import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_field.dart';
@@ -61,6 +64,27 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    AppNavigator.resetTo(context, const HomeScreen());
+  }
+
+  /// Google sign-in: same session as email login, then the user doc is
+  /// created/found so profile, chat and pledges all work normally.
+  Future<void> _onGoogleLogin() async {
+    setState(() {
+      _busy = true;
+      _authError = null;
+    });
+    final String? error = await AuthSession.signInWithGoogle();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error == 'cancelled') return;
+    if (error != null) {
+      setState(() => _authError = authErrorText(context, error));
+      return;
+    }
+    await UserService.ensureProfileForSocialSignIn(
+        context.read<UserProvider>());
+    if (!mounted) return;
     AppNavigator.resetTo(context, const HomeScreen());
   }
 
@@ -182,7 +206,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                const SocialButtonsRow(),
+                SocialButtonsRow(
+                  onTap: _onGoogleLogin,
+                  busy: _busy,
+                ),
                 const SizedBox(height: 28),
 
                 // ----- Bottom link -> Sign Up screen -----

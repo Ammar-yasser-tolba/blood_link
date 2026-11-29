@@ -84,8 +84,7 @@ class AppStrings {
     'Create account': 'إنشاء حساب',
     'Join 2,480 donors and requesters across Egypt.':
         'انضم إلى 2,480 متبرعًا ومحتاجًا في جميع أنحاء مصر.',
-    'At least 8 characters, one number':
-        '8 أحرف على الأقل، ورقم واحد',
+    'Minimum 6 characters': '6 أحرف على الأقل',
     'I agree to the Terms of Service and Privacy Policy.':
         'أوافق على شروط الخدمة وسياسة الخصوصية.',
     'Please agree to the Terms of Service and Privacy Policy.':

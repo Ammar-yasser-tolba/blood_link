@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'app_prefs.dart';
 import 'user_service.dart';
@@ -63,6 +64,32 @@ class AuthService {
       return e.code;
     } catch (e) {
       debugPrint('signIn failed: $e');
+      return 'unknown';
+    }
+  }
+
+  /// Google sign-in (google_sign_in v7 / Credential Manager on Android).
+  /// Returns null on success, `'cancelled'` when the user dismisses the
+  /// account sheet, or an error code string otherwise.
+  static Future<String?> signInWithGoogle() async {
+    try {
+      await GoogleSignIn.instance.initialize();
+      final GoogleSignInAccount account =
+          await GoogleSignIn.instance.authenticate();
+      final String? idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) return 'unknown';
+      await _auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
+      return null;
+    } on GoogleSignInException catch (e) {
+      return e.code == GoogleSignInExceptionCode.canceled
+          ? 'cancelled'
+          : 'google-${e.code.name}';
+    } on FirebaseAuthException catch (e) {
+      return e.code;
+    } catch (e) {
+      debugPrint('signInWithGoogle failed: $e');
       return 'unknown';
     }
   }
