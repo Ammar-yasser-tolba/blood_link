@@ -614,6 +614,23 @@ class AppStrings {
         'حذف هذا الطلب نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.',
     'No requests yet': 'لا توجد طلبات بعد',
     'You are no longer listed as a donor.': 'لم تعد مدرجًا كمتبرع.',
+
+    // --- Logic-repair round additions ---
+    'Deleted user': 'مستخدم محذوف',
+    'Your account uses Google sign-in. Set a password to also sign in with email.':
+        'حسابك يستخدم تسجيل الدخول بجوجل. عيّن كلمة مرور لتتمكن أيضًا من الدخول بالبريد الإلكتروني.',
+    'Sign-in was cancelled. Please try again.':
+        'تم إلغاء تسجيل الدخول. حاول مرة أخرى.',
+    'Google sign-in was cancelled. Account was not deleted.':
+        'تم إلغاء تسجيل الدخول بجوجل. لم يتم حذف الحساب.',
+    'Confirm your identity with Google to delete your account.':
+        'أكّد هويتك بجوجل لحذف حسابك.',
+    'Continue with Google': 'المتابعة بجوجل',
+    'Set your governorate': 'حدّد محافظتك',
+    'We use your governorate to send you relevant blood request notifications.':
+        'نستخدم محافظتك لإرسال إشعارات طلبات الدم المناسبة لك.',
+    'Pledged units cover the requested amount — mark this request fulfilled.':
+        'الوحدات المتعهد بها تغطي الكمية المطلوبة — يمكن تعليم هذا الطلب كمكتمل.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

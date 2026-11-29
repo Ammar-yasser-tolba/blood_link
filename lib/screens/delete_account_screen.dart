@@ -45,10 +45,15 @@ class DeleteAccountScreen extends StatefulWidget {
 
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   void _confirmDelete() {
+    // Google-only accounts have no password — they re-authenticate with a
+    // fresh Google credential instead of typing a password.
+    final bool googleOnly = !AuthService.hasPasswordProvider;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => const _DeletePasswordDialog(),
+      builder: (dialogContext) => googleOnly
+          ? const _DeleteGoogleDialog()
+          : const _DeletePasswordDialog(),
     );
   }
 
@@ -113,6 +118,92 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Google re-authentication dialog for Google-only accounts: one tap opens
+/// the Google account sheet, then the same deletion pipeline runs.
+class _DeleteGoogleDialog extends StatefulWidget {
+  const _DeleteGoogleDialog();
+
+  @override
+  State<_DeleteGoogleDialog> createState() => _DeleteGoogleDialogState();
+}
+
+class _DeleteGoogleDialogState extends State<_DeleteGoogleDialog> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final String? code = await AuthService.deleteAccountWithGoogle();
+    if (!mounted) return;
+    if (code == null) {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Account deleted.'))),
+      );
+      AppNavigator.resetTo(context, const LoginScreen());
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = code == 'cancelled'
+          ? t(context, 'Google sign-in was cancelled. Account was not deleted.')
+          : t(context, 'Could not delete the account. Please try again.');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: Text(
+        t(context, 'Delete Account'),
+        style: tt.titleMedium?.copyWith(color: c.ink),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t(context,
+                'Confirm your identity with Google to delete your account.'),
+            style: tt.bodyMedium?.copyWith(color: c.inkMuted),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: tt.bodySmall?.copyWith(color: c.danger),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(t(context, 'Cancel')),
+        ),
+        TextButton(
+          onPressed: _busy ? null : _delete,
+          child: _busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(
+                  t(context, 'Continue with Google'),
+                  style: TextStyle(color: c.danger),
+                ),
+        ),
+      ],
     );
   }
 }

@@ -31,12 +31,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
+  /// Google-only accounts have no password: they get a "set a password"
+  /// flow (no current-password field, no re-auth prompt).
+  bool get _isGoogleOnly => !AuthService.hasPasswordProvider;
+
   Future<void> _submit() async {
     final String current = _currentController.text;
     final String next = _newController.text;
     final String confirm = _confirmController.text;
 
-    if (current.isEmpty || next.isEmpty || confirm.isEmpty) {
+    if ((!_isGoogleOnly && current.isEmpty) ||
+        next.isEmpty ||
+        confirm.isEmpty) {
       setState(() => _error = t(context, 'Please fill the required fields.'));
       return;
     }
@@ -54,10 +60,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _busy = true;
       _error = null;
     });
-    final String? code = await AuthService.changePassword(
-      currentPassword: current,
-      newPassword: next,
-    );
+    final String? code = _isGoogleOnly
+        ? await AuthService.setPassword(next)
+        : await AuthService.changePassword(
+            currentPassword: current,
+            newPassword: next,
+          );
     if (!mounted) return;
     setState(() => _busy = false);
     if (code != null) {
@@ -80,6 +88,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       case 'requires-recent-login':
         return t(context,
             'Your session expired. Please re-enter your current password.');
+      case 'cancelled':
+        return t(context, 'Sign-in was cancelled. Please try again.');
       default:
         return authErrorText(context, code);
     }
@@ -125,10 +135,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _field(
-                      label: t(context, 'Current password'),
-                      controller: _currentController,
-                    ),
+                    if (_isGoogleOnly) ...<Widget>[
+                      Text(
+                        t(context,
+                            'Your account uses Google sign-in. Set a password to also sign in with email.'),
+                        style: tt.bodySmall?.copyWith(color: c.inkMuted),
+                      ),
+                      const SizedBox(height: 14),
+                    ] else
+                      _field(
+                        label: t(context, 'Current password'),
+                        controller: _currentController,
+                      ),
                     _field(
                       label: t(context, 'New password'),
                       controller: _newController,
