@@ -8,7 +8,9 @@ import '../core/utils/phone_launcher.dart';
 import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
 import '../services/app_prefs.dart';
+import '../services/booking_service.dart';
 import '../services/directory_service.dart';
+import '../widgets/bank_booking_sheet.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_field.dart';
@@ -151,6 +153,51 @@ class _BankCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          // T4: appointment booking — "Your booking" with cancel, or the
+          // booking action opening the date/slot sheet.
+          StreamBuilder<BankBooking?>(
+            stream: BookingService.myBookingStream(
+                BookingService.bankIdFor(item)),
+            builder: (context, snap) {
+              final BankBooking? booking = snap.data;
+              if (booking != null) {
+                return Row(
+                  children: <Widget>[
+                    Icon(Icons.event_available_outlined,
+                        size: 16, color: c.badgeOpenFg),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${t(context, 'Your booking')}: ${booking.date} · ${booking.slot}',
+                        style: tt.bodySmall?.copyWith(
+                          color: c.badgeOpenFg,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => BookingService.cancel(booking.id),
+                      child: Text(
+                        t(context, 'Cancel'),
+                        style: tt.labelSmall?.copyWith(color: c.crimson),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return BlButton(
+                label: t(context, 'Book an appointment'),
+                height: 38,
+                variant: BlButtonVariant.secondary,
+                icon: Icons.event_outlined,
+                onPressed: () =>
+                    BankBookingSheet.show(context, item),
+              );
+            },
           ),
         ],
       ),
