@@ -20,6 +20,7 @@ import '../widgets/list_status_view.dart';
 import '../widgets/option_picker_screen.dart';
 import '../widgets/paged_list_view.dart';
 import '../screens/create_donor_blood_screen.dart';
+import '../screens/guide_screen.dart';
 import '../screens/home/widgets/home_bottom_nav.dart';
 import '../screens/profile_details.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
@@ -222,6 +223,12 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                                         context,
                                         const CreateDonorBloodScreen(),
                                       ),
+                              // T14: guide reachable from empty states.
+                              secondaryActionLabel:
+                                  t(context, 'How donating works'),
+                              onSecondaryAction: () =>
+                                  AppNavigator.push(context,
+                                      const BeginnerGuideScreen()),
                             ),
                           ],
                         )

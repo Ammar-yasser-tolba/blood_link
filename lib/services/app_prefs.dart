@@ -23,6 +23,7 @@ class AppPrefs {
   static const _kTheme = 'app_theme';
   static const _kGovPromptShown = 'gov_prompt_shown';
   static const _kLeaderboardOptIn = 'leaderboard_opt_in';
+  static const _kGuideSeen = 'guide_seen';
 
   static SharedPreferences? _prefs;
 
@@ -187,6 +188,11 @@ class AppPrefs {
       _prefs?.getBool(_kGovPromptShown) ?? false;
   static Future<void> setGovPromptShown() =>
       _prefs?.setBool(_kGovPromptShown, true) ?? Future.value();
+
+  // ---- Beginner guide (T14): shown once until opened/dismissed ----
+  static bool get guideSeen => _prefs?.getBool(_kGuideSeen) ?? false;
+  static Future<void> markGuideSeen() =>
+      _prefs?.setBool(_kGuideSeen, true) ?? Future.value();
 
   // ---- Rate Us ----
   static int? get rating => _prefs?.getInt(_kRating);

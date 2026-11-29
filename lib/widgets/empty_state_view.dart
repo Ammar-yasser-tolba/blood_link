@@ -10,11 +10,17 @@ class EmptyStateView extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// Optional second, quieter action (T14: beginner-guide entry).
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
+
   const EmptyStateView({
     super.key,
     this.message = 'Sorry nothing found',
     this.actionLabel,
     this.onAction,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   @override
@@ -51,6 +57,17 @@ class EmptyStateView extends StatelessWidget {
                 ),
                 onPressed: onAction,
                 child: Text(actionLabel!),
+              ),
+            ],
+            if (secondaryActionLabel != null &&
+                onSecondaryAction != null) ...<Widget>[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onSecondaryAction,
+                child: Text(
+                  secondaryActionLabel!,
+                  style: tt.labelLarge?.copyWith(color: c.crimson),
+                ),
               ),
             ],
           ],

@@ -48,6 +48,23 @@ class AppStrings {
     // --- Share donation history (T13) ---
     'Share donation history': 'مشاركة سجل التبرعات',
     'My donation history': 'سجل تبرعاتي',
+    // --- Beginner guide (T14) ---
+    'How donating works': 'كيف يعمل التبرع',
+    'How donating works — 4 quick steps': 'كيف يعمل التبرع — 4 خطوات سريعة',
+    'New to Blood Link?': 'جديد في Blood Link؟',
+    'Dismiss': 'تجاهل',
+    'Find a request': 'ابحث عن طلب',
+    'Browse blood requests near you and filter by governorate and blood group.':
+        'تصفح طلبات الدم القريبة منك وصفِّ حسب المحافظة ومجموعة الدم.',
+    'Check eligibility & pledge': 'تحقق من الأهلية وتعهّد',
+    'Answer the quick readiness quiz, then pledge the units you can give.':
+        'أجب عن اختبار الجاهزية السريع، ثم تعهّد بالوحدات التي يمكنك التبرع بها.',
+    'Prepare & donate': 'استعد وتبرّع',
+    'Rest well, eat a healthy meal and bring your ID to the donation.':
+        'استرح جيدًا، تناول وجبة صحية وأحضر بطاقتك للتبرع.',
+    'Track & help': 'تابع وساعد',
+    'Mark yourself on the way, and after donating you can log your health values.':
+        'علّم نفسك في الطريق، وبعد التبرع يمكنك تسجيل قيمك الصحية.',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
