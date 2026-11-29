@@ -27,6 +27,7 @@ import '../blood_donor.dart';
 import '../blood_request_screen.dart';
 import '../create_donor_blood_screen.dart';
 import '../create_request.dart';
+import '../emergency_screen.dart';
 import '../donor_search_results_screen.dart';
 import '../inbox_screen.dart';
 import '../more_screen.dart';
@@ -370,6 +371,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+              // Emergency SOS entry — red card opens the SOS center.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: _buildSosCard(context),
+              ),
+              const SizedBox(height: 24),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildStatsRow(context),
@@ -465,6 +472,72 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
           },
+        ),
+      ),
+    );
+  }
+
+  /// Red SOS entry card: opens the Emergency center (call 123, emergency
+  /// contact, share location, nearest blood banks).
+  Widget _buildSosCard(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () =>
+            AppNavigator.push(context, const EmergencyScreen()),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: <Color>[c.crimson, c.oxblood],
+            ),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.onPrimary.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.emergency_outlined,
+                    color: c.onPrimary, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      t(context, 'Emergency SOS'),
+                      style: tt.titleSmall?.copyWith(
+                        color: c.onPrimary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      t(context, 'Call 123 or share your location'),
+                      style: tt.bodySmall?.copyWith(
+                        color: c.onPrimary.withValues(alpha: 0.9),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right,
+                  color: c.onPrimary.withValues(alpha: 0.9)),
+            ],
+          ),
         ),
       ),
     );
