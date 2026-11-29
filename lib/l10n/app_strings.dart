@@ -274,6 +274,8 @@ class AppStrings {
     'Good evening': 'مساء الخير',
     'Almost eligible — thank you for donating':
         'أوشكت على الأهلية — شكرًا لتبرعك',
+    'Clear': 'مسح',
+    'All': 'الكل',
     'Type why': 'اكتب السبب',
     'Contact person Name': 'اسم جهة الاتصال',
     'Type name': 'اكتب الاسم',
