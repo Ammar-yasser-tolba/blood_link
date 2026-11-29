@@ -102,3 +102,4 @@ Screens already built. Do not rebuild a screen listed here.
 | User report dialog | `lib/widgets/user_report_dialog.dart` |
 | Donation readiness quiz | `lib/widgets/donation_quiz_dialog.dart` |
 | Weekly digest | `lib/services/weekly_digest_service.dart` |
+| Chat voice messages + image download | `docs/specs/chat_voice.md` |

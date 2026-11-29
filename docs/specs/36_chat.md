@@ -46,3 +46,11 @@ Vertical gaps between bubble edges: 26 px (1→2), 42 px (2→3), 30 px (3→4),
 - `Sunt in culpa qui Officia deserunt` repeats three times with capital `Officia`; kept verbatim.
 - Exact hint colour and font weight are approximate; no custom font is identifiable.
 - No exported image asset exists for screen 36; the two visible contact avatars use neutral circular placeholders (consistent with the project's other photo placeholders).
+
+## Later additions (voice branch)
+
+- Voice notes: mic button in the composer, `_RecordingBar` (live timer,
+  cancel, send), `ChatVoiceBubble` playback via `VoicePlayerService`.
+  Full spec: `docs/specs/chat_voice.md`.
+- Image bubbles: tap opens the fullscreen viewer, which now includes a
+  Download action (gallery save via `gal`).

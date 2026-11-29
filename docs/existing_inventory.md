@@ -246,3 +246,37 @@ Reusable code that already exists in the project. Check this file before creatin
 - `lib/screens/chat_screen.dart` — conversations created lazily on first
   message (`ChatService.conversationIdFor`/`_ensureConversation`); header
   avatar opens the other user's profile (skips `org_*` ids).
+
+## Added in the voice-messages round (voice branch)
+
+- `lib/core/utils/audio_pipeline.dart` — `AudioPipeline`: voice-note size
+  limits (60 s, 300 KB target, 700 KB hard cap), base64 data-URI
+  encode/decode, `m:ss` duration formatting; `VoiceTooLargeException`.
+- `lib/services/voice_player.dart` — `VoicePlayerService`: app-wide
+  single `AudioPlayer` (audioplayers); `activeId`/`isPlaying`/`position`
+  ValueNotifiers, `toggle(id, bytes)`/`stop()`; one voice plays at a
+  time, BytesSource playback (no temp files).
+- `lib/widgets/chat_message_bubble.dart` — added `ChatVoiceBubble`
+  (play/pause + progress + duration, sending/failed states);
+  `ChatMessageRow` gained `audioBase64`/`audioBytes`/`voiceDurationMs`/
+  `voiceId`/`voiceSending`/`voiceFailed`/`onVoiceRetry` params;
+  `ChatImageBubble` fullscreen viewer gained a Download action
+  (`_download`/`_fetchBytes`, `Gal.putImageBytes`).
+- `lib/services/chat_service.dart` — `ChatMessage.audioBase64`/
+  `durationMs`/`isVoice`; `ChatConversation.lastMessageIsVoice`;
+  `sendVoiceMessage()`; `blockedEitherWayStream` listeners now tolerate
+  PERMISSION_DENIED on non-existent block docs.
+- `lib/screens/chat_screen.dart` — mic button in `_ComposerBar`,
+  `_RecordingBar` (live timer/cancel/send), `_PendingVoice` optimistic
+  bubbles, `_startRecording`/`_stopRecording`/`_sendPendingVoice`,
+  merged message+pending ordering by send time; playback stops on
+  dispose.
+- `lib/screens/inbox_screen.dart` — `lastMessageIsVoice` → localized
+  "Voice message" preview.
+- Plugins: `record` 7.2.0 (AAC/m4a recording), `audioplayers` 6.8.1
+  (playback), `gal` 3.0.1 (gallery save), `permission_handler` 13.0.2
+  (mic permission). Permissions: RECORD_AUDIO + WRITE_EXTERNAL_STORAGE
+  (maxSdk 29) in AndroidManifest; NSMicrophoneUsageDescription +
+  NSPhotoLibraryAddUsageDescription in Info.plist; compileSdk 37.
+- `test/chat_media_widgets_test.dart` — widget smoke tests for
+  ChatVoiceBubble and the viewer download button.

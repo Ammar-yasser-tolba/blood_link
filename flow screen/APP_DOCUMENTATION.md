@@ -253,6 +253,9 @@ Real Firestore chat: streams `messages` subcollection live, composer Send
 writes via `ChatService` (empty text blocked), title = other participant,
 opening with `otherUserId`/`otherName` creates-or-opens the deterministic
 `conversations` doc; recipient gets a `notifications` doc. Back → pop.
+Composer also has a photo button (compress → base64 message) and a mic
+button (voice note, see `docs/specs/chat_voice.md`); tapping an image
+bubble opens a fullscreen viewer with a Download-to-gallery action.
 
 ### 37 Work as volunteer — `lib/screens/work_as_volunteer_screen.dart` `WorkAsVolunteerScreen`
 Hero card + "Join Now" → `VolunteerFormScreen`
@@ -413,7 +416,8 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 - **CreateRequestScreen**: 9 fields in controllers/local dropdown state;
   Get Started → BloodRequest list (values NOT persisted — TODO backend).
 - **CreateDonorBloodScreen**: opt-in toggle form; stays on screen.
-- **ChatScreen**: composer TextField; Send = no-op (TODO backend).
+- **ChatScreen**: composer TextField + photo + mic buttons; Send writes a
+  text message, mic records a voice note (60 s cap, permission-gated).
 - **SearchScreen / InboxSearchField**: submit-only callbacks → results screens.
 - **OptionPickerScreen** (Language/Select City/Country): searchable list,
   single selection, confirm button. Language → `LocaleProvider` (persisted);
@@ -455,7 +459,10 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   layer: `UserService` (users collection CRUD), `AuthService` (Firebase
   auth), `BloodDataProvider` (ChangeNotifier over Firestore
   requests/donors + seed), `BloodDataService` (pure search/filter helpers),
-  `ChatService` (conversations/messages Firestore), `NotificationService`
+  `ChatService` (conversations/messages Firestore incl.
+  `sendVoiceMessage`), `VoicePlayerService` (single shared audio
+  player), `AudioPipeline`/`ImagePipeline` (base64 media encoding +
+  size guards), `NotificationService`
   (notifications collection), `AvatarService` (image_picker → Storage),
   `VolunteerService` (volunteers collection), `DirectoryService`
   (ambulances/organizations demo data), `ContentService` (FAQ/blog/volunteers/
@@ -475,7 +482,9 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   `main.dart`.
 - **Packages**: `firebase_core`, `firebase_auth`, `cloud_firestore`,
   `firebase_storage`, `image_picker`, `url_launcher`, `share_plus`,
-  `provider`, `shared_preferences`, `flutter_localizations`.
+  `provider`, `shared_preferences`, `flutter_localizations`,
+  `record` (voice capture), `audioplayers` (voice playback), `gal`
+  (gallery save), `permission_handler` (mic permission).
 - **Auth**: Email/Password. Mobile → `<mobile>@bloodlink.app` synthetic
   email. Sign Up creates the auth account + `users` doc; Login signs in;
   Forget Password calls `sendPasswordResetEmail`; Logout `signOut`; Delete
@@ -494,8 +503,10 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
     createdAt.
   - `donors` — name, bloodGroup, phone, city, ownerId, available, createdAt.
   - `conversations` — deterministic id `c_<sortedUids>`; participantIds,
-    participantNames, lastMessage, lastSenderId, lastMessageAt;
-    `messages` subcollection (text, senderId, createdAt).
+    participantNames, lastMessage, lastSenderId, lastMessageAt,
+    lastMessageType (text/image/voice); `messages` subcollection
+    (text, senderId, createdAt, type, imageUrl/imageBase64 for images,
+    audioBase64/durationMs for voice notes — full payload at CREATE).
   - `notifications` — userId, type, title, body, senderId, senderName,
     conversationId, requestId, requestOwnerId, createdAt, read.
   - `volunteers` — sign-up form submissions (prefilled from profile).
@@ -548,6 +559,13 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   building the missing screens; not part of the app.
 - Two style systems (`core/app_*` vs `core/theme`+`core/constants`) still
   coexist; consolidation was intentionally not done to avoid visual changes.
+- `blocks` rules deny reads on non-existent block docs, so every chat open
+  logs native PERMISSION_DENIED warnings (handled client-side since the
+  voice branch). A rules follow-up (`allow get` guard for missing docs)
+  would silence them — deferred, rules were frozen for this task.
+- Voice notes play from decoded base64 (`BytesSource`); very long threads
+  re-decode each bubble once per widget lifetime — acceptable at the
+  700 KB cap.
 
 ---
 
