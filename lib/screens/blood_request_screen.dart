@@ -113,6 +113,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   (r.city ?? '').toLowerCase() == _city.toLowerCase()))
           .toList(growable: false)
         ..sort((BloodRequestModel a, BloodRequestModel b) {
+          // T10: urgent requests ALWAYS lead every list, regardless of
+          // the chosen sort; the sort applies inside each group.
+          if (a.isUrgent != b.isUrgent) {
+            return a.isUrgent ? -1 : 1;
+          }
           switch (_sort) {
             case _RequestSort.urgent:
               // Soonest neededBy first; requests without a deadline last.
