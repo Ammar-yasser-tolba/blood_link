@@ -631,6 +631,24 @@ class AppStrings {
         'نستخدم محافظتك لإرسال إشعارات طلبات الدم المناسبة لك.',
     'Pledged units cover the requested amount — mark this request fulfilled.':
         'الوحدات المتعهد بها تغطي الكمية المطلوبة — يمكن تعليم هذا الطلب كمكتمل.',
+
+    // --- Emergency SOS ---
+    'Emergency SOS': 'طوارئ SOS',
+    'Need urgent help?': 'هل تحتاج مساعدة عاجلة؟',
+    'Call the national ambulance line — free, 24/7.':
+        'اتصل بالخط الوطني للإسعاف — مجاني، على مدار الساعة.',
+    'Call 123 or share your location': 'اتصل بـ 123 أو شارك موقعك',
+    'Emergency contact': 'جهة اتصال الطوارئ',
+    'Save a contact we can call for you in an emergency.':
+        'احفظ جهة اتصال يمكننا الاتصال بها في حالة الطوارئ.',
+    'Save contact': 'حفظ جهة الاتصال',
+    'Emergency contact saved.': 'تم حفظ جهة اتصال الطوارئ.',
+    'Share my location': 'مشاركة موقعي',
+    'Sends your live coordinates to a contact via WhatsApp or SMS.':
+        'يرسل إحداثياتك الحالية إلى جهة اتصال عبر واتساب أو الرسائل القصيرة.',
+    'SMS': 'رسالة نصية',
+    'Blood banks near you': 'بنوك الدم القريبة منك',
+    'Could not open the app.': 'تعذر فتح التطبيق.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

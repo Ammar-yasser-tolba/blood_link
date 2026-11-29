@@ -24,6 +24,7 @@ class UserProvider extends ChangeNotifier {
     DateTime? dateOfBirth,
     String? gender,
     String? about,
+    String? emergencyPhone,
     String? avatarAsset,
     String? avatarUrl,
     String? avatarPath,
@@ -40,6 +41,7 @@ class UserProvider extends ChangeNotifier {
       dateOfBirth: dateOfBirth,
       gender: gender,
       about: about,
+      emergencyPhone: emergencyPhone,
       avatarAsset: avatarAsset,
       avatarUrl: avatarUrl,
       avatarPath: avatarPath,
@@ -63,6 +65,8 @@ class UserProvider extends ChangeNotifier {
           field == 'dateOfBirth' ? value as DateTime? : null,
       gender: field == 'gender' ? value as String? : null,
       about: field == 'about' ? value as String? : null,
+      emergencyPhone:
+          field == 'emergencyPhone' ? value as String? : null,
       avatarAsset: field == 'avatarAsset' ? value as String? : null,
       avatarUrl: field == 'avatarUrl' ? value as String? : null,
       avatarPath: field == 'avatarPath' ? value as String? : null,
@@ -98,6 +102,7 @@ class UserProvider extends ChangeNotifier {
       'donateBloodEnabled': cache['donateBloodEnabled'] as bool?,
       'gender': cache['gender'] as String?,
       'about': cache['about'] as String?,
+      'emergencyPhone': cache['emergencyPhone'] as String?,
       if (cache['dateOfBirth'] is String)
         'dateOfBirth': DateTime.tryParse(cache['dateOfBirth'] as String),
     });
@@ -135,6 +140,7 @@ class UserProvider extends ChangeNotifier {
         'donateBloodEnabled': _user.donateBloodEnabled,
         'gender': _user.gender,
         'about': _user.about,
+        'emergencyPhone': _user.emergencyPhone,
         'dateOfBirth': _user.dateOfBirth?.toIso8601String(),
       };
 

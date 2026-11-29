@@ -14,6 +14,7 @@ class UserModel {
     this.dateOfBirth,
     this.gender,
     this.about,
+    this.emergencyPhone,
     this.avatarAsset = defaultAvatarAsset,
     this.avatarUrl,
     this.avatarPath,
@@ -35,6 +36,9 @@ class UserModel {
   final DateTime? dateOfBirth;
   final String? gender;
   final String? about;
+
+  /// Optional emergency contact number shown on the SOS screen.
+  final String? emergencyPhone;
   final String avatarAsset;
 
   /// Firebase Storage download URL once the photo is uploaded.
@@ -145,6 +149,7 @@ class UserModel {
     DateTime? dateOfBirth,
     String? gender,
     String? about,
+    String? emergencyPhone,
     String? avatarAsset,
     String? avatarUrl,
     String? avatarPath,
@@ -161,6 +166,7 @@ class UserModel {
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       gender: gender ?? this.gender,
       about: about ?? this.about,
+      emergencyPhone: emergencyPhone ?? this.emergencyPhone,
       avatarAsset: avatarAsset ?? this.avatarAsset,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       avatarPath: avatarPath ?? this.avatarPath,

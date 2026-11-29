@@ -33,6 +33,7 @@ class UserService {
         'dateOfBirth': u.dateOfBirth?.toIso8601String(),
         'gender': u.gender,
         'about': u.about,
+        'emergencyPhone': u.emergencyPhone,
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
         'notificationsEnabled': true,
