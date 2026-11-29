@@ -139,3 +139,43 @@ Multiple diagnostic `adb screencap` captures were taken while trying to confirm 
 Skipped: `flutter devices` showed no physical Android device connected
 (Windows/Chrome/Edge only). Runtime errors therefore unverified on
 device; recommend a manual two-device pass before release.
+
+## Voice branch device check (2026-11-29, voice branch)
+
+Device: SM A245F (Android 16, API 36), `flutter run -t lib/main_preview.dart`
+(ChatScreen with a preview peer). Two runs total.
+
+### Run 1
+
+- `cloud_firestore/permission-denied` on `blocks/{uid}_preview_peer` and
+  `blocks/{preview_peer}_{uid}` document listens — 4 unhandled async
+  exceptions in ~60 s of logs.
+  - Root cause (pre-existing T7 defect, not voice-related): the `blocks`
+    rules `allow read` evaluates `resource.data.*`, which denies reads on
+    block docs that do not exist yet — i.e. almost every user pair.
+    Functional outcome was still correct (treated as unblocked).
+  - Fix applied (client-side, rules untouched per task rules):
+    `ChatService.blockedEitherWayStream` listeners now have `onError`
+    handlers, so the denial no longer escapes as an unhandled exception.
+    Native `W/Firestore ... PERMISSION_DENIED` logcat warnings may still
+    appear — they are warnings only and require a rules follow-up
+    (`allow get` guard for non-existent docs) to silence fully.
+- No RenderFlex overflow, missing asset, Provider, or layout errors.
+- Chat screen rendered with composer (mic button present); message list
+  empty as expected for a non-existent conversation.
+
+### Run 2 (confirm)
+
+- Same ChatScreen preview after the client-side fix + compileSdk 37.
+- Zero `E/flutter` unhandled exceptions, zero RenderFlex overflow,
+  zero missing-asset/Provider errors in ~60 s of logs.
+- `blocks` PERMISSION_DENIED still appears as native `W/Firestore`
+  warnings (rules deny reads on non-existent docs — pre-existing T7
+  issue); now surfaced only as handled `debugPrint`s from
+  `blockedEitherWayStream` onError handlers. Full silence needs a
+  rules follow-up, deferred per the frozen-rules rule.
+- Screenshot: skipped — the changed surfaces (mic button, recording
+  bar, voice bubble, viewer download) need live voice/image data that a
+  non-existent preview conversation cannot produce; widget-test
+  coverage (`test/chat_media_widgets_test.dart`) verifies their
+  rendering instead.

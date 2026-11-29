@@ -727,3 +727,24 @@ Two parallel "universes" were merged:
 - T5 sweep: no TODOs, no empty callbacks, all t() literals have Arabic
   translations (3 gaps fixed), flutter analyze 0 issues, debug APK OK.
 - Two-device retest still pending — no physical device connected here.
+
+## Voice messages + image download round (voice branch)
+
+- Phase 0: pushed evolution (24 commits, 2026-11-29 +0200, no date
+  rewrite needed) to origin; created `voice` from a49c17e.
+- Voice notes: record 7.2.0 AAC/m4a (32 kbps mono), 60 s hard auto-stop,
+  runtime mic permission; AudioPipeline caps raw files at 700 KB
+  (~933 KB base64) under the 1 MiB doc limit; sendVoiceMessage writes
+  the full payload at CREATE (rules untouched); ChatVoiceBubble plays
+  via single shared VoicePlayerService (audioplayers, BytesSource).
+- Image download: Download icon inside the fullscreen viewer only;
+  source = imageBase64 -> local file -> imageUrl; gal 3.0.1 gallery
+  save; dialog wrapped in Scaffold so snackbars stay visible.
+- minSdk untouched (flutter.minSdkVersion = 24 >= record's 23);
+  compileSdk raised to 37 for permission_handler_android 14.x.
+- Device check (SM A245F, Android 16): found + fixed a pre-existing T7
+  defect — blocks rules deny reads on non-existent docs, producing
+  unhandled PERMISSION_DENIED exceptions on every chat open; listeners
+  now tolerate the error client-side (rules frozen). Widget tests added
+  for the voice bubble and viewer download button.
+- flutter analyze: 0 issues. flutter build apk --debug: OK.
