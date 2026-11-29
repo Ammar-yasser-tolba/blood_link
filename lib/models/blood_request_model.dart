@@ -35,6 +35,13 @@ class BloodRequestModel {
   /// 'normal' (default) or 'urgent'.
   final String urgency;
 
+  /// T9: 'public' (default) or 'hospital' — hospital requests carry the
+  /// issuing hospital's name and show a verified-style chip everywhere.
+  final String requestType;
+
+  /// True when this is a hospital-issued request (T9).
+  bool get isHospital => requestType == 'hospital';
+
   /// Campaigns are requests with a unit goal: progress is shown as a ring
   /// (pledgedUnits / campaignGoal) on the Campaigns screens.
   final bool isCampaign;
@@ -80,6 +87,7 @@ class BloodRequestModel {
     this.neededBy,
     this.createdAt,
     this.urgency = 'normal',
+    this.requestType = 'public',
     this.isCampaign = false,
     this.campaignGoal,
     this.reportImageUrls = const <String>[],

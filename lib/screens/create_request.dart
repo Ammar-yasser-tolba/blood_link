@@ -65,6 +65,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   String? _date;
   String? _city;
   String _urgency = 'Normal';
+
+  /// T9: 'Personal' (public) or 'Hospital' — hospital requests require the
+  /// hospital name and show a verified-style chip on cards/details.
+  String _requestType = 'Personal';
   bool _busy = false;
   String? _error;
 
@@ -90,6 +94,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _neededByOverride = r.neededBy;
     _date = r.neededBy != null ? _formatDate(r.neededBy!) : null;
     _urgency = r.isUrgent ? 'Urgent' : 'Normal';
+    _requestType = r.isHospital ? 'Hospital' : 'Personal';
     _isCampaign = r.isCampaign;
     _existingReportUrls = List<String>.of(r.reportImageUrls);
     if (r.campaignGoal != null) {
@@ -269,6 +274,13 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         return;
       }
     }
+    // T9: hospital requests must name the issuing hospital.
+    if (_requestType == 'Hospital' &&
+        _hospitalController.text.trim().isEmpty) {
+      setState(() => _error =
+          t(context, 'Hospital name is required for hospital requests.'));
+      return;
+    }
     setState(() => _busy = true);
     if (_isEdit) {
       final String requestId = widget.request!.id ?? '';
@@ -293,6 +305,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             isCampaign: _isCampaign,
             campaignGoal: campaignGoal,
             reportImageUrls: allUrls,
+            requestType:
+                _requestType == 'Hospital' ? 'hospital' : 'public',
           );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -323,6 +337,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           tags: List<String>.of(_tags),
           isCampaign: _isCampaign,
           campaignGoal: campaignGoal,
+          requestType: _requestType == 'Hospital' ? 'hospital' : 'public',
         );
     if (!mounted) return;
     if (id == null) {
@@ -515,6 +530,16 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     value: _urgency,
                     onChanged: (String value) =>
                         setState(() => _urgency = value),
+                  ),
+                  const SizedBox(height: 16),
+                  // T9: personal vs hospital-issued request.
+                  _dropdown(
+                    label: t(context, 'Request type'),
+                    hint: t(context, 'Select'),
+                    items: const <String>['Personal', 'Hospital'],
+                    value: _requestType,
+                    onChanged: (String value) =>
+                        setState(() => _requestType = value),
                   ),
                   const SizedBox(height: 16),
                   // Campaign mode: the request gets a unit goal and shows
