@@ -147,9 +147,12 @@ service cloud.firestore {
         allow create: if signedIn()
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.senderId == request.auth.uid;
-        // Messages are only ever appended; deletion happens with the
-        // parent conversation delete (best-effort subcollection cleanup).
-        allow update: if false;
+        // Messages are append-only except the U3 "delete for me" marker:
+        // participants may only add keys under `deletedFor`.
+        allow update: if signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['deletedFor']);
         allow delete: if signedIn()
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
       }
