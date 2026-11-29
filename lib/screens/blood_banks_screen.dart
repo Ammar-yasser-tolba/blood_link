@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+
+import '../core/constants/profile_options.dart';
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../core/utils/maps_launcher.dart';
+import '../core/utils/phone_launcher.dart';
+import '../l10n/app_strings.dart';
+import '../models/directory_listing_model.dart';
+import '../services/app_prefs.dart';
+import '../services/directory_service.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_card.dart';
+import '../widgets/bl/bl_field.dart';
+import '../widgets/bl/bl_top_bar.dart';
+import '../widgets/empty_state_view.dart';
+
+/// Blood Banks directory (F10): real per-governorate MoH + hospital
+/// blood banks with published working hours and a live "Open now"
+/// indicator computed from those hours.
+class BloodBanksScreen extends StatefulWidget {
+  const BloodBanksScreen({super.key});
+
+  @override
+  State<BloodBanksScreen> createState() => _BloodBanksScreenState();
+}
+
+class _BloodBanksScreenState extends State<BloodBanksScreen> {
+  late String _city = AppPrefs.city ?? 'Cairo';
+
+  List<DirectoryListingModel> get _banks =>
+      DirectoryService.bloodBanksFor(_city.isEmpty ? null : _city);
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final List<DirectoryListingModel> banks = _banks;
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Blood Banks')),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                children: <Widget>[
+                  BlDropdownField<String>(
+                    label: t(context, 'Governorate'),
+                    hint: t(context, 'Select governorate'),
+                    items: profileGovernorates,
+                    value: profileGovernorates.contains(_city)
+                        ? _city
+                        : null,
+                    onChanged: (String? value) {
+                      if (value != null) setState(() => _city = value);
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  if (banks.isEmpty)
+                    EmptyStateView(message: t(context, 'Nothing found'))
+                  else
+                    for (int i = 0; i < banks.length; i++) ...<Widget>[
+                      _BankCard(item: banks[i]),
+                      if (i < banks.length - 1)
+                        const SizedBox(height: 14),
+                    ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BankCard extends StatelessWidget {
+  const _BankCard({required this.item});
+
+  final DirectoryListingModel item;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool open = DirectoryService.isOpenNow(item);
+    return BlCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (item.hasHours)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: open ? c.badgeOpenBg : c.badgeExpiredBg,
+                    borderRadius:
+                        BorderRadius.circular(BlTheme.radiusBadge),
+                  ),
+                  child: Text(
+                    open
+                        ? t(context, 'Open now')
+                        : t(context, 'Closed now'),
+                    style: tt.labelSmall?.copyWith(
+                      color: open ? c.badgeOpenFg : c.badgeExpiredFg,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _row(context, Icons.location_on_outlined,
+              item.secondRowText),
+          if (item.hasHours)
+            _row(context, Icons.schedule_outlined, item.hoursLabel),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              if ((item.phone ?? '').isNotEmpty) ...<Widget>[
+                Expanded(
+                  child: BlButton(
+                    label: t(context, 'Call Now'),
+                    height: 38,
+                    onPressed: () =>
+                        launchPhoneDialer(context, item.phone!),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: BlButton(
+                  label: t(context, 'Open in Maps'),
+                  height: 38,
+                  variant: BlButtonVariant.secondary,
+                  onPressed: () => launchDirectoryMaps(context, item),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, IconData icon, String text) {
+    final BlColors c = context.bl;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 15, color: c.crimson),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: c.inkMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
