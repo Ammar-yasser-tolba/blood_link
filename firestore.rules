@@ -212,6 +212,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---- announcements + health tips (read-only content) ------------------
+    match /announcements/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /health_tips/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // ---- volunteers -------------------------------------------------------
     // Public sign-up list: anyone signed in can read and submit; entries
     // are immutable afterwards.

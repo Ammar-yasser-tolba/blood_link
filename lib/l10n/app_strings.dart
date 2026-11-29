@@ -583,6 +583,14 @@ class AppStrings {
     'Blood Banks': 'بنوك الدم',
     'Open now': 'مفتوح الآن',
     'Closed now': 'مغلق الآن',
+    'Announcements': 'الإعلانات',
+    'No announcements yet. Official news will appear here.':
+        'لا توجد إعلانات بعد. ستظهر الأخبار الرسمية هنا.',
+    'Health Tips': 'نصائح صحية',
+    'Search health tips': 'ابحث في النصائح الصحية',
+    'No health tips yet. Articles will appear here.':
+        'لا توجد نصائح صحية بعد. ستظهر المقالات هنا.',
+    'No results found': 'لا توجد نتائج',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

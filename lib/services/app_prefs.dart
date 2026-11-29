@@ -67,6 +67,11 @@ class AppPrefs {
     return _prefs?.setBool(_kNotify, value) ?? Future.value();
   }
 
+  // ---- Generic raw string slot (JSON blobs like read-id sets) ----
+  static String? rawString(String key) => _prefs?.getString(key);
+  static Future<void> setRawString(String key, String value) =>
+      _prefs?.setString(key, value) ?? Future.value();
+
   // ---- Leaderboard opt-in (default on; F6) ----
   static bool get leaderboardOptIn =>
       _prefs?.getBool(_kLeaderboardOptIn) ?? true;
