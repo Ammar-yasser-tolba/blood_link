@@ -184,18 +184,26 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
             ],
           ),
           const SizedBox(height: 8),
-          BlTextField(
-            label: null,
-            hint: t(context, 'Type about yourself'),
-            controller: _aboutController,
-            initialValue: user.about,
-            maxLines: null,
-            maxLength: 200,
-            keyboardType: TextInputType.multiline,
-            textInputAction: TextInputAction.newline,
-            onChanged: (String value) {
-              provider.updateProfile(about: value);
-            },
+          // Spec: the About box is a fixed 144px-tall area that scrolls
+          // internally. A bounded height is required — BlTextField uses
+          // expands:true for maxLines:null, which throws "infinite height"
+          // inside the unbounded SingleChildScrollView and paints a grey
+          // error box over the content (the faint overlapping text).
+          SizedBox(
+            height: 144,
+            child: BlTextField(
+              label: null,
+              hint: t(context, 'Type about yourself'),
+              controller: _aboutController,
+              initialValue: user.about,
+              maxLines: null,
+              maxLength: 200,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              onChanged: (String value) {
+                provider.updateProfile(about: value);
+              },
+            ),
           ),
         ],
       ),
