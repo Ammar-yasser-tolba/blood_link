@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import 'app_prefs.dart';
 import 'user_service.dart';
@@ -68,26 +67,24 @@ class AuthService {
     }
   }
 
-  /// Google sign-in (google_sign_in v7 / Credential Manager on Android).
-  /// Returns null on success, `'cancelled'` when the user dismisses the
-  /// account sheet, or an error code string otherwise.
+  /// True for Firebase Auth codes that mean the user dismissed the
+  /// Google account sheet (Android Credential Manager reports
+  /// 'cancelled' / 'user-cancelled' depending on the platform path).
+  static bool _isCancelled(String code) =>
+      code == 'cancelled' || code == 'user-cancelled';
+
+  /// Google sign-in via Firebase Auth's provider flow (Credential
+  /// Manager on Android). The previous google_sign_in v7 path required a
+  /// `serverClientId` web client that this project does not have, so
+  /// `authenticate()` always threw clientConfigurationError. Returns
+  /// null on success, `'cancelled'` when the user dismisses the sheet,
+  /// or an error code string otherwise.
   static Future<String?> signInWithGoogle() async {
     try {
-      await GoogleSignIn.instance.initialize();
-      final GoogleSignInAccount account =
-          await GoogleSignIn.instance.authenticate();
-      final String? idToken = account.authentication.idToken;
-      if (idToken == null || idToken.isEmpty) return 'unknown';
-      await _auth.signInWithCredential(
-        GoogleAuthProvider.credential(idToken: idToken),
-      );
+      await _auth.signInWithProvider(GoogleAuthProvider());
       return null;
-    } on GoogleSignInException catch (e) {
-      return e.code == GoogleSignInExceptionCode.canceled
-          ? 'cancelled'
-          : 'google-${e.code.name}';
     } on FirebaseAuthException catch (e) {
-      return e.code;
+      return _isCancelled(e.code) ? 'cancelled' : e.code;
     } catch (e) {
       debugPrint('signInWithGoogle failed: $e');
       return 'unknown';
@@ -142,39 +139,17 @@ class AuthService {
         .any((UserInfo p) => p.providerId == 'password');
   }
 
-  /// Fresh Google ID token for re-authentication (account deletion and
-  /// setting a first password on a Google-only account).
-  static Future<String?> _googleIdToken() async {
-    try {
-      await GoogleSignIn.instance.initialize();
-      final GoogleSignInAccount account =
-          await GoogleSignIn.instance.authenticate();
-      final String? idToken = account.authentication.idToken;
-      return (idToken == null || idToken.isEmpty) ? null : idToken;
-    } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      debugPrint('_googleIdToken failed: $e');
-      return null;
-    } catch (e) {
-      debugPrint('_googleIdToken failed: $e');
-      return null;
-    }
-  }
-
-  /// Re-authenticates the current Google-only user with a fresh Google
-  /// credential. Returns null on success, an error code otherwise.
+  /// Re-authenticates the current Google-only user through Firebase
+  /// Auth's provider flow — no manual idToken needed. Returns null on
+  /// success, an error code otherwise.
   static Future<String?> _reauthenticateGoogle() async {
     final User? user = _auth.currentUser;
     if (user == null) return 'unknown';
-    final String? idToken = await _googleIdToken();
-    if (idToken == null) return 'cancelled';
     try {
-      await user.reauthenticateWithCredential(
-        GoogleAuthProvider.credential(idToken: idToken),
-      );
+      await user.reauthenticateWithProvider(GoogleAuthProvider());
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.code;
+      return _isCancelled(e.code) ? 'cancelled' : e.code;
     } catch (e) {
       debugPrint('google reauth failed: $e');
       return 'unknown';

@@ -14,6 +14,7 @@ import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
 import '../../services/blood_data_provider.dart';
+import '../../services/chat_service.dart';
 import '../../services/donation_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/user_service.dart';
@@ -261,6 +262,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 stream: NotificationService.unreadCountStream(),
                 initialData: 0,
                 builder: (BuildContext context, AsyncSnapshot<int> snap) {
+                  return StreamBuilder<int>(
+                    stream: ChatService.unreadConversationsStream(),
+                    initialData: 0,
+                    builder: (BuildContext context,
+                        AsyncSnapshot<int> chatSnap) {
                   return HomeHeader(
                 user: user,
                 // Flow: "Search Blood" bar -> Search (24); a submitted query
@@ -288,7 +294,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   const ProfileSetupStep1Screen(isEdit: true),
                 ),
                 notificationBadgeCount: notifyOn ? (snap.data ?? 0) : 0,
+                messageBadgeCount: chatSnap.data ?? 0,
                 onDonateChanged: _setDonateAvailability,
+                  );
+                    },
                   );
                 },
                   );

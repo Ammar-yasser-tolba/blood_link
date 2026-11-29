@@ -20,6 +20,7 @@ class HomeHeader extends StatelessWidget {
     this.onProfilePressed,
     this.onFilterPressed,
     this.notificationBadgeCount = 0,
+    this.messageBadgeCount = 0,
     this.onDonateChanged,
   });
 
@@ -34,6 +35,9 @@ class HomeHeader extends StatelessWidget {
 
   /// Unread notification count shown as a badge on the bell icon.
   final int notificationBadgeCount;
+
+  /// Unread conversation count shown as a badge on the mail icon.
+  final int messageBadgeCount;
 
   /// Called when the Donate Blood switch toggles — drives the real donor
   /// availability state.
@@ -120,6 +124,7 @@ class HomeHeader extends StatelessWidget {
               _HeaderIconButton(
                 icon: Icons.mail_outline_rounded,
                 label: t(context, 'Messages'),
+                badgeCount: messageBadgeCount,
                 onPressed: onMessagesPressed,
               ),
               const SizedBox(width: 10),
