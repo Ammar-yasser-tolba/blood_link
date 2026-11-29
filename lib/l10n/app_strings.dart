@@ -663,6 +663,16 @@ class AppStrings {
     'On my way': 'في الطريق',
     'Arrived': 'وصل',
     'Confirm arrival': 'تأكيد الوصول',
+    // --- Donor health log (T6) ---
+    'Log health values': 'سجّل القيم الصحية',
+    'Hemoglobin (g/dL)': 'الهيموجلوبين (جم/دسل)',
+    'Systolic': 'الانقباضي',
+    'Diastolic': 'الانبساطي',
+    'All fields optional — share only what you know.':
+        'كل الحقول اختيارية — شارك ما تعرفه فقط.',
+    'Enter a valid value': 'أدخل قيمة صحيحة',
+    'Could not save. Try again.': 'تعذر الحفظ. حاول مرة أخرى.',
+    'Saving…': 'جارٍ الحفظ…',
     'Saved searches': 'عمليات البحث المحفوظة',
     'New saved search': 'بحث محفوظ جديد',
     'Any': 'الكل',

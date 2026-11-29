@@ -5,6 +5,8 @@ import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
 import '../models/donation_record.dart';
 import '../services/donation_service.dart';
+import '../services/health_log_service.dart';
+import '../widgets/health_log_dialog.dart';
 import '../widgets/bl/bl_card.dart';
 import '../navigation/app_navigator.dart';
 import '../widgets/bl/bl_top_bar.dart';
@@ -215,6 +217,67 @@ class _DonationCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
+                // T6: optional health note — shown inline once logged,
+                // otherwise a small action opens the log dialog.
+                StreamBuilder<HealthLog?>(
+                  stream:
+                      HealthLogService.forDonationStream(record.requestId),
+                  builder: (BuildContext context,
+                      AsyncSnapshot<HealthLog?> snap) {
+                    final HealthLog? log = snap.data;
+                    if (log != null) {
+                      final List<String> parts = <String>[
+                        if (log.hemoglobin != null)
+                          'Hb ${log.hemoglobin}',
+                        if (log.systolic != null && log.diastolic != null)
+                          'BP ${log.systolic}/${log.diastolic}',
+                      ];
+                      if (parts.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(Icons.monitor_heart_outlined,
+                                size: 14, color: c.badgeOpenFg),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                parts.join(' · '),
+                                style: tt.bodySmall?.copyWith(
+                                  color: c.badgeOpenFg,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => HealthLogDialog.show(context,
+                            requestId: record.requestId),
+                        icon: Icon(Icons.add,
+                            size: 14, color: c.crimson),
+                        label: Text(
+                          t(context, 'Log health values'),
+                          style: tt.labelSmall?.copyWith(
+                            color: c.crimson,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),

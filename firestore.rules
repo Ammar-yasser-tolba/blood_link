@@ -224,6 +224,18 @@ service cloud.firestore {
           && resource.data.userId == request.auth.uid;
     }
 
+    // ---- donor health logs (T6) -------------------------------------------
+    // Optional post-donation notes (hemoglobin / blood pressure). Only the
+    // donor reads/writes their own entries.
+    match /health_logs/{logId} {
+      allow read: if signedIn()
+          && resource.data.userId == request.auth.uid;
+      allow create, update: if signedIn()
+          && request.resource.data.userId == request.auth.uid;
+      allow delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+    }
+
     // ---- pledge index -----------------------------------------------------
     // Mirror of each user's pledges ({requestId}_{uid}) so "My pledges"
     // can list them without scanning subcollections. Owner-only.
