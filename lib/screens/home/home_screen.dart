@@ -100,16 +100,29 @@ class _HomeScreenState extends State<HomeScreen> {
     // stays live — only the banner is gated.
     if (!AppPrefs.notificationsEnabled) return;
     final AppNotification n = fresh.first;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${t(context, n.title)} — ${n.subtitle}'),
-        behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: t(context, 'View'),
-          onPressed: () => openNotificationTarget(context, n),
+    void openTarget() {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      openNotificationTarget(context, n);
+    }
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          // Auto-dismiss after exactly 3 seconds; tapping anywhere on the
+          // banner (or the View action) opens the target immediately.
+          duration: const Duration(seconds: 3),
+          behavior: SnackBarBehavior.floating,
+          content: InkWell(
+            onTap: openTarget,
+            child: Text('${t(context, n.title)} — ${n.subtitle}'),
+          ),
+          action: SnackBarAction(
+            label: t(context, 'View'),
+            onPressed: openTarget,
+          ),
         ),
-      ),
-    );
+      );
   }
 
   /// Donate Blood switch: the ONE write pattern — UserProvider + users doc +
