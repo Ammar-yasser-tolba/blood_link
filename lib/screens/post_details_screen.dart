@@ -296,6 +296,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         Localizations.localeOf(context).languageCode;
     final bool canThank =
         _isOwner(item) && item.status == 'fulfilled' && item.id != null;
+    // T5: on an open request the owner can confirm pledger arrivals.
+    final bool canTrack = _isOwner(item) && item.isOpen && item.id != null;
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) => Dialog(
@@ -345,6 +347,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                   onRate: (PledgeModel p) =>
                                       _ratePledger(item, p),
                                   item: item,
+                                  canTrack: canTrack,
                                 );
                               },
                             );
@@ -354,6 +357,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                           context: context,
                           pledges: pledges,
                           languageCode: languageCode,
+                          item: item,
+                          canTrack: canTrack,
                         ),
                 ),
               ],
@@ -375,6 +380,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     Set<String>? rated,
     void Function(PledgeModel pledge)? onRate,
     BloodRequestModel? item,
+    bool canTrack = false,
   }) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
@@ -417,6 +423,11 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                       // T3: the owner sees the pledger's quiz outcome.
                       if (p.quizPassed == true)
                         t(context, 'Quiz: eligible'),
+                      // T5: live on-my-way status with the time it was set.
+                      if (p.arrived)
+                        t(context, 'Arrived')
+                      else if (p.onMyWay)
+                        '${t(context, 'On the way')}${p.onMyWayAt == null ? '' : ' · ${_hm(p.onMyWayAt!)}'}',
                     ].join(' · '),
                     style: tt.bodySmall?.copyWith(color: c.hint),
                     maxLines: 2,
@@ -438,6 +449,29 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                               ),
                             ),
                 ),
+                // T5: owner confirms arrival — stamps the pledge and
+                // increments the request's collectedUnits once.
+                if (canTrack &&
+                    item != null &&
+                    p.onMyWay &&
+                    !p.arrived &&
+                    !deleted)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => PledgeService.confirmArrival(
+                          item.id!, p),
+                      icon: Icon(Icons.where_to_vote_outlined,
+                          size: 16, color: c.crimson),
+                      label: Text(
+                        t(context, 'Confirm arrival'),
+                        style: tt.labelMedium?.copyWith(
+                          color: c.crimson,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 // T2: owner on a fulfilled request can rate each pledger
                 // (1-5 stars + optional comment), once per request.
                 if (thanked != null && onRate != null && !deleted)
@@ -1028,6 +1062,10 @@ class _RequestHeader extends StatelessWidget {
   }
 }
 
+/// 'HH:mm' for the on-my-way chip — always LTR regardless of locale.
+String _hm(DateTime dt) =>
+    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
 String? _amountLabel(BuildContext context, String? amount) {
   final String value = amount?.trim() ?? '';
   if (value.isEmpty) return null;
@@ -1059,8 +1097,8 @@ class _DonatePledgeButton extends StatelessWidget {
     return StreamBuilder<PledgeModel?>(
       stream: PledgeService.myPledgeStream(requestId),
       builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
-        final bool pledged = snap.data != null;
-        if (!pledged) {
+        final PledgeModel? mine = snap.data;
+        if (mine == null) {
           return BlButton(
             label: t(context, 'I can donate'),
             onPressed: onDonate,
@@ -1079,6 +1117,22 @@ class _DonatePledgeButton extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            // T5: one-tap "on my way" toggle, visible while the request
+            // is still open. The owner sees the live chip + time.
+            if (request.isOpen) ...<Widget>[
+              const SizedBox(height: 8),
+              BlButton(
+                label: mine.onMyWay
+                    ? t(context, 'On my way')
+                    : t(context, "I'm on my way"),
+                variant: mine.onMyWay
+                    ? BlButtonVariant.primary
+                    : BlButtonVariant.secondary,
+                icon: Icons.directions_car_outlined,
+                onPressed: () => PledgeService.setOnMyWay(
+                    requestId, !mine.onMyWay),
+              ),
+            ],
             const SizedBox(height: 8),
             BlButton(
               label: t(context, 'Cancel pledge'),

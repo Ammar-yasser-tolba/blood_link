@@ -49,6 +49,10 @@ class BloodRequestModel {
   /// list cards can show "2/3 units" progress without extra reads).
   final int pledgedUnits;
 
+  /// Units confirmed arrived by the request owner (T5): incremented once
+  /// per pledger the owner confirms "arrived".
+  final int collectedUnits;
+
   /// Carried only on donor-derived subjects (donor card -> profile/search
   /// results): when that donor last completed a donation.
   final DateTime? lastDonationAt;
@@ -80,6 +84,7 @@ class BloodRequestModel {
     this.campaignGoal,
     this.reportImageUrls = const <String>[],
     this.pledgedUnits = 0,
+    this.collectedUnits = 0,
     this.lastDonationAt,
     this.ratingAvg,
     this.ratingCount = 0,

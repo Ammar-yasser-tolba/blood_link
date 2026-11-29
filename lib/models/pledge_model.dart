@@ -11,6 +11,9 @@ class PledgeModel {
     this.createdAt,
     this.status = 'pending',
     this.quizPassed,
+    this.onMyWay = false,
+    this.onMyWayAt,
+    this.arrived = false,
   });
 
   final String uid;
@@ -26,6 +29,14 @@ class PledgeModel {
   /// Null on pledges created before the quiz existed.
   final bool? quizPassed;
 
+  /// T5: the pledger tapped "I'm on my way"; [onMyWayAt] is when.
+  final bool onMyWay;
+  final DateTime? onMyWayAt;
+
+  /// T5: the request owner confirmed the pledger arrived; the request's
+  /// `collectedUnits` was incremented once at that moment.
+  final bool arrived;
+
   factory PledgeModel.fromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
@@ -37,6 +48,11 @@ class PledgeModel {
       createdAt: at is Timestamp ? at.toDate() : null,
       status: (m['status'] as String?) ?? 'pending',
       quizPassed: m['quizPassed'] as bool?,
+      onMyWay: m['onMyWay'] as bool? ?? false,
+      onMyWayAt: m['onMyWayAt'] is Timestamp
+          ? (m['onMyWayAt'] as Timestamp).toDate()
+          : null,
+      arrived: m['arrived'] as bool? ?? false,
     );
   }
 }

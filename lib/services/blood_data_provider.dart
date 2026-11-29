@@ -241,6 +241,7 @@ class BloodDataProvider extends ChangeNotifier {
           (m['reportImageUrls'] as List?)?.whereType<String>().toList() ??
               const <String>[],
       pledgedUnits: (m['pledgedUnits'] as num?)?.toInt() ?? 0,
+      collectedUnits: (m['collectedUnits'] as num?)?.toInt() ?? 0,
     );
   }
 
