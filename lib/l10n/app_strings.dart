@@ -180,6 +180,10 @@ class AppStrings {
     'Anything we should know?': 'هل هناك أي شيء يجب أن نعرفه؟',
     'Type here': 'اكتب هنا',
     'Search topics': 'ابحث في المواضيع',
+    'Why donate blood': 'لماذا تتبرع بالدم',
+    'How to prepare before donating': 'كيف تستعد قبل التبرع',
+    'Care after donating': 'العناية بعد التبرع',
+    'Nov 2026': 'نوفمبر 2026',
 
     // --- Post details ---
     'Post Details': 'تفاصيل المنشور',

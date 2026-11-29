@@ -97,16 +97,18 @@ class _BlogScreenState extends State<BlogScreen> {
                         padding: const EdgeInsets.only(bottom: 16),
                         child: article.featured
                             ? BlogFeaturedCard(
-                                title: article.title,
-                                date: article.date,
+                                title: t(context, article.title),
+                                date: t(context, article.date),
+                                imageAsset: article.imageAsset,
                                 onTap: () => AppNavigator.push(
                                   context,
                                   BlogArticleScreen(article: article),
                                 ),
                               )
                             : BlogArticleRow(
-                                title: article.title,
-                                date: article.date,
+                                title: t(context, article.title),
+                                date: t(context, article.date),
+                                imageAsset: article.imageAsset,
                                 onTap: () => AppNavigator.push(
                                   context,
                                   BlogArticleScreen(article: article),

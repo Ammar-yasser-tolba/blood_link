@@ -1,20 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
 
-/// Featured blog card: rounded image placeholder with title/date overlay.
-/// No exported image asset exists for this screen, so the image is a semantic
-/// placeholder.
+/// Branded article cover: SVG covers live in assets/blog; raster assets
+/// also supported. Falls back to the surface color if decoding fails.
+class BlogCoverImage extends StatelessWidget {
+  const BlogCoverImage({super.key, required this.asset, this.fit});
+
+  final String asset;
+  final BoxFit? fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final Widget image = asset.endsWith('.svg')
+        ? SvgPicture.asset(
+            asset,
+            fit: fit ?? BoxFit.cover,
+            placeholderBuilder: (_) =>
+                Container(color: c.surfaceAlt),
+          )
+        : Image.asset(
+            asset,
+            fit: fit ?? BoxFit.cover,
+            errorBuilder: (_, _, _) => Container(color: c.surfaceAlt),
+          );
+    return image;
+  }
+}
+
+/// Featured blog card: branded cover image with title/date overlay.
 class BlogFeaturedCard extends StatelessWidget {
   final String title;
   final String date;
+  final String imageAsset;
   final VoidCallback? onTap;
 
   const BlogFeaturedCard({
     super.key,
     required this.title,
     required this.date,
+    required this.imageAsset,
     this.onTap,
   });
 
@@ -33,19 +61,7 @@ class BlogFeaturedCard extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: Semantics(
-                    label: 'Featured article image placeholder',
-                    child: Container(
-                      color: c.surfaceAlt,
-                      child: Center(
-                        child: Icon(
-                          Icons.image_outlined,
-                          size: 48,
-                          color: c.hint,
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: BlogCoverImage(asset: imageAsset),
                 ),
                 Positioned.fill(
                   child: DecoratedBox(
@@ -94,16 +110,18 @@ class BlogFeaturedCard extends StatelessWidget {
   }
 }
 
-/// One article row: thumbnail placeholder plus title/date text column.
+/// One article row: cover thumbnail plus title/date text column.
 class BlogArticleRow extends StatelessWidget {
   final String title;
   final String date;
+  final String imageAsset;
   final VoidCallback? onTap;
 
   const BlogArticleRow({
     super.key,
     required this.title,
     required this.date,
+    required this.imageAsset,
     this.onTap,
   });
 
@@ -123,18 +141,10 @@ class BlogArticleRow extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(BlTheme.radiusField),
-                child: Semantics(
-                  label: 'Article image placeholder',
-                  child: Container(
-                    width: 96,
-                    height: 72,
-                    color: c.surfaceAlt,
-                    child: Icon(
-                      Icons.image_outlined,
-                      size: 28,
-                      color: c.hint,
-                    ),
-                  ),
+                child: SizedBox(
+                  width: 96,
+                  height: 72,
+                  child: BlogCoverImage(asset: imageAsset),
                 ),
               ),
               const SizedBox(width: 12),

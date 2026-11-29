@@ -82,6 +82,7 @@ flutter:
     - assets/logo/
     - assets/welcome_images/
     - assets/recent_post/
+    - assets/blog/
   #   - images/a_dot_ham.jpeg
 
   fonts:
