@@ -65,6 +65,8 @@ class AppStrings {
     'Track & help': 'تابع وساعد',
     'Mark yourself on the way, and after donating you can log your health values.':
         'علّم نفسك في الطريق، وبعد التبرع يمكنك تسجيل قيمك الصحية.',
+    // --- Compatibility strip (T15) ---
+    'Compatible donors': 'فصائل متبرعة متوافقة',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',

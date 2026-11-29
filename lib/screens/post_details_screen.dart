@@ -1069,12 +1069,58 @@ class _RequestHeader extends StatelessWidget {
                   meta(Icons.calendar_month_outlined, neededByLabel),
                 if (item.city != null)
                   meta(Icons.location_on_outlined, item.city!),
+                // T15: donor groups compatible with the requested group.
+                ..._compatibilityStrip(context, item.bloodType),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// T15: small strip of donor blood groups compatible with [recipient].
+  List<Widget> _compatibilityStrip(
+      BuildContext context, String? recipient) {
+    final String group = recipient?.trim() ?? '';
+    final int index =
+        BloodDataService.compatibilityGroups.indexOf(group);
+    if (index < 0) return const <Widget>[];
+    final List<String> donors =
+        BloodDataService.compatibleDonors[index];
+    if (donors.isEmpty) return const <Widget>[];
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return <Widget>[
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          Text(
+            '${t(context, 'Compatible donors')}:',
+            style: tt.bodySmall?.copyWith(color: c.hint),
+          ),
+          for (final String donor in donors)
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: c.primarySoft,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                donor,
+                style: tt.labelSmall?.copyWith(
+                  color: c.crimson,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 }
 
