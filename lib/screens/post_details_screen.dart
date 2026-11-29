@@ -18,6 +18,7 @@ import '../services/blood_data_service.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
 import '../services/pledge_service.dart';
+import '../services/rating_service.dart';
 import '../services/thankyou_service.dart';
 import '../services/user_service.dart';
 import '../widgets/bl/bl_button.dart';
@@ -288,12 +289,23 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                   thanksSnap.data ?? const <ThankYou>[])
                                 ty.donorUid,
                             };
-                            return _pledgesList(
-                              context: context,
-                              pledges: pledges,
-                              languageCode: languageCode,
-                              thanked: thanked,
-                              item: item,
+                            return StreamBuilder<Set<String>>(
+                              stream:
+                                  RatingService.myRatingsStream(item.id!),
+                              builder: (BuildContext context,
+                                  AsyncSnapshot<Set<String>> ratedSnap) {
+                                return _pledgesList(
+                                  context: context,
+                                  pledges: pledges,
+                                  languageCode: languageCode,
+                                  thanked: thanked,
+                                  rated: ratedSnap.data ??
+                                      const <String>{},
+                                  onRate: (PledgeModel p) =>
+                                      _ratePledger(item, p),
+                                  item: item,
+                                );
+                              },
                             );
                           },
                         )
@@ -319,6 +331,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     required List<PledgeModel> pledges,
     required String languageCode,
     Set<String>? thanked,
+    Set<String>? rated,
+    void Function(PledgeModel pledge)? onRate,
     BloodRequestModel? item,
   }) {
     final BlColors c = context.bl;
@@ -339,37 +353,69 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           builder: (BuildContext context, AsyncSnapshot<bool> exists) {
             final bool deleted = exists.data == false;
             final bool isThanked = thanked?.contains(p.uid) ?? false;
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: deleted
-                  ? null
-                  : RemoteUserAvatar(userId: p.uid, size: 40),
-              title: Text(
-                deleted || p.name.isEmpty
-                    ? t(context, deleted ? 'Deleted user' : 'Donor')
-                    : p.name,
-                style: tt.bodyLarge?.copyWith(color: c.ink),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: when.isEmpty
-                  ? null
-                  : Text(when, style: tt.bodySmall?.copyWith(color: c.hint)),
-              trailing: thanked == null
-                  ? null
-                  : isThanked
-                      ? Icon(Icons.favorite,
-                          size: 18, color: c.crimson)
-                      : TextButton(
-                          onPressed: () => _postThanks(item!, p),
-                          child: Text(
-                            t(context, 'Say thanks'),
-                            style: tt.labelMedium?.copyWith(
-                              color: c.crimson,
-                              fontWeight: FontWeight.w700,
+            final bool isRated = rated?.contains(p.uid) ?? false;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: deleted
+                      ? null
+                      : RemoteUserAvatar(userId: p.uid, size: 40),
+                  title: Text(
+                    deleted || p.name.isEmpty
+                        ? t(context, deleted ? 'Deleted user' : 'Donor')
+                        : p.name,
+                    style: tt.bodyLarge?.copyWith(color: c.ink),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: when.isEmpty
+                      ? null
+                      : Text(when,
+                          style: tt.bodySmall?.copyWith(color: c.hint)),
+                  trailing: thanked == null
+                      ? null
+                      : isThanked
+                          ? Icon(Icons.favorite,
+                              size: 18, color: c.crimson)
+                          : TextButton(
+                              onPressed: () => _postThanks(item!, p),
+                              child: Text(
+                                t(context, 'Say thanks'),
+                                style: tt.labelMedium?.copyWith(
+                                  color: c.crimson,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                          ),
+                ),
+                // T2: owner on a fulfilled request can rate each pledger
+                // (1-5 stars + optional comment), once per request.
+                if (thanked != null && onRate != null && !deleted)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: isRated ? null : () => onRate(p),
+                      icon: Icon(
+                        isRated
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        size: 16,
+                        color: isRated ? c.amber : c.hint,
+                      ),
+                      label: Text(
+                        isRated
+                            ? t(context, 'Rated')
+                            : t(context, 'Rate'),
+                        style: tt.labelMedium?.copyWith(
+                          color: isRated ? c.hint : c.crimson,
+                          fontWeight: FontWeight.w700,
                         ),
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         );
@@ -429,6 +475,92 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       content: Text(ok
           ? t(context, 'Thank-you note posted')
           : t(context, 'Could not post the note. Try again.')),
+    ));
+  }
+
+  /// T2: owner rates a pledger on a fulfilled request — 1-5 stars plus
+  /// an optional short comment. One rating per request per donor.
+  Future<void> _ratePledger(
+      BloodRequestModel item, PledgeModel pledge) async {
+    int stars = 0;
+    final TextEditingController commentCtrl = TextEditingController();
+    final bool? sent = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final BlColors c = context.bl;
+        final TextTheme tt = Theme.of(context).textTheme;
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setDlg) => AlertDialog(
+            backgroundColor: c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+            ),
+            title: Text(
+              '${t(ctx, 'Rate')} ${pledge.name}',
+              style: tt.titleMedium?.copyWith(color: c.ink),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    for (int i = 1; i <= 5; i++)
+                      IconButton(
+                        onPressed: () => setDlg(() => stars = i),
+                        icon: Icon(
+                          i <= stars
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 32,
+                          color: i <= stars ? c.amber : c.hint,
+                        ),
+                      ),
+                  ],
+                ),
+                TextField(
+                  controller: commentCtrl,
+                  maxLines: 2,
+                  maxLength: 200,
+                  decoration: InputDecoration(
+                    hintText: t(ctx, 'Add a short comment (optional)'),
+                  ),
+                ),
+              ],
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(t(ctx, 'Cancel')),
+              ),
+              TextButton(
+                onPressed: stars == 0
+                    ? null
+                    : () => Navigator.of(ctx).pop(true),
+                child: Text(t(ctx, 'Send')),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    final int chosen = stars;
+    final String commentText = commentCtrl.text;
+    commentCtrl.dispose();
+    if (sent != true || chosen == 0 || !mounted) return;
+    final bool ok = await RatingService.submitRating(
+      request: item,
+      pledge: pledge,
+      stars: chosen,
+      comment: commentText,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? t(context, 'Rating submitted')
+          : t(context, 'Could not submit the rating. Try again.')),
     ));
   }
 

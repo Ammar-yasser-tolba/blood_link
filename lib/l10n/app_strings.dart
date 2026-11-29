@@ -622,6 +622,13 @@ class AppStrings {
         'تعذر نشر الرسالة. حاول مرة أخرى.',
     'No thank-you notes yet. They appear here when request owners thank their donors.':
         'لا توجد رسائل شكر بعد. تظهر هنا عندما يشكر أصحاب الطلبات متبرعيهم.',
+    // --- Donor ratings (T2) ---
+    'Rate': 'قيّم',
+    'Rated': 'تم التقييم',
+    'Rating submitted': 'تم إرسال التقييم',
+    'Could not submit the rating. Try again.':
+        'تعذر إرسال التقييم. حاول مرة أخرى.',
+    'Add a short comment (optional)': 'أضف تعليقًا قصيرًا (اختياري)',
     'Saved searches': 'عمليات البحث المحفوظة',
     'New saved search': 'بحث محفوظ جديد',
     'Any': 'الكل',

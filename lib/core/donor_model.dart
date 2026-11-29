@@ -16,6 +16,8 @@ class DonorModel {
     this.availableDays = const <int>[],
     this.availableFrom,
     this.availableTo,
+    this.ratingSum = 0,
+    this.ratingCount = 0,
   });
 
   final String? id;
@@ -41,6 +43,15 @@ class DonorModel {
   final List<int> availableDays;
   final String? availableFrom;
   final String? availableTo;
+
+  /// Aggregated requester ratings (T2): sum and count of 1-5 star
+  /// ratings left by request owners on fulfilled requests.
+  final int ratingSum;
+  final int ratingCount;
+
+  /// Average rating 0-5, or null when the donor has no ratings yet.
+  double? get ratingAvg =>
+      ratingCount > 0 ? ratingSum / ratingCount : null;
 
   /// Verified donor = at least one fulfilled donation as pledger.
   bool get isVerified => donationCount > 0;

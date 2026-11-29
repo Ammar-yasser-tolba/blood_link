@@ -368,6 +368,8 @@ class BlDonorCard extends StatelessWidget {
     this.isFavourite = false,
     this.onFavouriteTap,
     this.lastDonationAt,
+    this.ratingAvg,
+    this.ratingCount = 0,
     this.onTap,
   });
 
@@ -384,6 +386,11 @@ class BlDonorCard extends StatelessWidget {
 
   /// When the donor last completed a donation — shown as "X days ago".
   final DateTime? lastDonationAt;
+
+  /// Aggregated requester rating (T2): shown as "★ 4.5 (3)" when
+  /// [ratingCount] > 0.
+  final double? ratingAvg;
+  final int ratingCount;
   final VoidCallback? onTap;
 
   @override
@@ -446,6 +453,27 @@ class BlDonorCard extends StatelessWidget {
                         style: tt.bodySmall?.copyWith(color: c.hint),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    if (ratingCount > 0 && ratingAvg != null) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(Icons.star_rounded,
+                              size: 14, color: c.amber),
+                          const SizedBox(width: 3),
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              '${ratingAvg!.toStringAsFixed(1)} ($ratingCount)',
+                              style: tt.labelSmall?.copyWith(
+                                color: c.inkMuted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],
