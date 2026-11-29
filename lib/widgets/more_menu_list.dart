@@ -16,6 +16,7 @@ import '../screens/faq_screen.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/leaderboard_screen.dart';
 import '../screens/my_donations_screen.dart';
+import '../screens/my_pledges_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tags_screen.dart';
 import '../screens/thankyou_wall_screen.dart';
@@ -47,6 +48,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.emoji_events_outlined, title: 'Leaderboard'),
     MoreMenuItemModel(icon: Icons.favorite_outline, title: 'Thank-you Wall'),
     MoreMenuItemModel(icon: Icons.bookmark_outline, title: 'Saved searches'),
+    MoreMenuItemModel(icon: Icons.volunteer_activism, title: 'My pledges'),
   ];
 
   @override
@@ -101,6 +103,7 @@ class MoreMenuList extends StatelessWidget {
       'Leaderboard' => const LeaderboardScreen(),
       'Thank-you Wall' => const ThankYouWallScreen(),
       'Saved searches' => const WatchlistScreen(),
+      'My pledges' => const MyPledgesScreen(),
       _ => null,
     };
     if (destination != null) {

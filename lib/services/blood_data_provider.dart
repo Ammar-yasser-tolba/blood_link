@@ -78,6 +78,11 @@ class BloodDataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// EVERY streamed request including other users' closed/fulfilled
+  /// ones — used by "My pledges" to resolve live status. Public lists
+  /// must keep using [visibleRequests].
+  List<BloodRequestModel> get allRequests => _requests;
+
   /// Requests visible to the CURRENT user: all open ones plus their own
   /// closed/fulfilled ones. Every public list must use this.
   List<BloodRequestModel> get visibleRequests => _requests

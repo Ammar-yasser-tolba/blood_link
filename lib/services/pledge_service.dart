@@ -94,6 +94,20 @@ class PledgeService {
       } catch (e) {
         debugPrint('pledgedUnits increment failed: $e');
       }
+      // Index entry so "My pledges" can list this user's pledges without
+      // scanning every request's subcollection.
+      try {
+        await _db
+            .collection('pledge_index')
+            .doc('${requestId}_$uid')
+            .set(<String, dynamic>{
+          'userId': uid,
+          'requestId': requestId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('pledge_index write failed: $e');
+      }
       return true;
     } catch (e) {
       debugPrint('pledge failed: $e');
@@ -115,6 +129,14 @@ class PledgeService {
             SetOptions(merge: true));
       } catch (e) {
         debugPrint('pledgedUnits decrement failed: $e');
+      }
+      try {
+        await _db
+            .collection('pledge_index')
+            .doc('${requestId}_$uid')
+            .delete();
+      } catch (e) {
+        debugPrint('pledge_index delete failed: $e');
       }
       return true;
     } catch (e) {
