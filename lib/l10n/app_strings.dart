@@ -555,6 +555,14 @@ class AppStrings {
     'donations': 'تبرعات',
     'Your rank': 'ترتيبك',
     'Show me on the leaderboard': 'أظهرني على لوحة المتبرعين',
+    'Thank-you Wall': 'جدار الشكر',
+    'Say thanks': 'قول شكرًا',
+    'Write a thank-you note': 'اكتب رسالة شكر',
+    'Thank-you note posted': 'تم نشر رسالة الشكر',
+    'Could not post the note. Try again.':
+        'تعذر نشر الرسالة. حاول مرة أخرى.',
+    'No thank-you notes yet. They appear here when request owners thank their donors.':
+        'لا توجد رسائل شكر بعد. تظهر هنا عندما يشكر أصحاب الطلبات متبرعيهم.',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

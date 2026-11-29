@@ -18,6 +18,7 @@ import '../screens/leaderboard_screen.dart';
 import '../screens/my_donations_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tags_screen.dart';
+import '../screens/thankyou_wall_screen.dart';
 import '../screens/work_as_volunteer_screen.dart';
 
 /// More-tab menu list (design 29.1/29.2): pastel icon circles + label +
@@ -43,6 +44,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.volunteer_activism_outlined, title: 'Donate Us'),
     MoreMenuItemModel(icon: Icons.campaign_outlined, title: 'Campaigns'),
     MoreMenuItemModel(icon: Icons.emoji_events_outlined, title: 'Leaderboard'),
+    MoreMenuItemModel(icon: Icons.favorite_outline, title: 'Thank-you Wall'),
   ];
 
   @override
@@ -95,6 +97,7 @@ class MoreMenuList extends StatelessWidget {
       'Donate Us' => const DonateUsScreen(),
       'Campaigns' => const CampaignsScreen(),
       'Leaderboard' => const LeaderboardScreen(),
+      'Thank-you Wall' => const ThankYouWallScreen(),
       _ => null,
     };
     if (destination != null) {

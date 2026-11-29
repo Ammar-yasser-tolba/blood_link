@@ -17,6 +17,7 @@ import '../services/blood_data_service.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
 import '../services/pledge_service.dart';
+import '../services/thankyou_service.dart';
 import '../services/user_service.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
@@ -241,11 +242,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   /// Opens the pledges list (avatar, name, date) for this request.
-  void _showPledges(List<PledgeModel> pledges) {
+  /// On a fulfilled request the owner also gets a "Say thanks" action
+  /// per pledger (F7 thank-you wall).
+  void _showPledges(List<PledgeModel> pledges, BloodRequestModel item) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final String languageCode =
         Localizations.localeOf(context).languageCode;
+    final bool canThank =
+        _isOwner(item) && item.status == 'fulfilled' && item.id != null;
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) => Dialog(
@@ -270,54 +275,30 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                 ),
                 const SizedBox(height: 12),
                 Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: pledges.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: c.divider),
-                    itemBuilder: (BuildContext context, int i) {
-                      final PledgeModel p = pledges[i];
-                      final String when = p.createdAt == null
-                          ? ''
-                          : formatDateLocalized(
-                              p.createdAt!, languageCode);
-                      // Deleted accounts keep their pledge doc (history is
-                      // preserved) but render as "Deleted user" with no
-                      // stale name/avatar.
-                      return FutureBuilder<bool>(
-                        future: UserService.userExists(p.uid),
-                        builder: (BuildContext context,
-                            AsyncSnapshot<bool> exists) {
-                          final bool deleted = exists.data == false;
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: deleted
-                                ? null
-                                : UserAvatar(
-                                    size: 40,
-                                    avatarUrl: p.avatarUrl,
-                                  ),
-                            title: Text(
-                              deleted || p.name.isEmpty
-                                  ? t(context,
-                                      deleted ? 'Deleted user' : 'Donor')
-                                  : p.name,
-                              style: tt.bodyLarge?.copyWith(color: c.ink),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: when.isEmpty
-                                ? null
-                                : Text(
-                                    when,
-                                    style: tt.bodySmall
-                                        ?.copyWith(color: c.hint),
-                                  ),
-                          );
-                        },
-                      );
-                    },
-                  ),
+                  child: canThank
+                      ? StreamBuilder<List<ThankYou>>(
+                          stream: ThankYouService.forRequestStream(item.id!),
+                          builder: (BuildContext context,
+                              AsyncSnapshot<List<ThankYou>> thanksSnap) {
+                            final Set<String> thanked = <String>{
+                              for (final ThankYou ty in
+                                  thanksSnap.data ?? const <ThankYou>[])
+                                ty.donorUid,
+                            };
+                            return _pledgesList(
+                              context: context,
+                              pledges: pledges,
+                              languageCode: languageCode,
+                              thanked: thanked,
+                              item: item,
+                            );
+                          },
+                        )
+                      : _pledgesList(
+                          context: context,
+                          pledges: pledges,
+                          languageCode: languageCode,
+                        ),
                 ),
               ],
             ),
@@ -325,6 +306,127 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         ),
       ),
     );
+  }
+
+  /// Pledger rows shared by the pledges dialog. When [thanked] is
+  /// provided (owner on a fulfilled request) each row gets a thank-you
+  /// action or a "thanked" mark.
+  Widget _pledgesList({
+    required BuildContext context,
+    required List<PledgeModel> pledges,
+    required String languageCode,
+    Set<String>? thanked,
+    BloodRequestModel? item,
+  }) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return ListView.separated(
+      shrinkWrap: true,
+      itemCount: pledges.length,
+      separatorBuilder: (_, _) => Divider(height: 1, color: c.divider),
+      itemBuilder: (BuildContext context, int i) {
+        final PledgeModel p = pledges[i];
+        final String when = p.createdAt == null
+            ? ''
+            : formatDateLocalized(p.createdAt!, languageCode);
+        // Deleted accounts keep their pledge doc (history is preserved)
+        // but render as "Deleted user" with no stale name/avatar.
+        return FutureBuilder<bool>(
+          future: UserService.userExists(p.uid),
+          builder: (BuildContext context, AsyncSnapshot<bool> exists) {
+            final bool deleted = exists.data == false;
+            final bool isThanked = thanked?.contains(p.uid) ?? false;
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: deleted
+                  ? null
+                  : UserAvatar(size: 40, avatarUrl: p.avatarUrl),
+              title: Text(
+                deleted || p.name.isEmpty
+                    ? t(context, deleted ? 'Deleted user' : 'Donor')
+                    : p.name,
+                style: tt.bodyLarge?.copyWith(color: c.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: when.isEmpty
+                  ? null
+                  : Text(when, style: tt.bodySmall?.copyWith(color: c.hint)),
+              trailing: thanked == null
+                  ? null
+                  : isThanked
+                      ? Icon(Icons.favorite,
+                          size: 18, color: c.crimson)
+                      : TextButton(
+                          onPressed: () => _postThanks(item!, p),
+                          child: Text(
+                            t(context, 'Say thanks'),
+                            style: tt.labelMedium?.copyWith(
+                              color: c.crimson,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Owner writes a thank-you note for one pledger (F7). The note feeds
+  /// both this dialog's "thanked" state and the global Thank-you Wall.
+  Future<void> _postThanks(
+      BloodRequestModel item, PledgeModel pledge) async {
+    final TextEditingController ctrl = TextEditingController();
+    final bool? sent = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final BlColors c = context.bl;
+        final TextTheme tt = Theme.of(context).textTheme;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+          ),
+          title: Text(
+            t(dialogContext, 'Say thanks'),
+            style: tt.titleMedium?.copyWith(color: c.ink),
+          ),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 3,
+            maxLength: 280,
+            decoration: InputDecoration(
+              hintText: t(dialogContext, 'Write a thank-you note'),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(t(dialogContext, 'Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(t(dialogContext, 'Send')),
+            ),
+          ],
+        );
+      },
+    );
+    if (sent != true || !mounted) return;
+    final bool ok = await ThankYouService.postThanks(
+      request: item,
+      pledge: pledge,
+      message: ctrl.text,
+    );
+    ctrl.dispose();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? t(context, 'Thank-you note posted')
+          : t(context, 'Could not post the note. Try again.')),
+    ));
   }
 
   @override
@@ -451,7 +553,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                     Icons.volunteer_activism_outlined,
                                     size: 20,
                                     color: context.bl.crimson),
-                                onTap: () => _showPledges(pledges),
+                                onTap: () => _showPledges(pledges, item),
                               ),
                           ],
                         );
