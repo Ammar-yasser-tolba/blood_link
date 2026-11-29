@@ -529,3 +529,40 @@ Two parallel "universes" were merged:
   firestore:rules — compiled + released). No index changes needed.
 - flutter analyze: 0 issues; flutter build apk --debug: OK.
   Nothing pushed; cleanup branch frozen.
+
+## ROUND 10 (redesign branch) — 20-item device-testing bug-fix + features round
+- Egypt-only: all country dropdowns removed; one shared governorate list
+  (`profile_options.dart`) feeds every picker. Ambulance/Organization
+  screens now serve a real per-governorate dataset (Ministry of Health
+  blood banks, hospital blood banks, ambulance contacts) with lat/lng and
+  a "location" card action opening Google Maps (name search fallback).
+- Governorate scoping: Blood Supply capsules + donor results compute from
+  live Firestore counts scoped to the selected governorate, with an
+  "All Egypt" switch; tapping a capsule opens donors of that group AND
+  governorate only.
+- Chat: header avatar -> other user's profile; owner photo on Post
+  Details contact row; image sends bounded (1600px, real MIME type,
+  picker try/catch); conversations created only on first message
+  (firestore.rules allow reading messages on a missing parent).
+- Home search field now editable (BlSearchBar renders a TextField when
+  onChanged/onSubmitted are wired, no controller needed).
+- Create Request: tag selector (existing chips + custom #tags, saved on
+  the request doc) and amount >= 1 whole-number validation.
+- Privacy: Donate Us shows aggregated stats only; other users' email row
+  is self-only; RegisteredUsersScreen removed; contribution tile is
+  display-only.
+- Notifications: banner auto-dismisses after 3s (tap opens target);
+  request broadcasts are scoped to users whose governorate matches the
+  request's (users without a city are skipped).
+- Auth: Google Sign-In added on Sign In/Sign Up (AuthService +
+  AuthSession + SocialButtonsRow Google-only, busy spinner);
+  ensureProfileForSocialSignIn creates the user doc; Facebook removed.
+  Password rule unified to min 6 chars (validators + helper text).
+- Profile setup step 2: donate Yes/Not-now selector fixed (both options
+  commit, drives availability); faint overlapping helper text removed;
+  displaySmall line-height raised for Arabic.
+- Bottom nav: goToHomeTab helper; Blood Request list, Blood Donor list
+  and Donor Search Results had dead nav taps — all 8 bar screens now
+  respond via pushReplacement (no stacking).
+- flutter analyze: 0 issues; flutter build apk --debug: OK (first
+  round). Nothing pushed; cleanup branch frozen.

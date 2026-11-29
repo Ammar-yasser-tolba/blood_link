@@ -699,3 +699,34 @@ Flow:
 New files: `lib/models/pledge_model.dart`, `lib/models/donation_record.dart`,
 `lib/services/pledge_service.dart`, `lib/services/donation_service.dart`,
 `lib/screens/my_donations_screen.dart`.
+
+## 15. BUG-FIX + FEATURES ROUND (redesign — 20 device-testing items)
+
+- **Location model**: Egypt is the only country; one shared governorate
+  list in `lib/core/constants/profile_options.dart` feeds profile setup,
+  Create Request, filters and pickers. `DirectoryListingModel` gained
+  `governorate`/`latitude`/`longitude` and a real per-governorate
+  ambulance/blood-bank dataset (`ambulancesFor`/`organizationsFor`);
+  cards show a location action -> `MapsLauncher` (geo: or name search).
+- **Scoping**: `BloodDataService` queries accept a governorate scope;
+  Home blood-supply capsules and donor results show "My governorate" /
+  "All Egypt" and always derive counts from live Firestore.
+- **Auth**: Google Sign-In via `google_sign_in` + Firebase Google
+  provider (`AuthService.signInWithGoogle`, `AuthSession`,
+  `UserService.ensureProfileForSocialSignIn`); `SocialButtonsRow` is
+  Google-only. Password minimum unified at 6 chars everywhere.
+- **Chat**: conversations are created lazily on first send
+  (`ChatService.conversationIdFor`/`_ensureConversation`); rules permit
+  reading messages on a not-yet-created parent. Header avatar opens the
+  participant's profile (org chats use `org_*` ids and skip this).
+- **Create Request**: selectable + custom `#tag` chips stored on the
+  request doc; amount must be a whole number >= 1.
+- **Notifications**: in-app banner auto-dismisses after 3 s (tap still
+  navigates); new-request broadcasts target only users whose
+  `city`/governorate matches the request's.
+- **Privacy**: Donate Us shows aggregate supporter stats only; user
+  email is visible only on your own profile; `RegisteredUsersScreen`
+  deleted.
+- **Navigation**: `lib/navigation/home_tabs.dart` `goToHomeTab` is the
+  single router for the Home/Search/More pill on every screen that
+  shows it (pushReplacement, no stacking).
