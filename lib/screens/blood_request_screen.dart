@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
@@ -18,7 +19,6 @@ import '../widgets/paged_list_view.dart';
 import '../screens/create_request.dart';
 import '../screens/home/widgets/home_bottom_nav.dart';
 import '../screens/post_details_screen.dart';
-import '../screens/select_city_screen.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
 
 /// Blood Request — request list with city / blood-group filter (flow 15).
@@ -49,8 +49,39 @@ class BloodRequestScreen extends StatefulWidget {
 
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
   late String _bloodGroup = widget.allGroups ? '' : 'B+';
-  late String _city = AppPrefs.city ?? '';
+  late String _city;
   int _refreshKey = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Default scope = the governorate on the user document (Firestore-
+    // synced, identical on every device); AppPrefs is only a fallback.
+    final String? profileCity =
+        context.read<UserProvider>().user.city?.trim();
+    _city = (profileCity != null && profileCity.isNotEmpty)
+        ? profileCity
+        : (AppPrefs.city ?? '');
+  }
+
+  /// Governorate scope picker: "All governorates" or one governorate.
+  /// Local view filter only — never rewrites the profile governorate.
+  void _pickGovernorate() {
+    final String allLabel = t(context, 'All governorates');
+    AppNavigator.push(
+      context,
+      OptionPickerScreen(
+        title: t(context, 'Governorate'),
+        options: <String>[allLabel, ...profileGovernorates],
+        confirmLabel: t(context, 'Select'),
+        initialSelection: _city.isEmpty ? allLabel : _city,
+        onConfirm: (String value) {
+          setState(() => _city = value == allLabel ? '' : value);
+          Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  }
 
   // Public list = open requests + own closed ones (provider.visibleRequests),
   // then the optional status / urgency / group / city filters.
@@ -89,7 +120,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
     final String languageCode =
         Localizations.localeOf(context).languageCode;
     final String place =
-        _city.isEmpty ? t(context, 'All cities') : _city;
+        _city.isEmpty ? t(context, 'All governorates') : _city;
 
     return Scaffold(
       extendBody: true,
@@ -124,15 +155,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   BlFilterPill(
                     label: place,
                     icon: Icons.place_outlined,
-                    onTap: () async {
-                      await AppNavigator.push(
-                        context,
-                        const SelectCityScreen(),
-                      );
-                      if (mounted) {
-                        setState(() => _city = AppPrefs.city ?? '');
-                      }
-                    },
+                    onTap: _pickGovernorate,
                   ),
                   BlFilterPill(
                     label: _bloodGroup.isEmpty

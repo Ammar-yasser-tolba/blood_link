@@ -25,10 +25,18 @@ import '../l10n/app_strings.dart';
 /// Lists donors matching [bloodGroup] (null = all donors) as donor
 /// cards; tapping a card opens that donor's User Profile.
 class DonorSearchResultsScreen extends StatefulWidget {
-  const DonorSearchResultsScreen({super.key, this.bloodGroup});
+  const DonorSearchResultsScreen({
+    super.key,
+    this.bloodGroup,
+    this.governorate,
+  });
 
   /// The blood group being searched (e.g. 'B+'). Null shows all donors.
   final String? bloodGroup;
+
+  /// Governorate scope (e.g. 'Cairo'); null/empty = all of Egypt. Must
+  /// match the scope the Home supply capsules counted with.
+  final String? governorate;
 
   @override
   State<DonorSearchResultsScreen> createState() =>
@@ -43,7 +51,10 @@ class _DonorSearchResultsScreenState
 
   List<BloodRequestModel> _donors(BuildContext context) => context
       .watch<BloodDataProvider>()
-      .donorResults(bloodGroup: widget.bloodGroup);
+      .donorResults(
+        bloodGroup: widget.bloodGroup,
+        governorate: widget.governorate,
+      );
 
   @override
   Widget build(BuildContext context) {

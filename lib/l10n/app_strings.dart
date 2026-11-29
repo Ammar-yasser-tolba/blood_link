@@ -39,6 +39,7 @@ class AppStrings {
     'Select governorate': 'اختر المحافظة',
     'All governorates': 'كل المحافظات',
     'My governorate': 'محافظتي',
+    'All Egypt': 'كل مصر',
     'Select City': 'اختر المحافظة',
     'Privacy Policy': 'سياسة الخصوصية',
     'Preferences': 'التفضيلات',
