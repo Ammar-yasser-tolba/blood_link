@@ -1,0 +1,174 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../l10n/app_strings.dart';
+import '../widgets/bl/bl_banner.dart';
+
+/// Global in-app notification banner (T5).
+///
+/// Replaces the SnackBar path: every banner — live arrivals AND queued
+/// notifications shown on app reopen — animates in at the top, stays
+/// exactly [duration] (3 s), then auto-dismisses. Tap opens the target
+/// immediately; a vertical swipe dismisses early. Banners are serialized
+/// through a single queue so they never stack.
+class InAppBanner {
+  InAppBanner._();
+
+  static const Duration duration = Duration(seconds: 3);
+  static const Duration stagger = Duration(milliseconds: 3500);
+
+  static final List<_BannerRequest> _queue = <_BannerRequest>[];
+  static _BannerRequest? _current;
+  static OverlayState? _overlay;
+
+  /// Queues [message] for display. [onTap] runs on tap (target open);
+  /// the banner then dismisses itself.
+  static void show(
+    BuildContext context, {
+    required String message,
+    VoidCallback? onTap,
+  }) {
+    final OverlayState? overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+    _overlay = overlay;
+    _queue.add(_BannerRequest(message: message, onTap: onTap));
+    _pump();
+  }
+
+  static void _pump() {
+    if (_current != null || _queue.isEmpty) return;
+    final _BannerRequest req = _queue.removeAt(0);
+    _current = req;
+    final OverlayState? overlay = _overlay;
+    if (overlay == null) {
+      _current = null;
+      _pump();
+      return;
+    }
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (BuildContext context) => _BannerOverlay(
+        message: req.message,
+        onTap: req.onTap,
+        onDismissed: () {
+          entry.remove();
+          _current = null;
+          _pump();
+        },
+      ),
+    );
+    overlay.insert(entry);
+  }
+}
+
+class _BannerRequest {
+  const _BannerRequest({required this.message, this.onTap});
+  final String message;
+  final VoidCallback? onTap;
+}
+
+class _BannerOverlay extends StatefulWidget {
+  const _BannerOverlay({
+    required this.message,
+    required this.onDismissed,
+    this.onTap,
+  });
+
+  final String message;
+  final VoidCallback? onTap;
+  final VoidCallback onDismissed;
+
+  @override
+  State<_BannerOverlay> createState() => _BannerOverlayState();
+}
+
+class _BannerOverlayState extends State<_BannerOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<Offset> _slide;
+  Timer? _timer;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 200),
+    );
+    _slide = Tween<Offset>(
+      begin: const Offset(0, -1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+    _ctrl.forward();
+    // Exactly 3 seconds visible, then auto-dismiss.
+    _timer = Timer(InAppBanner.duration, _close);
+  }
+
+  void _close() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    _timer?.cancel();
+    _ctrl.reverse().then((_) {
+      if (mounted) widget.onDismissed();
+    });
+  }
+
+  void _handleTap() {
+    widget.onTap?.call();
+    _close();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final double top = MediaQuery.paddingOf(context).top + 8;
+    return PositionedDirectional(
+      top: top,
+      start: 16,
+      end: 16,
+      child: SlideTransition(
+        position: _slide,
+        child: GestureDetector(
+          // Tap anywhere opens the target; a vertical drag dismisses.
+          onTap: _handleTap,
+          onVerticalDragEnd: (DragEndDetails d) {
+            if ((d.primaryVelocity ?? 0).abs() > 120) _close();
+          },
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: c.shadow,
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: BlNoticeBanner(
+                message: widget.message,
+                actionLabel: t(context, 'View'),
+                onAction: _handleTap,
+                onClose: _close,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

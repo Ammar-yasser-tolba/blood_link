@@ -18,6 +18,7 @@ import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/donation_service.dart';
+import '../../services/in_app_banner.dart';
 import '../../services/notification_service.dart';
 import '../../services/user_service.dart';
 import '../../widgets/bl/bl_card.dart';
@@ -234,36 +235,50 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (!_notifPrimed) {
       _notifPrimed = true;
-      return; // don't banner notifications that already existed
+      // T5: notifications that arrived while the app was closed are NOT
+      // silently dropped — the recent unread ones (last 24 h, max 3) are
+      // re-shown as banners, staggered so they never stack.
+      _showReopenBanners(items);
+      return;
     }
     if (fresh.isEmpty || !mounted) return;
     // Notifications switch OFF: documents are still written and the screen
     // stays live — only the banner is gated.
     if (!AppPrefs.notificationsEnabled) return;
-    final AppNotification n = fresh.first;
-    void openTarget() {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      openNotificationTarget(context, n);
-    }
+    _bannerNotification(fresh.first);
+  }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          // Auto-dismiss after exactly 3 seconds; tapping anywhere on the
-          // banner (or the View action) opens the target immediately.
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          content: InkWell(
-            onTap: openTarget,
-            child: Text('${t(context, n.title)} — ${n.subtitle}'),
-          ),
-          action: SnackBarAction(
-            label: t(context, 'View'),
-            onPressed: openTarget,
-          ),
-        ),
-      );
+  /// One banner per notification through the global [InAppBanner] queue:
+  /// animates in, stays exactly 3 s, auto-dismisses; tap opens the target.
+  void _bannerNotification(AppNotification n) {
+    InAppBanner.show(
+      context,
+      message: '${t(context, n.title)} — ${n.subtitle}',
+      onTap: () => openNotificationTarget(context, n),
+    );
+  }
+
+  /// Queued/old notifications on app reopen: recent unread items each get
+  /// a banner, staggered by [InAppBanner.stagger] so at most one is ever
+  /// on screen and each auto-dismisses after 3 s.
+  void _showReopenBanners(List<AppNotification> items) {
+    if (!AppPrefs.notificationsEnabled) return;
+    final DateTime cutoff =
+        DateTime.now().subtract(const Duration(hours: 24));
+    final List<AppNotification> queued = items
+        .where((AppNotification n) =>
+            !n.read &&
+            n.createdAt != null &&
+            n.createdAt!.isAfter(cutoff))
+        .take(3)
+        .toList(growable: false);
+    for (int i = 0; i < queued.length; i++) {
+      final AppNotification n = queued[i];
+      Timer(InAppBanner.stagger * i, () {
+        if (!mounted) return;
+        _bannerNotification(n);
+      });
+    }
   }
 
   /// Donate Blood switch: the ONE write pattern — UserProvider + users doc +
