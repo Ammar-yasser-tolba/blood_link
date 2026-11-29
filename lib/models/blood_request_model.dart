@@ -42,6 +42,17 @@ class BloodRequestModel {
   /// True when this is a hospital-issued request (T9).
   bool get isHospital => requestType == 'hospital';
 
+  /// T11: the needed-by date has passed while the request is still open.
+  /// The owner gets a one-time nudge notification; cards show an Expired
+  /// state until the owner closes or fulfils it.
+  bool get isPastDue {
+    final DateTime? by = neededBy;
+    return isOpen && by != null && by.isBefore(DateTime.now());
+  }
+
+  /// T11: set once the owner has been nuded about [isPastDue].
+  final bool expiryNudgeSent;
+
   /// Campaigns are requests with a unit goal: progress is shown as a ring
   /// (pledgedUnits / campaignGoal) on the Campaigns screens.
   final bool isCampaign;
@@ -88,6 +99,7 @@ class BloodRequestModel {
     this.createdAt,
     this.urgency = 'normal',
     this.requestType = 'public',
+    this.expiryNudgeSent = false,
     this.isCampaign = false,
     this.campaignGoal,
     this.reportImageUrls = const <String>[],

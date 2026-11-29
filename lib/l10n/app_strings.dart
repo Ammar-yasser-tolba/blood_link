@@ -38,6 +38,8 @@ class AppStrings {
     'HOSPITAL': 'مستشفى',
     'Hospital name is required for hospital requests.':
         'اسم المستشفى مطلوب لطلبات المستشفيات.',
+    // --- Owner expiry nudges (T11) ---
+    'Request past its date': 'طلب تجاوز موعده',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
