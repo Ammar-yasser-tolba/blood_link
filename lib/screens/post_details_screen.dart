@@ -394,8 +394,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                             BlListRow(
                               title: item.contactName ??
                                   t(context, 'Contact person'),
-                              leading: Icon(Icons.person_outline,
-                                  size: 20, color: context.bl.hint),
+                              // The request owner's real photo when we
+                              // have their uid; generic icon otherwise.
+                              leading: (item.ownerId?.isNotEmpty ?? false)
+                                  ? RemoteUserAvatar(
+                                      userId: item.ownerId,
+                                      size: 28,
+                                    )
+                                  : Icon(Icons.person_outline,
+                                      size: 20, color: context.bl.hint),
                               // Chat Now with the request's owner (skipped on own posts).
                               onTap: _canChatWithOwner(item)
                                   ? () => AppNavigator.push(
