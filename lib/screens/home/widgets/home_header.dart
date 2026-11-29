@@ -41,6 +41,14 @@ class HomeHeader extends StatelessWidget {
   /// availability state.
   final ValueChanged<bool>? onDonateChanged;
 
+  /// U1: morning before noon, afternoon until 18:00, evening after.
+  static String _greetingKey() {
+    final int h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -75,7 +83,8 @@ class HomeHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${t(context, 'Hi,')} ${user.name.isEmpty ? t(context, 'User name') : user.name}',
+                      // U1: time-of-day greeting.
+                      '${t(context, _greetingKey())}, ${user.name.isEmpty ? t(context, 'User name') : user.name}',
                       style: tt.displaySmall?.copyWith(color: c.ink),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

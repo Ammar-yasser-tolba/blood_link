@@ -625,12 +625,61 @@ class _HomeScreenState extends State<HomeScreen> {
         if (donations.isEmpty) return const SizedBox.shrink();
         final int daysLeft = MyDonationsScreen.daysUntilEligible(
             donations.first.createdAt);
-        if (daysLeft > 0) return const SizedBox.shrink();
+        // U1: countdown widget while the donor is close to eligible
+        // again (last 14 days of the 90-day window).
+        if (daysLeft > 14) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-          child: _buildReminderCard(context, group),
+          child: daysLeft == 0
+              ? _buildReminderCard(context, group)
+              : _buildCountdownCard(context, daysLeft),
         );
       },
+    );
+  }
+
+  /// U1: "eligible again in X days" countdown card shown during the
+  /// last two weeks of the donation cooldown.
+  Widget _buildCountdownCard(BuildContext context, int daysLeft) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return BlCard(
+      color: c.badgeInfoBg,
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.badgeInfoFg.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.hourglass_top,
+                color: c.badgeInfoFg, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '${t(context, 'You can donate again in')} $daysLeft ${t(context, daysLeft == 1 ? 'day' : 'days')}',
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  t(context, 'Almost eligible — thank you for donating'),
+                  style: tt.bodySmall?.copyWith(color: c.inkMuted),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
