@@ -145,6 +145,10 @@ class InboxChatRow extends StatelessWidget {
   /// When set, a trailing delete action is shown (inbox delete flow).
   final VoidCallback? onDelete;
 
+  /// T7: the current user blocked this counterpart — the row renders
+  /// greyed out.
+  final bool blocked;
+
   const InboxChatRow({
     super.key,
     required this.name,
@@ -155,6 +159,7 @@ class InboxChatRow extends StatelessWidget {
     this.blueDotSemanticLabel = 'unknown badge',
     this.avatar,
     this.onDelete,
+    this.blocked = false,
   });
 
   @override
@@ -187,7 +192,7 @@ class InboxChatRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: tt.titleSmall?.copyWith(
-                              color: c.ink,
+                              color: blocked ? c.hint : c.ink,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -218,7 +223,9 @@ class InboxChatRow extends StatelessWidget {
                       message,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.bodySmall?.copyWith(color: c.hint),
+                      style: tt.bodySmall?.copyWith(
+                        color: blocked ? c.divider : c.hint,
+                      ),
                     ),
                   ],
                 ),

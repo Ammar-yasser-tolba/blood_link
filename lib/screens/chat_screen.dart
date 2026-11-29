@@ -18,6 +18,7 @@ import '../services/chat_service.dart';
 import '../services/user_service.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/user_report_dialog.dart';
 import 'profile_details.dart';
 
 /// Chat screen (flow 36) backed by Firestore.
@@ -104,6 +105,66 @@ class _ChatScreenState extends State<ChatScreen> {
     if (id == null || id.isEmpty || id.startsWith('org_')) return;
     final bool exists = await UserService.userExists(id);
     if (mounted && !exists) setState(() => _otherUserDeleted = true);
+  }
+
+  /// T7: report the counterpart — reason picker + optional details,
+  /// stored in `reports` for review.
+  Future<void> _reportUser() async {
+    final String? id = _otherUserId ?? widget.otherUserId;
+    if (id == null || id.isEmpty || id.startsWith('org_')) return;
+    final bool? sent = await UserReportDialog.show(
+      context,
+      reportedId: id,
+      reportedName: widget.otherName,
+      conversationId: _conversationId,
+    );
+    if (!mounted || sent != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t(context, 'Report submitted. Thank you.')),
+    ));
+  }
+
+  /// T7: block/unblock toggle with confirmation. Blocking writes the
+  /// directional block doc + stamps the conversation so the counterpart's
+  /// messages disappear from this view live.
+  Future<void> _toggleBlock() async {
+    final String? id = _otherUserId ?? widget.otherUserId;
+    if (id == null || id.isEmpty || id.startsWith('org_')) return;
+    final bool blocked =
+        await ChatService.isBlockedEitherWay(id);
+    if (!mounted) return;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(t(ctx, blocked ? 'Unblock user' : 'Block user')),
+        content: Text(t(ctx, blocked
+            ? 'Unblock this user? You will be able to message each other again.'
+            : 'Block this user? They will not be able to start a new conversation with you, and their messages will be hidden from you.')),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t(ctx, 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t(ctx, blocked ? 'Unblock' : 'Block')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final bool done = blocked
+        ? await ChatService.unblockUser(id)
+        : await ChatService.blockUser(
+            otherUserId: id,
+            otherName: widget.otherName ?? '',
+          );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t(context,
+          done ? (blocked ? 'User unblocked' : 'User blocked')
+              : 'Something went wrong. Try again.')),
+    ));
   }
 
   void _showSendError({VoidCallback? onRetry, bool tooLarge = false}) {
@@ -316,6 +377,34 @@ class _ChatScreenState extends State<ChatScreen> {
                   : (widget.otherName ?? t(context, 'Chat')),
               otherUserId: _otherUserId ?? widget.otherUserId,
               onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
+              // T7: report / block menu — only for real users (org chats
+              // and unresolved counterparts get no menu).
+              actions: (_otherUserId ?? widget.otherUserId) != null &&
+                      !(_otherUserId ?? widget.otherUserId)!
+                          .startsWith('org_')
+                  ? PopupMenuButton<String>(
+                      icon: Icon(Icons.more_vert, color: c.ink),
+                      tooltip: t(context, 'More'),
+                      onSelected: (String v) {
+                        if (v == 'report') {
+                          _reportUser();
+                        } else if (v == 'block') {
+                          _toggleBlock();
+                        }
+                      },
+                      itemBuilder: (BuildContext ctx) =>
+                          <PopupMenuEntry<String>>[
+                        PopupMenuItem<String>(
+                          value: 'report',
+                          child: Text(t(ctx, 'Report user')),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'block',
+                          child: Text(t(ctx, 'Block / unblock user')),
+                        ),
+                      ],
+                    )
+                  : null,
             ),
             Expanded(
               child: convId == null
@@ -419,11 +508,37 @@ class _ChatScreenState extends State<ChatScreen> {
                       },
                     ),
             ),
-            _ComposerBar(
-              controller: _messageController,
-              focusNode: _messageFocus,
-              onSend: _send,
-              onImageTap: _sendImage,
+            // T7: while a block exists in either direction the composer
+            // is replaced by an explanatory banner — no new messages.
+            StreamBuilder<bool>(
+              stream: (_otherUserId ?? widget.otherUserId) == null
+                  ? Stream<bool>.value(false)
+                  : ChatService.blockedEitherWayStream(
+                      (_otherUserId ?? widget.otherUserId)!),
+              builder: (BuildContext context, AsyncSnapshot<bool> blockedSnap) {
+                if (blockedSnap.data == true) {
+                  return Container(
+                    width: double.infinity,
+                    color: c.surface,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    child: Text(
+                      t(context, "You can't message this user"),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(color: c.hint),
+                    ),
+                  );
+                }
+                return _ComposerBar(
+                  controller: _messageController,
+                  focusNode: _messageFocus,
+                  onSend: _send,
+                  onImageTap: _sendImage,
+                );
+              },
             ),
           ],
         ),
@@ -441,11 +556,15 @@ class _ChatHeader extends StatelessWidget {
     required this.name,
     required this.otherUserId,
     required this.onBack,
+    this.actions,
   });
 
   final String name;
   final String? otherUserId;
   final VoidCallback onBack;
+
+  /// Optional trailing widget (T7 overflow menu).
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -532,6 +651,7 @@ class _ChatHeader extends StatelessWidget {
               ),
             ),
           ),
+          ?actions,
         ],
       ),
     );

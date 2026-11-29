@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,6 +19,7 @@ class ChatConversation {
     this.unread = false,
     this.lastMessageIsImage = false,
     this.otherUserDeleted = false,
+    this.blockedByMe = false,
   });
 
   /// Firestore `conversations` document id.
@@ -38,6 +40,10 @@ class ChatConversation {
   /// (account deleted) — the UI shows "Deleted user" instead of the stale
   /// denormalized [name]. Org conversations (`org_*`) are never flagged.
   final bool otherUserDeleted;
+
+  /// T7: true when the current user has blocked this counterpart — the
+  /// Inbox renders the row greyed out.
+  final bool blockedByMe;
 }
 
 /// One bubble inside a chat thread (36).
@@ -151,6 +157,12 @@ class ChatService {
       timestamp: timestamp,
       unread: unread,
       lastMessageIsImage: m['lastMessageType'] == 'image',
+      // T7: `blockedBy` is stamped on the conversation doc when either
+      // participant blocks the other — {uid: true} per blocker.
+      blockedByMe:
+          ((m['blockedBy'] as Map?)?.cast<String, dynamic>() ??
+                  const <String, dynamic>{})[myUid] ==
+              true,
     );
   }
 
@@ -205,6 +217,7 @@ class ChatService {
             unread: c.unread,
             lastMessageIsImage: c.lastMessageIsImage,
             otherUserDeleted: exists[c.otherUserId] == false,
+            blockedByMe: c.blockedByMe,
           ),
       ];
     });
@@ -259,21 +272,43 @@ class ChatService {
     await ref.set(data, SetOptions(merge: true));
   }
 
-  /// Live messages of a conversation, oldest first.
+  /// Live messages of a conversation, oldest first. T7: when the current
+  /// user has blocked the counterpart (`blockedBy.<myUid>` on the
+  /// conversation doc), the blocked party's incoming messages are hidden
+  /// from this view — the other participant is unaffected.
   static Stream<List<ChatMessage>> messagesStream(String conversationId) {
     return _conversations
         .doc(conversationId)
         .collection('messages')
         .orderBy('createdAt')
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
-            .where((QueryDocumentSnapshot<Map<String, dynamic>> d) {
-          // "Delete for me" stamps deletedFor.<uid>; hide it for that user.
-          final Map<String, dynamic> del =
-              (d.data()['deletedFor'] as Map?)?.cast<String, dynamic>() ??
-                  const <String, dynamic>{};
-          return del[_myUid] != true;
-        }).map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+        .asyncMap((QuerySnapshot<Map<String, dynamic>> snap) async {
+      Map<String, dynamic> blockedBy = const <String, dynamic>{};
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> parent =
+            await _conversations.doc(conversationId).get();
+        blockedBy = (parent.data()?['blockedBy'] as Map?)
+                ?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
+      } catch (e) {
+        debugPrint('blockedBy read failed: ${_errorCode(e)} ($e)');
+      }
+      final String? my = _myUid;
+      final bool hideIncoming =
+          my != null && blockedBy[my] == true;
+      return snap.docs
+          .where((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+        // "Delete for me" stamps deletedFor.<uid>; hide it for that user.
+        final Map<String, dynamic> del =
+            (d.data()['deletedFor'] as Map?)?.cast<String, dynamic>() ??
+                const <String, dynamic>{};
+        if (del[my] == true) return false;
+        // T7: blocked counterpart's messages never reach the blocker's view.
+        if (hideIncoming && (d.data()['senderId'] as String?) != my) {
+          return false;
+        }
+        return true;
+      }).map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
           final Map<String, dynamic> m = d.data();
           final String sender = (m['senderId'] as String?) ?? '';
           final Object? at = m['createdAt'];
@@ -295,7 +330,8 @@ class ChatService {
             imageBase64: m['imageBase64'] as String?,
             createdAt: createdAt,
           );
-        }).toList(growable: false));
+        }).toList(growable: false);
+    });
   }
 
   /// Live `lastReadBy` map of a conversation — powers read receipts on
@@ -541,8 +577,194 @@ class ChatService {
     }
   }
 
+  // ------------------------------------------------------------------
+  // T7 — block & report
+  // ------------------------------------------------------------------
+
+  static CollectionReference<Map<String, dynamic>> get _blocks =>
+      _db.collection('blocks');
+
+  static String _blockDocId(String blocker, String blocked) =>
+      '${blocker}_$blocked';
+
+  /// Blocks [otherUserId]: writes the directional `blocks` doc (used by
+  /// the security rules to reject NEW conversations between the pair)
+  /// and stamps `blockedBy.<me>` on the existing conversation doc, which
+  /// hides their messages from my view and greys the Inbox row.
+  static Future<bool> blockUser({
+    required String otherUserId,
+    String otherName = '',
+  }) async {
+    final String? my = _myUid;
+    if (my == null || otherUserId.isEmpty || otherUserId == my) {
+      return false;
+    }
+    try {
+      await _blocks.doc(_blockDocId(my, otherUserId)).set(
+          <String, dynamic>{
+            'blockerId': my,
+            'blockedId': otherUserId,
+            'blockedName': otherName,
+            'createdAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true));
+      final String convId = conversationId(my, otherUserId);
+      final DocumentReference<Map<String, dynamic>> convRef =
+          _conversations.doc(convId);
+      if ((await convRef.get()).exists) {
+        await convRef.update(<String, dynamic>{
+          'blockedBy.$my': true,
+        });
+      }
+      return true;
+    } catch (e) {
+      debugPrint('blockUser failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
+  /// Removes my block on [otherUserId] and clears the conversation stamp.
+  static Future<bool> unblockUser(String otherUserId) async {
+    final String? my = _myUid;
+    if (my == null || otherUserId.isEmpty) return false;
+    try {
+      await _blocks.doc(_blockDocId(my, otherUserId)).delete();
+      final String convId = conversationId(my, otherUserId);
+      final DocumentReference<Map<String, dynamic>> convRef =
+          _conversations.doc(convId);
+      if ((await convRef.get()).exists) {
+        await convRef.update(<String, dynamic>{
+          'blockedBy.$my': FieldValue.delete(),
+        });
+      }
+      return true;
+    } catch (e) {
+      debugPrint('unblockUser failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
+  /// Live list of users I have blocked (Settings → Blocked users).
+  static Stream<List<BlockedUser>> blockedUsersStream() {
+    final String? my = _myUid;
+    if (my == null) {
+      return Stream<List<BlockedUser>>.value(const <BlockedUser>[]);
+    }
+    return _blocks
+        .where('blockerId', isEqualTo: my)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+          final Map<String, dynamic> m = d.data();
+          final Object? at = m['createdAt'];
+          return BlockedUser(
+            id: (m['blockedId'] as String?) ?? '',
+            name: (m['blockedName'] as String?) ?? '',
+            createdAt: at is Timestamp ? at.toDate() : null,
+          );
+        }).toList(growable: false));
+  }
+
+  /// True when a block exists in EITHER direction between me and
+  /// [otherUserId] — used to disable the composer.
+  static Future<bool> isBlockedEitherWay(String otherUserId) async {
+    final String? my = _myUid;
+    if (my == null || otherUserId.isEmpty) return false;
+    try {
+      final List<DocumentSnapshot<Map<String, dynamic>>> snaps =
+          await Future.wait(<Future<DocumentSnapshot<Map<String, dynamic>>>>[
+        _blocks.doc(_blockDocId(my, otherUserId)).get(),
+        _blocks.doc(_blockDocId(otherUserId, my)).get(),
+      ]);
+      return snaps.any((DocumentSnapshot<Map<String, dynamic>> s) =>
+          s.exists);
+    } catch (e) {
+      debugPrint('isBlockedEitherWay failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
+  /// Live version of [isBlockedEitherWay] — merges both directional docs.
+  static Stream<bool> blockedEitherWayStream(String otherUserId) {
+    final String? my = _myUid;
+    if (my == null || otherUserId.isEmpty) {
+      return Stream<bool>.value(false);
+    }
+    late StreamController<bool> ctrl;
+    StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? subA;
+    StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? subB;
+    bool a = false;
+    bool b = false;
+    void emit() {
+      if (!ctrl.isClosed) ctrl.add(a || b);
+    }
+
+    ctrl = StreamController<bool>(
+      onListen: () {
+        subA = _blocks
+            .doc(_blockDocId(my, otherUserId))
+            .snapshots()
+            .listen((DocumentSnapshot<Map<String, dynamic>> s) {
+          a = s.exists;
+          emit();
+        });
+        subB = _blocks
+            .doc(_blockDocId(otherUserId, my))
+            .snapshots()
+            .listen((DocumentSnapshot<Map<String, dynamic>> s) {
+          b = s.exists;
+          emit();
+        });
+      },
+      onCancel: () {
+        subA?.cancel();
+        subB?.cancel();
+      },
+    );
+    return ctrl.stream;
+  }
+
+  /// Stores a user report for review (`reports` collection). [reason] is
+  /// a short machine key; [details] carries the user's free-text note.
+  static Future<bool> reportUser({
+    required String reportedId,
+    String? reportedName,
+    String? conversationId,
+    required String reason,
+    String? details,
+  }) async {
+    final String? my = _myUid;
+    if (my == null || reportedId.isEmpty) return false;
+    try {
+      await _db.collection('reports').add(<String, dynamic>{
+        'reporterId': my,
+        'reportedId': reportedId,
+        'reportedName': reportedName,
+        'conversationId': conversationId,
+        'reason': reason,
+        'details': details,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('reportUser failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
   /// FirebaseException.code when available, else the runtime type — every
   /// chat failure log names the exact error for diagnosis.
   static String _errorCode(Object e) =>
       e is FirebaseException ? e.code : e.runtimeType.toString();
+}
+
+/// One row in the current user's block list (T7, Settings).
+class BlockedUser {
+  const BlockedUser({required this.id, this.name = '', this.createdAt});
+
+  /// The blocked user's uid.
+  final String id;
+  final String name;
+  final DateTime? createdAt;
 }
