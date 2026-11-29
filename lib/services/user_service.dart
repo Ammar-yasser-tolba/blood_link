@@ -108,6 +108,21 @@ class UserService {
     }
   }
 
+  /// Reads the current user's document fields (used by Settings to load
+  /// per-type notification preferences). Returns null when unavailable.
+  static Future<Map<String, dynamic>?> fetchOwnData() async {
+    final String? id = uid;
+    if (id == null) return null;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc =
+          await _col.doc(id).get();
+      return doc.data();
+    } catch (e) {
+      debugPrint('fetchOwnData failed: $e');
+      return null;
+    }
+  }
+
   /// Loads the current user's document into [provider]. Falls back to the
   /// AppPrefs cache for instant start, then refreshes from Firestore.
   static Future<void> loadCurrentUser(UserProvider provider) async {

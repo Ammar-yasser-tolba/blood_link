@@ -36,12 +36,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notificationsEnabled;
   late bool _leaderboardOptIn;
 
+  /// F22 per-type notification switches, keyed by AppPrefs category.
+  /// Loaded from the user doc (cross-device source of truth).
+  final Map<String, bool> _notifyPrefs = <String, bool>{
+    for (final String c in AppPrefs.notificationCategories) c: true,
+  };
+
+  static const Map<String, String> _notifyFields = <String, String>{
+    'requests': 'notifyRequests',
+    'chat': 'notifyChat',
+    'campaigns': 'notifyCampaigns',
+    'announcements': 'notifyAnnouncements',
+  };
+
   @override
   void initState() {
     super.initState();
     _notificationsEnabled = AppPrefs.notificationsEnabled;
     _leaderboardOptIn = AppPrefs.leaderboardOptIn;
+    _loadNotifyPrefs();
   }
+
+  Future<void> _loadNotifyPrefs() async {
+    final Map<String, dynamic>? data = await UserService.fetchOwnData();
+    if (data == null || !mounted) return;
+    setState(() {
+      for (final MapEntry<String, String> e in _notifyFields.entries) {
+        _notifyPrefs[e.key] = data[e.value] != false;
+      }
+    });
+  }
+
+  void _setNotifyPref(String category, bool value) {
+    setState(() => _notifyPrefs[category] = value);
+    AppPrefs.setNotificationAllowed(category, value);
+    UserService.updateRaw(
+        <String, Object?>{_notifyFields[category]!: value});
+  }
+
+  String _notifyLabel(BuildContext context, String category) =>
+      switch (category) {
+        'requests' => t(context, 'Blood requests & donations'),
+        'chat' => t(context, 'Chat messages'),
+        'campaigns' => t(context, 'Campaigns'),
+        'announcements' => t(context, 'Announcements'),
+        _ => category,
+      };
 
   void _setLeaderboardOptIn(bool value) {
     setState(() => _leaderboardOptIn = value);
@@ -53,6 +93,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _notificationsEnabled = value);
     AppPrefs.setNotificationsEnabled(value);
     UserService.updateRaw(<String, Object?>{'notificationsEnabled': value});
+  }
+
+  String _hourLabel(int hour) =>
+      '${hour.toString().padLeft(2, '0')}:00';
+
+  Future<void> _pickDarkHour(bool isStart) async {
+    final ThemeProvider tp = context.read<ThemeProvider>();
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: isStart ? tp.autoDarkStart : tp.autoDarkEnd,
+        minute: 0,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    tp.setAutoDarkHours(
+      isStart ? picked.hour : tp.autoDarkStart,
+      isStart ? tp.autoDarkEnd : picked.hour,
+    );
   }
 
   void _shareApp() {
@@ -180,6 +239,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
               switchValue: _notificationsEnabled,
               onSwitchChanged: _setNotifications,
             ),
+            // F22: granular per-type switches + auto dark schedule.
+            if (_notificationsEnabled)
+              for (final String cat
+                  in AppPrefs.notificationCategories)
+                _SettingsRow(
+                  label: _notifyLabel(context, cat),
+                  icon: Icons.tune,
+                  switchValue: _notifyPrefs[cat] ?? true,
+                  onSwitchChanged: (bool v) => _setNotifyPref(cat, v),
+                ),
+            _SettingsRow(
+              label: t(context, 'Auto dark mode'),
+              icon: Icons.brightness_3_outlined,
+              switchValue: context.watch<ThemeProvider>().autoDark,
+              onSwitchChanged: (bool v) => context
+                  .read<ThemeProvider>()
+                  .setAutoDark(v),
+            ),
+            if (context.watch<ThemeProvider>().autoDark) ...<Widget>[
+              _SettingsRow(
+                label: t(context, 'Dark from'),
+                icon: Icons.nights_stay_outlined,
+                value: _hourLabel(
+                    context.watch<ThemeProvider>().autoDarkStart),
+                onTap: () => _pickDarkHour(true),
+              ),
+              _SettingsRow(
+                label: t(context, 'Dark until'),
+                icon: Icons.wb_sunny_outlined,
+                value: _hourLabel(
+                    context.watch<ThemeProvider>().autoDarkEnd),
+                onTap: () => _pickDarkHour(false),
+              ),
+            ],
             _SectionLabel(t(context, 'About').toUpperCase()),
             _SettingsRow(
               label: t(context, 'Privacy Policy'),
