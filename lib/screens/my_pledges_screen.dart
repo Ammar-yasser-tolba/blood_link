@@ -19,9 +19,20 @@ import '../navigation/app_navigator.dart';
 /// "My pledges" (F9): every request the user pledged to, with the live
 /// request status (open / fulfilled / closed) resolved from the shared
 /// requests stream and the pledge date from the pledge_index mirror.
-class MyPledgesScreen extends StatelessWidget {
+class MyPledgesScreen extends StatefulWidget {
   const MyPledgesScreen({super.key});
 
+  @override
+  State<MyPledgesScreen> createState() => _MyPledgesScreenState();
+}
+
+class _MyPledgesScreenState extends State<MyPledgesScreen> {
+  /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
+  int _retryKey = 0;
+
+  /// `where(userId) + orderBy(createdAt)` needs a composite index; query
+  /// by userId only and sort client-side so the screen works with or
+  /// without the index deployed.
   static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
       _indexStream() {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
@@ -32,10 +43,23 @@ class MyPledgesScreen extends StatelessWidget {
     return FirebaseFirestore.instance
         .collection('pledge_index')
         .where('userId', isEqualTo: uid)
-        .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs);
+        .map((QuerySnapshot<Map<String, dynamic>> snap) {
+      final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs =
+          snap.docs.toList(growable: true);
+      docs.sort((a, b) {
+        final DateTime? x = _ts(a.data()['createdAt']);
+        final DateTime? y = _ts(b.data()['createdAt']);
+        if (x == null && y == null) return 0;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return y.compareTo(x);
+      });
+      return docs;
+    });
   }
+
+  static DateTime? _ts(Object? v) => v is Timestamp ? v.toDate() : null;
 
   @override
   Widget build(BuildContext context) {
@@ -60,12 +84,14 @@ class MyPledgesScreen extends StatelessWidget {
             Expanded(
               child: StreamBuilder<
                   List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                key: ValueKey<int>(_retryKey),
                 stream: _indexStream(),
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () =>
+                          setState(() => _retryKey++),
                       child: const SizedBox(height: 120),
                     );
                   }

@@ -88,15 +88,23 @@ class LeaderboardService {
   }
 
   /// Live entries for the current month, highest count first.
+  ///
+  /// `where(month) + orderBy(count)` needs a composite index that is not
+  /// guaranteed to be deployed; query by month only and sort/limit
+  /// client-side so the screen works with or without the index (the
+  /// collection holds at most one doc per donor per month — small).
   static Stream<List<LeaderboardEntry>> monthlyStream() {
     return _db
         .collection('leaderboard')
         .where('month', isEqualTo: currentMonthKey())
-        .orderBy('count', descending: true)
-        .limit(100)
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
-            .map(LeaderboardEntry.fromDoc)
-            .toList(growable: false));
+        .map((QuerySnapshot<Map<String, dynamic>> snap) {
+      final List<LeaderboardEntry> entries = snap.docs
+          .map(LeaderboardEntry.fromDoc)
+          .toList(growable: false);
+      entries.sort((LeaderboardEntry a, LeaderboardEntry b) =>
+          b.count.compareTo(a.count));
+      return entries.take(100).toList(growable: false);
+    });
   }
 }
