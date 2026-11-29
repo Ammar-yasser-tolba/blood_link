@@ -536,6 +536,10 @@ class AppStrings {
     'No pledges yet': 'لا توجد تعهدات بعد',
     'Nothing here yet': 'لا يوجد شيء هنا بعد',
     'Open full request details': 'فتح تفاصيل الطلب كاملة',
+    'Donation Certificate': 'شهادة تبرع',
+    'This certifies a life-saving blood donation':
+        'تشهد هذه الشهادة بتبرع بالدم أنقذ حياة',
+    'Share certificate': 'مشاركة الشهادة',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

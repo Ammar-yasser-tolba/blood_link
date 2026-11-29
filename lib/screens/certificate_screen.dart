@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../core/utils/date_formatter.dart';
+import '../l10n/app_strings.dart';
+import '../models/donation_record.dart';
+import '../providers/user_provider.dart';
+import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_card.dart';
+import '../widgets/bl/bl_top_bar.dart';
+import '../widgets/blood_drop.dart';
+
+/// Donation certificate for one fulfilled donation record. Official
+/// styling (double border, seal, blood drop) built entirely from theme
+/// tokens so it renders correctly in both light and dark.
+class CertificateScreen extends StatelessWidget {
+  const CertificateScreen({super.key, required this.record});
+
+  final DonationRecord record;
+
+  String _shareText(BuildContext context, String name, String group) {
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
+    final String date = record.createdAt != null
+        ? formatDateLocalized(record.createdAt!, languageCode)
+        : '';
+    return [
+      '🩸 ${t(context, 'Donation Certificate')} — Blood Link',
+      '${t(context, 'Donor')}: $name',
+      if (group.isNotEmpty)
+        '${t(context, 'Blood group')}: $group',
+      if ((record.hospitalName ?? '').isNotEmpty)
+        '${t(context, 'Hospital')}: ${record.hospitalName}',
+      if (date.isNotEmpty) '${t(context, 'Date')}: $date',
+      if (record.requestTitle.isNotEmpty)
+        '${t(context, 'Request')}: ${record.requestTitle}',
+    ].join('\n');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final user = context.watch<UserProvider>().user;
+    final String name = user.name.trim().isEmpty
+        ? t(context, 'Donor')
+        : user.name.trim();
+    final String group = (record.bloodType ?? user.bloodGroup ?? '')
+        .trim();
+    final String languageCode =
+        Localizations.localeOf(context).languageCode;
+    final String date = record.createdAt != null
+        ? formatDateLocalized(record.createdAt!, languageCode)
+        : '';
+
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                width: 110,
+                child: Text(
+                  label,
+                  style: tt.labelMedium?.copyWith(color: c.hint),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  value.isEmpty ? '—' : value,
+                  style: tt.bodyLarge?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Donation Certificate')),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                children: <Widget>[
+                  // Certificate: outer frame + inner hairline border.
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: c.crimson, width: 2),
+                      borderRadius:
+                          BorderRadius.circular(BlTheme.radiusCard + 6),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: c.crimson.withValues(alpha: 0.4)),
+                        borderRadius:
+                            BorderRadius.circular(BlTheme.radiusCard + 4),
+                      ),
+                      child: BlCard(
+                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                        child: Column(
+                          children: <Widget>[
+                            Text(
+                              'BLOOD LINK',
+                              style: tt.labelMedium?.copyWith(
+                                color: c.crimson,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2.4,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              t(context, 'Donation Certificate'),
+                              style: tt.titleLarge?.copyWith(
+                                color: c.ink,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              t(context,
+                                  'This certifies a life-saving blood donation'),
+                              style:
+                                  tt.bodySmall?.copyWith(color: c.hint),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 20),
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: c.primarySoft,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: BloodDrop(
+                                  width: 26,
+                                  height: 34,
+                                  color: c.crimson,
+                                  label: group.isNotEmpty ? group : null,
+                                  labelStyle: tt.labelSmall?.copyWith(
+                                    color: c.onPrimary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            row(t(context, 'Donor'), name),
+                            if (group.isNotEmpty)
+                              row(t(context, 'Blood group'), group),
+                            if ((record.hospitalName ?? '').isNotEmpty)
+                              row(t(context, 'Hospital'),
+                                  record.hospitalName!),
+                            if ((record.city ?? '').isNotEmpty)
+                              row(t(context, 'Governorate'), record.city!),
+                            if (date.isNotEmpty)
+                              row(t(context, 'Date'), date),
+                            if (record.requestTitle.isNotEmpty)
+                              row(t(context, 'Request'),
+                                  record.requestTitle),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  BlButton(
+                    label: t(context, 'Share certificate'),
+                    icon: Icons.share_outlined,
+                    onPressed: () => SharePlus.instance.share(
+                      ShareParams(text: _shareText(context, name, group)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
