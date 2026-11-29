@@ -92,6 +92,48 @@ class _BlTextFieldState extends State<BlTextField> {
     final TextTheme tt = Theme.of(context).textTheme;
     final String? label = widget.label;
 
+    final Widget field = TextField(
+      controller: widget.controller,
+      readOnly: widget.readOnly,
+      onTap: widget.onTap,
+      obscureText: _obscured,
+      keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      enabled: widget.enabled,
+      maxLines: widget.maxLines,
+      maxLength: widget.maxLength,
+      buildCounter: widget.maxLength == null
+          ? null
+          : (context,
+                  {required currentLength,
+                  required isFocused,
+                  required maxLength}) =>
+              null,
+      minLines: widget.maxLines == null ? null : 1,
+      expands: widget.maxLines == null,
+      textAlignVertical: widget.maxLines == null
+          ? TextAlignVertical.top
+          : TextAlignVertical.center,
+      textInputAction: widget.textInputAction,
+      autofillHints: widget.autofillHints,
+      style: tt.bodyLarge?.copyWith(color: c.ink),
+      cursorColor: c.crimson,
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        hintStyle: tt.bodyMedium?.copyWith(color: c.hint),
+        prefixIcon: widget.prefixIcon,
+        suffixIcon: _suffix,
+        errorText: widget.errorText,
+        errorMaxLines: 3,
+        isDense: widget.maxLines != null,
+        contentPadding: widget.maxLines == null
+            ? const EdgeInsets.all(14)
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -106,47 +148,11 @@ class _BlTextFieldState extends State<BlTextField> {
           ),
           const SizedBox(height: 8),
         ],
-        TextField(
-          controller: widget.controller,
-          readOnly: widget.readOnly,
-          onTap: widget.onTap,
-          obscureText: _obscured,
-          keyboardType: widget.keyboardType,
-          inputFormatters: widget.inputFormatters,
-          onChanged: widget.onChanged,
-          onSubmitted: widget.onSubmitted,
-          enabled: widget.enabled,
-          maxLines: widget.maxLines,
-          maxLength: widget.maxLength,
-          buildCounter: widget.maxLength == null
-              ? null
-              : (context,
-                      {required currentLength,
-                      required isFocused,
-                      required maxLength}) =>
-                  null,
-          minLines: widget.maxLines == null ? null : 1,
-          expands: widget.maxLines == null,
-          textAlignVertical: widget.maxLines == null
-              ? TextAlignVertical.top
-              : TextAlignVertical.center,
-          textInputAction: widget.textInputAction,
-          autofillHints: widget.autofillHints,
-          style: tt.bodyLarge?.copyWith(color: c.ink),
-          cursorColor: c.crimson,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            hintStyle: tt.bodyMedium?.copyWith(color: c.hint),
-            prefixIcon: widget.prefixIcon,
-            suffixIcon: _suffix,
-            errorText: widget.errorText,
-            errorMaxLines: 3,
-            isDense: widget.maxLines != null,
-            contentPadding: widget.maxLines == null
-                ? const EdgeInsets.all(14)
-                : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
-        ),
+        // maxLines == null uses expands:true, which requires a bounded
+        // height. A plain Column child would receive unbounded height and
+        // throw "infinite size"; Expanded forwards the bounded constraint
+        // the BlTextField itself received (e.g. a fixed-height SizedBox).
+        if (widget.maxLines == null) Expanded(child: field) else field,
       ],
     );
   }
