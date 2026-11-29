@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../core/utils/image_pipeline.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
@@ -104,10 +106,15 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted && !exists) setState(() => _otherUserDeleted = true);
   }
 
-  void _showSendError({VoidCallback? onRetry}) {
+  void _showSendError({VoidCallback? onRetry, bool tooLarge = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(t(context, 'Message failed to send. Try again.')),
+        content: Text(t(
+          context,
+          tooLarge
+              ? 'Image is too large. Please choose a smaller photo.'
+              : 'Message failed to send. Try again.',
+        )),
         action: onRetry == null
             ? null
             : SnackBarAction(
@@ -189,9 +196,10 @@ class _ChatScreenState extends State<ChatScreen> {
     await _uploadAndSendImage(pending);
   }
 
-  /// Uploads [pending]'s file to Storage then writes the image message.
-  /// On failure the bubble stays flagged `failed` and the snackbar offers
-  /// a Retry action that resends the same file (no re-pick needed).
+  /// Compress (ImagePipeline: ≤1024 px, <250 KB JPEG → base64) then write
+  /// the image message with the payload inside the Firestore doc — no
+  /// Storage involved (Spark plan has no bucket). On failure the bubble
+  /// stays flagged `failed` and the snackbar offers a Retry action.
   Future<void> _uploadAndSendImage(_PendingImage pending) async {
     final String? convId = _conversationId;
     if (convId == null || !mounted) return;
@@ -200,20 +208,25 @@ class _ChatScreenState extends State<ChatScreen> {
       pending.failed = false;
       pending.progress = 0;
     });
-    final String? url = await ChatService.uploadChatImage(
-      convId,
-      pending.file,
-      onProgress: (double p) {
-        if (mounted) setState(() => pending.progress = p);
-      },
-    );
-    if (!mounted) return;
-    if (url == null) {
+    try {
+      pending.bytes ??= ImagePipeline.compress(
+        await pending.file.readAsBytes(),
+      );
+      pending.base64 ??= ImagePipeline.toBase64(pending.bytes!);
+      // Encode work is the "upload" — report a smooth fake progress so the
+      // pending bubble animates instead of sitting static.
+      setState(() => pending.progress = 0.6);
+    } catch (e) {
+      debugPrint('image compress failed: $e');
+      if (!mounted) return;
       setState(() {
         pending.sending = false;
         pending.failed = true;
       });
-      _showSendError(onRetry: () => _uploadAndSendImage(pending));
+      _showSendError(
+        onRetry: () => _uploadAndSendImage(pending),
+        tooLarge: e is ImageTooLargeException,
+      );
       return;
     }
     String? otherId = _otherUserId ?? widget.otherUserId;
@@ -226,7 +239,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     final bool sent = await ChatService.sendImageMessage(
       convId,
-      url,
+      pending.base64!,
       otherUserId: otherId ?? '',
       myName: context.read<UserProvider>().user.name,
       otherName: widget.otherName,
@@ -389,6 +402,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                   size: 40,
                                 ),
                                 imageUrl: m.isImage ? m.imageUrl : null,
+                                imageBytes:
+                                    ImagePipeline.decodeBytes(m.imageBase64),
                                 isRead: read,
                                 onLongPress: () => _confirmDeleteForMe(
                                   context,
@@ -527,6 +542,10 @@ class _PendingImage {
 
   final File file;
   double progress = 0;
+
+  /// Compressed JPEG bytes + base64 payload produced by ImagePipeline.
+  Uint8List? bytes;
+  String? base64;
 
   /// True while an upload/send attempt failed — the bubble stays and a
   /// Retry snackbar action (or re-tap) resends the same file.

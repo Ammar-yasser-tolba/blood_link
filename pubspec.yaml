@@ -50,6 +50,7 @@ dependencies:
   google_sign_in: ^7.2.0
   geolocator: ^14.1.2
   qr_flutter: ^4.1.0
+  image: ^3.3.0
 
 dev_dependencies:
   flutter_test:

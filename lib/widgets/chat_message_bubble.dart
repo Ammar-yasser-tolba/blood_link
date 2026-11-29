@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -47,6 +48,7 @@ class ChatImageBubble extends StatelessWidget {
   const ChatImageBubble({
     super.key,
     this.imageUrl,
+    this.imageBytes,
     this.localFile,
     this.progress,
     this.outgoing = false,
@@ -55,6 +57,10 @@ class ChatImageBubble extends StatelessWidget {
   });
 
   final String? imageUrl;
+
+  /// In-memory image (Firestore base64 decode) — takes precedence over
+  /// [imageUrl] when both are absent/present mix is handled by caller.
+  final Uint8List? imageBytes;
   final File? localFile;
   final double? progress;
   final bool outgoing;
@@ -76,7 +82,9 @@ class ChatImageBubble extends StatelessWidget {
               child: Center(
                 child: localFile != null
                     ? Image.file(localFile!, fit: BoxFit.contain)
-                    : Image.network(
+                    : imageBytes != null
+                        ? Image.memory(imageBytes!, fit: BoxFit.contain)
+                        : Image.network(
                         imageUrl ?? '',
                         fit: BoxFit.contain,
                         loadingBuilder:
@@ -115,7 +123,9 @@ class ChatImageBubble extends StatelessWidget {
     final BlColors c = context.bl;
     final Widget image = localFile != null
         ? Image.file(localFile!, fit: BoxFit.cover)
-        : Image.network(
+        : imageBytes != null
+            ? Image.memory(imageBytes!, fit: BoxFit.cover)
+            : Image.network(
             imageUrl ?? '',
             fit: BoxFit.cover,
             loadingBuilder: (context, child, loadingProgress) =>
@@ -193,6 +203,7 @@ class ChatMessageRow extends StatelessWidget {
 
   /// When set the row renders an image bubble instead of a text bubble.
   final String? imageUrl;
+  final Uint8List? imageBytes;
   final File? localImageFile;
   final double? uploadProgress;
 
@@ -213,6 +224,7 @@ class ChatMessageRow extends StatelessWidget {
     this.showAvatar = true,
     this.avatar,
     this.imageUrl,
+    this.imageBytes,
     this.localImageFile,
     this.uploadProgress,
     this.isRead = false,
@@ -224,10 +236,12 @@ class ChatMessageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
-    final bool isImage = imageUrl != null || localImageFile != null;
+    final bool isImage =
+        imageUrl != null || imageBytes != null || localImageFile != null;
     Widget bubble() => isImage
         ? ChatImageBubble(
             imageUrl: imageUrl,
+            imageBytes: imageBytes,
             localFile: localImageFile,
             progress: uploadProgress,
             outgoing: outgoing,

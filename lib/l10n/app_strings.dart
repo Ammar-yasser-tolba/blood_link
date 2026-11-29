@@ -752,6 +752,8 @@ class AppStrings {
     // --- Logic-repair round additions ---
     'Deleted user': 'مستخدم محذوف',
     'Delete message?': 'حذف الرسالة؟',
+    'Image is too large. Please choose a smaller photo.':
+        'الصورة كبيرة جدًا. اختر صورة أصغر من فضلك.',
     'This removes the message only for you.': 'سيؤدي هذا إلى إزالة الرسالة من حسابك فقط.',
     'Your account uses Google sign-in. Set a password to also sign in with email.':
         'حسابك يستخدم تسجيل الدخول بجوجل. عيّن كلمة مرور لتتمكن أيضًا من الدخول بالبريد الإلكتروني.',
