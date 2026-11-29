@@ -1,17 +1,20 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
 import '../l10n/app_strings.dart';
+import '../models/blood_request_model.dart';
+import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/chat_service.dart';
-import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/user_avatar.dart';
+import 'profile_details.dart';
 
 /// Chat screen (flow 36) backed by Firestore.
 ///
@@ -225,9 +228,9 @@ class _ChatScreenState extends State<ChatScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            BlTopBar(
-              title: widget.otherName ?? t(context, 'Chat'),
-              showDivider: false,
+            _ChatHeader(
+              name: widget.otherName ?? t(context, 'Chat'),
+              otherUserId: _otherUserId ?? widget.otherUserId,
               onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
             ),
             Expanded(
@@ -308,6 +311,111 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Chat header: back arrow + the other participant's avatar and name.
+/// Tapping the avatar opens that user's profile (real data + Chat/Call
+/// actions on Profile Details). Org conversations (`org_*` ids) have no
+/// user document, so the avatar is display-only there.
+class _ChatHeader extends StatelessWidget {
+  const _ChatHeader({
+    required this.name,
+    required this.otherUserId,
+    required this.onBack,
+  });
+
+  final String name;
+  final String? otherUserId;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    final String? otherId = otherUserId;
+    final bool canOpenProfile = otherId != null &&
+        otherId.isNotEmpty &&
+        !otherId.startsWith('org_');
+
+    final Widget avatar = RemoteUserAvatar(userId: otherId, size: 40);
+
+    return Container(
+      height: 56,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.divider)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: Semantics(
+              button: true,
+              label: t(context, 'Back'),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: onBack,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Transform.scale(
+                    scaleX: rtl ? -1 : 1,
+                    alignment: Alignment.center,
+                    child: SvgPicture.asset(
+                      'assets/images/Icons/ArrowBack.svg',
+                      width: 22,
+                      height: 22,
+                      fit: BoxFit.contain,
+                      colorFilter:
+                          ColorFilter.mode(c.ink, BlendMode.srcIn),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Semantics(
+            button: canOpenProfile,
+            label: name,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: canOpenProfile
+                  ? () => AppNavigator.push(
+                        context,
+                        ProfileDetailsScreen(
+                          subject: BloodRequestModel(
+                            title: name,
+                            ownerId: otherId,
+                            ownerName: name,
+                          ),
+                        ),
+                      )
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 4, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    avatar,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        name,
+                        style: tt.titleMedium?.copyWith(color: c.ink),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
