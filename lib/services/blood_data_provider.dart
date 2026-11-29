@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show Locale;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/donor_model.dart';
+import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
 import '../models/user_model.dart';
@@ -14,6 +16,7 @@ import 'donation_service.dart';
 import 'leaderboard_service.dart';
 import 'notification_service.dart';
 import 'pledge_service.dart';
+import 'thankyou_service.dart';
 import 'watch_service.dart';
 
 /// Firestore-backed source of truth for blood requests and donors.
@@ -636,11 +639,44 @@ class BloodDataProvider extends ChangeNotifier {
           requestId: requestId,
           requestOwnerId: myUid,
         ));
+        unawaited(_postAutoThanks(request, pledge));
       }
       return true;
     } catch (e) {
       debugPrint('markRequestFulfilled failed: $e');
       return false;
+    }
+  }
+
+  /// Auto thank-you on fulfilment: posts ONE default note per pledger so
+  /// the thank-you wall populates without waiting for the owner to write
+  /// custom notes. The doc id `{requestId}_{pledgerUid}` is checked
+  /// first, so an existing custom owner note is never overwritten (the
+  /// owner's later custom note with the same id still wins). Best-effort:
+  /// a failure here never fails the fulfilment.
+  Future<void> _postAutoThanks(
+      BloodRequestModel request, PledgeModel pledge) async {
+    final String? requestId = request.id;
+    if (requestId == null ||
+        requestId.isEmpty ||
+        pledge.uid.isEmpty) {
+      return;
+    }
+    try {
+      final DocumentReference<Map<String, dynamic>> ref = _db
+          .collection('thank_yous')
+          .doc(ThankYouService.docId(requestId, pledge.uid));
+      if ((await ref.get()).exists) return;
+      await ThankYouService.postThanks(
+        request: request,
+        pledge: pledge,
+        message: AppStrings.translate(
+          Locale(AppPrefs.language ?? 'en'),
+          'Thank you for your donation!',
+        ),
+      );
+    } catch (e) {
+      debugPrint('auto thank-you failed: $e');
     }
   }
 
