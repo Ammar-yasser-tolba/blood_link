@@ -1,3 +1,5 @@
+import 'blood_data_service.dart';
+
 /// One FAQ entry (screen 40).
 class FaqEntry {
   const FaqEntry({required this.question, required this.answer});
@@ -106,12 +108,13 @@ class ContentService {
     ),
   ];
 
-  /// Articles matching a search query (title match, case-insensitive).
+  /// Articles matching a search query (title match, Arabic-normalized).
   static List<BlogArticle> searchArticles(String query) {
-    final String q = query.trim().toLowerCase();
+    final String q = BloodDataService.normalizeArabic(query);
     if (q.isEmpty) return blogArticles;
     return blogArticles
-        .where((BlogArticle a) => a.title.toLowerCase().contains(q))
+        .where((BlogArticle a) =>
+            BloodDataService.normalizeArabic(a.title).contains(q))
         .toList(growable: false);
   }
 

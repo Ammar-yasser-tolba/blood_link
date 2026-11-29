@@ -110,43 +110,68 @@ class BloodDataService {
     'mansoura': 'المنصورة',
   };
 
+  /// F20: Arabic-aware normalization for search. Strips tatweel and
+  /// diacritics (tashkeel), folds hamza/alef variants (أ إ آ ٱ → ا),
+  /// ة→ه, ى→ي, ؤ→و, ئ→ي, then lowercases — so any spelling of a word
+  /// matches any other.
+  static String normalizeArabic(String input) {
+    return input
+        .replaceAll(RegExp('[\\u0640\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]'), '')
+        .replaceAll(RegExp('[أإآٱ]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ؤ', 'و')
+        .replaceAll('ئ', 'ي')
+        .toLowerCase()
+        .trim();
+  }
+
   /// Returns [value] plus its Arabic alias (when known), lowercased, so a
   /// single `contains` check matches either language.
   static String _expand(String value) {
     final String ar = _cityAr[value.trim().toLowerCase()] ?? '';
-    return ar.isEmpty ? value.toLowerCase() : '${value.toLowerCase()} $ar';
+    return ar.isEmpty
+        ? value.toLowerCase()
+        : '${value.toLowerCase()} $ar';
+  }
+
+  /// Normalized haystack for a city: English value + Arabic alias,
+  /// both spelling-normalized so 'القاهره' finds 'cairo' and vice versa.
+  static String _cityHaystack(String? city) {
+    if (city == null || city.trim().isEmpty) return '';
+    return normalizeArabic(_expand(city));
   }
 
   /// Requests matching a free-text query (title, hospital, city, blood type,
   /// contact name or tag). Case-insensitive; works with Arabic text.
   static List<BloodRequestModel> searchRequestsIn(
       List<BloodRequestModel> requests, String query) {
-    final String q = query.trim().toLowerCase();
+    final String q = normalizeArabic(query);
     if (q.isEmpty) return requests;
     return requests.where((BloodRequestModel r) {
-      return r.title.toLowerCase().contains(q) ||
-          (r.hospitalName ?? '').toLowerCase().contains(q) ||
-          _expand(r.city ?? '').contains(q) ||
-          (r.contactName ?? '').toLowerCase().contains(q) ||
-          r.bloodType.toLowerCase() == q ||
-          r.tags.any((String t) => t.toLowerCase().contains(q));
+      return normalizeArabic(r.title).contains(q) ||
+          normalizeArabic(r.hospitalName ?? '').contains(q) ||
+          _cityHaystack(r.city).contains(q) ||
+          normalizeArabic(r.contactName ?? '').contains(q) ||
+          normalizeArabic(r.bloodType) == q ||
+          r.tags.any((String t) => normalizeArabic(t).contains(q));
     }).toList(growable: false);
   }
 
   /// Donors matching a free-text query (name, phone, city or blood group).
   static List<DonorModel> searchDonorsIn(
       List<DonorModel> donors, String query) {
-    final String q = query.trim().toLowerCase();
+    final String q = normalizeArabic(query);
     // Only AVAILABLE donors are publicly searchable (even with no query).
     final List<DonorModel> pool = donors
         .where((DonorModel d) => d.available)
         .toList(growable: false);
     if (q.isEmpty) return pool;
     return pool.where((DonorModel d) {
-      return d.name.toLowerCase().contains(q) ||
-          d.phoneNumber.toLowerCase().contains(q) ||
-          _expand(d.city ?? '').contains(q) ||
-          d.bloodGroup.toLowerCase() == q;
+      return normalizeArabic(d.name).contains(q) ||
+          normalizeArabic(d.phoneNumber).contains(q) ||
+          _cityHaystack(d.city).contains(q) ||
+          normalizeArabic(d.bloodGroup) == q;
     }).toList(growable: false);
   }
 
@@ -210,10 +235,11 @@ class BloodDataService {
   /// case-insensitive).
   static List<BloodRequestModel> requestsByTagIn(
       List<BloodRequestModel> requests, String tag) {
-    final String normalized = tag.replaceAll('#', '').toLowerCase();
+    final String normalized = normalizeArabic(tag.replaceAll('#', ''));
     return requests.where((BloodRequestModel r) {
       return r.tags.any(
-        (String t) => t.replaceAll('#', '').toLowerCase() == normalized,
+        (String t) =>
+            normalizeArabic(t.replaceAll('#', '')) == normalized,
       );
     }).toList(growable: false);
   }
