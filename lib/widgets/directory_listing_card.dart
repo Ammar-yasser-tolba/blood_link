@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
 import 'bl/bl_button.dart';
 
@@ -10,10 +11,15 @@ class DirectoryListingCard extends StatelessWidget {
   final DirectoryListingModel item;
   final VoidCallback? onActionTap;
 
+  /// Opens the entry's location in Google Maps (coordinates, or a
+  /// name + governorate search when coordinates are missing).
+  final VoidCallback? onMapTap;
+
   const DirectoryListingCard({
     super.key,
     required this.item,
     this.onActionTap,
+    this.onMapTap,
   });
 
   @override
@@ -64,10 +70,33 @@ class DirectoryListingCard extends StatelessWidget {
                   text: item.secondRowText,
                 ),
                 const SizedBox(height: 10),
-                BlButton(
-                  label: item.actionLabel,
-                  height: 36,
-                  onPressed: onActionTap,
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: BlButton(
+                        label: item.actionLabel,
+                        height: 36,
+                        onPressed: onActionTap,
+                      ),
+                    ),
+                    if (onMapTap != null) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Semantics(
+                        button: true,
+                        label: t(context, 'Open in Maps'),
+                        child: IconButton(
+                          onPressed: onMapTap,
+                          icon: Icon(
+                            Icons.place_outlined,
+                            size: 22,
+                            color: c.crimson,
+                          ),
+                          tooltip: t(context, 'Open in Maps'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
