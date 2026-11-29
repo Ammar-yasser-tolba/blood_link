@@ -315,8 +315,10 @@ abstract final class BlTheme {
         );
 
     return TextTheme(
-      // Display 40 (design: Instrument Serif — DMSans stands in per rules)
-      displaySmall: s(32, FontWeight.w800, c.ink, height: 1.15),
+      // Display 40 (design: Instrument Serif — DMSans stands in per rules).
+      // height 1.3: Arabic glyphs at 32px overflow a 1.15 line box and
+      // visually collide with the lines below.
+      displaySmall: s(32, FontWeight.w800, c.ink, height: 1.3),
       // Heading 21/800
       headlineMedium: s(21, FontWeight.w800, c.ink, height: 1.25),
       headlineSmall: s(18, FontWeight.w700, c.ink, height: 1.3),
