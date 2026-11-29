@@ -448,10 +448,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             child: Container(
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.6),
+                color: context.bl.scrim,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close, size: 14, color: Colors.white),
+              child: Icon(Icons.close,
+                  size: 14, color: context.bl.onPrimary),
             ),
           ),
         ),

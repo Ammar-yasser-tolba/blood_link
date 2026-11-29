@@ -134,7 +134,7 @@ class _DonorQrCardScreenState extends State<DonorQrCardScreen> {
                               data: _qrPayload(user),
                               version: QrVersions.auto,
                               size: 200,
-                              backgroundColor: Colors.white,
+                              backgroundColor: context.bl.onPrimary,
                             ),
                             const SizedBox(height: 16),
                             Text(
