@@ -50,6 +50,7 @@ class ChatMessage {
     this.time = '',
     this.type = 'text',
     this.imageUrl,
+    this.imageBase64,
     this.createdAt,
   });
 
@@ -66,7 +67,14 @@ class ChatMessage {
   /// Server timestamp of the message — used for read receipts.
   final DateTime? createdAt;
 
-  bool get isImage => type == 'image' && (imageUrl?.isNotEmpty ?? false);
+  /// Firestore-backed image payload (base64 JPEG, fix round 2 — Storage
+  /// is not provisioned on the Spark plan).
+  final String? imageBase64;
+
+  bool get isImage =>
+      type == 'image' &&
+      ((imageUrl?.isNotEmpty ?? false) ||
+          (imageBase64?.isNotEmpty ?? false));
 }
 
 /// Firestore-backed chat: `conversations` docs hold both participant ids and
@@ -284,6 +292,7 @@ class ChatService {
             time: time,
             type: (m['type'] as String?) ?? 'text',
             imageUrl: m['imageUrl'] as String?,
+            imageBase64: m['imageBase64'] as String?,
             createdAt: createdAt,
           );
         }).toList(growable: false));
@@ -437,11 +446,13 @@ class ChatService {
     }
   }
 
-  /// Sends an image message: writes an image-type message doc, updates the
-  /// conversation metadata and notifies the other participant.
+  /// Sends an image message: writes an image-type message doc carrying
+  /// the base64 payload, updates the conversation metadata and notifies
+  /// the other participant. [imageData] is the base64 string produced by
+  /// ImagePipeline (Storage is unavailable on the Spark plan).
   static Future<bool> sendImageMessage(
     String conversationId,
-    String imageUrl, {
+    String imageData, {
     required String otherUserId,
     required String myName,
     String? otherName,
@@ -449,7 +460,7 @@ class ChatService {
     final String? myUid = _myUid;
     if (myUid == null ||
         conversationId.isEmpty ||
-        imageUrl.isEmpty) {
+        imageData.isEmpty) {
       return false;
     }
     try {
@@ -463,7 +474,7 @@ class ChatService {
           _conversations.doc(conversationId);
       await convRef.collection('messages').add(<String, dynamic>{
         'type': 'image',
-        'imageUrl': imageUrl,
+        'imageBase64': imageData,
         'senderId': myUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
