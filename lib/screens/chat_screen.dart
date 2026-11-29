@@ -160,10 +160,21 @@ class _ChatScreenState extends State<ChatScreen> {
       _showSendError();
       return;
     }
-    final XFile? picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 80,
-    );
+    XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        // Downscale huge gallery photos — multi-MB uploads time out on
+        // mobile networks and were the observed "failed to send" cause.
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+    } catch (e) {
+      debugPrint('pickImage failed: $e');
+      if (mounted) _showSendError();
+      return;
+    }
     if (picked == null || !mounted) return;
     final File file = File(picked.path);
     final _PendingImage pending = _PendingImage(file);

@@ -308,12 +308,20 @@ class ChatService {
     void Function(double progress)? onProgress,
   }) async {
     try {
+      final String ext = file.path.split('.').last.toLowerCase();
+      final String contentType = switch (ext) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'heic' || 'heif' => 'image/heic',
+        _ => 'image/jpeg',
+      };
       final String name =
-          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+          '${DateTime.now().millisecondsSinceEpoch}.$ext';
       final Reference ref = FirebaseStorage.instance
           .ref('conversations/$conversationId/$name');
-      final UploadTask task =
-          ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
+      final UploadTask task = ref.putFile(
+          file, SettableMetadata(contentType: contentType));
       if (onProgress != null) {
         await for (final TaskSnapshot s in task.snapshotEvents) {
           final int total = s.totalBytes;
