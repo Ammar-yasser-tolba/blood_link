@@ -229,3 +229,20 @@ Reusable code that already exists in the project. Check this file before creatin
 ## Developer preview helpers
 - `lib/all_screens_flow.dart` — `AllScreensFlow`: ordered `PageView` wrapper (Chat → Tags → Tag → FAQ → Blog → Settings) with 48 px Previous/Next controls. Reuses the six screen widgets; screen implementations remain separate.
 
+
+## Added in the 20-task bug-fix round (redesign branch)
+
+- `lib/navigation/home_tabs.dart` — `goToHomeTab(context, index)`: shared
+  pushReplacement router for the Home/Search/More pill nav; use it on any
+  screen that shows `HomeBottomNav` so all three tabs respond.
+- `lib/core/utils/maps_launcher.dart` — `MapsLauncher`: opens Google Maps
+  via geo:/maps URLs (coordinates, or name+governorate search fallback)
+  with url_launcher; no map SDK.
+- `lib/models/directory_listing_model.dart` — extended with `governorate`,
+  `latitude`, `longitude`; per-governorate ambulance/organization dataset
+  with `ambulancesFor`/`organizationsFor` filters.
+- `lib/core/auth_session.dart` — `signInWithGoogle()` + `AuthService`
+  Google provider path (google_sign_in ^7.2.0); Facebook removed.
+- `lib/screens/chat_screen.dart` — conversations created lazily on first
+  message (`ChatService.conversationIdFor`/`_ensureConversation`); header
+  avatar opens the other user's profile (skips `org_*` ids).
