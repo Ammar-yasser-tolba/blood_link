@@ -690,3 +690,21 @@ Two parallel "universes" were merged:
   Fixed with a bounded 144px box (spec height).
 - Verification: flutter analyze 0 issues; flutter build apk --debug OK.
   No physical device connected — two-device retest pending.
+
+## Final feature + consistency round (branch `evolution`)
+
+- 16 features shipped as separate commits (T1 supply scope/city
+  alignment, T2 donor ratings, T3 readiness quiz, T4 bank booking,
+  T5 on-my-way pledger status, T6 health log, T7 chat block/report,
+  T8 weekly digest, T9 hospital requests, T10 urgent-first ordering,
+  T11 owner expiry nudges, T12 resend verification, T13 share donation
+  history, T14 beginner guide, T15 compatibility strip, T16 emergency
+  contact).
+- New Firestore surface: bookings, health_logs, blocks, reports,
+  ratings + donor ratingSum/ratingCount aggregates — all covered by
+  firestore.rules; composite indexes added for bookings and blocks and
+  deployed with the rules to blood-link-5535e.
+- flutter analyze: 0 issues. flutter build apk --debug: OK first round
+  (Gradle toolchain warnings only).
+- Two-device/two-language retest still pending — no physical device
+  connected in this environment.

@@ -753,3 +753,49 @@ Firestore/Storage through existing services. Highlights:
 - Logic repairs: Google-account password/delete guards, photoURL avatar
   fallback, deleted-user rendering, governorate prompt, fulfilled-only
   eligibility, owner fulfilment nudge.
+
+## Evolution round — final feature + consistency pass (evolution branch)
+
+16 features, one commit each, all on live Firestore data:
+
+- **T1 Supply consistency**: Blood Supply card has a persisted
+  My-governorate / All-Egypt scope (`supplyScopeAll` on the user doc);
+  counts derive only from live donors in that scope; donor `city` is
+  synced to the owner user doc (`UserService.syncDonorCity`) plus a
+  one-time alignment pass.
+- **T2 Ratings**: request owners rate each pledger 1–5 + comment after
+  fulfilment (`ratings` subcollection, one per request+donor); donor
+  aggregates `ratingSum`/`ratingCount` on the donors doc.
+- **T3 Readiness quiz**: `donation_quiz_dialog.dart` gates every pledge;
+  result stored on the pledge doc.
+- **T4 Bank booking**: `bookings` collection — date + slot per bank,
+  live day count, user cancel; see `bank_booking_sheet.dart`.
+- **T5 On-my-way**: pledge fields `onMyWay/onMyWayAt/arrived`;
+  owner "Confirm arrival" increments `collectedUnits`.
+- **T6 Health log**: optional Hb/BP after fulfilment in
+  `health_logs`, rendered inline on My donations.
+- **T7 Chat safety**: `blocks` + `reports` collections; blocked
+  counterpart messages hidden, inbox rows greyed, conversation create
+  blocked both directions; unblock in Settings → Blocked users.
+- **T8 Weekly digest**: once-per-week dialog counting matching requests,
+  pledges and donations (`weekly_digest_service.dart`).
+- **T9 Hospital requests**: `requestType`/`hospitalName` + HOSPITAL chip.
+- **T10 Urgent-first**: global sort in `visibleRequests` plus custom
+  sorts on request/campaign screens.
+- **T11 Expiry nudges**: `expiryNudgeSent` one-time owner notification
+  when `neededBy` passes; Expired badge until owner acts.
+- **T12 Resend verification**: Settings row reloads `emailVerified` and
+  resends the link.
+- **T13 Share history**: My donations exports formatted text via share
+  sheet.
+- **T14 Beginner guide**: `guide_screen.dart`, 4 steps, Home card +
+  empty-state entry, `AppPrefs.guide_seen`.
+- **T15 Compatibility strip**: Post Details lists donor groups
+  compatible with the request group (`BloodDataService.compatibleDonors`).
+- **T16 Emergency contact**: name + phone in Settings
+  (`emergencyContactName`/`emergencyPhone`), shown on QR card + SOS.
+
+New collections and their rules: `bookings`, `health_logs`, `blocks`,
+`reports`, `ratings` (+ donor aggregate fields). Composite indexes:
+bookings (bankId+userId+createdAt), blocks (blockerId+createdAt).
+Deployed to blood-link-5535e.

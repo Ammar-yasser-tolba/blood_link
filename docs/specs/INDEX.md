@@ -95,3 +95,10 @@ Screens already built. Do not rebuild a screen listed here.
 | Health tips hub | `lib/screens/health_tips_screen.dart` |
 | Demand ranking | `lib/screens/demand_ranking_screen.dart` |
 | Donor QR card | `lib/screens/donor_qr_card_screen.dart` |
+| Beginner guide | `lib/screens/guide_screen.dart` |
+| Blocked users | `lib/screens/blocked_users_screen.dart` |
+| Bank booking sheet | `lib/widgets/bank_booking_sheet.dart` |
+| Health log dialog | `lib/widgets/health_log_dialog.dart` |
+| User report dialog | `lib/widgets/user_report_dialog.dart` |
+| Donation readiness quiz | `lib/widgets/donation_quiz_dialog.dart` |
+| Weekly digest | `lib/services/weekly_digest_service.dart` |
