@@ -180,7 +180,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final bool pledged = await PledgeService.pledge(
       request: item,
       name: displayName,
-      avatarUrl: userProvider.user.avatarUrl,
+      // avatarUrl intentionally omitted: pledges render through
+      // RemoteUserAvatar (live users-doc read) so base64 avatars never
+      // get duplicated into pledge documents.
     );
     if (!pledged || !mounted) return;
     unawaited(NotificationService.notify(
@@ -341,7 +343,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
               contentPadding: EdgeInsets.zero,
               leading: deleted
                   ? null
-                  : UserAvatar(size: 40, avatarUrl: p.avatarUrl),
+                  : RemoteUserAvatar(userId: p.uid, size: 40),
               title: Text(
                 deleted || p.name.isEmpty
                     ? t(context, deleted ? 'Deleted user' : 'Donor')
