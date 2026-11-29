@@ -8,6 +8,7 @@ import '../../models/blood_request_model.dart';
 import '../../models/user_model.dart';
 import '../blood_drop.dart';
 import '../user_avatar.dart';
+import 'bl_chips.dart';
 import 'bl_top_bar.dart';
 
 /// Compact list-screen header (design 15/19/25/52/54): back arrow, centered
@@ -282,6 +283,14 @@ class BlRequestCard extends StatelessWidget {
                             bg: c.badgeUrgentBg,
                             fg: c.badgeUrgentFg,
                           ),
+                        ],
+                        // F19: live countdown chip on urgent requests
+                        // that carry a needed-by deadline.
+                        if (request.isUrgent &&
+                            request.neededBy != null) ...<Widget>[
+                          const SizedBox(width: 6),
+                          UrgentCountdownChip(
+                              neededBy: request.neededBy!),
                         ],
                       ],
                     ),

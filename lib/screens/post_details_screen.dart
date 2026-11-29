@@ -824,6 +824,11 @@ class _RequestHeader extends StatelessWidget {
                     ],
                   ],
                 ),
+                // F19: live countdown to the needed-by deadline.
+                if (item.isUrgent && item.neededBy != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  UrgentCountdownChip(neededBy: item.neededBy!),
+                ],
                 if (item.hospitalName != null)
                   meta(Icons.local_hospital_outlined, item.hospitalName!),
                 if (amountLabel != null)

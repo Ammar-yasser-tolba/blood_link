@@ -175,3 +175,60 @@ class BlBadge extends StatelessWidget {
     );
   }
 }
+
+/// F19: live countdown chip for urgent requests with a needed-by date.
+/// Shows "Expires in 6h / 2 days" (localized), turns red inside the
+/// last 24 hours, and shows "Expired" once the deadline has passed.
+class UrgentCountdownChip extends StatelessWidget {
+  const UrgentCountdownChip({super.key, required this.neededBy});
+
+  final DateTime neededBy;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final Duration left = neededBy.difference(DateTime.now());
+    final bool expired = left.isNegative;
+    final bool critical = expired || left < const Duration(hours: 24);
+
+    final String label;
+    if (expired) {
+      label = t(context, 'Expired');
+    } else if (left.inDays >= 1) {
+      label = '${t(context, 'Expires in')} ${left.inDays} ${t(context, left.inDays == 1 ? 'day' : 'days')}';
+    } else if (left.inHours >= 1) {
+      label = '${t(context, 'Expires in')} ${left.inHours} ${t(context, left.inHours == 1 ? 'hour' : 'hours')}';
+    } else {
+      label = '${t(context, 'Expires in')} ${left.inMinutes.clamp(1, 59)} ${t(context, 'minutes')}';
+    }
+
+    final Color bg = critical ? c.badgeUrgentBg : c.badgeInfoBg;
+    final Color fg = critical ? c.badgeUrgentFg : c.badgeInfoFg;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(BlTheme.radiusBadge),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            expired ? Icons.event_busy : Icons.hourglass_top,
+            size: 12,
+            color: fg,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: tt.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
