@@ -233,6 +233,8 @@ class AppStrings {
 
     // --- Misc screens ---
     'See who helped us': 'شاهد من ساعدنا',
+    'Total donors': 'إجمالي المتبرعين',
+    'Units donated': 'الوحدات المتبرع بها',
     'They are all working as our volunteers. They work\nhard to make It a success.':
         'كلهم يعملون كمتطوعين لدينا. يعملون بجد\nلنجعلها نجاحًا.',
     'Call Now': 'اتصل الآن',

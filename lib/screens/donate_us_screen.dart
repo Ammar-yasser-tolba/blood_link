@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import '../core/utils/phone_launcher.dart';
-import '../navigation/app_navigator.dart';
-import '../core/donor_model.dart';
 import '../services/blood_data_provider.dart';
-import '../services/blood_data_service.dart';
-import 'package:provider/provider.dart';
 import 'donate_us/widgets/donation_info_card.dart';
-import 'donate_us/widgets/donor_card.dart';
-import 'profile_details.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import '../l10n/app_strings.dart';
 
@@ -75,7 +71,7 @@ class DonateUsScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                  child: const _DonorList(),
+                  child: const _SupportersStats(),
                 ),
               ],
             ),
@@ -86,42 +82,60 @@ class DonateUsScreen extends StatelessWidget {
   }
 }
 
-class _DonorList extends StatelessWidget {
-  const _DonorList();
+/// Aggregated supporter stats — REAL counts only, no user identities.
+/// Privacy: this screen must never list registered users' names, phones
+/// or profiles; totals come from the live data layer.
+class _SupportersStats extends StatelessWidget {
+  const _SupportersStats();
 
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final List<DonorModel> donors =
-        context.watch<BloodDataProvider>().donors;
+    final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final int totalDonors = data.donors.length;
+    // Units donated = pledged units on fulfilled requests (real completed
+    // donations recorded through the pledge lifecycle).
+    final int unitsDonated = data.requests
+        .where((r) => r.status == 'fulfilled')
+        .fold<int>(0, (int sum, r) => sum + r.pledgedUnits);
 
-    return Column(
+    Widget stat(String label, int value) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+              border: Border.all(color: c.fieldBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '$value',
+                  style: tt.headlineSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: tt.labelSmall?.copyWith(color: c.inkMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return Row(
       children: <Widget>[
-        for (int index = 0; index < donors.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(height: 8),
-          DonorCard(
-            name: donors[index].name,
-            phone: donors[index].phoneNumber,
-            // Flow: a supporter card opens THAT donor's User Profile.
-            onTap: () => AppNavigator.push(
-              context,
-              ProfileDetailsScreen(
-                subject: BloodDataService.donorSubject(donors[index]),
-              ),
-            ),
-          ),
-        ],
-        if (donors.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: Center(
-              child: Text(
-                t(context, 'Sorry nothing found'),
-                style: tt.bodyMedium?.copyWith(color: c.inkMuted),
-              ),
-            ),
-          ),
+        stat(t(context, 'Total donors'), totalDonors),
+        const SizedBox(width: 12),
+        stat(t(context, 'Units donated'), unitsDonated),
       ],
     );
   }
