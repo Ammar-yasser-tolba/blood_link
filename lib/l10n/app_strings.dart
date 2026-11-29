@@ -563,6 +563,18 @@ class AppStrings {
         'تعذر نشر الرسالة. حاول مرة أخرى.',
     'No thank-you notes yet. They appear here when request owners thank their donors.':
         'لا توجد رسائل شكر بعد. تظهر هنا عندما يشكر أصحاب الطلبات متبرعيهم.',
+    'Saved searches': 'عمليات البحث المحفوظة',
+    'New saved search': 'بحث محفوظ جديد',
+    'Any': 'الكل',
+    'Urgent only': 'العاجلة فقط',
+    'Urgent requests only': 'الطلبات العاجلة فقط',
+    'Saved search added': 'تمت إضافة البحث المحفوظ',
+    'Could not save the search. Try again.':
+        'تعذر حفظ البحث. حاول مرة أخرى.',
+    'No saved searches yet. Add one to get notified when matching requests appear.':
+        'لا توجد عمليات بحث محفوظة بعد. أضف واحدة ليصلك إشعار عند ظهور طلبات مطابقة.',
+    'Get notified when matching requests appear':
+        'احصل على إشعار عند ظهور طلبات مطابقة',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

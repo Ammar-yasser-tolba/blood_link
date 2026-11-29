@@ -1,0 +1,163 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+/// One saved search ("watch"): notify me when a new request matches
+/// blood group + governorate, optionally urgent-only.
+/// Top-level `watches` collection with `userId` = owner so matches can
+/// be found across all users when a request is created.
+class Watch {
+  const Watch({
+    required this.id,
+    required this.userId,
+    this.bloodGroup,
+    this.governorate,
+    this.urgentOnly = false,
+    this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String? bloodGroup;
+  final String? governorate;
+  final bool urgentOnly;
+  final DateTime? createdAt;
+
+  factory Watch.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final Map<String, dynamic> m = doc.data();
+    final Object? at = m['createdAt'];
+    return Watch(
+      id: doc.id,
+      userId: (m['userId'] as String?) ?? '',
+      bloodGroup: m['bloodGroup'] as String?,
+      governorate: m['governorate'] as String?,
+      urgentOnly: m['urgentOnly'] as bool? ?? false,
+      createdAt: at is Timestamp ? at.toDate() : null,
+    );
+  }
+
+  /// True when [bloodType]/[gov]/[isUrgent] satisfy this watch.
+  bool matches({
+    required String bloodType,
+    required String? gov,
+    required bool isUrgent,
+  }) {
+    if (urgentOnly && !isUrgent) return false;
+    final String bg = (bloodGroup ?? '').trim().toLowerCase();
+    if (bg.isNotEmpty && bg != bloodType.trim().toLowerCase()) {
+      return false;
+    }
+    final String g = (governorate ?? '').trim().toLowerCase();
+    if (g.isNotEmpty &&
+        g != (gov ?? '').trim().toLowerCase()) {
+      return false;
+    }
+    return true;
+  }
+}
+
+class WatchService {
+  WatchService._();
+
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
+
+  /// Live watches of the current user, newest first.
+  static Stream<List<Watch>> myWatchesStream() {
+    final String? uid = _myUid;
+    if (uid == null) {
+      return Stream<List<Watch>>.value(const <Watch>[]);
+    }
+    return _db
+        .collection('watches')
+        .where('userId', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+            .map(Watch.fromDoc)
+            .toList(growable: false));
+  }
+
+  static Future<bool> addWatch({
+    String? bloodGroup,
+    String? governorate,
+    bool urgentOnly = false,
+  }) async {
+    final String? uid = _myUid;
+    if (uid == null) return false;
+    try {
+      await _db.collection('watches').add(<String, dynamic>{
+        'userId': uid,
+        'bloodGroup': bloodGroup,
+        'governorate': governorate,
+        'urgentOnly': urgentOnly,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('addWatch failed: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> deleteWatch(String watchId) async {
+    try {
+      await _db.collection('watches').doc(watchId).delete();
+      return true;
+    } catch (e) {
+      debugPrint('deleteWatch failed: $e');
+      return false;
+    }
+  }
+
+  /// Called after a request is created: every watch that matches the
+  /// new request's blood group / governorate / urgency gets an
+  /// in-app notification (type 'watch'). Best-effort.
+  static Future<void> notifyMatches({
+    required String title,
+    required String requestId,
+    required String? requestOwnerId,
+    required String bloodType,
+    required String? governorate,
+    required bool isUrgent,
+  }) async {
+    try {
+      // Watches are few; fetch all and match client-side so watches
+      // with a null ("any") blood group or governorate still hit.
+      final QuerySnapshot<Map<String, dynamic>> snap =
+          await _db.collection('watches').get();
+      WriteBatch batch = _db.batch();
+      int pending = 0;
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        final Watch w = Watch.fromDoc(doc);
+        if (w.userId == requestOwnerId) continue;
+        if (!w.matches(
+          bloodType: bloodType,
+          gov: governorate,
+          isUrgent: isUrgent,
+        )) {
+          continue;
+        }
+        batch.set(_db.collection('notifications').doc(), <String, dynamic>{
+          'userId': w.userId,
+          'type': 'watch',
+          'title': 'Saved search match',
+          'body': 'New request matching your watch: "$title"',
+          'requestId': requestId,
+          'requestOwnerId': requestOwnerId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+        });
+        if (++pending == 400) {
+          await batch.commit();
+          batch = _db.batch();
+          pending = 0;
+        }
+      }
+      if (pending > 0) await batch.commit();
+    } catch (e) {
+      debugPrint('notifyMatches failed: $e');
+    }
+  }
+}
