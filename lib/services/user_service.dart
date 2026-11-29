@@ -220,6 +220,31 @@ class UserService {
     }
     await AppPrefs.setProfileCache(provider.profileCacheMap());
     await loadCurrentUser(provider);
+    // Google accounts carry a photoURL: use it as the avatar everywhere
+    // until the user uploads their own photo (avatarUrl wins once set).
+    final String? googlePhoto = u.photoURL;
+    if (googlePhoto != null &&
+        googlePhoto.isNotEmpty &&
+        (provider.user.avatarUrl ?? '').isEmpty) {
+      provider.updateProfile(avatarUrl: googlePhoto);
+      await AppPrefs.setProfileCache(provider.profileCacheMap());
+      await updateRaw(<String, Object?>{'avatarUrl': googlePhoto});
+    }
+  }
+
+  /// True when the `users` document for [userId] still exists — used to
+  /// render "Deleted user" instead of stale denormalized names/avatars
+  /// left behind in conversations and pledges.
+  static Future<bool> userExists(String? userId) async {
+    if (userId == null || userId.isEmpty) return false;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc =
+          await _col.doc(userId).get();
+      return doc.exists;
+    } catch (e) {
+      debugPrint('userExists failed: $e');
+      return true; // on error assume alive — never mislabel a live user
+    }
   }
 
   /// Fetches any user document (for viewing other profiles).

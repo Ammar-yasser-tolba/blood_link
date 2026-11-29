@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
+import 'user_service.dart';
+
 /// One row in the Inbox conversation list (22/34/35).
 class ChatConversation {
   const ChatConversation({
@@ -15,6 +17,7 @@ class ChatConversation {
     required this.timestamp,
     this.unread = false,
     this.lastMessageIsImage = false,
+    this.otherUserDeleted = false,
   });
 
   /// Firestore `conversations` document id.
@@ -30,6 +33,11 @@ class ChatConversation {
   /// True when the last message is an image — the inbox shows a localized
   /// "Photo" label instead of raw text.
   final bool lastMessageIsImage;
+
+  /// True when the other participant's `users` doc no longer exists
+  /// (account deleted) — the UI shows "Deleted user" instead of the stale
+  /// denormalized [name]. Org conversations (`org_*`) are never flagged.
+  final bool otherUserDeleted;
 }
 
 /// One bubble inside a chat thread (36).
@@ -150,7 +158,9 @@ class ChatService {
     }
   }
 
-  /// Live list of my conversations, newest activity first.
+  /// Live list of my conversations, newest activity first. After mapping,
+  /// each counterpart's `users` doc is checked once per snapshot so deleted
+  /// accounts render as "Deleted user" instead of their stale name.
   static Stream<List<ChatConversation>> conversationsStream() {
     final String? uid = _myUid;
     if (uid == null) return Stream<List<ChatConversation>>.value(const []);
@@ -158,9 +168,34 @@ class ChatService {
         .where('participantIds', arrayContains: uid)
         .orderBy('lastMessageAt', descending: true)
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
-            .map(_conversationFromDoc)
-            .toList(growable: false));
+        .asyncMap((QuerySnapshot<Map<String, dynamic>> snap) async {
+      final List<ChatConversation> items = snap.docs
+          .map(_conversationFromDoc)
+          .toList(growable: false);
+      // Batch the existence checks — one get per unique counterpart.
+      final Set<String> ids = <String>{
+        for (final ChatConversation c in items)
+          if (c.otherUserId.isNotEmpty && !c.otherUserId.startsWith('org_'))
+            c.otherUserId,
+      };
+      final Map<String, bool> exists = <String, bool>{};
+      await Future.wait(ids.map((String id) async {
+        exists[id] = await UserService.userExists(id);
+      }));
+      return <ChatConversation>[
+        for (final ChatConversation c in items)
+          ChatConversation(
+            id: c.id,
+            otherUserId: c.otherUserId,
+            name: c.name,
+            lastMessage: c.lastMessage,
+            timestamp: c.timestamp,
+            unread: c.unread,
+            lastMessageIsImage: c.lastMessageIsImage,
+            otherUserDeleted: exists[c.otherUserId] == false,
+          ),
+      ];
+    });
   }
 
   /// Deterministic conversation id for a pair — returned WITHOUT creating

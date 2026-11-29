@@ -17,6 +17,7 @@ import '../services/blood_data_service.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
 import '../services/pledge_service.dart';
+import '../services/user_service.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
@@ -280,27 +281,40 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                           ? ''
                           : formatDateLocalized(
                               p.createdAt!, languageCode);
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: UserAvatar(
-                          size: 40,
-                          avatarUrl: p.avatarUrl,
-                        ),
-                        title: Text(
-                          p.name.isEmpty
-                              ? t(context, 'Donor')
-                              : p.name,
-                          style: tt.bodyLarge?.copyWith(color: c.ink),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: when.isEmpty
-                            ? null
-                            : Text(
-                                when,
-                                style: tt.bodySmall
-                                    ?.copyWith(color: c.hint),
-                              ),
+                      // Deleted accounts keep their pledge doc (history is
+                      // preserved) but render as "Deleted user" with no
+                      // stale name/avatar.
+                      return FutureBuilder<bool>(
+                        future: UserService.userExists(p.uid),
+                        builder: (BuildContext context,
+                            AsyncSnapshot<bool> exists) {
+                          final bool deleted = exists.data == false;
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: deleted
+                                ? null
+                                : UserAvatar(
+                                    size: 40,
+                                    avatarUrl: p.avatarUrl,
+                                  ),
+                            title: Text(
+                              deleted || p.name.isEmpty
+                                  ? t(context,
+                                      deleted ? 'Deleted user' : 'Donor')
+                                  : p.name,
+                              style: tt.bodyLarge?.copyWith(color: c.ink),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: when.isEmpty
+                                ? null
+                                : Text(
+                                    when,
+                                    style: tt.bodySmall
+                                        ?.copyWith(color: c.hint),
+                                  ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -485,18 +499,44 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     ),
                     if (item.isOpen) ...<Widget>[
                       const SizedBox(height: 10),
-                      // Fulfilment hint: enough pledges to cover the ask.
+                      // Persistent owner nudge: once pledges cover the
+                      // requested amount the owner is told — every visit —
+                      // that the request can be marked fulfilled.
                       if (_pledgesCoverAmount(item)) ...<Widget>[
-                        Text(
-                          t(context,
-                              'Pledged units cover the requested amount — you can mark this fulfilled.'),
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: context.bl.crimson),
-                          textAlign: TextAlign.center,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: context.bl.badgeUrgentBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: context.bl.badgeUrgentFg
+                                  .withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(Icons.volunteer_activism_outlined,
+                                  size: 18,
+                                  color: context.bl.badgeUrgentFg),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  t(context,
+                                      'Pledged units cover the requested amount — mark this request fulfilled.'),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: context.bl.badgeUrgentFg,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                       ],
                       BlButton(
                         label: t(context, 'Mark fulfilled'),

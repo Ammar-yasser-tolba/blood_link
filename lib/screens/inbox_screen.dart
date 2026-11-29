@@ -147,8 +147,11 @@ class _InboxScreenState extends State<InboxScreen> {
                           Divider(height: 1, color: c.divider),
                       itemBuilder: (context, i) {
                         final ChatConversation chat = chats[i];
+                        final String displayName = chat.otherUserDeleted
+                            ? t(context, 'Deleted user')
+                            : chat.name;
                         return InboxChatRow(
-                          name: chat.name,
+                          name: displayName,
                           message: chat.lastMessageIsImage
                               ? t(context, 'Photo')
                               : chat.lastMessage,
@@ -163,7 +166,7 @@ class _InboxScreenState extends State<InboxScreen> {
                             ChatScreen(
                               conversationId: chat.id,
                               otherUserId: chat.otherUserId,
-                              otherName: chat.name,
+                              otherName: displayName,
                             ),
                           ),
                           onDelete: () => _deleteConversation(chat),

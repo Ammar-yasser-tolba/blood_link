@@ -12,6 +12,7 @@ import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/chat_service.dart';
+import '../services/user_service.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/user_avatar.dart';
 import 'profile_details.dart';
@@ -51,6 +52,10 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _conversationId;
   String? _otherUserId;
 
+  /// True when the counterpart's user doc no longer exists — the header
+  /// shows "Deleted user" instead of a stale denormalized name.
+  bool _otherUserDeleted = false;
+
   /// Optimistic image uploads shown as outgoing bubbles with progress
   /// until the Firestore message arrives through the stream.
   final List<_PendingImage> _pendingImages = <_PendingImage>[];
@@ -77,12 +82,25 @@ class _ChatScreenState extends State<ChatScreen> {
         _resolveOtherUser();
       }
     }
+    _checkOtherUserDeleted();
   }
 
   Future<void> _resolveOtherUser() async {
     final String? id =
         await ChatService.otherParticipantId(_conversationId!);
-    if (mounted && id != null) setState(() => _otherUserId = id);
+    if (mounted && id != null) {
+      setState(() => _otherUserId = id);
+      _checkOtherUserDeleted();
+    }
+  }
+
+  /// Deleted-account guard: org conversations (`org_*`) have no user doc
+  /// by design, so they are never flagged.
+  Future<void> _checkOtherUserDeleted() async {
+    final String? id = _otherUserId ?? widget.otherUserId;
+    if (id == null || id.isEmpty || id.startsWith('org_')) return;
+    final bool exists = await UserService.userExists(id);
+    if (mounted && !exists) setState(() => _otherUserDeleted = true);
   }
 
   void _showSendError() {
@@ -220,7 +238,9 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           children: [
             _ChatHeader(
-              name: widget.otherName ?? t(context, 'Chat'),
+              name: _otherUserDeleted
+                  ? t(context, 'Deleted user')
+                  : (widget.otherName ?? t(context, 'Chat')),
               otherUserId: _otherUserId ?? widget.otherUserId,
               onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
             ),

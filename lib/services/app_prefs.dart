@@ -21,6 +21,7 @@ class AppPrefs {
   static const _kRecentIds = 'recently_viewed_ids';
   static const _kRating = 'app_rating';
   static const _kTheme = 'app_theme';
+  static const _kGovPromptShown = 'gov_prompt_shown';
 
   static SharedPreferences? _prefs;
 
@@ -138,6 +139,12 @@ class AppPrefs {
   static String? get theme => _prefs?.getString(_kTheme);
   static Future<void> setTheme(String mode) =>
       _prefs?.setString(_kTheme, mode) ?? Future.value();
+
+  // ---- Governorate prompt (one-time sheet for city-less accounts) ----
+  static bool get govPromptShown =>
+      _prefs?.getBool(_kGovPromptShown) ?? false;
+  static Future<void> setGovPromptShown() =>
+      _prefs?.setBool(_kGovPromptShown, true) ?? Future.value();
 
   // ---- Rate Us ----
   static int? get rating => _prefs?.getInt(_kRating);

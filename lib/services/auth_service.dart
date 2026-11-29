@@ -133,6 +133,127 @@ class AuthService {
     }
   }
 
+  /// True when the signed-in account has an email+password provider —
+  /// Google-only accounts have no password and need different flows.
+  static bool get hasPasswordProvider {
+    final User? user = _auth.currentUser;
+    if (user == null) return false;
+    return user.providerData
+        .any((UserInfo p) => p.providerId == 'password');
+  }
+
+  /// Fresh Google ID token for re-authentication (account deletion and
+  /// setting a first password on a Google-only account).
+  static Future<String?> _googleIdToken() async {
+    try {
+      await GoogleSignIn.instance.initialize();
+      final GoogleSignInAccount account =
+          await GoogleSignIn.instance.authenticate();
+      final String? idToken = account.authentication.idToken;
+      return (idToken == null || idToken.isEmpty) ? null : idToken;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      debugPrint('_googleIdToken failed: $e');
+      return null;
+    } catch (e) {
+      debugPrint('_googleIdToken failed: $e');
+      return null;
+    }
+  }
+
+  /// Re-authenticates the current Google-only user with a fresh Google
+  /// credential. Returns null on success, an error code otherwise.
+  static Future<String?> _reauthenticateGoogle() async {
+    final User? user = _auth.currentUser;
+    if (user == null) return 'unknown';
+    final String? idToken = await _googleIdToken();
+    if (idToken == null) return 'cancelled';
+    try {
+      await user.reauthenticateWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.code;
+    } catch (e) {
+      debugPrint('google reauth failed: $e');
+      return 'unknown';
+    }
+  }
+
+  /// Sets a password on a Google-only account (they have none). Re-auths
+  /// with Google first when Firebase demands a recent login.
+  static Future<String?> setPassword(String newPassword) async {
+    final User? user = _auth.currentUser;
+    if (user == null) return 'unknown';
+    try {
+      await user.updatePassword(newPassword);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        final String? reauth = await _reauthenticateGoogle();
+        if (reauth != null) return reauth;
+        try {
+          await user.updatePassword(newPassword);
+          return null;
+        } on FirebaseAuthException catch (e2) {
+          return e2.code;
+        }
+      }
+      return e.code;
+    } catch (e) {
+      debugPrint('setPassword failed: $e');
+      return 'unknown';
+    }
+  }
+
+  /// Deletes a Google-only account: re-authenticates with a fresh Google
+  /// credential, runs the same cleanup as [deleteAccountWithPassword],
+  /// then deletes the auth account.
+  static Future<String?> deleteAccountWithGoogle() async {
+    final User? user = _auth.currentUser;
+    if (user == null) return 'unknown';
+    final String? reauth = await _reauthenticateGoogle();
+    if (reauth != null) return reauth == 'cancelled' ? 'cancelled' : reauth;
+    return _deleteAccount(user);
+  }
+
+  /// Shared post-reauthentication deletion: Storage avatar, user doc,
+  /// owned requests/donors, then the auth account itself.
+  static Future<String?> _deleteAccount(User user) async {
+    final String uid = user.uid;
+    await _deleteAvatar(uid);
+    await UserService.deleteUserDoc();
+    await _deleteOwnedContent(uid);
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        // Fresh Google credential covers Google-only accounts; password
+        // accounts retry through the password path instead.
+        final String? retry = await _reauthenticateGoogle();
+        if (retry != null) {
+          debugPrint('delete retry reauth failed: $retry');
+          return 'delete-failed';
+        }
+        try {
+          await _auth.currentUser?.delete();
+        } catch (e2) {
+          debugPrint('delete retry failed: $e2');
+          return 'delete-failed';
+        }
+      } else {
+        debugPrint('user.delete failed: ${e.code}');
+        return 'delete-failed';
+      }
+    } catch (e) {
+      debugPrint('user.delete failed: $e');
+      return 'delete-failed';
+    }
+    await signOut();
+    return null;
+  }
+
   /// Deletes the Firebase account (caller deletes Firestore data first).
   static Future<void> deleteAccount() async {
     try {

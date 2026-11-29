@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/blood_groups.dart';
+import '../../core/constants/profile_options.dart';
 import '../../core/theme/bl_colors.dart';
 import '../../core/theme/bl_theme.dart';
 import '../../core/utils/debouncer.dart';
@@ -19,6 +20,7 @@ import '../../services/donation_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/user_service.dart';
 import '../../widgets/bl/bl_card.dart';
+import '../../widgets/bl/bl_chips.dart';
 import '../../widgets/donation_age_notice.dart';
 import '../../widgets/empty_state_view.dart';
 import '../blood_donor.dart';
@@ -59,6 +61,139 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Blood Supply card scope: false = user's governorate, true = all Egypt.
   bool _supplyAllEgypt = false;
 
+  /// Governorate prompt bookkeeping — the sheet is one-time per device.
+  int _govPromptAttempts = 0;
+
+  /// Users with no governorate are skipped by governorate-targeted
+  /// notifications, so Home asks once (a couple of delayed attempts give
+  /// the profile cache/Firestore doc time to arrive first).
+  void _maybePromptGovernorate() {
+    if (_govPromptAttempts >= 3 || AppPrefs.govPromptShown) return;
+    _govPromptAttempts++;
+    Future<void>.delayed(
+      Duration(milliseconds: _govPromptAttempts == 1 ? 600 : 2500),
+      () {
+        if (!mounted || AppPrefs.govPromptShown) return;
+        if (AppPrefs.profileCache == null) {
+          _maybePromptGovernorate(); // profile not loaded yet — retry
+          return;
+        }
+        final String city =
+            (context.read<UserProvider>().user.city ?? '').trim();
+        if (city.isNotEmpty) {
+          AppPrefs.setGovPromptShown();
+          return;
+        }
+        _showGovernorateSheet();
+      },
+    );
+  }
+
+  /// One-time bottom sheet: pick a governorate so blood-request
+  /// notifications reach this user. "Not now" dismisses permanently.
+  void _showGovernorateSheet() {
+    AppPrefs.setGovPromptShown();
+    final UserProvider users = context.read<UserProvider>();
+    String? selected =
+        profileGovernorates.contains(users.user.city) ? users.user.city : null;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.bl.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (BuildContext sheetContext) {
+        final BlColors c = sheetContext.bl;
+        final TextTheme tt = Theme.of(sheetContext).textTheme;
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheet) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 20,
+                  right: 20,
+                  top: 20,
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      t(context, 'Set your governorate'),
+                      style: tt.titleMedium
+                          ?.copyWith(color: c.ink, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      t(context,
+                          'We use your governorate to send you relevant blood request notifications.'),
+                      style: tt.bodySmall?.copyWith(color: c.inkMuted),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        for (final String gov in profileGovernorates)
+                          BlTagChip(
+                            label: gov,
+                            selected: selected == gov,
+                            onTap: () =>
+                                setSheet(() => selected = gov),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () =>
+                                Navigator.of(context).pop(),
+                            child: Text(t(context, 'Not now')),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: c.crimson,
+                              foregroundColor: c.onPrimary,
+                              minimumSize: const Size.fromHeight(44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: selected == null
+                                ? null
+                                : () async {
+                                    final String gov = selected!;
+                                    Navigator.of(context).pop();
+                                    await UserService.updateField(
+                                      users,
+                                      field: 'city',
+                                      value: gov,
+                                    );
+                                    await AppPrefs.setCity(gov);
+                                  },
+                            child: Text(t(context, 'Save')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   /// Live search: typing in the header field opens/updates the results
   /// screen after a short debounce — no submit needed.
   void _onSearchChanged(String value) {
@@ -80,6 +215,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _onNotifications,
       onError: (Object e) => debugPrint('notifications listener: $e'),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybePromptGovernorate();
+    });
   }
 
   void _onNotifications(List<AppNotification> items) {
