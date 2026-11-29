@@ -20,6 +20,10 @@ class InAppBanner {
   static const Duration duration = Duration(seconds: 3);
   static const Duration stagger = Duration(milliseconds: 3500);
 
+  /// Set by main.dart so app-level callers (no screen context) can still
+  /// reach the root Overlay and Navigator.
+  static GlobalKey<NavigatorState>? navigatorKey;
+
   static final List<_BannerRequest> _queue = <_BannerRequest>[];
   static _BannerRequest? _current;
   static OverlayState? _overlay;
@@ -27,11 +31,14 @@ class InAppBanner {
   /// Queues [message] for display. [onTap] runs on tap (target open);
   /// the banner then dismisses itself.
   static void show(
-    BuildContext context, {
+    BuildContext? context, {
     required String message,
     VoidCallback? onTap,
   }) {
-    final OverlayState? overlay = Overlay.maybeOf(context);
+    final OverlayState? overlay = (context == null
+            ? null
+            : Overlay.maybeOf(context)) ??
+        navigatorKey?.currentState?.overlay;
     if (overlay == null) return;
     _overlay = overlay;
     _queue.add(_BannerRequest(message: message, onTap: onTap));

@@ -141,13 +141,27 @@ class _NotificationScreenState extends State<NotificationScreen> {
 /// Shared notification tap routing: marks the notification read, then opens
 /// the Chat screen for message-type notifications or Post Details for
 /// request-type ones. Used by the list tile and the Home banner.
-void openNotificationTarget(BuildContext context, AppNotification n) {
+void openNotificationTarget(
+  BuildContext context,
+  AppNotification n, {
+  NavigatorState? navigator,
+}) {
   // Tapping a notification marks it read (the badge only counts unread).
   NotificationService.markRead(n.id);
+  // When called from the app-level banner listener there is no screen
+  // context under the Navigator — navigate through the root
+  // NavigatorState instead (fix round 2, T3).
+  void pushScreen(Widget screen) {
+    if (navigator != null) {
+      navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
+    } else {
+      AppNavigator.push(context, screen);
+    }
+  }
+
   if (n.type == 'message') {
     // Flow: message/conversation -> Chat (36).
-    AppNavigator.push(
-      context,
+    pushScreen(
       ChatScreen(
         conversationId: n.conversationId,
         otherUserId: n.senderId,
@@ -169,6 +183,6 @@ void openNotificationTarget(BuildContext context, AppNotification n) {
       );
       return;
     }
-    AppNavigator.push(context, PostDetailsScreen(request: request));
+    pushScreen(PostDetailsScreen(request: request));
   }
 }
