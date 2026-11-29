@@ -9,6 +9,7 @@ import '../l10n/app_strings.dart';
 import '../services/badge_service.dart';
 import '../services/blood_data_provider.dart';
 import '../services/donation_service.dart';
+import '../providers/user_provider.dart';
 
 /// Small pill showing one earned donor badge (icon + localized label).
 class BadgeChip extends StatelessWidget {
@@ -87,7 +88,12 @@ class DonorBadgesRow extends StatelessWidget {
         stream: DonationService.donationsStream(),
         builder: (context, snap) {
           final int count = snap.data?.length ?? 0;
-          return _BadgesWrap(count: count);
+          // F16: Community Builder badge from the signed-in user's own
+          // referral fields (private — not readable for other users).
+          final u = context.watch<UserProvider>().user;
+          final bool community =
+              (u.referredByUid?.isNotEmpty ?? false) || u.invitedCount > 0;
+          return _BadgesWrap(count: count, communityBuilder: community);
         },
       );
     }
@@ -97,13 +103,15 @@ class DonorBadgesRow extends StatelessWidget {
 }
 
 class _BadgesWrap extends StatelessWidget {
-  const _BadgesWrap({required this.count});
+  const _BadgesWrap({required this.count, this.communityBuilder = false});
 
   final int count;
+  final bool communityBuilder;
 
   @override
   Widget build(BuildContext context) {
-    final List<BadgeSpec> badges = BadgeService.badgesFor(count);
+    final List<BadgeSpec> badges =
+        BadgeService.badgesFor(count, communityBuilder: communityBuilder);
     if (badges.isEmpty) return const SizedBox.shrink();
     return Wrap(
       spacing: 6,

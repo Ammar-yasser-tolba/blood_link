@@ -19,6 +19,9 @@ class UserModel {
     this.avatarUrl,
     this.avatarPath,
     this.favourites = const <String>[],
+    this.inviteCode,
+    this.referredByUid,
+    this.invitedCount = 0,
   });
 
   static const String defaultAvatarAsset = 'assets/images/avatar.png';
@@ -50,6 +53,12 @@ class UserModel {
   /// Uids of donors the user starred (stored on the user document so they
   /// sync across devices).
   final List<String> favourites;
+
+  /// Referral program (F16): this user's shareable invite code, the uid
+  /// of the user who invited them, and how many users they invited.
+  final String? inviteCode;
+  final String? referredByUid;
+  final int invitedCount;
 
   int? get age {
     final DateTime? birthDate = dateOfBirth;
@@ -154,6 +163,9 @@ class UserModel {
     String? avatarUrl,
     String? avatarPath,
     List<String>? favourites,
+    String? inviteCode,
+    String? referredByUid,
+    int? invitedCount,
   }) {
     return UserModel(
       name: name ?? this.name,
@@ -171,6 +183,9 @@ class UserModel {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       avatarPath: avatarPath ?? this.avatarPath,
       favourites: favourites ?? this.favourites,
+      inviteCode: inviteCode ?? this.inviteCode,
+      referredByUid: referredByUid ?? this.referredByUid,
+      invitedCount: invitedCount ?? this.invitedCount,
     );
   }
 }
