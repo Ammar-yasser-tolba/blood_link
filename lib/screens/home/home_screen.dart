@@ -31,7 +31,6 @@ import '../more_screen.dart';
 import '../notification_screen.dart';
 import '../post_details_screen.dart';
 import '../recent_posts_screen.dart';
-import '../registered_users_screen.dart';
 import '../search_results_screen.dart';
 import '../search_screen.dart';
 import '../profile_setup/profile_setup_step1_screen.dart';
@@ -626,11 +625,14 @@ class _HomeScreenState extends State<HomeScreen> {
           : const <int>[],
       '—',
     );
-    // Each tile opens its own live list (see _openContribution).
+    // Each tile opens its own live list (see _openContribution). The Users
+    // tile is display-only — it must NOT open a list of registered users.
     Widget tile(int index) => Expanded(
           child: ContributionTile(
             item: items[index],
-            onTap: () => _openContribution(context, index),
+            onTap: index == 3
+                ? null
+                : () => _openContribution(context, index),
           ),
         );
     return Row(
@@ -643,15 +645,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Routes each "Our Contribution" tile to its live list:
-  /// donors / requests / urgent / users.
+  /// Routes each tappable "Our Contribution" tile to its live list:
+  /// donors / requests / urgent. Index 3 (Users) is display-only.
   void _openContribution(BuildContext context, int index) {
-    final Widget screen = switch (index) {
+    final Widget? screen = switch (index) {
       0 => const BloodDonorScreen(),
       1 => const BloodRequestScreen(allGroups: true),
       2 => const BloodRequestScreen(urgentOnly: true, allGroups: true),
-      _ => const RegisteredUsersScreen(),
+      _ => null,
     };
+    if (screen == null) return;
     AppNavigator.push(context, screen);
   }
 

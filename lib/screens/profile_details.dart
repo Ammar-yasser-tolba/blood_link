@@ -208,11 +208,15 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                   onTap: user.mobile.isNotEmpty
                       ? () => launchPhoneDialer(context, user.mobile)
                       : null),
-              _Divider(),
-              _detailRow(context,
-                  icon: Icons.email_outlined,
-                  label: t(context, 'Email'),
-                  value: _value(user.email)),
+              // Email is private account data: only shown on your OWN
+              // profile, never on another user's.
+              if (widget.subject == null) ...<Widget>[
+                _Divider(),
+                _detailRow(context,
+                    icon: Icons.email_outlined,
+                    label: t(context, 'Email'),
+                    value: _value(user.email)),
+              ],
             ],
           ),
         ),
