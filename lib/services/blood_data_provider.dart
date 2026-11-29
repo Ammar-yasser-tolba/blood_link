@@ -174,6 +174,8 @@ class BloodDataProvider extends ChangeNotifier {
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
       urgency: (m['urgency'] as String?) ?? 'normal',
+      isCampaign: m['isCampaign'] as bool? ?? false,
+      campaignGoal: (m['campaignGoal'] as num?)?.toInt(),
       pledgedUnits: (m['pledgedUnits'] as num?)?.toInt() ?? 0,
     );
   }
@@ -308,6 +310,8 @@ class BloodDataProvider extends ChangeNotifier {
     String? ownerName,
     List<String> tags = const <String>[],
     String? urgency,
+    bool isCampaign = false,
+    int? campaignGoal,
   }) async {
     final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
     try {
@@ -327,6 +331,8 @@ class BloodDataProvider extends ChangeNotifier {
         'ownerName': ownerName,
         'status': 'open',
         'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
+        'isCampaign': isCampaign,
+        'campaignGoal': isCampaign ? campaignGoal : null,
         'pledgedUnits': 0,
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -349,6 +355,7 @@ class BloodDataProvider extends ChangeNotifier {
         excludeUid: ownerId,
         requesterName: ownerName,
         governorate: city,
+        type: isCampaign ? 'campaign' : 'request',
       ));
       return ref.id;
     } catch (e) {
@@ -505,6 +512,8 @@ class BloodDataProvider extends ChangeNotifier {
     String? description,
     String? urgency,
     List<String>? tags,
+    bool? isCampaign,
+    int? campaignGoal,
   }) async {
     try {
       await _db.collection('requests').doc(requestId).set(
@@ -521,6 +530,10 @@ class BloodDataProvider extends ChangeNotifier {
             'description': description,
             'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
             'tags': tags ?? const <String>[],
+            if (isCampaign != null) ...<String, dynamic>{
+              'isCampaign': isCampaign,
+              'campaignGoal': isCampaign ? campaignGoal : null,
+            },
             'updatedAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true));

@@ -10,6 +10,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/blood_data_provider.dart';
 import '../widgets/bl/bl_button.dart';
+import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_field.dart';
 import '../widgets/bl/bl_top_bar.dart';
@@ -38,6 +39,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   final TextEditingController _contactNameController = TextEditingController();
   final TextEditingController _mobileController = TextEditingController();
   final TextEditingController _tagController = TextEditingController();
+  final TextEditingController _campaignGoalController =
+      TextEditingController();
+
+  /// Campaigns are requests with a unit goal (F2).
+  bool _isCampaign = false;
 
   /// Selected tags, stored normalized with a single leading '#'.
   final List<String> _tags = <String>[];
@@ -73,6 +79,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _neededByOverride = r.neededBy;
     _date = r.neededBy != null ? _formatDate(r.neededBy!) : null;
     _urgency = r.isUrgent ? 'Urgent' : 'Normal';
+    _isCampaign = r.isCampaign;
+    if (r.campaignGoal != null) {
+      _campaignGoalController.text = '${r.campaignGoal}';
+    }
     // The request city is an Egyptian governorate from the shared list.
     final String? city = r.city;
     if (city != null && profileGovernorates.contains(city)) {
@@ -123,6 +133,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _contactNameController.dispose();
     _mobileController.dispose();
     _tagController.dispose();
+    _campaignGoalController.dispose();
     super.dispose();
   }
 
@@ -195,6 +206,16 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           () => _error = t(context, 'Enter a valid amount (1 or more).'));
       return;
     }
+    int? campaignGoal;
+    if (_isCampaign) {
+      campaignGoal =
+          int.tryParse(_campaignGoalController.text.trim());
+      if (campaignGoal == null || campaignGoal < 1) {
+        setState(() => _error =
+            t(context, 'Enter a valid campaign goal (1 or more).'));
+        return;
+      }
+    }
     setState(() => _busy = true);
     if (_isEdit) {
       final bool ok = await context.read<BloodDataProvider>().updateRequest(
@@ -210,6 +231,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             description: _whyController.text.trim(),
             urgency: _urgency == 'Urgent' ? 'urgent' : 'normal',
             tags: List<String>.of(_tags),
+            isCampaign: _isCampaign,
+            campaignGoal: campaignGoal,
           );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -238,6 +261,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           ownerName: context.read<UserProvider>().user.name,
           urgency: _urgency == 'Urgent' ? 'urgent' : 'normal',
           tags: List<String>.of(_tags),
+          isCampaign: _isCampaign,
+          campaignGoal: campaignGoal,
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -322,6 +347,45 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     value: _urgency,
                     onChanged: (String value) =>
                         setState(() => _urgency = value),
+                  ),
+                  const SizedBox(height: 16),
+                  // Campaign mode: the request gets a unit goal and shows
+                  // progress on the Campaigns screens.
+                  BlCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            t(context, 'Make it a campaign'),
+                            style: tt.bodyLarge?.copyWith(color: c.ink),
+                          ),
+                          subtitle: Text(
+                            t(context,
+                                'Show a unit goal and collect pledges publicly'),
+                            style: tt.bodySmall?.copyWith(color: c.hint),
+                          ),
+                          value: _isCampaign,
+                          activeThumbColor: c.crimson,
+                          onChanged: (bool v) =>
+                              setState(() => _isCampaign = v),
+                        ),
+                        if (_isCampaign) ...<Widget>[
+                          const SizedBox(height: 4),
+                          BlTextField(
+                            label: t(context, 'Campaign goal (units)'),
+                            hint: t(context, 'Type the unit goal'),
+                            controller: _campaignGoalController,
+                            keyboardType: TextInputType.number,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   BlTextField(

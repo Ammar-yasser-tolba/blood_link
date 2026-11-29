@@ -39,6 +39,7 @@ class AppNotification {
         'donate-offer' => Icons.volunteer_activism_outlined,
         'favourite' => Icons.star_outline,
         'request-closed' => Icons.cancel_outlined,
+        'campaign' => Icons.campaign_outlined,
         _ => Icons.bloodtype,
       };
   Color get badgeColor =>
@@ -47,6 +48,7 @@ class AppNotification {
         'message' => 'Message',
         'donate-offer' || 'fulfilled' || 'favourite' => 'Donation',
         'request-closed' => 'Request',
+        'campaign' => 'Campaign',
         _ => 'Blood Request',
       };
   String? get linkLabel => type == 'message' ? 'click here' : null;
@@ -186,6 +188,7 @@ class NotificationService {
     String? excludeUid,
     String? requesterName,
     String? governorate,
+    String type = 'request',
   }) async {
     final String gov = (governorate ?? '').trim().toLowerCase();
     if (gov.isEmpty) return;
@@ -202,8 +205,8 @@ class NotificationService {
         if (userCity != gov) continue;
         batch.set(_db.collection('notifications').doc(), <String, dynamic>{
           'userId': doc.id,
-          'type': 'request',
-          'title': 'New Blood Request',
+          'type': type,
+          'title': type == 'campaign' ? 'New Campaign' : 'New Blood Request',
           'body': requesterName != null && requesterName.isNotEmpty
               ? '$requesterName posted: "$title"'
               : 'New request: "$title"',

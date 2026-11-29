@@ -518,6 +518,24 @@ class AppStrings {
     'Pledges': 'التعهدات',
     'people pledged to donate': 'أشخاص تعهدوا بالتبرع',
     'units pledged': 'وحدات متعهد بها',
+    'Campaigns': 'الحملات',
+    'No campaigns yet. Create a request and enable campaign mode to start one.':
+        'لا توجد حملات بعد. أنشئ طلبًا وفعّل وضع الحملة للبدء.',
+    'Make it a campaign': 'اجعله حملة',
+    'Show a unit goal and collect pledges publicly':
+        'اعرض هدفًا بالوحدات واجمع التعهدات علنًا',
+    'Campaign goal (units)': 'هدف الحملة (وحدات)',
+    'Type the unit goal': 'اكتب هدف الوحدات',
+    'Enter a valid campaign goal (1 or more).':
+        'أدخل هدف حملة صحيحًا (1 أو أكثر).',
+    'Pledge to donate': 'تعهد بالتبرع',
+    'Cancel my pledge': 'إلغاء تعهدي',
+    'Could not save the pledge. Try again.':
+        'تعذر حفظ التعهد. حاول مرة أخرى.',
+    'Pledgers': 'المتعهدون',
+    'No pledges yet': 'لا توجد تعهدات بعد',
+    'Nothing here yet': 'لا يوجد شيء هنا بعد',
+    'Open full request details': 'فتح تفاصيل الطلب كاملة',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':
