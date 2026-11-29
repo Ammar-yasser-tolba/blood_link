@@ -149,6 +149,8 @@ class WatchlistScreen extends StatelessWidget {
                     return EmptyStateView(
                       message: t(context,
                           'No saved searches yet. Add one to get notified when matching requests appear.'),
+                      actionLabel: t(context, 'New saved search'),
+                      onAction: () => _addWatch(context),
                     );
                   }
                   return ListView.separated(

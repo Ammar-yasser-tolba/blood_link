@@ -213,16 +213,15 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                                     ? 'No favourite donors yet. Star a donor to save them here.'
                                     : 'No donors yet. Be the first to donate!',
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            Center(
-                              child: TextButton(
-                                onPressed: () => AppNavigator.push(
-                                  context,
-                                  const CreateDonorBloodScreen(),
-                                ),
-                                child: Text(t(context, 'Create Donor')),
-                              ),
+                              actionLabel: _favouritesOnly
+                                  ? null
+                                  : t(context, 'Create Donor'),
+                              onAction: _favouritesOnly
+                                  ? null
+                                  : () => AppNavigator.push(
+                                        context,
+                                        const CreateDonorBloodScreen(),
+                                      ),
                             ),
                           ],
                         )

@@ -58,11 +58,15 @@ class BloodRequestScreen extends StatefulWidget {
   State<BloodRequestScreen> createState() => _BloodRequestScreenState();
 }
 
+/// U8 sort options for request lists.
+enum _RequestSort { newest, urgent, pledged }
+
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
   late String _bloodGroup = widget.initialGroup ??
       (widget.allGroups ? '' : 'B+');
   late String _city;
   int _refreshKey = 0;
+  _RequestSort _sort = _RequestSort.newest;
 
   @override
   void initState() {
@@ -107,7 +111,32 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
               (!widget.urgentOnly || r.isUrgent) &&
               (_city.isEmpty ||
                   (r.city ?? '').toLowerCase() == _city.toLowerCase()))
-          .toList(growable: false);
+          .toList(growable: false)
+        ..sort((BloodRequestModel a, BloodRequestModel b) {
+          switch (_sort) {
+            case _RequestSort.urgent:
+              // Soonest neededBy first; requests without a deadline last.
+              final DateTime? ab = a.neededBy;
+              final DateTime? bb = b.neededBy;
+              if (ab == null && bb == null) break;
+              if (ab == null) return 1;
+              if (bb == null) return -1;
+              return ab.compareTo(bb);
+            case _RequestSort.pledged:
+              final int cmp = b.pledgedUnits.compareTo(a.pledgedUnits);
+              if (cmp != 0) return cmp;
+              break;
+            case _RequestSort.newest:
+              break;
+          }
+          // Default / tie-break: newest first.
+          final DateTime? ac = a.createdAt;
+          final DateTime? bc = b.createdAt;
+          if (ac == null && bc == null) return 0;
+          if (ac == null) return 1;
+          if (bc == null) return -1;
+          return bc.compareTo(ac);
+        });
 
   void _pickBloodGroup() {
     AppNavigator.push(
@@ -179,6 +208,33 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                     onTap: _pickBloodGroup,
                     selected: _bloodGroup.isNotEmpty,
                   ),
+                  // U8: sort menu — newest / urgent / most pledged.
+                  PopupMenuButton<_RequestSort>(
+                    icon: Icon(Icons.sort_rounded, color: c.inkMuted, size: 20),
+                    tooltip: t(context, 'Sort'),
+                    onSelected: (_RequestSort s) => setState(() => _sort = s),
+                    itemBuilder: (context) => <PopupMenuEntry<_RequestSort>>[
+                      for (final _RequestSort s in _RequestSort.values)
+                        PopupMenuItem<_RequestSort>(
+                          value: s,
+                          child: Row(
+                            children: <Widget>[
+                              if (_sort == s)
+                                Icon(Icons.check_rounded,
+                                    size: 18, color: c.crimson)
+                              else
+                                const SizedBox(width: 18),
+                              const SizedBox(width: 8),
+                              Text(t(context, switch (s) {
+                                _RequestSort.newest => 'Newest',
+                                _RequestSort.urgent => 'Urgent first',
+                                _RequestSort.pledged => 'Most pledged',
+                              })),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -227,15 +283,10 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                                 context,
                                 'No blood requests yet. Be the first to create one!',
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            Center(
-                              child: TextButton(
-                                onPressed: () => AppNavigator.push(
-                                  context,
-                                  const CreateRequestScreen(),
-                                ),
-                                child: Text(t(context, 'Create Request')),
+                              actionLabel: t(context, 'Create Request'),
+                              onAction: () => AppNavigator.push(
+                                context,
+                                const CreateRequestScreen(),
                               ),
                             ),
                           ],
