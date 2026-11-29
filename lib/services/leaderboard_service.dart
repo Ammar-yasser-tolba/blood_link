@@ -1,0 +1,102 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+
+/// Monthly donor leaderboard backed by the top-level `leaderboard`
+/// collection. One doc per donor per month:
+/// `leaderboard/{uid}_{yyyyMM}` with a `count` incremented by the request
+/// owner at fulfilment (same trust model as donation records).
+///
+/// `showOnLeaderboard` snapshots the donor's opt-in preference at
+/// donation time; the screen only lists opted-in donors publicly while
+/// every donor can still see their own rank.
+class LeaderboardEntry {
+  const LeaderboardEntry({
+    required this.uid,
+    required this.name,
+    required this.count,
+    required this.month,
+    this.showOnLeaderboard = true,
+  });
+
+  final String uid;
+  final String name;
+  final int count;
+  final String month;
+  final bool showOnLeaderboard;
+
+  factory LeaderboardEntry.fromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final Map<String, dynamic> m = doc.data();
+    return LeaderboardEntry(
+      uid: (m['uid'] as String?) ?? '',
+      name: (m['name'] as String?) ?? '',
+      count: (m['count'] as num?)?.toInt() ?? 0,
+      month: (m['month'] as String?) ?? '',
+      showOnLeaderboard: m['showOnLeaderboard'] as bool? ?? true,
+    );
+  }
+}
+
+class LeaderboardService {
+  LeaderboardService._();
+
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+
+  /// 'yyyyMM' bucket for the CURRENT month (Africa/Cairo is UTC+2 year
+  /// round; device-local month is used — close enough for a monthly
+  /// board and consistent between writer and reader on the same device).
+  static String currentMonthKey() {
+    final DateTime now = DateTime.now();
+    return '${now.year}${now.month.toString().padLeft(2, '0')}';
+  }
+
+  static String entryId(String uid, String monthKey) => '${uid}_$monthKey';
+
+  /// Called by the request owner during fulfilment for every pledger.
+  /// Reads the pledger's opt-in preference from their user doc, then
+  /// increments this month's counter. Best-effort like recordDonation.
+  static Future<void> recordDonation({
+    required String donorUid,
+    required String donorName,
+    required String requestId,
+    required String markedByUid,
+  }) async {
+    try {
+      bool show = true;
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> u =
+            await _db.collection('users').doc(donorUid).get();
+        show = u.data()?['leaderboardOptIn'] as bool? ?? true;
+      } catch (_) {}
+      final String month = currentMonthKey();
+      await _db
+          .collection('leaderboard')
+          .doc(entryId(donorUid, month))
+          .set(<String, dynamic>{
+        'uid': donorUid,
+        'name': donorName,
+        'month': month,
+        'count': FieldValue.increment(1),
+        'showOnLeaderboard': show,
+        'requestId': requestId,
+        'markedByUid': markedByUid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('leaderboard recordDonation failed: $e');
+    }
+  }
+
+  /// Live entries for the current month, highest count first.
+  static Stream<List<LeaderboardEntry>> monthlyStream() {
+    return _db
+        .collection('leaderboard')
+        .where('month', isEqualTo: currentMonthKey())
+        .orderBy('count', descending: true)
+        .limit(100)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+            .map(LeaderboardEntry.fromDoc)
+            .toList(growable: false));
+  }
+}

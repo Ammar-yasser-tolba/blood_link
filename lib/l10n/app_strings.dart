@@ -546,6 +546,15 @@ class AppStrings {
     'Legend': 'أسطورة',
     'Top Donor': 'أفضل متبرع',
     'Verified Donor': 'متبرع موثّق',
+    'Monthly Leaderboard': 'لوحة المتبرعين الشهرية',
+    'Top donors this month': 'أفضل المتبرعين هذا الشهر',
+    'No donations this month yet. Be the first on the board!':
+        'لا توجد تبرعات هذا الشهر بعد. كن أول من يظهر على اللوحة!',
+    'Leaderboard is hidden — donors who opted out are not shown.':
+        'لوحة المتبرعين مخفية — المتبرعون الذين أوقفوا الظهور لا يُعرضون.',
+    'donations': 'تبرعات',
+    'Your rank': 'ترتيبك',
+    'Show me on the leaderboard': 'أظهرني على لوحة المتبرعين',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

@@ -34,11 +34,19 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notificationsEnabled;
+  late bool _leaderboardOptIn;
 
   @override
   void initState() {
     super.initState();
     _notificationsEnabled = AppPrefs.notificationsEnabled;
+    _leaderboardOptIn = AppPrefs.leaderboardOptIn;
+  }
+
+  void _setLeaderboardOptIn(bool value) {
+    setState(() => _leaderboardOptIn = value);
+    AppPrefs.setLeaderboardOptIn(value);
+    UserService.updateRaw(<String, Object?>{'leaderboardOptIn': value});
   }
 
   void _setNotifications(bool value) {
@@ -159,6 +167,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 context,
                 const SelectCityScreen(),
               ),
+            ),
+            _SettingsRow(
+              label: t(context, 'Show me on the leaderboard'),
+              icon: Icons.emoji_events_outlined,
+              switchValue: _leaderboardOptIn,
+              onSwitchChanged: _setLeaderboardOptIn,
             ),
             _SettingsRow(
               label: t(context, 'Notifications'),

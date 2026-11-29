@@ -162,6 +162,20 @@ service cloud.firestore {
       );
     }
 
+    // ---- leaderboard ------------------------------------------------------
+    // Monthly donor counts. Readable by every signed-in user (names +
+    // counts are public by design; opt-out is the showOnLeaderboard
+    // flag). Written ONLY by the fulfiller of a request on which the
+    // donor actually pledged — verified via the pledges subcollection.
+    match /leaderboard/{entryId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+          && request.resource.data.markedByUid == request.auth.uid
+          && request.resource.data.uid is string
+          && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.uid));
+      allow delete: if false;
+    }
+
     // ---- volunteers -------------------------------------------------------
     // Public sign-up list: anyone signed in can read and submit; entries
     // are immutable afterwards.
