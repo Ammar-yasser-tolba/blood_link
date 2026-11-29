@@ -10,8 +10,10 @@ import 'profile_widgets.dart';
 ///
 /// Resolution order: uploaded network image ([avatarUrl]) → local file while
 /// uploading ([avatarPath]) → default [fallback] (the app's person-outline
-/// avatar). Always clipped to a circle.
-class UserAvatar extends StatelessWidget {
+/// avatar). Always clipped to a circle. A broken/stale [avatarUrl] now
+/// falls back to the default avatar instead of rendering an empty circle
+/// (T2: other users' photos must never show blank).
+class UserAvatar extends StatefulWidget {
   const UserAvatar({
     super.key,
     this.size = 76,
@@ -28,27 +30,75 @@ class UserAvatar extends StatelessWidget {
   final Widget? fallback;
 
   @override
+  State<UserAvatar> createState() => _UserAvatarState();
+}
+
+class _UserAvatarState extends State<UserAvatar> {
+  bool _networkFailed = false;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  String? _trackedUrl;
+
+  void _watch(String url) {
+    if (_trackedUrl == url) return;
+    _unwatch();
+    _trackedUrl = url;
+    _networkFailed = false;
+    final ImageStream stream =
+        NetworkImage(url).resolve(ImageConfiguration());
+    _stream = stream;
+    _listener = ImageStreamListener(
+      (_, _) {},
+      onError: (_, _) {
+        if (mounted && _trackedUrl == url) {
+          setState(() => _networkFailed = true);
+        }
+      },
+    );
+    stream.addListener(_listener!);
+  }
+
+  void _unwatch() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+    _stream = null;
+    _listener = null;
+    _trackedUrl = null;
+  }
+
+  @override
+  void dispose() {
+    _unwatch();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final String? url = avatarUrl;
-    if (url != null && url.isNotEmpty) {
+    final BlColors c = BlColors.of(context);
+    final String? url = widget.avatarUrl;
+    final Widget fallback =
+        widget.fallback ?? ProfileAvatar(size: widget.size);
+    if (url != null && url.isNotEmpty && !_networkFailed) {
+      _watch(url);
       return CircleAvatar(
-        radius: size / 2,
-        backgroundColor: BlColors.of(context).avatarFallback,
+        radius: widget.size / 2,
+        backgroundColor: c.avatarFallback,
         backgroundImage: NetworkImage(url),
+        child: null,
+      );
+    }
+    final String? path = widget.avatarPath;
+    if (path != null && path.isNotEmpty) {
+      return CircleAvatar(
+        radius: widget.size / 2,
+        backgroundColor: c.avatarFallback,
+        backgroundImage: FileImage(File(path)),
         onBackgroundImageError: (_, _) {},
         child: null,
       );
     }
-    final String? path = avatarPath;
-    if (path != null && path.isNotEmpty) {
-      return CircleAvatar(
-        radius: size / 2,
-        backgroundColor: BlColors.of(context).avatarFallback,
-        backgroundImage: FileImage(File(path)),
-        onBackgroundImageError: (_, _) {},
-      );
-    }
-    return fallback ?? ProfileAvatar(size: size);
+    return fallback;
   }
 }
 
