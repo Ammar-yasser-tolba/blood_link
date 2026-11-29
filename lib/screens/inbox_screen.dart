@@ -170,6 +170,7 @@ class _InboxScreenState extends State<InboxScreen> {
                             ),
                           ),
                           onDelete: () => _deleteConversation(chat),
+                          blocked: chat.blockedByMe,
                         );
                       },
                     );

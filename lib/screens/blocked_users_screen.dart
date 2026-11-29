@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
+import '../services/chat_service.dart';
+import '../widgets/bl/bl_top_bar.dart';
+import '../widgets/empty_state_view.dart';
+import '../widgets/list_status_view.dart';
+import '../widgets/user_avatar.dart';
+
+/// Settings → Blocked users (evolution T7): live list of everyone the
+/// current user has blocked, each with an Unblock action.
+class BlockedUsersScreen extends StatelessWidget {
+  const BlockedUsersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(title: t(context, 'Blocked users')),
+            Expanded(
+              child: StreamBuilder<List<BlockedUser>>(
+                stream: ChatService.blockedUsersStream(),
+                builder: (BuildContext context,
+                    AsyncSnapshot<List<BlockedUser>> snap) {
+                  if (snap.hasError) {
+                    return ListStatusView(
+                      error: true,
+                      onRetry: () {},
+                      child: const SizedBox(height: 120),
+                    );
+                  }
+                  if (!snap.hasData) {
+                    return const ListStatusView(
+                      loading: true,
+                      child: SizedBox(height: 120),
+                    );
+                  }
+                  final List<BlockedUser> users = snap.data!;
+                  if (users.isEmpty) {
+                    return EmptyStateView(
+                      message: t(context, 'No blocked users'),
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                    itemCount: users.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: c.divider),
+                    itemBuilder: (BuildContext context, int i) {
+                      final BlockedUser u = users[i];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: RemoteUserAvatar(userId: u.id, size: 40),
+                        title: Text(
+                          u.name.isEmpty
+                              ? t(context, 'User')
+                              : u.name,
+                          style: tt.bodyLarge?.copyWith(color: c.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: TextButton(
+                          onPressed: () =>
+                              ChatService.unblockUser(u.id),
+                          child: Text(
+                            t(context, 'Unblock'),
+                            style: tt.labelMedium?.copyWith(
+                              color: c.crimson,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

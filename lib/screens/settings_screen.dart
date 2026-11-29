@@ -8,6 +8,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/locale_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/user_provider.dart';
+import '../screens/blocked_users_screen.dart';
 import '../screens/change_password_screen.dart';
 import '../screens/select_city_screen.dart';
 import '../screens/delete_account_screen.dart';
@@ -303,6 +304,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             _SectionLabel(t(context, 'Account').toUpperCase()),
+            // T7: unblock management — chat safety.
+            _SettingsRow(
+              label: t(context, 'Blocked users'),
+              icon: Icons.block_outlined,
+              onTap: () => AppNavigator.push(
+                context,
+                const BlockedUsersScreen(),
+              ),
+            ),
             _SettingsRow(
               label: t(context, 'Change password'),
               icon: Icons.lock_outline,
