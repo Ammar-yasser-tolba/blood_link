@@ -22,6 +22,7 @@ class AppPrefs {
   static const _kRating = 'app_rating';
   static const _kTheme = 'app_theme';
   static const _kGovPromptShown = 'gov_prompt_shown';
+  static const _kLeaderboardOptIn = 'leaderboard_opt_in';
 
   static SharedPreferences? _prefs;
 
@@ -65,6 +66,12 @@ class AppPrefs {
     notificationsEnabledListenable.value = value;
     return _prefs?.setBool(_kNotify, value) ?? Future.value();
   }
+
+  // ---- Leaderboard opt-in (default on; F6) ----
+  static bool get leaderboardOptIn =>
+      _prefs?.getBool(_kLeaderboardOptIn) ?? true;
+  static Future<void> setLeaderboardOptIn(bool value) =>
+      _prefs?.setBool(_kLeaderboardOptIn, value) ?? Future.value();
 
   // ---- Cached profile (instant start before Firestore responds) ----
   static Map<String, dynamic>? get profileCache {

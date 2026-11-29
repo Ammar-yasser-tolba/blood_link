@@ -116,6 +116,10 @@ class UserProvider extends ChangeNotifier {
     if (notify is bool) {
       AppPrefs.setNotificationsEnabled(notify);
     }
+    final Object? lb = data['leaderboardOptIn'];
+    if (lb is bool) {
+      AppPrefs.setLeaderboardOptIn(lb);
+    }
     applyProfileCache(data);
   }
 

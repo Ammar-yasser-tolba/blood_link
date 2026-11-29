@@ -11,6 +11,7 @@ import '../models/user_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'donation_service.dart';
+import 'leaderboard_service.dart';
 import 'notification_service.dart';
 import 'pledge_service.dart';
 
@@ -443,6 +444,12 @@ class BloodDataProvider extends ChangeNotifier {
           city: request.city,
         ));
         unawaited(DonationService.stampLastDonation(pledge.uid));
+        unawaited(LeaderboardService.recordDonation(
+          donorUid: pledge.uid,
+          donorName: pledge.name,
+          requestId: requestId,
+          markedByUid: myUid,
+        ));
         unawaited(NotificationService.notify(
           userId: pledge.uid,
           type: 'fulfilled',

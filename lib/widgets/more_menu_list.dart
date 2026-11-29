@@ -14,6 +14,7 @@ import '../screens/create_request.dart';
 import '../screens/donate_us_screen.dart';
 import '../screens/faq_screen.dart';
 import '../screens/inbox_screen.dart';
+import '../screens/leaderboard_screen.dart';
 import '../screens/my_donations_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tags_screen.dart';
@@ -41,6 +42,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.compare_arrows, title: 'Compatibility'),
     MoreMenuItemModel(icon: Icons.volunteer_activism_outlined, title: 'Donate Us'),
     MoreMenuItemModel(icon: Icons.campaign_outlined, title: 'Campaigns'),
+    MoreMenuItemModel(icon: Icons.emoji_events_outlined, title: 'Leaderboard'),
   ];
 
   @override
@@ -92,6 +94,7 @@ class MoreMenuList extends StatelessWidget {
       'Compatibility' => const CompatibilityScreen(),
       'Donate Us' => const DonateUsScreen(),
       'Campaigns' => const CampaignsScreen(),
+      'Leaderboard' => const LeaderboardScreen(),
       _ => null,
     };
     if (destination != null) {
