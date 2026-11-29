@@ -67,6 +67,8 @@ class AppStrings {
         'علّم نفسك في الطريق، وبعد التبرع يمكنك تسجيل قيمك الصحية.',
     // --- Compatibility strip (T15) ---
     'Compatible donors': 'فصائل متبرعة متوافقة',
+    'You already have an appointment at this bank on this day.':
+        'لديك بالفعل موعد في بنك الدم هذا في نفس اليوم.',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',

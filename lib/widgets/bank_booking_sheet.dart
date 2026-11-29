@@ -56,7 +56,7 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
     if (slot == null || _booking) return;
     setState(() => _booking = true);
     final user = context.read<UserProvider>().user;
-    final bool ok = await BookingService.book(
+    final BookResult result = await BookingService.book(
       item: widget.item,
       userName: user.name,
       bloodGroup: user.bloodGroup,
@@ -65,11 +65,14 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
     );
     if (!mounted) return;
     setState(() => _booking = false);
-    if (ok) Navigator.of(context).pop();
+    if (result == BookResult.booked) Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(ok
-          ? t(context, 'Appointment booked')
-          : t(context, 'Could not book. Try again.')),
+      content: Text(switch (result) {
+        BookResult.booked => t(context, 'Appointment booked'),
+        BookResult.duplicate => t(context,
+            'You already have an appointment at this bank on this day.'),
+        BookResult.failed => t(context, 'Could not book. Try again.'),
+      }),
     ));
   }
 
