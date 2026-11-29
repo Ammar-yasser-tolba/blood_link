@@ -6,8 +6,10 @@ import '../l10n/app_strings.dart';
 import '../models/donation_record.dart';
 import '../services/donation_service.dart';
 import '../widgets/bl/bl_card.dart';
+import '../navigation/app_navigator.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/blood_drop.dart';
+import 'certificate_screen.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 
@@ -161,6 +163,10 @@ class _DonationCard extends StatelessWidget {
 
     return BlCard(
       padding: const EdgeInsets.all(14),
+      onTap: () => AppNavigator.push(
+        context,
+        CertificateScreen(record: record),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
