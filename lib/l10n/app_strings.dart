@@ -575,6 +575,11 @@ class AppStrings {
         'لا توجد عمليات بحث محفوظة بعد. أضف واحدة ليصلك إشعار عند ظهور طلبات مطابقة.',
     'Get notified when matching requests appear':
         'احصل على إشعار عند ظهور طلبات مطابقة',
+    'My pledges': 'تعهداتي',
+    'No pledges yet. Pledge to a request and it will show here.':
+        'لا توجد تعهدات بعد. تعهد بطلب وسيظهر هنا.',
+    'Request no longer available': 'الطلب لم يعد متاحًا',
+    'Pledged on': 'تعهدت في',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

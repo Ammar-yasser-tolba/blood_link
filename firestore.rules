@@ -162,6 +162,18 @@ service cloud.firestore {
       );
     }
 
+    // ---- pledge index -----------------------------------------------------
+    // Mirror of each user's pledges ({requestId}_{uid}) so "My pledges"
+    // can list them without scanning subcollections. Owner-only.
+    match /pledge_index/{entryId} {
+      allow read: if signedIn()
+          && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+    }
+
     // ---- watches (saved searches) -----------------------------------------
     // Readable by every signed-in user so request creators can find
     // matches; each user may only write their own docs (userId check).
