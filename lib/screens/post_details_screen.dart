@@ -1254,10 +1254,10 @@ class _ReportPhotoViewerState extends State<_ReportPhotoViewer> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: context.bl.overlay,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: context.bl.overlay,
+        foregroundColor: context.bl.onOverlay,
         title: Text(t(context, 'Medical report')),
       ),
       body: PageView.builder(
@@ -1271,9 +1271,11 @@ class _ReportPhotoViewerState extends State<_ReportPhotoViewer> {
               fit: BoxFit.contain,
               loadingBuilder: (_, child, progress) => progress == null
                   ? child
-                  : const CircularProgressIndicator(color: Colors.white),
-              errorBuilder: (_, _, _) => const Icon(Icons.broken_image,
-                  color: Colors.white54, size: 48),
+                  : CircularProgressIndicator(
+                      color: context.bl.onOverlay),
+              errorBuilder: (_, _, _) => Icon(Icons.broken_image,
+                  color: context.bl.onOverlay.withValues(alpha: 0.54),
+                  size: 48),
             ),
           ),
         ),
