@@ -28,6 +28,7 @@ import '../blood_request_screen.dart';
 import '../create_donor_blood_screen.dart';
 import '../create_request.dart';
 import '../emergency_screen.dart';
+import '../watchlist_screen.dart';
 import '../donor_search_results_screen.dart';
 import '../inbox_screen.dart';
 import '../more_screen.dart';
@@ -377,6 +378,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _buildSosCard(context),
               ),
               const SizedBox(height: 24),
+              // Saved searches entry — opens the watchlist (F8).
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: _buildWatchCard(context),
+              ),
+              const SizedBox(height: 24),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildStatsRow(context),
@@ -539,6 +546,58 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Slim entry card to the saved-searches watchlist (F8).
+  Widget _buildWatchCard(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return BlCard(
+      onTap: () =>
+          AppNavigator.push(context, const WatchlistScreen()),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.primarySoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.bookmark_outline,
+                color: c.crimson, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  t(context, 'Saved searches'),
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  t(context,
+                      'Get notified when matching requests appear'),
+                  style: tt.bodySmall?.copyWith(color: c.hint),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left
+                : Icons.chevron_right,
+            color: c.hint,
+          ),
+        ],
       ),
     );
   }

@@ -162,6 +162,17 @@ service cloud.firestore {
       );
     }
 
+    // ---- watches (saved searches) -----------------------------------------
+    // Readable by every signed-in user so request creators can find
+    // matches; each user may only write their own docs (userId check).
+    match /watches/{watchId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+    }
+
     // ---- leaderboard ------------------------------------------------------
     // Monthly donor counts. Readable by every signed-in user (names +
     // counts are public by design; opt-out is the showOnLeaderboard

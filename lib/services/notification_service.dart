@@ -40,6 +40,7 @@ class AppNotification {
         'favourite' => Icons.star_outline,
         'request-closed' => Icons.cancel_outlined,
         'campaign' => Icons.campaign_outlined,
+        'watch' => Icons.bookmark_outline,
         _ => Icons.bloodtype,
       };
   Color get badgeColor =>
@@ -49,6 +50,7 @@ class AppNotification {
         'donate-offer' || 'fulfilled' || 'favourite' => 'Donation',
         'request-closed' => 'Request',
         'campaign' => 'Campaign',
+        'watch' => 'Saved search',
         _ => 'Blood Request',
       };
   String? get linkLabel => type == 'message' ? 'click here' : null;

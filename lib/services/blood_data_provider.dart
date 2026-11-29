@@ -14,6 +14,7 @@ import 'donation_service.dart';
 import 'leaderboard_service.dart';
 import 'notification_service.dart';
 import 'pledge_service.dart';
+import 'watch_service.dart';
 
 /// Firestore-backed source of truth for blood requests and donors.
 ///
@@ -358,6 +359,15 @@ class BloodDataProvider extends ChangeNotifier {
         requesterName: ownerName,
         governorate: city,
         type: isCampaign ? 'campaign' : 'request',
+      ));
+      // Saved-search watches: notify every matching watcher.
+      unawaited(WatchService.notifyMatches(
+        title: title,
+        requestId: ref.id,
+        requestOwnerId: ownerId,
+        bloodType: bloodType,
+        governorate: city,
+        isUrgent: urgency == 'urgent',
       ));
       return ref.id;
     } catch (e) {
