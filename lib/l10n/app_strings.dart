@@ -254,6 +254,10 @@ class AppStrings {
     'Availability schedule': 'جدول التوفر',
     'Pick the days and hours you can donate. Empty = any time.':
         'اختر الأيام والساعات التي يمكنك التبرع فيها. فارغ = في أي وقت.',
+    'Where blood is needed': 'أين يُطلب الدم',
+    'open requests': 'طلبات مفتوحة',
+    'Needs': 'مطلوب',
+    'No governorates found.': 'لا توجد محافظات.',
     'Type why': 'اكتب السبب',
     'Contact person Name': 'اسم جهة الاتصال',
     'Type name': 'اكتب الاسم',
