@@ -27,6 +27,7 @@ import '../blood_request_screen.dart';
 import '../create_donor_blood_screen.dart';
 import '../create_request.dart';
 import '../emergency_screen.dart';
+import '../guide_screen.dart';
 import '../watchlist_screen.dart';
 import '../donor_search_results_screen.dart';
 import '../inbox_screen.dart';
@@ -59,6 +60,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Governorate prompt bookkeeping — the sheet is one-time per device.
   int _govPromptAttempts = 0;
+
+  /// T14: beginner-guide card is hidden once opened or dismissed.
+  bool _guideDismissed = false;
 
   /// Users with no governorate are skipped by governorate-targeted
   /// notifications, so Home asks once (a couple of delayed attempts give
@@ -328,6 +332,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _buildWatchCard(context),
               ),
+              // T14: first-time beginner guide entry — gone after seen.
+              if (!AppPrefs.guideSeen && !_guideDismissed) ...<Widget>[
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: _buildGuideCard(context),
+                ),
+              ],
               // Eligibility reminder — appears once the 90-day countdown
               // completes after the donor's latest donation (F13).
               _buildReminderSlot(context, user),
@@ -544,6 +556,68 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Icons.chevron_left
                 : Icons.chevron_right,
             color: c.hint,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// T14: beginner-guide entry card — shown to first-time users until the
+  /// guide is opened or dismissed; both actions mark it seen.
+  Widget _buildGuideCard(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return BlCard(
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.primarySoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.menu_book_outlined,
+                color: c.crimson, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  t(context, 'New to Blood Link?'),
+                  style: tt.titleSmall?.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  t(context, 'How donating works — 4 quick steps'),
+                  style: tt.bodySmall?.copyWith(color: c.hint),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.close, size: 18, color: c.hint),
+            tooltip: t(context, 'Dismiss'),
+            onPressed: () {
+              AppPrefs.markGuideSeen();
+              setState(() => _guideDismissed = true);
+            },
+          ),
+          IconButton(
+            icon: Icon(Icons.arrow_forward_ios,
+                size: 16, color: c.crimson),
+            tooltip: t(context, 'How donating works'),
+            onPressed: () {
+              AppPrefs.markGuideSeen();
+              AppNavigator.push(
+                  context, const BeginnerGuideScreen());
+            },
           ),
         ],
       ),
