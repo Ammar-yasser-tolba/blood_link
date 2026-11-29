@@ -224,6 +224,12 @@ class AppStrings {
     'Type how much': 'اكتب الكمية',
     'Hospital Name': 'اسم المستشفى',
     'Why do you need blood?': 'لماذا تحتاج الدم؟',
+    'Medical report (optional)': 'التقرير الطبي (اختياري)',
+    'Attach up to 3 photos of the medical report.':
+        'أرفق حتى 3 صور للتقرير الطبي.',
+    'Could not pick the photo. Try again.':
+        'تعذر اختيار الصورة. حاول مرة أخرى.',
+    'Medical report': 'التقرير الطبي',
     'Type why': 'اكتب السبب',
     'Contact person Name': 'اسم جهة الاتصال',
     'Type name': 'اكتب الاسم',

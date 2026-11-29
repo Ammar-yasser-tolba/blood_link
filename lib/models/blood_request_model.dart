@@ -40,6 +40,10 @@ class BloodRequestModel {
   final bool isCampaign;
   final int? campaignGoal;
 
+  /// Optional medical report photos attached by the requester (F14),
+  /// stored in Storage under request_reports/{requestId}/.
+  final List<String> reportImageUrls;
+
   /// Denormalized count of donation pledges on this request
   /// (`requests/{id}/pledges` is the source of truth; this mirrors it so
   /// list cards can show "2/3 units" progress without extra reads).
@@ -69,6 +73,7 @@ class BloodRequestModel {
     this.urgency = 'normal',
     this.isCampaign = false,
     this.campaignGoal,
+    this.reportImageUrls = const <String>[],
     this.pledgedUnits = 0,
     this.lastDonationAt,
   });

@@ -183,6 +183,9 @@ class BloodDataProvider extends ChangeNotifier {
       urgency: (m['urgency'] as String?) ?? 'normal',
       isCampaign: m['isCampaign'] as bool? ?? false,
       campaignGoal: (m['campaignGoal'] as num?)?.toInt(),
+      reportImageUrls:
+          (m['reportImageUrls'] as List?)?.whereType<String>().toList() ??
+              const <String>[],
       pledgedUnits: (m['pledgedUnits'] as num?)?.toInt() ?? 0,
     );
   }
@@ -320,6 +323,7 @@ class BloodDataProvider extends ChangeNotifier {
     String? urgency,
     bool isCampaign = false,
     int? campaignGoal,
+    List<String> reportImageUrls = const <String>[],
   }) async {
     final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
     try {
@@ -341,6 +345,7 @@ class BloodDataProvider extends ChangeNotifier {
         'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
         'isCampaign': isCampaign,
         'campaignGoal': isCampaign ? campaignGoal : null,
+        'reportImageUrls': reportImageUrls,
         'pledgedUnits': 0,
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -482,6 +487,23 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
+  /// Stores the report-photo URLs on an existing request (used right
+  /// after creation once Storage uploads finish).
+  Future<bool> attachReportImages(
+      String requestId, List<String> urls) async {
+    try {
+      await _db.collection('requests').doc(requestId).set(
+          <String, dynamic>{
+            'reportImageUrls': urls,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('attachReportImages failed: $e');
+      return false;
+    }
+  }
+
   /// Deletes a request document and drops it from Recently Viewed ids.
   Future<bool> deleteRequest(BloodRequestModel request) async {
     final String? id = request.id;
@@ -537,6 +559,7 @@ class BloodDataProvider extends ChangeNotifier {
     List<String>? tags,
     bool? isCampaign,
     int? campaignGoal,
+    List<String>? reportImageUrls,
   }) async {
     try {
       await _db.collection('requests').doc(requestId).set(
@@ -557,6 +580,7 @@ class BloodDataProvider extends ChangeNotifier {
               'isCampaign': isCampaign,
               'campaignGoal': isCampaign ? campaignGoal : null,
             },
+            'reportImageUrls': ?reportImageUrls,
             'updatedAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true));

@@ -429,6 +429,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     ));
   }
 
+  /// Full-screen viewer for the request's medical report photos.
+  void _openReportViewer(
+      BuildContext context, List<String> urls, int initial) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _ReportPhotoViewer(urls: urls, initialIndex: initial),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     // Watch the provider so owner status changes rebuild this screen.
@@ -463,6 +471,43 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                           .textTheme
                           .bodyMedium
                           ?.copyWith(color: context.bl.inkMuted),
+                    ),
+                  ],
+                  if (item.reportImageUrls.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 20),
+                    _SectionTitle(t(context, 'Medical report')),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 96,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: item.reportImageUrls.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(width: 8),
+                        itemBuilder: (BuildContext context, int i) {
+                          final String url = item.reportImageUrls[i];
+                          return GestureDetector(
+                            onTap: () => _openReportViewer(
+                                context, item.reportImageUrls, i),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                url,
+                                width: 96,
+                                height: 96,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  width: 96,
+                                  height: 96,
+                                  color: context.bl.surface,
+                                  child: Icon(Icons.broken_image,
+                                      color: context.bl.hint),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ],
                   if (item.tags.isNotEmpty) ...<Widget>[
@@ -853,6 +898,58 @@ class _OwnerStatusChip extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: BlStatusChip(status: status),
+    );
+  }
+}
+
+/// Full-screen swipeable viewer for a request's medical report photos.
+class _ReportPhotoViewer extends StatefulWidget {
+  const _ReportPhotoViewer({required this.urls, required this.initialIndex});
+
+  final List<String> urls;
+  final int initialIndex;
+
+  @override
+  State<_ReportPhotoViewer> createState() => _ReportPhotoViewerState();
+}
+
+class _ReportPhotoViewerState extends State<_ReportPhotoViewer> {
+  late final PageController _controller =
+      PageController(initialPage: widget.initialIndex);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(t(context, 'Medical report')),
+      ),
+      body: PageView.builder(
+        controller: _controller,
+        itemCount: widget.urls.length,
+        itemBuilder: (BuildContext context, int i) => InteractiveViewer(
+          maxScale: 5,
+          child: Center(
+            child: Image.network(
+              widget.urls[i],
+              fit: BoxFit.contain,
+              loadingBuilder: (_, child, progress) => progress == null
+                  ? child
+                  : const CircularProgressIndicator(color: Colors.white),
+              errorBuilder: (_, _, _) => const Icon(Icons.broken_image,
+                  color: Colors.white54, size: 48),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
