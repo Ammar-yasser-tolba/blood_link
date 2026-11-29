@@ -176,6 +176,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---- thank-yous -------------------------------------------------------
+    // Notes left by a request owner for a pledger on a fulfilled request.
+    // Readable by everyone; created only by the owner of a fulfilled
+    // request (verified against the request doc).
+    match /thank_yous/{thankId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+          && request.resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
+      allow update, delete: if false;
+    }
+
     // ---- volunteers -------------------------------------------------------
     // Public sign-up list: anyone signed in can read and submit; entries
     // are immutable afterwards.
