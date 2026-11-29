@@ -50,11 +50,20 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
   Map<String, dynamic>? _otherUser;
   bool _loadingOther = false;
 
+  /// The viewed person's account uid — null for UNLINKED donor entries
+  /// (donors docs without a usable ownerId, e.g. legacy/seeded entries).
+  /// An unlinked profile is read-only: no chat, no favourite, and it
+  /// must never fall back to the signed-in user's own data.
+  String? get _otherUid {
+    final String? id = widget.subject?.ownerId;
+    return (id == null || id.isEmpty) ? null : id;
+  }
+
   @override
   void initState() {
     super.initState();
-    final String? ownerId = widget.subject?.ownerId;
-    if (ownerId != null && ownerId.isNotEmpty) {
+    final String? ownerId = _otherUid;
+    if (ownerId != null) {
       _loadingOther = true;
       UserService.getUser(ownerId).then((Map<String, dynamic>? data) {
         if (!mounted) return;
@@ -247,19 +256,19 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
       child: widget.subject == null
           // Viewing YOURSELF: live own requests with Close/Delete actions.
           ? const _MyRequestsTab()
-          : widget.subject?.ownerId != null
-              ? _OtherUserRequests(ownerId: widget.subject!.ownerId!)
+          : _otherUid != null
+              ? _OtherUserRequests(ownerId: _otherUid!)
               : _SingleAdCard(user: user),
     );
   }
 
-  /// Star shown only on ANOTHER user's profile (never on your own).
+  /// Star shown only on ANOTHER linked user's profile (never on your own,
+  /// never on an unlinked donor entry).
   bool get _canFavourite {
-    final String? otherUid = widget.subject?.ownerId;
+    final String? otherUid = _otherUid;
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
     return widget.subject != null &&
         otherUid != null &&
-        otherUid.isNotEmpty &&
         otherUid != myUid;
   }
 
@@ -347,7 +356,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                   // donors-doc counter.
                   DonorBadgesRow(
                     isSelf: !viewingOther,
-                    ownerId: viewingOther ? widget.subject?.ownerId : null,
+                    ownerId: viewingOther ? _otherUid : null,
                   ),
                   // T2: aggregated requester rating on donor profiles.
                   if ((widget.subject?.ratingCount ?? 0) > 0 &&
@@ -432,17 +441,22 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                       Expanded(
                         child: BlButton(
                           label: t(context, 'Chat Now'),
-                          onPressed: () => AppNavigator.push(
-                            context,
-                            ChatScreen(
-                              otherUserId: viewingOther
-                                  ? widget.subject?.ownerId
-                                  : null,
-                              otherName: viewingOther
-                                  ? _otherName()
-                                  : user.name,
-                            ),
-                          ),
+                          // Unlinked donors have no account to chat with —
+                          // a null otherUserId would open a dead chat.
+                          onPressed:
+                              viewingOther && _otherUid == null
+                                  ? null
+                                  : () => AppNavigator.push(
+                                        context,
+                                        ChatScreen(
+                                          otherUserId: viewingOther
+                                              ? _otherUid
+                                              : null,
+                                          otherName: viewingOther
+                                              ? _otherName()
+                                              : user.name,
+                                        ),
+                                      ),
                         ),
                       ),
                       const SizedBox(width: 10),
