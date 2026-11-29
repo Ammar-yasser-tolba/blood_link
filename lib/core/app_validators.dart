@@ -25,26 +25,13 @@ class AppValidators {
     return null;
   }
 
-  /// Returns ONLY the failed rules, one per line.
+  /// ONE password rule everywhere: minimum 6 characters — identical to
+  /// Firebase Auth's own minimum, so a password set via the Firebase reset
+  /// page is always accepted by the app (and vice versa).
   static String? password(String? value) {
     final v = value ?? '';
-    final errors = <String>[];
-
-    if (v.length <= 6) {
-      errors.add('Password must be longer than 6 characters');
-    }
-    if (!RegExp(r'[A-Z]').hasMatch(v)) {
-      errors.add('Password must contain at least one capital letter');
-    }
-    if (!RegExp(r'[0-9]').hasMatch(v)) {
-      errors.add('Password must contain at least one digit');
-    }
-    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(v)) {
-      errors.add(
-        'Password must contain at least one special character (@ # \$ ! % & *)',
-      );
-    }
-
-    return errors.isEmpty ? null : errors.join('\n');
+    if (v.isEmpty) return 'Password is required';
+    if (v.length < 6) return 'Password must be at least 6 characters';
+    return null;
   }
 }
