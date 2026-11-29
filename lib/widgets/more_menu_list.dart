@@ -5,6 +5,7 @@ import '../l10n/app_strings.dart';
 import '../models/more_menu_item_model.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/ambulance_screen.dart';
+import '../screens/announcements_screen.dart';
 import '../screens/blog_screen.dart';
 import '../screens/blood_banks_screen.dart';
 import '../screens/blood_donate_organization_screen.dart';
@@ -14,6 +15,7 @@ import '../screens/create_donor_blood_screen.dart';
 import '../screens/create_request.dart';
 import '../screens/donate_us_screen.dart';
 import '../screens/faq_screen.dart';
+import '../screens/health_tips_screen.dart';
 import '../screens/inbox_screen.dart';
 import '../screens/leaderboard_screen.dart';
 import '../screens/my_donations_screen.dart';
@@ -43,6 +45,8 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.sell_outlined, title: 'Tags'),
     MoreMenuItemModel(icon: Icons.help_outline, title: 'FAQ'),
     MoreMenuItemModel(icon: Icons.article_outlined, title: 'Blog'),
+    MoreMenuItemModel(icon: Icons.campaign_outlined, title: 'Announcements'),
+    MoreMenuItemModel(icon: Icons.favorite_outline, title: 'Health Tips'),
     MoreMenuItemModel(icon: Icons.settings_outlined, title: 'Settings'),
     MoreMenuItemModel(icon: Icons.compare_arrows, title: 'Compatibility'),
     MoreMenuItemModel(icon: Icons.volunteer_activism_outlined, title: 'Donate Us'),
@@ -99,6 +103,8 @@ class MoreMenuList extends StatelessWidget {
       'Tags' => const TagsScreen(),
       'FAQ' => const FaqScreen(),
       'Blog' => const BlogScreen(),
+      'Announcements' => const AnnouncementsScreen(),
+      'Health Tips' => const HealthTipsScreen(),
       'Settings' => const SettingsScreen(),
       'Compatibility' => const CompatibilityScreen(),
       'Donate Us' => const DonateUsScreen(),
