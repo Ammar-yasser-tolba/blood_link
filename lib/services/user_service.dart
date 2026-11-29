@@ -199,6 +199,29 @@ class UserService {
     ));
   }
 
+  /// After a social (Google) sign-in: copies the Firebase profile
+  /// (display name / email) into the provider, creates the `users` doc
+  /// when it does not exist yet, caches locally and reloads — the account
+  /// then behaves exactly like an email-registered one.
+  static Future<void> ensureProfileForSocialSignIn(
+    UserProvider provider,
+  ) async {
+    final User? u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    provider.updateProfile(
+      name: (u.displayName?.isNotEmpty ?? false)
+          ? u.displayName
+          : provider.user.name,
+      email: (u.email?.isNotEmpty ?? false) ? u.email : provider.user.email,
+    );
+    final Map<String, dynamic>? existing = await getUser(u.uid);
+    if (existing == null) {
+      await createUserDoc(provider.user);
+    }
+    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    await loadCurrentUser(provider);
+  }
+
   /// Fetches any user document (for viewing other profiles).
   static Future<Map<String, dynamic>?> getUser(String userId) async {
     try {

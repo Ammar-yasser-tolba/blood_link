@@ -64,6 +64,16 @@ class AuthSession {
     return error;
   }
 
+  /// Google sign-in — same session flags as email sign-in on success.
+  static Future<String?> signInWithGoogle() async {
+    final String? error = await AuthService.signInWithGoogle();
+    if (error == null) {
+      _restoredSession = true;
+      await AppPrefs.setLoggedIn(true);
+    }
+    return error;
+  }
+
   static Future<void> signOut() async {
     _restoredSession = false;
     await AuthService.signOut();

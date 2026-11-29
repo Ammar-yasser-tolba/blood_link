@@ -10,9 +10,11 @@ import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/privacy_policy_screen.dart';
+import '../screens/profile_setup/profile_setup_step1_screen.dart';
 import '../screens/verification_code.dart';
 import '../services/app_prefs.dart';
 import '../services/user_service.dart';
+import '../widgets/auth_widgets.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_field.dart';
 
@@ -104,6 +106,30 @@ class _SignUpScreenState extends State<SignUpScreen> {
     AppNavigator.push(context, const VerificationCodeScreen());
   }
 
+  /// Google sign-up/sign-in: Google emails are already verified, so the
+  /// account skips the email gate and goes straight to Profile Setup.
+  /// The users doc is created when missing — same as any other account.
+  Future<void> _onGoogleSignUp() async {
+    setState(() {
+      _busy = true;
+      _authError = null;
+    });
+    final String? error = await AuthSession.signInWithGoogle();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error == 'cancelled') return;
+    if (error != null) {
+      setState(() => _authError = authErrorText(context, error));
+      return;
+    }
+    await UserService.ensureProfileForSocialSignIn(_users);
+    if (!mounted) return;
+    AppNavigator.pushReplacement(
+      context,
+      const ProfileSetupStep1Screen(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -184,7 +210,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  t(context, 'At least 8 characters, one number'),
+                  t(context, 'Minimum 6 characters'),
                   style: tt.bodySmall?.copyWith(color: c.hint),
                 ),
                 const SizedBox(height: 20),
@@ -272,6 +298,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   loading: _busy,
                   expanded: true,
                   height: 56,
+                ),
+                const SizedBox(height: 28),
+
+                // ----- OR divider + Google sign-in -----
+                Row(
+                  children: <Widget>[
+                    Expanded(child: Divider(color: c.divider)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        t(context, 'OR login with'),
+                        style: tt.bodySmall?.copyWith(color: c.hint),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: c.divider)),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                SocialButtonsRow(
+                  onTap: _onGoogleSignUp,
+                  busy: _busy,
                 ),
                 const SizedBox(height: 28),
 

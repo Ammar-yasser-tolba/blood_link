@@ -3,94 +3,55 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
-import '../l10n/app_strings.dart';
 
-/// Facebook + Google buttons side by side.
-/// Social sign-in providers are not configured in Firebase yet, so taps show
-/// an informational message instead of failing silently.
+/// Google sign-in button (full width). Facebook was removed — it requires a
+/// Meta developer app; Google works through Firebase Auth directly.
+/// [onTap] runs the real Google sign-in flow; [busy] shows a spinner.
 class SocialButtonsRow extends StatelessWidget {
-  const SocialButtonsRow({super.key});
+  const SocialButtonsRow({super.key, this.onTap, this.busy = false});
 
-  static void _socialLoginUnavailable(BuildContext context, String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t(context, '$provider login is not available yet'))),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SocialButton(
-            iconAsset: 'assets/images/Icons/Facebook.svg',
-            wordAsset: 'assets/images/Icons/FacebookWord.svg',
-            semanticLabel: 'Facebook',
-            wordBoxWidth: 84,
-            onTap: () => _socialLoginUnavailable(context, 'Facebook'),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _SocialButton(
-            iconAsset: 'assets/images/Icons/IconGoogle.svg',
-            wordAsset: 'assets/images/Icons/GoogleWord.svg',
-            semanticLabel: 'Google',
-            wordBoxWidth: 52,
-            onTap: () => _socialLoginUnavailable(context, 'Google'),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One social button: brand icon and word mark sitting side by side.
-class _SocialButton extends StatelessWidget {
-  final String iconAsset;
-  final String wordAsset;
-  final String semanticLabel;
-
-  /// Box the word mark is centred inside. [BoxFit.contain] keeps the
-  /// asset's own aspect ratio instead of stretching it.
-  final double wordBoxWidth;
-
-  final VoidCallback onTap;
-
-  const _SocialButton({
-    required this.iconAsset,
-    required this.wordAsset,
-    required this.semanticLabel,
-    required this.wordBoxWidth,
-    required this.onTap,
-  });
+  final VoidCallback? onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     return Semantics(
       button: true,
-      label: semanticLabel,
+      label: 'Google',
       child: Material(
         color: c.surface,
         borderRadius: BorderRadius.circular(BlTheme.radiusButton),
         child: InkWell(
           borderRadius: BorderRadius.circular(BlTheme.radiusButton),
-          onTap: onTap,
+          onTap: busy ? null : onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SvgPicture.asset(iconAsset, width: 20, height: 20),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: wordBoxWidth,
-                  height: 14,
-                  child: SvgPicture.asset(wordAsset, fit: BoxFit.contain),
-                ),
-              ],
-            ),
+            child: busy
+                ? const Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      SvgPicture.asset(
+                          'assets/images/Icons/IconGoogle.svg',
+                          width: 20,
+                          height: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Google',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(color: c.ink),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
