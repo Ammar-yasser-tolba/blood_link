@@ -591,6 +591,8 @@ class AppStrings {
     'No health tips yet. Articles will appear here.':
         'لا توجد نصائح صحية بعد. ستظهر المقالات هنا.',
     'No results found': 'لا توجد نتائج',
+    'Patients may need your blood group — see open requests':
+        'قد يحتاج المرضى إلى فصيلة دمك — تصفح الطلبات المفتوحة',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

@@ -33,6 +33,7 @@ class BloodRequestScreen extends StatefulWidget {
     this.status,
     this.urgentOnly = false,
     this.allGroups = false,
+    this.initialGroup,
   });
 
   /// Optional lifecycle filter ('open' / 'fulfilled' / 'closed').
@@ -44,12 +45,17 @@ class BloodRequestScreen extends StatefulWidget {
   /// When true the blood-group filter starts on "all groups" instead of 'B+'.
   final bool allGroups;
 
+  /// Optional blood group to preselect (e.g. the donation-reminder
+  /// shortcut opens requests matching the user's own group).
+  final String? initialGroup;
+
   @override
   State<BloodRequestScreen> createState() => _BloodRequestScreenState();
 }
 
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
-  late String _bloodGroup = widget.allGroups ? '' : 'B+';
+  late String _bloodGroup = widget.initialGroup ??
+      (widget.allGroups ? '' : 'B+');
   late String _city;
   int _refreshKey = 0;
 
