@@ -163,39 +163,53 @@ class ChatService {
             .toList(growable: false));
   }
 
-  /// Opens (or creates) the conversation with [otherUserId] and returns its
-  /// document id.
-  static Future<String?> openConversation({
-    required String otherUserId,
-    required String otherName,
-    String? myName,
-  }) async {
+  /// Deterministic conversation id for a pair — returned WITHOUT creating
+  /// any document. Conversations only come into existence when the first
+  /// message is sent (see [_ensureConversation]); opening a chat and
+  /// leaving must never leave an empty conversation behind.
+  static String? conversationIdFor({required String otherUserId}) {
     final String? myUid = _myUid;
     if (myUid == null || otherUserId.isEmpty) return null;
-    final String id = conversationId(myUid, otherUserId);
-    final DocumentReference<Map<String, dynamic>> ref =
-        _conversations.doc(id);
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
-      if (!snap.exists) {
-        await ref.set(<String, dynamic>{
-          'participantIds': <String>[myUid, otherUserId],
-          'participantNames': <String, String>{
-            myUid: myName ?? 'Me',
-            otherUserId: otherName,
-          },
-          'lastMessage': '',
-          // orderBy('lastMessageAt') excludes docs missing the field — a new
-          // conversation must carry it or it is invisible in the Inbox.
-          'lastMessageAt': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
-      return id;
-    } catch (e) {
-      debugPrint('openConversation failed: ${_errorCode(e)} ($e)');
-      return null;
+    return conversationId(myUid, otherUserId);
+  }
+
+  /// Creates the conversation document if it does not exist yet — called
+  /// ONLY from the send paths, right before the first message is written.
+  /// Deliberately omits `lastMessageAt` so a doc that never receives a
+  /// message stays invisible to the Inbox's orderBy query.
+  static Future<void> _ensureConversation(
+    String conversationId, {
+    required String otherUserId,
+    required String myName,
+    String? otherName,
+  }) async {
+    final String? myUid = _myUid;
+    if (myUid == null ||
+        conversationId.isEmpty ||
+        otherUserId.isEmpty) {
+      return;
     }
+    final DocumentReference<Map<String, dynamic>> ref =
+        _conversations.doc(conversationId);
+    try {
+      // No-op when the conversation already exists — a blind merge could
+      // clobber participantIds if the counterpart id was unresolved.
+      if ((await ref.get()).exists) return;
+    } catch (e) {
+      debugPrint('ensureConversation check failed: ${_errorCode(e)} ($e)');
+      return;
+    }
+    final Map<String, dynamic> data = <String, dynamic>{
+      'participantIds': <String>[myUid, otherUserId],
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+    if (otherName != null && otherName.isNotEmpty) {
+      data['participantNames'] = <String, String>{
+        myUid: myName.isEmpty ? 'Me' : myName,
+        otherUserId: otherName,
+      };
+    }
+    await ref.set(data, SetOptions(merge: true));
   }
 
   /// Live messages of a conversation, oldest first.
@@ -253,6 +267,7 @@ class ChatService {
     String text, {
     required String otherUserId,
     required String myName,
+    String? otherName,
   }) async {
     final String? myUid = _myUid;
     final String trimmed = text.trim();
@@ -260,6 +275,13 @@ class ChatService {
       return false;
     }
     try {
+      // First send materializes the conversation doc (idempotent merge).
+      await _ensureConversation(
+        conversationId,
+        otherUserId: otherUserId,
+        myName: myName,
+        otherName: otherName,
+      );
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
       await convRef.collection('messages').add(<String, dynamic>{
@@ -343,6 +365,7 @@ class ChatService {
     String imageUrl, {
     required String otherUserId,
     required String myName,
+    String? otherName,
   }) async {
     final String? myUid = _myUid;
     if (myUid == null ||
@@ -351,6 +374,12 @@ class ChatService {
       return false;
     }
     try {
+      await _ensureConversation(
+        conversationId,
+        otherUserId: otherUserId,
+        myName: myName,
+        otherName: otherName,
+      );
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
       await convRef.collection('messages').add(<String, dynamic>{

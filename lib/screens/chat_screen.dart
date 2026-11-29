@@ -50,7 +50,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   String? _conversationId;
   String? _otherUserId;
-  bool _resolving = false;
 
   /// Optimistic image uploads shown as outgoing bubbles with progress
   /// until the Firestore message arrives through the stream.
@@ -59,19 +58,22 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    _conversationId = widget.conversationId;
     _otherUserId = widget.otherUserId;
-    if (_conversationId == null && widget.otherUserId != null) {
-      _resolving = true;
-      _resolveConversation();
-    } else {
-      // Opening a conversation marks it read for me — the inbox dot clears
-      // immediately and stays cleared (lastReadBy on the doc).
-      if (_conversationId != null) {
+    // The conversation id is deterministic — computing it never creates a
+    // document. The doc only appears when the first message is sent, so
+    // opening a chat and leaving creates nothing.
+    _conversationId = widget.conversationId ??
+        (widget.otherUserId != null
+            ? ChatService.conversationIdFor(
+                otherUserId: widget.otherUserId!)
+            : null);
+    if (_conversationId != null) {
+      // Only an EXISTING conversation (opened from the Inbox) is marked
+      // read — a not-yet-created one has no doc to update.
+      if (widget.conversationId != null) {
         ChatService.markConversationRead(_conversationId!);
       }
-      if ((_otherUserId == null || _otherUserId!.isEmpty) &&
-          _conversationId != null) {
+      if (_otherUserId == null || _otherUserId!.isEmpty) {
         _resolveOtherUser();
       }
     }
@@ -81,22 +83,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final String? id =
         await ChatService.otherParticipantId(_conversationId!);
     if (mounted && id != null) setState(() => _otherUserId = id);
-  }
-
-  Future<void> _resolveConversation() async {
-    final String myName =
-        context.read<UserProvider>().user.name;
-    final String? id = await ChatService.openConversation(
-      otherUserId: widget.otherUserId!,
-      otherName: widget.otherName ?? 'User',
-      myName: myName,
-    );
-    if (!mounted) return;
-    setState(() {
-      _conversationId = id;
-      _resolving = false;
-    });
-    if (id != null) ChatService.markConversationRead(id);
   }
 
   void _showSendError() {
@@ -110,13 +96,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final String text = _messageController.text;
     if (text.trim().isEmpty) return;
-    // Never a silent no-op: if the conversation id is still unresolved,
-    // retry the lookup once before giving up with a visible error.
-    String? convId = _conversationId;
-    if (convId == null && widget.otherUserId != null) {
-      await _resolveConversation();
-      convId = _conversationId;
-    }
+    // Never a silent no-op: if the conversation id could not be resolved
+    // (signed out / no counterpart), show a visible error.
+    final String? convId = _conversationId;
     if (!mounted) return;
     if (convId == null) {
       _showSendError();
@@ -136,6 +118,7 @@ class _ChatScreenState extends State<ChatScreen> {
       text,
       otherUserId: otherId ?? '',
       myName: context.read<UserProvider>().user.name,
+      otherName: widget.otherName,
     );
     if (!mounted) return;
     if (!sent) {
@@ -150,11 +133,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Gallery pick -> Storage upload (progress on the pending bubble) ->
   /// image-type message. Every failure surfaces a snackbar.
   Future<void> _sendImage() async {
-    String? convId = _conversationId;
-    if (convId == null && widget.otherUserId != null) {
-      await _resolveConversation();
-      convId = _conversationId;
-    }
+    final String? convId = _conversationId;
     if (!mounted) return;
     if (convId == null) {
       _showSendError();
@@ -207,6 +186,7 @@ class _ChatScreenState extends State<ChatScreen> {
       url,
       otherUserId: otherId ?? '',
       myName: context.read<UserProvider>().user.name,
+      otherName: widget.otherName,
     );
     if (!mounted) return;
     setState(() => _pendingImages.remove(pending));
@@ -246,11 +226,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             Expanded(
               child: convId == null
-                  ? Center(
-                      child: _resolving
-                          ? const CircularProgressIndicator()
-                          : Text(t(context, 'Could not open chat')),
-                    )
+                  ? Center(child: Text(t(context, 'Could not open chat')))
                   : StreamBuilder<List<ChatMessage>>(
                       stream: ChatService.messagesStream(convId),
                       builder: (context, snapshot) {
