@@ -13,6 +13,9 @@ class DonorModel {
     this.available = true,
     this.lastDonationAt,
     this.donationCount = 0,
+    this.availableDays = const <int>[],
+    this.availableFrom,
+    this.availableTo,
   });
 
   final String? id;
@@ -31,6 +34,41 @@ class DonorModel {
   /// fulfilment. Drives badge levels and the verified-donor mark.
   final int donationCount;
 
+  /// Donor availability schedule (F17). [availableDays] holds ISO
+  /// weekday numbers (1=Mon..7=Sun); empty means every day.
+  /// [availableFrom]/[availableTo] are "HH:mm" 24h strings; null means
+  /// the whole day.
+  final List<int> availableDays;
+  final String? availableFrom;
+  final String? availableTo;
+
   /// Verified donor = at least one fulfilled donation as pledger.
   bool get isVerified => donationCount > 0;
+
+  /// True when [at] falls inside the donor's declared schedule.
+  bool isAvailableAt(DateTime at) {
+    if (availableDays.isNotEmpty && !availableDays.contains(at.weekday)) {
+      return false;
+    }
+    final String? from = availableFrom;
+    final String? to = availableTo;
+    if (from == null || to == null) return true;
+    final int now = at.hour * 60 + at.minute;
+    final int? f = _minutesOfDay(from);
+    final int? t = _minutesOfDay(to);
+    if (f == null || t == null) return true;
+    // Overnight ranges (e.g. 20:00-02:00) wrap past midnight.
+    return f <= t ? (now >= f && now <= t) : (now >= f || now <= t);
+  }
+
+  static int? _minutesOfDay(String hhmm) {
+    final List<String> parts = hhmm.split(':');
+    if (parts.length != 2) return null;
+    final int? h = int.tryParse(parts[0]);
+    final int? m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return h * 60 + m;
+  }
 }
