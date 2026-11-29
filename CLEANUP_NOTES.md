@@ -748,3 +748,79 @@ Two parallel "universes" were merged:
   now tolerate the error client-side (rules frozen). Widget tests added
   for the voice bubble and viewer download button.
 - flutter analyze: 0 issues. flutter build apk --debug: OK.
+
+## Bug-fix round — 12 device-reported bugs (voice branch)
+
+- Bug 1 (setup About field at top): root cause was NOT the Column order —
+  `BlTextField(maxLines: null)` uses `expands: true`, and its inner Column
+  handed the TextField UNBOUNDED height, so the 144px SizedBox still
+  produced an "infinite size" RenderError (grey box painted over the
+  layout, which read as the field jumping to the top). Fix: the field is
+  now an `Expanded` child inside BlTextField's Column so the bounded
+  height propagates. Regression test:
+  `test/profile_setup_step2_test.dart`.
+- Bugs 2 + 12 (one character navigates away): Home header and Search tab
+  both pushed `SearchResultsScreen` from a 300 ms Debouncer on
+  `onChanged`. Debouncer-driven navigation removed entirely (field +
+  dispose + `onSearchChanged` param); only `onSubmitted` navigates.
+- Bug 3 (empty query shows "results for B+ Blood" + everything):
+  `displayQuery` no longer falls back to a hard-coded group; an
+  empty/whitespace query skips `searchAll` entirely and shows a
+  localized "Type what you're looking for" state with no count header.
+  Dead `itemCount + 2`/`index == 1` slot removed; clear icon now
+  consistent across states.
+- Bugs 4 + 6 (Firestore failed-precondition on where+orderBy):
+  `WatchService.myWatchesStream`, `MyPledgesScreen._indexStream` and
+  `LeaderboardService.monthlyStream` now query by equality only and
+  sort/limit client-side — they work with OR without the composite
+  indexes. Indexes for watches / pledge_index / leaderboard were ALSO
+  added to `firestore.indexes.json` and `firebase deploy
+  --only firestore:indexes` SUCCEEDED (blood-link-5535e). Dead
+  `onRetry: () {}` buttons on Watchlist / My pledges / Leaderboard now
+  resubscribe the stream via a StreamBuilder key bump.
+- Bug 5 (no inbox badge): `ChatService.unreadConversationsStream()`
+  counts conversations with unread incoming messages (same unread math
+  as `conversationsStream`, minus the per-snapshot user-exists checks);
+  wired to the mail icon via new `HomeHeader.messageBadgeCount`
+  (caps at "9+").
+- Bug 7 (Google sign-in dead): root cause in code — `google_sign_in`
+  v7 `initialize()` was called WITHOUT `serverClientId`, and this
+  project's `google-services.json` has an EMPTY `oauth_client` list, so
+  `authenticate()` always threw `clientConfigurationError`
+  ("serverClientId must be provided on Android"). Fix: sign-in and
+  Google re-auth now go through `FirebaseAuth.signInWithProvider` /
+  `reauthenticateWithProvider` (Credential Manager) — no client id
+  needed in code; `google_sign_in` removed from pubspec. STILL REQUIRED
+  IN CONSOLE (cannot be done from code): Firebase project
+  blood-link-5535e → Project settings → Your apps → Android app
+  (1:270284188546:android:997976809eb20f2fb37d9b) → Add fingerprint:
+  run `keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore"
+  -alias androiddebugkey -storepass android -keypass android` and add
+  the SHA-1; then re-download google-services.json (oauth_client will
+  populate) or let Firebase auto-create the Android OAuth client.
+- Bug 8 (donor profile photo / unlinked donors): verified the
+  avatarUrl path end-to-end (donorSubject → getUser(ownerId) →
+  _displayUser → UserAvatar data-URI decode) — it is correct for linked
+  donors; the data-URI avatar support was added in fix round 2. The real
+  defect was unlinked donors (`ownerId` null/empty): "Chat Now" opened
+  `ChatScreen(otherUserId: null)` — a dead conversation — and empty
+  ownerIds could leak into badges/requests queries. Fix: `_otherUid`
+  getter normalizes the uid; unlinked profiles disable Chat + favourite
+  and never fetch account data. Linked-donor photo display to be
+  confirmed on device.
+- Bug 9 (only 3 tags on Search): `_TagRow` now uses `allTags` (every tag
+  with its real request count) in a horizontal scroller.
+- Bug 10 (pledger list public): `CampaignDetailScreen` gates the
+  pledger rows behind `request.ownerId == currentUser.uid`; non-owners
+  see progress ring + units + pledger COUNT only. PostDetailsScreen's
+  pledges dialog untouched per scope.
+- Bug 11 (empty thank-you wall): `markRequestFulfilled` now auto-posts
+  one default thank-you per pledger via `ThankYouService.postThanks`
+  (localized 'Thank you for your donation!' EN+AR, resolved through
+  `AppStrings.translate` + `AppPrefs.language`), after checking the
+  `{requestId}_{pledgerUid}` doc does not exist — custom owner notes
+  always win; best-effort, never fails fulfilment.
+- Verification: `flutter analyze` 0 issues after every phase;
+  `flutter build apk --debug` OK first try (no build_errors.md needed).
+  Device check skipped — no Android device connected this session
+  (Windows/Chrome/Edge only); widget regression test covers bug 1.

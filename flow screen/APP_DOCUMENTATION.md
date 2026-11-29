@@ -151,8 +151,10 @@ Skip or Home → `HomeScreen` (reset stack). Home button enabled only when a
 custom avatar is set (`user.hasCustomAvatar`).
 
 ### 14 Home — `lib/screens/home/home_screen.dart` `HomeScreen`
-Header (avatar, name, "Donate Blood: On/Off" from provider, mail icon → Inbox,
-bell icon → Notification, search field submit → SearchResults), promo banner,
+Header (avatar, name, "Donate Blood: On/Off" from provider, mail icon → Inbox
+with unread-conversation badge via `ChatService.unreadConversationsStream`,
+bell icon → Notification with unread-notification badge, search field —
+submit-only → `SearchResultsScreen`; typing never navigates), promo banner,
 "Activity As" 4 cards, "Blood Group" 8 chips, "Recently Viewed" cards,
 "Our Contribution" tiles, "Recent Post" horizontal cards, bottom nav.
 - Activity cards (order): Blood Donor → `BloodDonorScreen` (19); Blood Recepent
@@ -178,7 +180,9 @@ Shows one `BloodRequestModel` (optional `request` param; falls back to a sample
 Shows the TAPPED person's data (`subject` param: donor or requester) — name,
 age, gender, city, country, mobile (`tel:` dialer), email, avatar, About, and
 their other requests. **Chat Now → `ChatScreen`** with their `ownerId`.
-Reached from donor cards, search results, Donate Us.
+Reached from donor cards, search results, Donate Us. Donor entries with no
+usable `ownerId` (unlinked donors) render read-only: Chat and favourite are
+disabled and no account data is fetched — the embedded donor fields only.
 
 ### 19 Blood Donar — `lib/screens/blood_donor.dart` `BloodDonorScreen`
 Place selector (→ `SelectCityScreen`), live `donors` filtered by city and
@@ -200,11 +204,12 @@ Firestore `requests` via `BloodDataProvider.createRequest`. Get Started →
 `BloodRequestScreen` (15) where the new request appears at the top.
 
 ### 24 Search — `lib/screens/search_screen.dart` `SearchScreen`
-Search field (submit → `SearchResultsScreen`), Blood Group chip grid (→
-`DonorSearchResultsScreen`), Best Tags chips (→ `TagDetailScreen`), Recent
+Search field (submit-only → `SearchResultsScreen`; typing never navigates),
+Blood Group chip grid (→ `DonorSearchResultsScreen`), Tags row — ALL tags
+(`BloodDataProvider.allTags`) in a horizontal scroller, each chip showing
+its request count (→ `TagDetailScreen`), Recent
 Blood Request cards (→ `PostDetailsScreen`), Recent Blood Donor card (→
 `ProfileDetailsScreen`), bottom nav (Home/Search stay/More → `MoreScreen`).
-All content hard-coded.
 
 ### 25 Blood Search (donor results) — `lib/screens/donor_search_results_screen.dart` `DonorSearchResultsScreen`
 Same layout as 27 but donor results filtered from live `donors`. Card →
@@ -215,9 +220,12 @@ Same layout as 27 but donor results filtered from live `donors`. Card →
 
 ### 27 Search results — `lib/screens/search_results_screen.dart` `SearchResultsScreen`
 Results from `BloodDataProvider.searchAll(query)` (live requests + donors,
-case-insensitive, Arabic-safe). Request cards →
+case-insensitive, Arabic-safe) — the search runs ONLY for a non-empty
+query; an empty/whitespace query shows a localized "Type what you're
+looking for" empty state with no count header. Request cards →
 `PostDetailsScreen(request:)`; donor card (`isDonor`) → `ProfileDetailsScreen`.
-Search bar → `SearchScreen`. Bottom nav → Home/Search/More.
+In-screen typing still live-filters results via a debounced `_query`.
+Bottom nav → Home/Search/More.
 
 ### 28 Search no result — merged into `SearchResultsScreen`
 An empty result set shows the inline `EmptyStateView` ("Sorry nothing
@@ -460,7 +468,8 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
   auth), `BloodDataProvider` (ChangeNotifier over Firestore
   requests/donors + seed), `BloodDataService` (pure search/filter helpers),
   `ChatService` (conversations/messages Firestore incl.
-  `sendVoiceMessage`), `VoicePlayerService` (single shared audio
+  `sendVoiceMessage` + `unreadConversationsStream` for the Home inbox
+  badge), `VoicePlayerService` (single shared audio
   player), `AudioPipeline`/`ImagePipeline` (base64 media encoding +
   size guards), `NotificationService`
   (notifications collection), `AvatarService` (image_picker → Storage),
@@ -546,8 +555,11 @@ Screen-local widgets (not shared): `screens/home/widgets/*`,
 - New-request notifications are broadcast to ALL other users (demo); unread
   badge + in-app banner work while the app is open. Push while closed needs
   FCM/Cloud Functions (Blaze) — not configured.
-- Social login (Facebook/Google) shows an informational notice — providers
-  are not enabled in the Firebase console.
+- Social login: Google Sign-In uses `FirebaseAuth.signInWithProvider
+  (GoogleAuthProvider())` (Credential Manager on Android) — no
+  google_sign_in plugin. Console still needs the Android OAuth client:
+  add the debug keystore SHA-1 to the Firebase Android app (see
+  CLEANUP_NOTES bug-fix round). Facebook remains informational only.
 - Directory "organizations" are demo listings without accounts; their Chat
   Now opens a persisted conversation under a stable `org_<i>` participant
   id (messages are stored but no org user reads them).
@@ -698,7 +710,11 @@ Flow:
 - Owner manage row gains "Mark fulfilled" (hint appears when
   pledgedUnits >= requested amount) -> `BloodDataProvider
   .markRequestFulfilled`: status='fulfilled', then per pledger a
-  donation record + lastDonationAt stamp + thank-you notification.
+  donation record + lastDonationAt stamp + thank-you notification +
+  AUTO thank-you note (`ThankYouService.postThanks` with the localized
+  default 'Thank you for your donation!' — skipped when a
+  `{requestId}_{pledgerUid}` doc already exists so custom owner notes
+  are never overwritten; best-effort, never fails fulfilment).
   Closing a request notifies every pledger ("closed before your
   donation"). Fulfilled requests stay visible only to the owner.
 - "My donations" (More menu -> `MyDonationsScreen`): donation history +
@@ -748,6 +764,13 @@ New files: `lib/models/pledge_model.dart`, `lib/models/donation_record.dart`,
 - **Navigation**: `lib/navigation/home_tabs.dart` `goToHomeTab` is the
   single router for the Home/Search/More pill on every screen that
   shows it (pushReplacement, no stacking).
+- **Index-free queries**: `WatchService.myWatchesStream`,
+  `MyPledgesScreen._indexStream` and `LeaderboardService.monthlyStream`
+  query by equality only and sort/limit client-side, so they work with
+  or without the composite indexes now declared in
+  `firestore.indexes.json` (watches, pledge_index, leaderboard —
+  deployed). Their error states have real retry (StreamBuilder key
+  bump resubscribes).
 
 ## Mega feature round (upgrade branch)
 
@@ -757,6 +780,9 @@ Firestore/Storage through existing services. Highlights:
 - Emergency SOS center (call 123, emergency contact, WhatsApp/SMS
   location share, nearest blood banks).
 - Campaigns = requests with isCampaign + campaignGoal and progress rings.
+  `CampaignDetailScreen` shows the pledger list (names/avatars) ONLY to
+  the campaign owner; everyone else sees the progress ring, units and a
+  pledger COUNT — never who pledged.
 - Certificates, badges/levels, verified-donor check, monthly leaderboard
   (opt-in), thank-you wall, saved-search watchlist, my pledges, blood
   banks directory with open-now hours, announcements board, health tips

@@ -280,3 +280,45 @@ Reusable code that already exists in the project. Check this file before creatin
   NSPhotoLibraryAddUsageDescription in Info.plist; compileSdk 37.
 - `test/chat_media_widgets_test.dart` — widget smoke tests for
   ChatVoiceBubble and the viewer download button.
+
+## Bug-fix round (12 device bugs, voice branch)
+
+- `lib/services/chat_service.dart` — added
+  `unreadConversationsStream()` (count of conversations with unread
+  incoming messages; same unread math as `conversationsStream`, skips
+  the per-snapshot user-existence checks).
+- `lib/screens/home/widgets/home_header.dart` — `HomeHeader` gained
+  `messageBadgeCount` (mail icon badge); `onSearchChanged` removed
+  (submit-only search).
+- `lib/services/auth_service.dart` — Google sign-in + re-auth now use
+  `FirebaseAuth.signInWithProvider`/`reauthenticateWithProvider`
+  (google_sign_in plugin removed from pubspec).
+- `lib/services/watch_service.dart` — `myWatchesStream()` queries by
+  userId only, sorts client-side (index-free).
+- `lib/services/leaderboard_service.dart` — `monthlyStream()` queries
+  by month only, sorts by count + caps at 100 client-side.
+- `lib/screens/my_pledges_screen.dart` — `pledge_index` query dropped
+  orderBy (client-side sort); StatefulWidget retry via StreamBuilder
+  key bump. Same retry pattern in `watchlist_screen.dart` and
+  `leaderboard_screen.dart`.
+- `lib/screens/profile_details.dart` — `_otherUid` getter normalizes
+  unlinked donors (null/empty ownerId): Chat Now disabled, favourite
+  star hidden, badges/requests scoped to the real uid only.
+- `lib/screens/campaigns_screen.dart` — `CampaignDetailScreen` shows
+  pledger rows only to the owner; others get a pledger count.
+- `lib/services/blood_data_provider.dart` — `markRequestFulfilled`
+  auto-posts a default thank-you per pledger via
+  `ThankYouService.postThanks` (existence check first, best-effort).
+- `lib/screens/search_screen.dart` — `_TagRow` now lists ALL tags
+  (`allTags`) horizontally with counts.
+- `lib/screens/search_results_screen.dart` — empty query shows a
+  localized prompt state; search runs only for non-empty queries;
+  dead list slot removed.
+- `lib/widgets/bl/bl_field.dart` — `BlTextField` with `maxLines: null`
+  now wraps the expands TextField in `Expanded` so a bounded parent
+  (fixed-height SizedBox) reaches it (fixes infinite-height error box).
+- `test/profile_setup_step2_test.dart` — widget regression test:
+  About field renders below the donate selector, no layout exceptions.
+- `firestore.indexes.json` — added composite indexes: watches
+  (userId+createdAt), pledge_index (userId+createdAt), leaderboard
+  (month+count). DEPLOYED to blood-link-5535e.
