@@ -237,6 +237,8 @@ class AppStrings {
     'They are all working as our volunteers. They work\nhard to make It a success.':
         'كلهم يعملون كمتطوعين لدينا. يعملون بجد\nلنجعلها نجاحًا.',
     'Call Now': 'اتصل الآن',
+    'Open in Maps': 'افتح في الخرائط',
+    'Could not open maps': 'تعذر فتح الخرائط',
     'Call': 'اتصال',
     'Chat Now': 'تحدث الآن',
     'Join Now': 'انضم الآن',

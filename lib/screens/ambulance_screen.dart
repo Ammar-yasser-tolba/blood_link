@@ -3,6 +3,7 @@ import '../core/utils/phone_launcher.dart';
 
 import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
+import '../core/utils/maps_launcher.dart';
 import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
 import '../services/app_prefs.dart';
@@ -67,6 +68,8 @@ class _AmbulanceScreenState extends State<AmbulanceScreen> {
                             : () => launchPhoneDialer(
                                   context, ambulances[i].phone!,
                                 ),
+                        onMapTap: () =>
+                            launchDirectoryMaps(context, ambulances[i]),
                       ),
                       if (i < ambulances.length - 1)
                         const SizedBox(height: 14),

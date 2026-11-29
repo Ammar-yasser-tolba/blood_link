@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
+import '../core/utils/maps_launcher.dart';
 import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
 import '../navigation/app_navigator.dart';
@@ -61,17 +62,20 @@ class _BloodDonateOrganizationScreenState extends State<BloodDonateOrganizationS
                     for (int i = 0; i < organizations.length; i++) ...[
                       // Flow: Chat Now -> Chat (36). Organizations have no
                       // user account, so the conversation uses a stable
-                      // org_<index> participant id — messages persist and
-                      // appear in the inbox like any other chat.
+                      // org id derived from governorate + name — the same
+                      // entry keeps the same conversation across filters.
                       DirectoryListingCard(
                         item: organizations[i],
                         onActionTap: () => AppNavigator.push(
                           context,
                           ChatScreen(
-                            otherUserId: 'org_$i',
+                            otherUserId:
+                                'org_${organizations[i].governorate}_${organizations[i].title}',
                             otherName: organizations[i].title,
                           ),
                         ),
+                        onMapTap: () => launchDirectoryMaps(
+                            context, organizations[i]),
                       ),
                       if (i < organizations.length - 1)
                         const SizedBox(height: 14),
