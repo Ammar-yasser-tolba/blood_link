@@ -18,6 +18,7 @@ class ChatConversation {
     required this.timestamp,
     this.unread = false,
     this.lastMessageIsImage = false,
+    this.lastMessageIsVoice = false,
     this.otherUserDeleted = false,
     this.blockedByMe = false,
   });
@@ -35,6 +36,10 @@ class ChatConversation {
   /// True when the last message is an image — the inbox shows a localized
   /// "Photo" label instead of raw text.
   final bool lastMessageIsImage;
+
+  /// True when the last message is a voice note — the inbox shows a
+  /// localized "Voice message" label.
+  final bool lastMessageIsVoice;
 
   /// True when the other participant's `users` doc no longer exists
   /// (account deleted) — the UI shows "Deleted user" instead of the stale
@@ -57,6 +62,8 @@ class ChatMessage {
     this.type = 'text',
     this.imageUrl,
     this.imageBase64,
+    this.audioBase64,
+    this.durationMs,
     this.createdAt,
   });
 
@@ -66,7 +73,7 @@ class ChatMessage {
   final bool outgoing;
   final String time;
 
-  /// 'text' or 'image'.
+  /// 'text', 'image' or 'voice'.
   final String type;
   final String? imageUrl;
 
@@ -77,10 +84,17 @@ class ChatMessage {
   /// is not provisioned on the Spark plan).
   final String? imageBase64;
 
+  /// Voice-note payload (base64 AAC/m4a data URI) and its length in ms.
+  final String? audioBase64;
+  final int? durationMs;
+
   bool get isImage =>
       type == 'image' &&
       ((imageUrl?.isNotEmpty ?? false) ||
           (imageBase64?.isNotEmpty ?? false));
+
+  bool get isVoice =>
+      type == 'voice' && (audioBase64?.isNotEmpty ?? false);
 }
 
 /// Firestore-backed chat: `conversations` docs hold both participant ids and
@@ -157,6 +171,7 @@ class ChatService {
       timestamp: timestamp,
       unread: unread,
       lastMessageIsImage: m['lastMessageType'] == 'image',
+      lastMessageIsVoice: m['lastMessageType'] == 'voice',
       // T7: `blockedBy` is stamped on the conversation doc when either
       // participant blocks the other — {uid: true} per blocker.
       blockedByMe:
@@ -216,6 +231,7 @@ class ChatService {
             timestamp: c.timestamp,
             unread: c.unread,
             lastMessageIsImage: c.lastMessageIsImage,
+            lastMessageIsVoice: c.lastMessageIsVoice,
             otherUserDeleted: exists[c.otherUserId] == false,
             blockedByMe: c.blockedByMe,
           ),
@@ -328,6 +344,8 @@ class ChatService {
             type: (m['type'] as String?) ?? 'text',
             imageUrl: m['imageUrl'] as String?,
             imageBase64: m['imageBase64'] as String?,
+            audioBase64: m['audioBase64'] as String?,
+            durationMs: (m['durationMs'] as num?)?.toInt(),
             createdAt: createdAt,
           );
         }).toList(growable: false);
@@ -541,6 +559,72 @@ class ChatService {
       return true;
     } catch (e) {
       debugPrint('sendImageMessage failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
+  }
+
+  /// Sends a voice-note message: writes a voice-type message doc carrying
+  /// the FULL base64 payload plus [durationMs] at create time (message
+  /// UPDATE rules only allow `deletedFor`, so nothing may be added later),
+  /// updates the conversation metadata and notifies the other participant.
+  /// [audioData] is the base64 data URI produced by AudioPipeline.
+  static Future<bool> sendVoiceMessage(
+    String conversationId,
+    String audioData, {
+    required int durationMs,
+    required String otherUserId,
+    required String myName,
+    String? otherName,
+  }) async {
+    final String? myUid = _myUid;
+    if (myUid == null ||
+        conversationId.isEmpty ||
+        audioData.isEmpty) {
+      return false;
+    }
+    try {
+      await _ensureConversation(
+        conversationId,
+        otherUserId: otherUserId,
+        myName: myName,
+        otherName: otherName,
+      );
+      final DocumentReference<Map<String, dynamic>> convRef =
+          _conversations.doc(conversationId);
+      await convRef.collection('messages').add(<String, dynamic>{
+        'type': 'voice',
+        'audioBase64': audioData,
+        'durationMs': durationMs,
+        'senderId': myUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await convRef.set(<String, dynamic>{
+        'lastMessage': 'Voice message',
+        'lastMessageType': 'voice',
+        'lastSenderId': myUid,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (otherUserId.isNotEmpty) {
+        try {
+          await _db.collection('notifications').add(
+              <String, dynamic>{
+            'userId': otherUserId,
+            'senderId': myUid,
+            'type': 'message',
+            'title': 'New message',
+            'body': 'Sent a voice message',
+            'senderName': myName.isEmpty ? 'Someone' : myName,
+            'conversationId': conversationId,
+            'createdAt': FieldValue.serverTimestamp(),
+            'read': false,
+          });
+        } catch (e) {
+          debugPrint('chat notification failed: ${_errorCode(e)} ($e)');
+        }
+      }
+      return true;
+    } catch (e) {
+      debugPrint('sendVoiceMessage failed: ${_errorCode(e)} ($e)');
       return false;
     }
   }

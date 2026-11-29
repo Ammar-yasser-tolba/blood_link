@@ -68,5 +68,7 @@
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Blood Link uses your location only when you share it from the Emergency SOS screen.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Blood Link uses the microphone only when you record a voice message in chat.</string>
 </dict>
 </plist>

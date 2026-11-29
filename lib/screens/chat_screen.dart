@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,10 +6,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
+import 'package:record/record.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../core/utils/audio_pipeline.dart';
 import '../core/utils/image_pipeline.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
@@ -16,6 +20,7 @@ import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../services/chat_service.dart';
 import '../services/user_service.dart';
+import '../services/voice_player.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/user_report_dialog.dart';
@@ -63,6 +68,18 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Optimistic image uploads shown as outgoing bubbles with progress
   /// until the Firestore message arrives through the stream.
   final List<_PendingImage> _pendingImages = <_PendingImage>[];
+
+  /// Optimistic voice notes shown as outgoing bubbles until the
+  /// Firestore message arrives through the stream.
+  final List<_PendingVoice> _pendingVoices = <_PendingVoice>[];
+
+  /// Voice recorder state: idle -> recording -> send/cancel. Recording
+  /// auto-stops at [AudioPipeline.maxDurationSeconds].
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  Duration _recordElapsed = Duration.zero;
+  Timer? _recordTicker;
+  DateTime? _recordStartedAt;
 
   @override
   void initState() {
@@ -318,6 +335,201 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToEnd();
   }
 
+  /// Mic tap -> runtime permission -> start an AAC/m4a recording into a
+  /// temp file. The composer swaps to the recording bar (live timer,
+  /// cancel, send). Auto-stops at 60 s via [_recordTicker].
+  Future<void> _startRecording() async {
+    final String? convId = _conversationId;
+    if (!mounted) return;
+    if (convId == null) {
+      _showSendError();
+      return;
+    }
+    // Runtime permission BEFORE the first recording (Android
+    // RECORD_AUDIO / iOS microphone usage description).
+    PermissionStatus status;
+    try {
+      status = await Permission.microphone.request();
+    } catch (e) {
+      debugPrint('mic permission request failed: $e');
+      status = PermissionStatus.denied;
+    }
+    if (!mounted) return;
+    if (!status.isGranted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            'Microphone permission is needed to record voice messages.')),
+      ));
+      return;
+    }
+    try {
+      final bool hasPerm = await _recorder.hasPermission();
+      if (!hasPerm) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(t(context,
+                'Microphone permission is needed to record voice messages.')),
+          ));
+        }
+        return;
+      }
+      final String path =
+          '${Directory.systemTemp.path}/bl_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          // 32 kbps mono voice — a full 60 s note stays ~240 KB raw,
+          // well under the 300 KB target.
+          bitRate: 32000,
+          sampleRate: 44100,
+          numChannels: 1,
+          autoGain: true,
+          echoCancel: true,
+          noiseSuppress: true,
+        ),
+        path: path,
+      );
+    } catch (e) {
+      debugPrint('recorder start failed: $e');
+      if (mounted) _showSendError();
+      return;
+    }
+    if (!mounted) {
+      await _recorder.stop();
+      return;
+    }
+    _recordStartedAt = DateTime.now();
+    _recordElapsed = Duration.zero;
+    _recordTicker = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      final DateTime? started = _recordStartedAt;
+      if (started == null || !mounted) return;
+      final Duration elapsed = DateTime.now().difference(started);
+      setState(() => _recordElapsed = elapsed);
+      if (elapsed >=
+          const Duration(seconds: AudioPipeline.maxDurationSeconds)) {
+        _stopRecording(send: true);
+      }
+    });
+    setState(() => _recording = true);
+  }
+
+  /// Stops the recorder. [send] false = discard the temp file; true =
+  /// size-check, then hand the bytes to the optimistic pending bubble.
+  Future<void> _stopRecording({required bool send}) async {
+    _recordTicker?.cancel();
+    _recordTicker = null;
+    final DateTime? started = _recordStartedAt;
+    _recordStartedAt = null;
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (e) {
+      debugPrint('recorder stop failed: $e');
+    }
+    if (!mounted) return;
+    final Duration elapsed = started == null
+        ? _recordElapsed
+        : DateTime.now().difference(started);
+    setState(() {
+      _recording = false;
+      _recordElapsed = Duration.zero;
+    });
+    if (!send || path == null || path.isEmpty) {
+      if (path != null && path.isNotEmpty) {
+        File(path).delete().ignore();
+      }
+      return;
+    }
+    final File file = File(path);
+    Uint8List bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (e) {
+      debugPrint('voice file read failed: $e');
+      bytes = Uint8List(0);
+    }
+    file.delete().ignore();
+    if (!mounted) return;
+    if (bytes.isEmpty) {
+      _showSendError();
+      return;
+    }
+    if (bytes.length > AudioPipeline.hardLimitBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            'Voice message is too large. Please record a shorter one.')),
+      ));
+      return;
+    }
+    final _PendingVoice pending = _PendingVoice(
+      bytes: bytes,
+      durationMs: elapsed.inMilliseconds,
+    );
+    setState(() {
+      _pendingVoices.add(pending);
+      pending.sending = true;
+    });
+    _scrollToEnd();
+    await _sendPendingVoice(pending);
+  }
+
+  /// Sends a recorded voice note: base64 data URI (AudioPipeline) ->
+  /// voice-type Firestore doc. Mirrors [_uploadAndSendImage]: on failure
+  /// the bubble stays flagged `failed` and Retry resends the same bytes.
+  Future<void> _sendPendingVoice(_PendingVoice pending) async {
+    final String? convId = _conversationId;
+    if (convId == null || !mounted) return;
+    setState(() {
+      pending.sending = true;
+      pending.failed = false;
+    });
+    pending.base64 ??= AudioPipeline.toBase64(pending.bytes);
+    String? otherId = _otherUserId ?? widget.otherUserId;
+    if (otherId == null || otherId.isEmpty) {
+      otherId = await ChatService.otherParticipantId(convId);
+      if (otherId != null && mounted) {
+        setState(() => _otherUserId = otherId);
+      }
+    }
+    if (!mounted) return;
+    final bool sent = await ChatService.sendVoiceMessage(
+      convId,
+      pending.base64!,
+      durationMs: pending.durationMs,
+      otherUserId: otherId ?? '',
+      myName: context.read<UserProvider>().user.name,
+      otherName: widget.otherName,
+    );
+    if (!mounted) return;
+    if (!sent) {
+      setState(() {
+        pending.sending = false;
+        pending.failed = true;
+      });
+      _showSendError(onRetry: () => _sendPendingVoice(pending));
+      return;
+    }
+    setState(() => _pendingVoices.remove(pending));
+    _scrollToEnd();
+  }
+
+  /// Sort key for merged message/pending rows: stream messages use their
+  /// server timestamp, pending optimistic bubbles their local send time.
+  static int _rowSortKey(Object item) {
+    if (item is ChatMessage) {
+      return item.createdAt?.millisecondsSinceEpoch ?? 0;
+    }
+    if (item is _PendingImage) return item.sentAt.millisecondsSinceEpoch;
+    if (item is _PendingVoice) return item.sentAt.millisecondsSinceEpoch;
+    return 0;
+  }
+
+  /// Outgoing flag for merged rows (pending bubbles are always outgoing).
+  static bool _rowOutgoing(Object item) {
+    if (item is ChatMessage) return item.outgoing;
+    return true;
+  }
+
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -328,6 +540,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _recordTicker?.cancel();
+    _recorder.dispose();
+    // Navigating away stops any in-progress voice playback.
+    unawaited(VoicePlayerService.instance.stop());
     _messageController.dispose();
     _messageFocus.dispose();
     _scrollController.dispose();
@@ -425,13 +641,22 @@ class _ChatScreenState extends State<ChatScreen> {
                       builder: (context, snapshot) {
                         final List<ChatMessage> messages =
                             snapshot.data ?? const <ChatMessage>[];
-                        if (messages.isNotEmpty) _scrollToEnd();
+                        // Merge pending optimistic bubbles with stream
+                        // messages by send time so a voice/image sent
+                        // before a text keeps its position.
+                        final List<Object> items = <Object>[
+                          ...messages,
+                          ..._pendingImages,
+                          ..._pendingVoices,
+                        ]..sort((Object a, Object b) =>
+                            _rowSortKey(a).compareTo(_rowSortKey(b)));
+                        if (items.isNotEmpty) _scrollToEnd();
                         if (snapshot.hasError) {
                           return Center(
                             child: Text(t(context, 'Could not load messages')),
                           );
                         }
-                        if (messages.isEmpty && snapshot.hasData) {
+                        if (items.isEmpty && snapshot.hasData) {
                           return Center(
                             child: Text(
                               t(context, 'No messages yet. Say hello!'),
@@ -448,44 +673,60 @@ class _ChatScreenState extends State<ChatScreen> {
                             horizontal: 16,
                             vertical: 12,
                           ),
-                          itemCount: messages.length + _pendingImages.length,
+                          itemCount: items.length,
                           itemBuilder: (context, i) {
-                            if (i >= messages.length) {
-                              final _PendingImage p =
-                                  _pendingImages[i - messages.length];
+                            final Object item = items[i];
+                            if (item is _PendingImage) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: ChatMessageRow(
                                   text: '',
                                   outgoing: true,
-                                  localImageFile: p.file,
-                                  uploadProgress: p.failed
+                                  localImageFile: item.file,
+                                  uploadProgress: item.failed
                                       ? null
-                                      : (p.sending ? p.progress : null),
-                                  imageFailed: p.failed,
+                                      : (item.sending ? item.progress : null),
+                                  imageFailed: item.failed,
                                   onImageRetry: () =>
-                                      _uploadAndSendImage(p),
+                                      _uploadAndSendImage(item),
                                 ),
                               );
                             }
-                            final ChatMessage m = messages[i];
+                            if (item is _PendingVoice) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: ChatMessageRow(
+                                  text: '',
+                                  outgoing: true,
+                                  audioBytes: item.bytes,
+                                  voiceDurationMs: item.durationMs,
+                                  voiceId: item.id,
+                                  voiceSending: item.sending,
+                                  voiceFailed: item.failed,
+                                  onVoiceRetry: () =>
+                                      _sendPendingVoice(item),
+                                ),
+                              );
+                            }
+                            final ChatMessage m = item as ChatMessage;
                             final bool isLastOutgoing = m.outgoing &&
-                                (i == messages.length - 1 ||
-                                    !messages
-                                        .skip(i + 1)
-                                        .any((ChatMessage x) => x.outgoing));
+                                !items
+                                    .skip(i + 1)
+                                    .any((Object x) => _rowOutgoing(x));
                             final bool read = m.outgoing &&
                                 otherReadAt != null &&
                                 m.createdAt != null &&
                                 !m.createdAt!.isAfter(otherReadAt) &&
                                 isLastOutgoing;
+                            final Object? prev = i > 0 ? items[i - 1] : null;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
                               child: ChatMessageRow(
                                 text: m.text,
                                 outgoing: m.outgoing,
                                 showAvatar: i == 0 ||
-                                    messages[i - 1].outgoing != m.outgoing,
+                                    prev == null ||
+                                    _rowOutgoing(prev) != m.outgoing,
                                 avatar: RemoteUserAvatar(
                                   userId: _otherUserId,
                                   size: 40,
@@ -493,6 +734,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                 imageUrl: m.isImage ? m.imageUrl : null,
                                 imageBytes:
                                     ImagePipeline.decodeBytes(m.imageBase64),
+                                audioBase64:
+                                    m.isVoice ? m.audioBase64 : null,
+                                voiceDurationMs: m.durationMs,
+                                voiceId: m.id,
                                 isRead: read,
                                 onLongPress: () => _confirmDeleteForMe(
                                   context,
@@ -532,11 +777,19 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   );
                 }
+                if (_recording) {
+                  return _RecordingBar(
+                    elapsed: _recordElapsed,
+                    onCancel: () => _stopRecording(send: false),
+                    onSend: () => _stopRecording(send: true),
+                  );
+                }
                 return _ComposerBar(
                   controller: _messageController,
                   focusNode: _messageFocus,
                   onSend: _send,
                   onImageTap: _sendImage,
+                  onMicTap: _startRecording,
                 );
               },
             ),
@@ -662,6 +915,10 @@ class _PendingImage {
   _PendingImage(this.file);
 
   final File file;
+
+  /// Local send time — used to interleave pending bubbles with stream
+  /// messages by chronological order.
+  final DateTime sentAt = DateTime.now();
   double progress = 0;
 
   /// Compressed JPEG bytes + base64 payload produced by ImagePipeline.
@@ -674,17 +931,123 @@ class _PendingImage {
   bool sending = false;
 }
 
+/// Optimistic voice note: recorded AAC bytes + duration, encoded to a
+/// base64 data URI only when the send is attempted (cached for retries).
+class _PendingVoice {
+  _PendingVoice({required this.bytes, required this.durationMs});
+
+  final Uint8List bytes;
+  final int durationMs;
+  final String id =
+      'pv_${DateTime.now().microsecondsSinceEpoch}';
+
+  /// Local send time — used to interleave pending bubbles with stream
+  /// messages by chronological order.
+  final DateTime sentAt = DateTime.now();
+  String? base64;
+  bool failed = false;
+  bool sending = false;
+}
+
+/// In-composer recording state: pulsing red dot, live `m:ss` timer,
+/// cancel (discard) and send (stop + send) buttons.
+class _RecordingBar extends StatelessWidget {
+  const _RecordingBar({
+    required this.elapsed,
+    required this.onCancel,
+    required this.onSend,
+  });
+
+  final Duration elapsed;
+  final VoidCallback onCancel;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+        decoration: BoxDecoration(
+          color: c.field,
+          borderRadius: BorderRadius.circular(BlTheme.radiusField),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.fiber_manual_record, size: 12, color: c.crimson),
+            const SizedBox(width: 8),
+            Text(
+              t(context, 'Recording'),
+              style: tt.bodyMedium?.copyWith(color: c.ink),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              AudioPipeline.formatDuration(elapsed.inMilliseconds),
+              style: tt.bodyMedium?.copyWith(color: c.hint),
+            ),
+            const Spacer(),
+            Semantics(
+              button: true,
+              label: t(context, 'Cancel recording'),
+              child: InkWell(
+                onTap: onCancel,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(Icons.close, size: 20, color: c.hint),
+                ),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: t(context, 'Send voice message'),
+              child: InkWell(
+                onTap: onSend,
+                borderRadius: BorderRadius.circular(24),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: c.crimson,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.send,
+                        size: 14,
+                        color: c.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ComposerBar extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSend;
   final VoidCallback onImageTap;
+  final VoidCallback onMicTap;
 
   const _ComposerBar({
     required this.controller,
     required this.focusNode,
     required this.onSend,
     required this.onImageTap,
+    required this.onMicTap,
   });
 
   @override
@@ -712,6 +1075,23 @@ class _ComposerBar extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   child: Icon(
                     Icons.image_outlined,
+                    size: 22,
+                    color: c.hint,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Semantics(
+              button: true,
+              label: t(context, 'Record voice message'),
+              child: InkWell(
+                onTap: onMicTap,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.mic_none,
                     size: 22,
                     color: c.hint,
                   ),
