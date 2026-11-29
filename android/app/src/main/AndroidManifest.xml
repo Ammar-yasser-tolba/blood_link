@@ -3,6 +3,9 @@
          user taps a share-my-location button. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Voice messages in chat: requested at runtime before the first
+         recording (see chat_screen.dart). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Blood Link"
         android:name="${applicationName}"

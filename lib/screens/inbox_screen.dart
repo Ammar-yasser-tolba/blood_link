@@ -154,7 +154,9 @@ class _InboxScreenState extends State<InboxScreen> {
                           name: displayName,
                           message: chat.lastMessageIsImage
                               ? t(context, 'Photo')
-                              : chat.lastMessage,
+                              : chat.lastMessageIsVoice
+                                  ? t(context, 'Voice message')
+                                  : chat.lastMessage,
                           timestamp: chat.timestamp,
                           showBlueDot: chat.unread,
                           avatar: RemoteUserAvatar(

@@ -853,6 +853,16 @@ class AppStrings {
     'Expired': 'منتهي',
     'Send photo': 'إرسال صورة',
     'Photo': 'صورة',
+    // --- Voice messages ---
+    'Voice message': 'رسالة صوتية',
+    'Record voice message': 'تسجيل رسالة صوتية',
+    'Send voice message': 'إرسال رسالة صوتية',
+    'Cancel recording': 'إلغاء التسجيل',
+    'Recording': 'جارٍ التسجيل',
+    'Microphone permission is needed to record voice messages.':
+        'يلزم إذن الميكروفون لتسجيل الرسائل الصوتية.',
+    'Voice message is too large. Please record a shorter one.':
+        'الرسالة الصوتية كبيرة جدًا. سجّل رسالة أقصر من فضلك.',
     'Close request': 'إغلاق الطلب',
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',
