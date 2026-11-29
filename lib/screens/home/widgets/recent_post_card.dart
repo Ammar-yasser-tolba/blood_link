@@ -59,6 +59,8 @@ class RecentPostCard extends StatelessWidget {
                           _TagChip(label: '#$tag'),
                         if (request.isUrgent)
                           _TagChip(label: '#${t(context, 'URGENT')}'),
+                        if (request.isHospital)
+                          _TagChip(label: '#${t(context, 'HOSPITAL')}'),
                       ],
                     ),
                   ),

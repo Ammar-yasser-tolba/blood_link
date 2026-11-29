@@ -284,6 +284,14 @@ class BlRequestCard extends StatelessWidget {
                             fg: c.badgeUrgentFg,
                           ),
                         ],
+                        if (request.isHospital) ...<Widget>[
+                          const SizedBox(width: 6),
+                          _MiniBadge(
+                            label: t(context, 'HOSPITAL'),
+                            bg: c.badgeVerifiedBg,
+                            fg: c.badgeVerifiedFg,
+                          ),
+                        ],
                         // F19: live countdown chip on urgent requests
                         // that carry a needed-by deadline.
                         if (request.isUrgent &&

@@ -235,6 +235,7 @@ class BloodDataProvider extends ChangeNotifier {
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
       urgency: (m['urgency'] as String?) ?? 'normal',
+      requestType: (m['requestType'] as String?) ?? 'public',
       isCampaign: m['isCampaign'] as bool? ?? false,
       campaignGoal: (m['campaignGoal'] as num?)?.toInt(),
       reportImageUrls:
@@ -392,6 +393,7 @@ class BloodDataProvider extends ChangeNotifier {
     bool isCampaign = false,
     int? campaignGoal,
     List<String> reportImageUrls = const <String>[],
+    String? requestType,
   }) async {
     final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
     try {
@@ -401,6 +403,7 @@ class BloodDataProvider extends ChangeNotifier {
         'bloodType': bloodType,
         'amount': amount,
         'hospitalName': hospitalName,
+        'requestType': requestType == 'hospital' ? 'hospital' : 'public',
         'neededBy': date != null ? Timestamp.fromDate(date) : null,
         'city': city,
         'contactName': contactName,
@@ -628,6 +631,7 @@ class BloodDataProvider extends ChangeNotifier {
     bool? isCampaign,
     int? campaignGoal,
     List<String>? reportImageUrls,
+    String? requestType,
   }) async {
     try {
       await _db.collection('requests').doc(requestId).set(
@@ -643,6 +647,7 @@ class BloodDataProvider extends ChangeNotifier {
             'phone': phone,
             'description': description,
             'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
+            'requestType': requestType == 'hospital' ? 'hospital' : 'public',
             'tags': tags ?? const <String>[],
             if (isCampaign != null) ...<String, dynamic>{
               'isCampaign': isCampaign,

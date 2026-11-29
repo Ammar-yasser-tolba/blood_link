@@ -1038,6 +1038,14 @@ class _RequestHeader extends StatelessWidget {
                       const SizedBox(width: 8),
                       const BlBadge(kind: BlBadgeKind.urgent),
                     ],
+                    // T9: hospital-issued requests carry a verified chip.
+                    if (item.isHospital) ...<Widget>[
+                      const SizedBox(width: 8),
+                      BlBadge(
+                        kind: BlBadgeKind.verified,
+                        label: t(context, 'HOSPITAL'),
+                      ),
+                    ],
                   ],
                 ),
                 // F19: live countdown to the needed-by deadline.

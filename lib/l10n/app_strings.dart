@@ -32,6 +32,12 @@ class AppStrings {
     'Pledges received': 'التزامات مستلمة',
     'Donations completed': 'تبرعات مكتملة',
     'Got it': 'حسنًا',
+    // --- Hospital requests (T9) ---
+    'Request type': 'نوع الطلب',
+    'Personal': 'شخصي',
+    'HOSPITAL': 'مستشفى',
+    'Hospital name is required for hospital requests.':
+        'اسم المستشفى مطلوب لطلبات المستشفيات.',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
