@@ -109,6 +109,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     required String confirmLabel,
     required Future<bool> Function() action,
     bool popOnSuccess = false,
+    Future<void> Function()? onSuccess,
   }) async {
     final bool? ok = await showDialog<bool>(
       context: context,
@@ -133,6 +134,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     if (popOnSuccess) {
       Navigator.of(context).maybePop();
     }
+    await onSuccess?.call();
   }
 
   void _closeOrReopen(BloodRequestModel item) {
@@ -283,7 +285,32 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       action: () => context
           .read<BloodDataProvider>()
           .markRequestFulfilled(item),
+      // T3: right after fulfilment, prompt a rating for every pledger
+      // who has not been rated yet on this request.
+      onSuccess: () => _promptRatingsAfterFulfil(item),
     );
+  }
+
+  /// T3: sequentially offers the owner a rating dialog for each pledger
+  /// not yet rated on this request. Skipping (Cancel) moves to the next.
+  Future<void> _promptRatingsAfterFulfil(
+      BloodRequestModel item) async {
+    final String? requestId = item.id;
+    if (requestId == null || requestId.isEmpty || !mounted) return;
+    final List<PledgeModel> pledges =
+        await PledgeService.listPledges(requestId);
+    if (!mounted) return;
+    final Set<String> rated =
+        await RatingService.myRatingsStream(requestId).first;
+    if (!mounted) return;
+    for (final PledgeModel pledge in pledges) {
+      if (rated.contains(pledge.uid)) continue;
+      if (!mounted) return;
+      await _ratePledger(item, pledge);
+      // Re-read so a rating submitted in this loop is never re-prompted.
+      rated.addAll(
+          await RatingService.myRatingsStream(requestId).first);
+    }
   }
 
   /// Opens the pledges list (avatar, name, date) for this request.
