@@ -222,6 +222,13 @@ class BloodDataProvider extends ChangeNotifier {
       available: m['available'] as bool? ?? true,
       lastDonationAt: _tsDate(m['lastDonationAt']),
       donationCount: (m['donationCount'] as num?)?.toInt() ?? 0,
+      availableDays: (m['availableDays'] as List?)
+              ?.whereType<num>()
+              .map((num n) => n.toInt())
+              .toList() ??
+          const <int>[],
+      availableFrom: _emptyToNull(m['availableFrom'] as String?),
+      availableTo: _emptyToNull(m['availableTo'] as String?),
     );
   }
 
@@ -235,6 +242,10 @@ class BloodDataProvider extends ChangeNotifier {
 
   static DateTime? _tsDate(Object? v) =>
       v is Timestamp ? v.toDate() : null;
+
+  /// Schedule fields are stored as "" when unset — normalize to null.
+  static String? _emptyToNull(String? v) =>
+      (v == null || v.isEmpty) ? null : v;
 
   static const List<String> _months = <String>[
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -641,6 +652,9 @@ class BloodDataProvider extends ChangeNotifier {
     String? bloodGroup,
     String? city,
     String? phone,
+    List<int>? availableDays,
+    String? availableFrom,
+    String? availableTo,
   }) async {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return false;
@@ -657,6 +671,11 @@ class BloodDataProvider extends ChangeNotifier {
         'city': city,
         'available': available,
         'updatedAt': FieldValue.serverTimestamp(),
+        // F17 schedule fields — written only when the caller supplies
+        // them so the Home header toggle never wipes an existing plan.
+        'availableDays': ?availableDays,
+        'availableFrom': ?availableFrom,
+        'availableTo': ?availableTo,
       };
       if (snap.docs.isNotEmpty) {
         await snap.docs.first.reference
@@ -671,6 +690,36 @@ class BloodDataProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('setDonorAvailability failed: $e');
+      return false;
+    }
+  }
+
+  /// F17: updates ONLY the availability schedule on the current user's
+  /// donors doc. Returns false when no donor entry exists yet — the
+  /// donor must first become available through the normal flow.
+  Future<bool> updateDonorSchedule({
+    required List<int> availableDays,
+    String? availableFrom,
+    String? availableTo,
+  }) async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: uid)
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) return false;
+      await snap.docs.first.reference.set(<String, dynamic>{
+        'availableDays': availableDays,
+        'availableFrom': availableFrom,
+        'availableTo': availableTo,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('updateDonorSchedule failed: $e');
       return false;
     }
   }

@@ -301,6 +301,35 @@ class BloodDonorCard extends StatelessWidget {
                             ),
                           ],
                         ),
+                        // F17: declared availability schedule, with a
+                        // live "available now" dot when it matches.
+                        if (donor.availableDays.isNotEmpty ||
+                            donor.availableFrom != null) ...<Widget>[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.schedule,
+                                size: 13,
+                                color: donor.isAvailableAt(DateTime.now())
+                                    ? c.success
+                                    : c.hint,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  _availabilityLabel(context, donor),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: tt.bodySmall?.copyWith(
+                                    color: c.hint,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -384,4 +413,23 @@ class BloodFilterChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Compact localized availability summary for a donor card (F17):
+/// "Sat, Sun • 09:00–18:00" / "Every day • All day".
+String _availabilityLabel(BuildContext context, DonorModel donor) {
+  const List<String> dayKeys = <String>[
+    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
+  ];
+  final String days = donor.availableDays.isEmpty
+      ? t(context, 'Every day')
+      : donor.availableDays
+          .map((int d) => t(context, dayKeys[d - 1]))
+          .join(', ');
+  final String? from = donor.availableFrom;
+  final String? to = donor.availableTo;
+  final String times = (from == null || to == null)
+      ? t(context, 'All day')
+      : '$from–$to';
+  return '$days • $times';
 }

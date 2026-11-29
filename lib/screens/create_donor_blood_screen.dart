@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/donor_model.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../models/donor_info_row_model.dart';
@@ -28,6 +30,51 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   bool _busy = false;
   String? _error;
 
+  /// F17 availability schedule: ISO weekdays (empty = every day) and an
+  /// optional HH:mm time window (null = all day).
+  final Set<int> _days = <int>{};
+  TimeOfDay? _from;
+  TimeOfDay? _to;
+  bool _scheduleLoaded = false;
+
+  static const List<String> _dayKeys = <String>[
+    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
+  ];
+
+  /// The signed-in user's own donors-doc schedule, if it exists.
+  DonorModel? _ownDonor(BuildContext context) {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    for (final DonorModel d
+        in context.read<BloodDataProvider>().donors) {
+      if (d.ownerId == uid) return d;
+    }
+    return null;
+  }
+
+  void _ensureScheduleLoaded(BuildContext context) {
+    if (_scheduleLoaded) return;
+    _scheduleLoaded = true;
+    final DonorModel? d = _ownDonor(context);
+    if (d == null) return;
+    _days.addAll(d.availableDays);
+    _from = _parseTod(d.availableFrom);
+    _to = _parseTod(d.availableTo);
+  }
+
+  static TimeOfDay? _parseTod(String? hhmm) {
+    if (hhmm == null || hhmm.isEmpty) return null;
+    final List<String> p = hhmm.split(':');
+    if (p.length != 2) return null;
+    final int? h = int.tryParse(p[0]);
+    final int? m = int.tryParse(p[1]);
+    if (h == null || m == null) return null;
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  static String _fmtTod(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
   bool _switchValue(UserModel user) =>
       _consentDirty ? _consent : (user.donateBloodEnabled ?? _consent);
 
@@ -48,6 +95,20 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
           bloodGroup: user.bloodGroup,
           city: user.city,
           phone: user.mobile,
+          availableDays: _days.toList()..sort(),
+          availableFrom: _from == null ? '' : _fmtTod(_from!),
+          availableTo: _to == null ? '' : _fmtTod(_to!),
+        );
+  }
+
+  /// Persists the schedule on an existing donors doc (no-op when the
+  /// donor entry was just created — setDonorAvailability already wrote
+  /// the same fields).
+  Future<void> _saveSchedule() async {
+    await context.read<BloodDataProvider>().updateDonorSchedule(
+          availableDays: _days.toList()..sort(),
+          availableFrom: _from == null ? '' : _fmtTod(_from!),
+          availableTo: _to == null ? '' : _fmtTod(_to!),
         );
   }
 
@@ -98,6 +159,8 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
       setState(() => _error = t(context, 'Could not save. Please try again.'));
       return;
     }
+    await _saveSchedule();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -129,6 +192,8 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 children: <Widget>[
                   _buildConsentCard(context),
+                  const SizedBox(height: 16),
+                  _buildScheduleSection(context),
                   const SizedBox(height: 16),
                   BlCard(
                     padding: const EdgeInsets.symmetric(
@@ -174,6 +239,117 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// F17: day-of-week chips + optional from/to time window. Empty days
+  /// means "every day"; empty times mean "all day".
+  Widget _buildScheduleSection(BuildContext context) {
+    _ensureScheduleLoaded(context);
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return BlCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            t(context, 'Availability schedule'),
+            style: tt.titleSmall?.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            t(context, 'Pick the days and hours you can donate. Empty = any time.'),
+            style: tt.bodySmall?.copyWith(color: c.hint),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (int i = 0; i < _dayKeys.length; i++)
+                ChoiceChip(
+                  label: Text(t(context, _dayKeys[i])),
+                  selected: _days.contains(i + 1),
+                  onSelected: (bool sel) => setState(() {
+                    if (sel) {
+                      _days.add(i + 1);
+                    } else {
+                      _days.remove(i + 1);
+                    }
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _timeButton(
+                  context,
+                  label: t(context, 'From'),
+                  value: _from,
+                  onPick: (TimeOfDay? v) =>
+                      setState(() => _from = v),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _timeButton(
+                  context,
+                  label: t(context, 'To'),
+                  value: _to,
+                  onPick: (TimeOfDay? v) =>
+                      setState(() => _to = v),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timeButton(
+    BuildContext context, {
+    required String label,
+    required TimeOfDay? value,
+    required ValueChanged<TimeOfDay?> onPick,
+  }) {
+    final BlColors c = context.bl;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final TimeOfDay? picked = await showTimePicker(
+          context: context,
+          initialTime: value ?? TimeOfDay.now(),
+        );
+        if (picked != null) onPick(picked);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: c.field,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.fieldBorder),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.schedule, size: 16, color: c.hint),
+            const SizedBox(width: 8),
+            Text(
+              '$label: ${value == null ? '—' : _fmtTod(value)}',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: c.ink),
             ),
           ],
         ),
