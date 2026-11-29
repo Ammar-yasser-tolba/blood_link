@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/blood_groups.dart';
@@ -45,6 +49,13 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   /// Campaigns are requests with a unit goal (F2).
   bool _isCampaign = false;
 
+  /// Medical report photos (F14): newly picked local files plus the
+  /// existing URLs when editing. Up to 3 attachments.
+  final ImagePicker _imagePicker = ImagePicker();
+  final List<XFile> _reportPhotos = <XFile>[];
+  List<String> _existingReportUrls = const <String>[];
+  static const int _maxReportPhotos = 3;
+
   /// Selected tags, stored normalized with a single leading '#'.
   final List<String> _tags = <String>[];
 
@@ -80,6 +91,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _date = r.neededBy != null ? _formatDate(r.neededBy!) : null;
     _urgency = r.isUrgent ? 'Urgent' : 'Normal';
     _isCampaign = r.isCampaign;
+    _existingReportUrls = List<String>.of(r.reportImageUrls);
     if (r.campaignGoal != null) {
       _campaignGoalController.text = '${r.campaignGoal}';
     }
@@ -190,6 +202,47 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     });
   }
 
+  Future<void> _pickReportPhotos() async {
+    try {
+      final List<XFile> picked = await _imagePicker.pickMultiImage(
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (picked.isEmpty || !mounted) return;
+      setState(() {
+        final int room =
+            _maxReportPhotos - _existingReportUrls.length - _reportPhotos.length;
+        if (room > 0) {
+          _reportPhotos.addAll(picked.take(room));
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context, 'Could not pick the photo. Try again.')),
+        ));
+      }
+    }
+  }
+
+  /// Uploads picked report photos to Storage under the request and
+  /// returns their download URLs (existing URLs are kept separately).
+  Future<List<String>> _uploadReportPhotos(String requestId) async {
+    if (_reportPhotos.isEmpty) return const <String>[];
+    final List<String> urls = <String>[];
+    for (int i = 0; i < _reportPhotos.length; i++) {
+      try {
+        final Reference ref = FirebaseStorage.instance
+            .ref('request_reports/$requestId/$i.jpg');
+        await ref.putFile(File(_reportPhotos[i].path));
+        urls.add(await ref.getDownloadURL());
+      } catch (e) {
+        debugPrint('report photo upload failed: $e');
+      }
+    }
+    return urls;
+  }
+
   Future<void> _submit() async {
     setState(() => _error = null);
     if (_postTitleController.text.trim().isEmpty ||
@@ -218,6 +271,12 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     }
     setState(() => _busy = true);
     if (_isEdit) {
+      final String requestId = widget.request!.id ?? '';
+      final List<String> uploaded =
+          await _uploadReportPhotos(requestId);
+      final List<String> allUrls =
+          <String>[..._existingReportUrls, ...uploaded];
+      if (!mounted) return;
       final bool ok = await context.read<BloodDataProvider>().updateRequest(
             widget.request!.id ?? '',
             title: _postTitleController.text.trim(),
@@ -233,6 +292,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             tags: List<String>.of(_tags),
             isCampaign: _isCampaign,
             campaignGoal: campaignGoal,
+            reportImageUrls: allUrls,
           );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -265,15 +325,123 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           campaignGoal: campaignGoal,
         );
     if (!mounted) return;
-    setState(() => _busy = false);
     if (id == null) {
+      setState(() => _busy = false);
       setState(() => _error = t(context, 'Could not save the request. Try again.'));
       return;
     }
+    // Upload report photos under the new request, then store their URLs.
+    if (_reportPhotos.isNotEmpty) {
+      final List<String> urls = await _uploadReportPhotos(id);
+      if (!mounted) return;
+      if (urls.isNotEmpty) {
+        await context
+            .read<BloodDataProvider>()
+            .attachReportImages(id, urls);
+      }
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
     // Flow: submit -> Blood Request list (15); the new request appears at
     // the top via the live Firestore stream. pushReplacement so Back does
     // not return to the already-submitted form.
     AppNavigator.pushReplacement(context, const BloodRequestScreen());
+  }
+
+  Widget _buildReportPhotosSection(BlColors c, TextTheme tt) {
+    final bool canAdd =
+        _existingReportUrls.length + _reportPhotos.length < _maxReportPhotos;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          t(context, 'Medical report (optional)').toUpperCase(),
+          style: tt.labelMedium?.copyWith(
+            color: c.ink,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          t(context, 'Attach up to 3 photos of the medical report.'),
+          style: tt.bodySmall?.copyWith(color: c.hint),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (int i = 0; i < _existingReportUrls.length; i++)
+              _reportThumb(
+                child: Image.network(
+                  _existingReportUrls[i],
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Icon(Icons.broken_image,
+                      color: c.hint),
+                ),
+                onRemove: () => setState(() =>
+                    _existingReportUrls.removeAt(i)),
+                c: c,
+              ),
+            for (int i = 0; i < _reportPhotos.length; i++)
+              _reportThumb(
+                child: Image.file(File(_reportPhotos[i].path),
+                    fit: BoxFit.cover),
+                onRemove: () =>
+                    setState(() => _reportPhotos.removeAt(i)),
+                c: c,
+              ),
+            if (canAdd)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _pickReportPhotos,
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.fieldBorder),
+                  ),
+                  child: Icon(Icons.add_a_photo_outlined,
+                      color: c.crimson, size: 26),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _reportThumb({
+    required Widget child,
+    required VoidCallback onRemove,
+    required BlColors c,
+  }) {
+    return Stack(
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(width: 72, height: 72, child: child),
+        ),
+        Positioned(
+          top: 2,
+          right: 2,
+          child: GestureDetector(
+            onTap: onRemove,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   static DateTime? _parseDate(String label) {
@@ -401,6 +569,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     maxLines: 4,
                     textInputAction: TextInputAction.newline,
                   ),
+                  const SizedBox(height: 16),
+                  _buildReportPhotosSection(c, tt),
                   const SizedBox(height: 16),
                   Text(
                     t(context, 'Tags').toUpperCase(),

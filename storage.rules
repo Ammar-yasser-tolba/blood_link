@@ -18,6 +18,14 @@ service firebase.storage {
       allow read, write: if request.auth != null;
     }
 
+    // Request report photos live under request_reports/{requestId}/. The
+    // owner uploads them right after creating the request; Storage cannot
+    // cheaply verify ownership, so any signed-in user may read/write here
+    // (Firestore rules still gate who can see the request).
+    match /request_reports/{requestId}/{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+
     // Default deny for anything else.
     match /{allPaths=**} {
       allow read, write: if false;
