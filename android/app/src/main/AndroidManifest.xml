@@ -6,6 +6,11 @@
     <!-- Voice messages in chat: requested at runtime before the first
          recording (see chat_screen.dart). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Saving chat images to the gallery on Android 9 and below
+         (gal plugin); Android 10+ uses MediaStore, no permission needed. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29"/>
     <application
         android:label="Blood Link"
         android:name="${applicationName}"

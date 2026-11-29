@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
 import '../core/utils/audio_pipeline.dart';
+import '../l10n/app_strings.dart';
 import '../services/voice_player.dart';
 
 /// A single chat bubble sized to its text with the design's 12 px radius.
@@ -71,6 +73,74 @@ class ChatImageBubble extends StatelessWidget {
   final bool failed;
   final VoidCallback? onRetry;
 
+  /// Fetches [url] bytes over plain HTTP — used only for the gallery
+  /// download fallback when the message carries a network URL instead
+  /// of an inline base64 payload.
+  static Future<Uint8List?> _fetchBytes(String url) async {
+    HttpClient? client;
+    try {
+      client = HttpClient();
+      final HttpClientRequest req = await client.getUrl(Uri.parse(url));
+      final HttpClientResponse res = await req.close();
+      if (res.statusCode != HttpStatus.ok) return null;
+      final BytesBuilder bb = BytesBuilder(copy: false);
+      await for (final List<int> chunk in res) {
+        bb.add(chunk);
+      }
+      return bb.takeBytes();
+    } catch (_) {
+      return null;
+    } finally {
+      client?.close();
+    }
+  }
+
+  /// Saves the image to the device gallery. Source order: decoded
+  /// base64 bytes -> pending local file -> network URL. The viewer is a
+  /// full-screen dialog, so feedback snackbars are shown on the dialog's
+  /// own Scaffold (visible above the image).
+  Future<void> _download(BuildContext dialogContext) async {
+    Uint8List? bytes = imageBytes;
+    if (bytes == null && localFile != null) {
+      try {
+        bytes = await localFile!.readAsBytes();
+      } catch (_) {
+        bytes = null;
+      }
+    }
+    if ((bytes == null || bytes.isEmpty) &&
+        imageUrl != null &&
+        imageUrl!.isNotEmpty) {
+      bytes = await _fetchBytes(imageUrl!);
+    }
+    if (!dialogContext.mounted) return;
+    final ScaffoldMessengerState messenger =
+        ScaffoldMessenger.of(dialogContext);
+    if (bytes == null || bytes.isEmpty) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(t(dialogContext, 'Could not save image')),
+      ));
+      return;
+    }
+    try {
+      await Gal.putImageBytes(
+        bytes,
+        name:
+            'blood_link_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (!dialogContext.mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(t(dialogContext, 'Saved to gallery')),
+      ));
+    } catch (e) {
+      debugPrint('gallery save failed: $e');
+      if (!dialogContext.mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(t(dialogContext, 'Could not save image')),
+      ));
+    }
+  }
+
   void _openFullScreen(BuildContext context) {
     final BlColors c = context.bl;
     showDialog<void>(
@@ -78,7 +148,11 @@ class ChatImageBubble extends StatelessWidget {
       builder: (BuildContext dialogContext) => Dialog(
         backgroundColor: c.overlay,
         insetPadding: EdgeInsets.zero,
-        child: Stack(
+        // Scaffold inside the dialog so snackbars (save feedback) render
+        // above the full-screen image instead of behind the barrier.
+        child: Scaffold(
+          backgroundColor: c.overlay,
+          body: Stack(
           children: [
             InteractiveViewer(
               child: Center(
@@ -108,6 +182,15 @@ class ChatImageBubble extends StatelessWidget {
             ),
             PositionedDirectional(
               top: 12,
+              start: 12,
+              child: IconButton(
+                icon: Icon(Icons.download, color: c.onOverlay),
+                tooltip: t(dialogContext, 'Download'),
+                onPressed: () => _download(dialogContext),
+              ),
+            ),
+            PositionedDirectional(
+              top: 12,
               end: 12,
               child: IconButton(
                 icon: Icon(Icons.close, color: c.onOverlay),
@@ -115,6 +198,7 @@ class ChatImageBubble extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
