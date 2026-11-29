@@ -1,0 +1,98 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+/// One optional post-donation health note (evolution T6):
+/// `health_logs/{donorUid}_{requestId}` — hemoglobin and/or blood
+/// pressure the donor chooses to record after a fulfilled donation.
+/// Doc id is deterministic so re-logging the same donation updates the
+/// same entry instead of duplicating.
+class HealthLog {
+  const HealthLog({
+    required this.id,
+    this.userId,
+    this.requestId = '',
+    this.hemoglobin,
+    this.systolic,
+    this.diastolic,
+    this.loggedAt,
+  });
+
+  final String id;
+  final String? userId;
+  final String requestId;
+  final double? hemoglobin;
+  final int? systolic;
+  final int? diastolic;
+  final DateTime? loggedAt;
+
+  factory HealthLog.fromData(String id, Map<String, dynamic> m) {
+    final Object? at = m['loggedAt'];
+    return HealthLog(
+      id: id,
+      userId: m['userId'] as String?,
+      requestId: (m['requestId'] as String?) ?? '',
+      hemoglobin: (m['hemoglobin'] as num?)?.toDouble(),
+      systolic: (m['systolic'] as num?)?.toInt(),
+      diastolic: (m['diastolic'] as num?)?.toInt(),
+      loggedAt: at is Timestamp ? at.toDate() : null,
+    );
+  }
+
+  factory HealthLog.fromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    return HealthLog.fromData(doc.id, doc.data());
+  }
+}
+
+class HealthLogService {
+  HealthLogService._();
+
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
+
+  static CollectionReference<Map<String, dynamic>> get _col =>
+      _db.collection('health_logs');
+
+  static String _docId(String requestId) => '${_myUid}_$requestId';
+
+  /// The current user's health note for one donation, or null.
+  static Stream<HealthLog?> forDonationStream(String requestId) {
+    final String? uid = _myUid;
+    if (uid == null) return Stream<HealthLog?>.value(null);
+    return _col.doc(_docId(requestId)).snapshots().map(
+        (DocumentSnapshot<Map<String, dynamic>> snap) =>
+            snap.exists && snap.data() != null
+                ? HealthLog.fromData(snap.id, snap.data()!)
+                : null);
+  }
+
+  /// Saves (or updates) the health note for a donation. At least one
+  /// value must be provided; blanks are stored as null.
+  static Future<bool> log({
+    required String requestId,
+    double? hemoglobin,
+    int? systolic,
+    int? diastolic,
+  }) async {
+    final String? uid = _myUid;
+    if (uid == null || requestId.isEmpty) return false;
+    if (hemoglobin == null && systolic == null && diastolic == null) {
+      return false;
+    }
+    try {
+      await _col.doc(_docId(requestId)).set(<String, dynamic>{
+        'userId': uid,
+        'requestId': requestId,
+        'hemoglobin': hemoglobin,
+        'systolic': systolic,
+        'diastolic': diastolic,
+        'loggedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('health log failed: $e');
+      return false;
+    }
+  }
+}
