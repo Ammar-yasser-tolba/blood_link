@@ -16,8 +16,16 @@ import '../widgets/list_status_view.dart';
 /// Saved searches / watchlist (F8): the user saves a blood group +
 /// governorate (+ optional urgent-only) and gets an in-app notification
 /// whenever a matching request is created.
-class WatchlistScreen extends StatelessWidget {
+class WatchlistScreen extends StatefulWidget {
   const WatchlistScreen({super.key});
+
+  @override
+  State<WatchlistScreen> createState() => _WatchlistScreenState();
+}
+
+class _WatchlistScreenState extends State<WatchlistScreen> {
+  /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
+  int _retryKey = 0;
 
   Future<void> _addWatch(BuildContext context) async {
     String? bloodGroup;
@@ -129,12 +137,14 @@ class WatchlistScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Expanded(
               child: StreamBuilder<List<Watch>>(
+                key: ValueKey<int>(_retryKey),
                 stream: WatchService.myWatchesStream(),
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () =>
+                          setState(() => _retryKey++),
                       child: const SizedBox(height: 120),
                     );
                   }

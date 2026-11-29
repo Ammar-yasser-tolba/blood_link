@@ -14,8 +14,16 @@ import '../widgets/user_avatar.dart';
 /// donations. Only donors who kept "Show me on the leaderboard" enabled
 /// appear in the public list; every donor still sees their own rank in
 /// the highlighted footer card.
-class LeaderboardScreen extends StatelessWidget {
+class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
+
+  @override
+  State<LeaderboardScreen> createState() => _LeaderboardScreenState();
+}
+
+class _LeaderboardScreenState extends State<LeaderboardScreen> {
+  /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
+  int _retryKey = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +40,14 @@ class LeaderboardScreen extends StatelessWidget {
             BlTopBar(title: t(context, 'Monthly Leaderboard')),
             Expanded(
               child: StreamBuilder<List<LeaderboardEntry>>(
+                key: ValueKey<int>(_retryKey),
                 stream: LeaderboardService.monthlyStream(),
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () =>
+                          setState(() => _retryKey++),
                       child: const SizedBox(height: 120),
                     );
                   }

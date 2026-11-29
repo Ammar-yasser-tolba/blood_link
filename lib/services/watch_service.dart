@@ -63,6 +63,11 @@ class WatchService {
   static String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
 
   /// Live watches of the current user, newest first.
+  ///
+  /// No orderBy on the query: `where(userId) + orderBy(createdAt)` needs a
+  /// composite index that is not guaranteed to be deployed, and a missing
+  /// index fails the whole stream. Sorting client-side works with or
+  /// without the index (firestore.indexes.json also declares it).
   static Stream<List<Watch>> myWatchesStream() {
     final String? uid = _myUid;
     if (uid == null) {
@@ -71,11 +76,22 @@ class WatchService {
     return _db
         .collection('watches')
         .where('userId', isEqualTo: uid)
-        .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
-            .map(Watch.fromDoc)
-            .toList(growable: false));
+        .map((QuerySnapshot<Map<String, dynamic>> snap) {
+      final List<Watch> watches =
+          snap.docs.map(Watch.fromDoc).toList(growable: false);
+      watches.sort(_newestFirst);
+      return watches;
+    });
+  }
+
+  static int _newestFirst(Watch a, Watch b) {
+    final DateTime? x = a.createdAt;
+    final DateTime? y = b.createdAt;
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return y.compareTo(x);
   }
 
   static Future<bool> addWatch({
