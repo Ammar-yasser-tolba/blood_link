@@ -35,6 +35,11 @@ class BloodRequestModel {
   /// 'normal' (default) or 'urgent'.
   final String urgency;
 
+  /// Campaigns are requests with a unit goal: progress is shown as a ring
+  /// (pledgedUnits / campaignGoal) on the Campaigns screens.
+  final bool isCampaign;
+  final int? campaignGoal;
+
   /// Denormalized count of donation pledges on this request
   /// (`requests/{id}/pledges` is the source of truth; this mirrors it so
   /// list cards can show "2/3 units" progress without extra reads).
@@ -62,6 +67,8 @@ class BloodRequestModel {
     this.neededBy,
     this.createdAt,
     this.urgency = 'normal',
+    this.isCampaign = false,
+    this.campaignGoal,
     this.pledgedUnits = 0,
     this.lastDonationAt,
   });

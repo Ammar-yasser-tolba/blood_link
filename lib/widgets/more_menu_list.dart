@@ -7,6 +7,7 @@ import '../navigation/app_navigator.dart';
 import '../screens/ambulance_screen.dart';
 import '../screens/blog_screen.dart';
 import '../screens/blood_donate_organization_screen.dart';
+import '../screens/campaigns_screen.dart';
 import '../screens/compatibility_screen.dart';
 import '../screens/create_donor_blood_screen.dart';
 import '../screens/create_request.dart';
@@ -39,6 +40,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.settings_outlined, title: 'Settings'),
     MoreMenuItemModel(icon: Icons.compare_arrows, title: 'Compatibility'),
     MoreMenuItemModel(icon: Icons.volunteer_activism_outlined, title: 'Donate Us'),
+    MoreMenuItemModel(icon: Icons.campaign_outlined, title: 'Campaigns'),
   ];
 
   @override
@@ -89,6 +91,7 @@ class MoreMenuList extends StatelessWidget {
       'Settings' => const SettingsScreen(),
       'Compatibility' => const CompatibilityScreen(),
       'Donate Us' => const DonateUsScreen(),
+      'Campaigns' => const CampaignsScreen(),
       _ => null,
     };
     if (destination != null) {
