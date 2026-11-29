@@ -11,6 +11,8 @@ import 'package:provider/single_child_widget.dart';
 
 import 'core/theme/bl_theme.dart';
 import 'providers/locale_provider.dart';
+import 'services/in_app_banner.dart';
+import 'services/in_app_notifier.dart';
 import 'providers/theme_provider.dart';
 import 'providers/user_provider.dart';
 import 'services/app_prefs.dart';
@@ -31,6 +33,11 @@ Future<void> main() async {
   }
   runApp(const BloodLink());
 }
+
+/// Root navigator key — lets the app-level notification listener open
+/// targets and show banners regardless of which screen/tab is on top.
+final GlobalKey<NavigatorState> appNavigatorKey =
+    GlobalKey<NavigatorState>();
 
 class BloodLink extends StatelessWidget {
   const BloodLink({super.key});
@@ -55,6 +62,7 @@ class BloodLink extends StatelessWidget {
           builder: (context, localeProvider, themeProvider, _) {
             return MaterialApp(
               title: 'Blood Link',
+              navigatorKey: appNavigatorKey,
               debugShowCheckedModeBanner: false,
               theme: BlTheme.light(),
               darkTheme: BlTheme.dark(),
@@ -81,7 +89,9 @@ class BloodLink extends StatelessWidget {
                   data: mq.copyWith(
                     textScaler: TextScaler.linear(scale),
                   ),
-                  child: child ?? const SizedBox.shrink(),
+                  child: _NotifierStarter(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 );
               },
               home: const SplashScreen(),
@@ -128,6 +138,38 @@ class _AuthSyncState extends State<_AuthSync> {
   @override
   void dispose() {
     _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Starts the app-level notification banner listener once. Lives inside
+/// MaterialApp's builder so its context has Localizations + providers,
+/// and stays mounted for the whole session regardless of tab switches.
+class _NotifierStarter extends StatefulWidget {
+  const _NotifierStarter({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_NotifierStarter> createState() => _NotifierStarterState();
+}
+
+class _NotifierStarterState extends State<_NotifierStarter> {
+  @override
+  void initState() {
+    super.initState();
+    InAppBanner.navigatorKey = appNavigatorKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) InAppNotifier.start(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    InAppNotifier.stop();
     super.dispose();
   }
 
