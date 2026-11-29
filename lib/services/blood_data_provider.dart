@@ -91,10 +91,28 @@ class BloodDataProvider extends ChangeNotifier {
 
   /// Requests visible to the CURRENT user: all open ones plus their own
   /// closed/fulfilled ones. Every public list must use this.
-  List<BloodRequestModel> get visibleRequests => _requests
-      .where((BloodRequestModel r) =>
-          r.visibleTo(FirebaseAuth.instance.currentUser?.uid))
-      .toList(growable: false);
+  /// T10: urgent requests always sort first, then newest — the same
+  /// ordering on every screen that lists requests.
+  List<BloodRequestModel> get visibleRequests {
+    final List<BloodRequestModel> list = _requests
+        .where((BloodRequestModel r) =>
+            r.visibleTo(FirebaseAuth.instance.currentUser?.uid))
+        .toList();
+    list.sort(_urgentFirstThenNewest);
+    return list;
+  }
+
+  /// T10 comparator: urgent before normal, newest first inside each group.
+  static int _urgentFirstThenNewest(
+      BloodRequestModel a, BloodRequestModel b) {
+    if (a.isUrgent != b.isUrgent) return a.isUrgent ? -1 : 1;
+    final DateTime? ac = a.createdAt;
+    final DateTime? bc = b.createdAt;
+    if (ac == null && bc == null) return 0;
+    if (ac == null) return 1;
+    if (bc == null) return -1;
+    return bc.compareTo(ac);
+  }
 
   // Blood-group constants still live in BloodDataService (pure data).
   static List<String> get bloodGroups => BloodDataService.bloodGroups;

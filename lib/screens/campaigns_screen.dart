@@ -70,6 +70,10 @@ class CampaignsScreen extends StatelessWidget {
         .where((BloodRequestModel r) => r.isCampaign)
         .toList(growable: false)
       ..sort((BloodRequestModel a, BloodRequestModel b) {
+        // T10: urgent campaigns always lead the list.
+        if (a.isUrgent != b.isUrgent) {
+          return a.isUrgent ? -1 : 1;
+        }
         final int goalA = _goalOf(a);
         final int goalB = _goalOf(b);
         final double pA = goalA <= 0 ? 0 : a.pledgedUnits / goalA;
