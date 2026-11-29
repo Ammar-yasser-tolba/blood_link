@@ -123,6 +123,45 @@ class PledgeService {
     }
   }
 
+  /// T5: the pledger toggles "I'm on my way" on their own pledge doc.
+  /// One tap flips it; the timestamp always refreshes to now.
+  static Future<bool> setOnMyWay(String requestId, bool value) async {
+    final String? uid = _myUid;
+    if (uid == null || requestId.isEmpty) return false;
+    try {
+      await _col(requestId).doc(uid).set(<String, dynamic>{
+        'onMyWay': value,
+        'onMyWayAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('setOnMyWay failed: $e');
+      return false;
+    }
+  }
+
+  /// T5: the request owner confirms a pledger arrived. Stamps the pledge
+  /// and increments the request's `collectedUnits` exactly once — repeat
+  /// calls on an already-arrived pledge are no-ops.
+  static Future<bool> confirmArrival(
+      String requestId, PledgeModel pledge) async {
+    if (pledge.arrived) return true;
+    try {
+      await _col(requestId).doc(pledge.uid).set(<String, dynamic>{
+        'arrived': true,
+        'arrivedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await _db.collection('requests').doc(requestId).set(
+          <String, dynamic>{
+            'collectedUnits': FieldValue.increment(1),
+          }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('confirmArrival failed: $e');
+      return false;
+    }
+  }
+
   /// Cancels the current user's pledge: delete their doc, then -1.
   static Future<bool> cancelPledge(String requestId) async {
     final String? uid = _myUid;

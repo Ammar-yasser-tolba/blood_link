@@ -658,6 +658,11 @@ class AppStrings {
     'Time slot': 'الفترة الزمنية',
     'Bookings this day': 'الحجوزات في هذا اليوم',
     'Your booking': 'حجزك',
+    // --- On-my-way status (T5) ---
+    "I'm on my way": 'أنا في الطريق',
+    'On my way': 'في الطريق',
+    'Arrived': 'وصل',
+    'Confirm arrival': 'تأكيد الوصول',
     'Saved searches': 'عمليات البحث المحفوظة',
     'New saved search': 'بحث محفوظ جديد',
     'Any': 'الكل',
