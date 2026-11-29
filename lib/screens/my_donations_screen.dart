@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/utils/date_formatter.dart';
@@ -6,6 +8,7 @@ import '../l10n/app_strings.dart';
 import '../models/donation_record.dart';
 import '../services/donation_service.dart';
 import '../services/health_log_service.dart';
+import '../providers/user_provider.dart';
 import '../widgets/health_log_dialog.dart';
 import '../widgets/bl/bl_card.dart';
 import '../navigation/app_navigator.dart';
@@ -28,10 +31,35 @@ class MyDonationsScreen extends StatelessWidget {
     return left < 0 ? 0 : left;
   }
 
+  /// T13: plain-text export of the donation history for the share sheet.
+  static void _shareHistory(BuildContext context,
+      List<DonationRecord> donations, String languageCode) {
+    final String name =
+        context.read<UserProvider>().user.name.trim();
+    final List<String> lines = <String>[
+      'Blood Link — ${t(context, 'My donation history')}',
+      if (name.isNotEmpty) '${t(context, 'Name')}: $name',
+      '${t(context, 'Donations completed')}: ${donations.length}',
+      '',
+    ];
+    for (final DonationRecord r in donations) {
+      final List<String> parts = <String>[
+        if (r.createdAt != null)
+          formatDateLocalized(r.createdAt!, languageCode),
+        if ((r.hospitalName ?? '').isNotEmpty) r.hospitalName!,
+        if ((r.bloodType ?? '').isNotEmpty) r.bloodType!,
+        if (r.requestTitle.isNotEmpty) r.requestTitle,
+      ];
+      lines.add('• ${parts.join(' · ')}');
+    }
+    SharePlus.instance.share(ShareParams(text: lines.join('\n')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final String languageCode =
         Localizations.localeOf(context).languageCode;
+    final BlColors c = context.bl;
 
     return Scaffold(
       body: SafeArea(
@@ -73,7 +101,28 @@ class MyDonationsScreen extends StatelessWidget {
                         EmptyStateView(
                           message: t(context, 'No donations yet'),
                         )
-                      else
+                      else ...<Widget>[
+                        // T13: export the history as formatted text.
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: () => _shareHistory(
+                                context, donations, languageCode),
+                            icon: Icon(Icons.ios_share,
+                                size: 16, color: c.crimson),
+                            label: Text(
+                              t(context, 'Share donation history'),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelLarge
+                                  ?.copyWith(
+                                    color: c.crimson,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         for (int i = 0; i < donations.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(height: 12),
                           _DonationCard(
@@ -81,6 +130,7 @@ class MyDonationsScreen extends StatelessWidget {
                             languageCode: languageCode,
                           ),
                         ],
+                      ],
                     ],
                   );
                 },
