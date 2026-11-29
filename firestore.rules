@@ -100,7 +100,8 @@ service cloud.firestore {
           // The request owner stamps `lastDonationAt` on fulfilment; only
           // that single field may be changed by a non-owner.
           || (request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['lastDonationAt'])
+              .hasOnly(['lastDonationAt', 'donationCount',
+                  'verifiedDonor'])
               && request.resource.data.lastDonationAt is timestamp));
       allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;

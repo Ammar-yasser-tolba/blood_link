@@ -211,6 +211,7 @@ class BloodDataProvider extends ChangeNotifier {
       ownerId: m['ownerId'] as String?,
       available: m['available'] as bool? ?? true,
       lastDonationAt: _tsDate(m['lastDonationAt']),
+      donationCount: (m['donationCount'] as num?)?.toInt() ?? 0,
     );
   }
 

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/donor_model.dart';
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../services/badge_service.dart';
+import 'badge_chip.dart';
 import 'profile_widgets.dart';
 import '../l10n/app_strings.dart';
 
@@ -245,14 +247,38 @@ class BloodDonorCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          donor.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.titleSmall?.copyWith(
-                            color: c.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                donor.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tt.titleSmall?.copyWith(
+                                  color: c.ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            // Verified donor mark + highest badge level,
+                            // both driven by the real donationCount.
+                            if (donor.isVerified) ...<Widget>[
+                              const SizedBox(width: 4),
+                              const VerifiedMark(),
+                            ],
+                            if (BadgeService.topLevelFor(
+                                    donor.donationCount) !=
+                                null) ...<Widget>[
+                              const SizedBox(width: 4),
+                              Icon(
+                                BadgeService.topLevelFor(
+                                        donor.donationCount)!
+                                    .icon,
+                                size: 15,
+                                color: c.badgeInfoFg,
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Row(
