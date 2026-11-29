@@ -19,6 +19,7 @@ import 'services/app_prefs.dart';
 import 'services/auth_service.dart';
 import 'services/blood_data_provider.dart';
 import 'services/user_service.dart';
+import 'services/weekly_digest_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -163,7 +164,13 @@ class _NotifierStarterState extends State<_NotifierStarter> {
     super.initState();
     InAppBanner.navigatorKey = appNavigatorKey;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) InAppNotifier.start(context);
+      if (!mounted) return;
+      InAppNotifier.start(context);
+      // T8: weekly digest — delayed so the profile finishes loading and
+      // it never races the splash/onboarding flow.
+      Future<void>.delayed(const Duration(seconds: 5), () {
+        if (mounted) WeeklyDigestService.maybeShow(context);
+      });
     });
   }
 

@@ -26,6 +26,12 @@ class AppStrings {
     'No': 'لا',
     'Home': 'الرئيسية',
     'More': 'المزيد',
+    // --- Weekly digest (T8) ---
+    'Your week in Blood Link': 'أسبوعك في Blood Link',
+    'New matching requests': 'طلبات جديدة مطابقة',
+    'Pledges received': 'التزامات مستلمة',
+    'Donations completed': 'تبرعات مكتملة',
+    'Got it': 'حسنًا',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
