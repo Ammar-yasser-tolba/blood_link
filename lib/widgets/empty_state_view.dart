@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 
 class EmptyStateView extends StatelessWidget {
   final String message;
 
+  /// Optional first action (U6): a brand button under the message.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
   const EmptyStateView({
     super.key,
     this.message = 'Sorry nothing found',
+    this.actionLabel,
+    this.onAction,
   });
 
   @override
@@ -32,6 +39,20 @@ class EmptyStateView extends StatelessWidget {
               style: tt.titleMedium?.copyWith(color: c.inkMuted),
               textAlign: TextAlign.center,
             ),
+            if (actionLabel != null && onAction != null) ...<Widget>[
+              const SizedBox(height: 20),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.crimson,
+                  foregroundColor: c.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(BlTheme.radiusField),
+                  ),
+                ),
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
         ),
       ),

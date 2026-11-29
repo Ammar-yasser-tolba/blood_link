@@ -15,6 +15,7 @@ import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/user_avatar.dart';
+import 'create_request.dart';
 import 'post_details_screen.dart';
 
 /// Progress ring shared by the campaign list and detail: pledged units
@@ -92,6 +93,11 @@ class CampaignsScreen extends StatelessWidget {
                       message: t(
                         context,
                         'No campaigns yet. Create a request and enable campaign mode to start one.',
+                      ),
+                      actionLabel: t(context, 'Create Request'),
+                      onAction: () => AppNavigator.push(
+                        context,
+                        const CreateRequestScreen(),
                       ),
                     )
                   : ListView.separated(

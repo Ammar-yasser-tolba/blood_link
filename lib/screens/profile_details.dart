@@ -24,6 +24,7 @@ import '../widgets/badge_chip.dart';
 import '../widgets/blood_drop.dart';
 import '../services/blood_data_provider.dart';
 import 'create_request.dart';
+import 'donor_qr_card_screen.dart';
 import 'post_details_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
 import '../core/utils/phone_launcher.dart';
@@ -388,6 +389,19 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
+                  // U7: direct entry to the donor QR card (self only).
+                  if (!viewingOther) ...<Widget>[
+                    BlButton(
+                      label: t(context, 'My donor card'),
+                      icon: Icons.qr_code_2_outlined,
+                      variant: BlButtonVariant.secondary,
+                      onPressed: () => AppNavigator.push(
+                        context,
+                        const DonorQrCardScreen(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   Row(
                     children: <Widget>[
                       Expanded(
