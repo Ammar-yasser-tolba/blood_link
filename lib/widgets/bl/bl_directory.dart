@@ -292,6 +292,16 @@ class BlRequestCard extends StatelessWidget {
                             fg: c.badgeVerifiedFg,
                           ),
                         ],
+                        // T11: open request past its needed-by date shows
+                        // an Expired state until the owner acts.
+                        if (request.isPastDue) ...<Widget>[
+                          const SizedBox(width: 6),
+                          _MiniBadge(
+                            label: t(context, 'Expired'),
+                            bg: c.badgeExpiredBg,
+                            fg: c.badgeExpiredFg,
+                          ),
+                        ],
                         // F19: live countdown chip on urgent requests
                         // that carry a needed-by deadline.
                         if (request.isUrgent &&

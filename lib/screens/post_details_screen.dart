@@ -1046,6 +1046,14 @@ class _RequestHeader extends StatelessWidget {
                         label: t(context, 'HOSPITAL'),
                       ),
                     ],
+                    // T11: open request past its needed-by date.
+                    if (item.isPastDue) ...<Widget>[
+                      const SizedBox(width: 8),
+                      BlBadge(
+                        kind: BlBadgeKind.neutral,
+                        label: t(context, 'Expired'),
+                      ),
+                    ],
                   ],
                 ),
                 // F19: live countdown to the needed-by deadline.

@@ -39,6 +39,7 @@ class AppNotification {
         'donate-offer' => Icons.volunteer_activism_outlined,
         'favourite' => Icons.star_outline,
         'request-closed' => Icons.cancel_outlined,
+        'expiry' => Icons.event_busy_outlined,
         'campaign' => Icons.campaign_outlined,
         'watch' => Icons.bookmark_outline,
         _ => Icons.bloodtype,
@@ -48,7 +49,7 @@ class AppNotification {
   String get badgeLabel => switch (type) {
         'message' => 'Message',
         'donate-offer' || 'fulfilled' || 'favourite' => 'Donation',
-        'request-closed' => 'Request',
+        'request-closed' || 'expiry' => 'Request',
         'campaign' => 'Campaign',
         'watch' => 'Saved search',
         _ => 'Blood Request',

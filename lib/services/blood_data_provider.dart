@@ -131,6 +131,7 @@ class BloodDataProvider extends ChangeNotifier {
             .toList();
         _requestsLoaded = true;
         _hasError = false;
+        _maybeSendExpiryNudges();
         notifyListeners();
       },
       onError: (Object e) {
@@ -254,6 +255,7 @@ class BloodDataProvider extends ChangeNotifier {
       status: (m['status'] as String?) ?? 'open',
       urgency: (m['urgency'] as String?) ?? 'normal',
       requestType: (m['requestType'] as String?) ?? 'public',
+      expiryNudgeSent: m['expiryNudgeSent'] as bool? ?? false,
       isCampaign: m['isCampaign'] as bool? ?? false,
       campaignGoal: (m['campaignGoal'] as num?)?.toInt(),
       reportImageUrls:
@@ -389,6 +391,44 @@ class BloodDataProvider extends ChangeNotifier {
       if (r.id == id) return r;
     }
     return null;
+  }
+
+  /// T11: once per own open request whose neededBy has passed, stamp
+  /// `expiryNudgeSent` on the doc and send the owner a nudge notification
+  /// (close it or mark it fulfilled). Runs on every requests snapshot;
+  /// the doc flag makes repeats no-ops.
+  Future<void> _maybeSendExpiryNudges() async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    for (final BloodRequestModel r in _requests) {
+      if (r.ownerId != uid ||
+          !r.isOpen ||
+          r.expiryNudgeSent ||
+          r.id == null ||
+          !r.isPastDue) {
+        continue;
+      }
+      try {
+        // Stamp first so a failed notification can never double-send.
+        await _db.collection('requests').doc(r.id).set(
+            <String, dynamic>{
+              'expiryNudgeSent': true,
+              'expiryNudgedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true));
+        unawaited(NotificationService.notify(
+          userId: uid,
+          type: 'expiry',
+          title: 'Request past its date',
+          body:
+              '"${r.title}" passed its needed-by date — close it or mark it fulfilled.',
+          requestId: r.id,
+          requestOwnerId: uid,
+        ));
+      } catch (e) {
+        debugPrint('expiry nudge failed: $e');
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
