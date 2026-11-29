@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -228,6 +229,34 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  /// Long-press action: confirm then stamp `deletedFor` on the message.
+  Future<void> _confirmDeleteForMe(
+    BuildContext context,
+    String convId,
+    String messageId,
+  ) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(t(ctx, 'Delete message?')),
+        content: Text(t(ctx, 'This removes the message only for you.')),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t(ctx, 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t(ctx, 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ChatService.deleteMessageForMe(convId, messageId);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -247,7 +276,18 @@ class _ChatScreenState extends State<ChatScreen> {
             Expanded(
               child: convId == null
                   ? Center(child: Text(t(context, 'Could not open chat')))
-                  : StreamBuilder<List<ChatMessage>>(
+                  : StreamBuilder<Map<String, dynamic>>(
+                      stream: ChatService.readMarkersStream(convId),
+                      builder: (context, readSnap) {
+                        final Map<String, dynamic> readBy =
+                            readSnap.data ?? const <String, dynamic>{};
+                        final Object? otherRead =
+                            readBy[_otherUserId ?? ''];
+                        DateTime? otherReadAt;
+                        if (otherRead is Timestamp) {
+                          otherReadAt = otherRead.toDate();
+                        }
+                        return StreamBuilder<List<ChatMessage>>(
                       stream: ChatService.messagesStream(convId),
                       builder: (context, snapshot) {
                         final List<ChatMessage> messages =
@@ -291,6 +331,16 @@ class _ChatScreenState extends State<ChatScreen> {
                               );
                             }
                             final ChatMessage m = messages[i];
+                            final bool isLastOutgoing = m.outgoing &&
+                                (i == messages.length - 1 ||
+                                    !messages
+                                        .skip(i + 1)
+                                        .any((ChatMessage x) => x.outgoing));
+                            final bool read = m.outgoing &&
+                                otherReadAt != null &&
+                                m.createdAt != null &&
+                                !m.createdAt!.isAfter(otherReadAt) &&
+                                isLastOutgoing;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
                               child: ChatMessageRow(
@@ -303,9 +353,17 @@ class _ChatScreenState extends State<ChatScreen> {
                                   size: 40,
                                 ),
                                 imageUrl: m.isImage ? m.imageUrl : null,
+                                isRead: read,
+                                onLongPress: () => _confirmDeleteForMe(
+                                  context,
+                                  convId,
+                                  m.id,
+                                ),
                               ),
                             );
                           },
+                        );
+                      },
                         );
                       },
                     ),

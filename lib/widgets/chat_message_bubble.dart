@@ -184,6 +184,12 @@ class ChatMessageRow extends StatelessWidget {
   final File? localImageFile;
   final double? uploadProgress;
 
+  /// Read receipt for outgoing messages: true shows a double check.
+  final bool isRead;
+
+  /// Long-press menu (e.g. "Delete for me").
+  final VoidCallback? onLongPress;
+
   const ChatMessageRow({
     super.key,
     required this.text,
@@ -193,6 +199,8 @@ class ChatMessageRow extends StatelessWidget {
     this.imageUrl,
     this.localImageFile,
     this.uploadProgress,
+    this.isRead = false,
+    this.onLongPress,
   });
 
   @override
@@ -211,10 +219,23 @@ class ChatMessageRow extends StatelessWidget {
             outgoing: outgoing,
           );
 
+    final Widget tappable = onLongPress == null
+        ? bubble()
+        : GestureDetector(onLongPress: onLongPress, child: bubble());
+
     if (outgoing) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.end,
-        children: [bubble()],
+        children: [
+          tappable,
+          if (isRead) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.done_all, size: 14, color: c.crimson),
+          ] else if (text.isNotEmpty || isImage) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.done, size: 14, color: c.hint),
+          ],
+        ],
       );
     }
 

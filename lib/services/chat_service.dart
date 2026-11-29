@@ -50,6 +50,7 @@ class ChatMessage {
     this.time = '',
     this.type = 'text',
     this.imageUrl,
+    this.createdAt,
   });
 
   final String id;
@@ -61,6 +62,9 @@ class ChatMessage {
   /// 'text' or 'image'.
   final String type;
   final String? imageUrl;
+
+  /// Server timestamp of the message — used for read receipts.
+  final DateTime? createdAt;
 
   bool get isImage => type == 'image' && (imageUrl?.isNotEmpty ?? false);
 }
@@ -255,15 +259,22 @@ class ChatService {
         .orderBy('createdAt')
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
-            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+            .where((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+          // "Delete for me" stamps deletedFor.<uid>; hide it for that user.
+          final Map<String, dynamic> del =
+              (d.data()['deletedFor'] as Map?)?.cast<String, dynamic>() ??
+                  const <String, dynamic>{};
+          return del[_myUid] != true;
+        }).map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
           final Map<String, dynamic> m = d.data();
           final String sender = (m['senderId'] as String?) ?? '';
           final Object? at = m['createdAt'];
+          DateTime? createdAt;
           String time = '';
           if (at is Timestamp) {
-            final DateTime dt = at.toDate();
+            createdAt = at.toDate();
             time =
-                '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+                '${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}';
           }
           return ChatMessage(
             id: d.id,
@@ -273,8 +284,41 @@ class ChatService {
             time: time,
             type: (m['type'] as String?) ?? 'text',
             imageUrl: m['imageUrl'] as String?,
+            createdAt: createdAt,
           );
         }).toList(growable: false));
+  }
+
+  /// Live `lastReadBy` map of a conversation — powers read receipts on
+  /// outgoing messages (U3).
+  static Stream<Map<String, dynamic>> readMarkersStream(String conversationId) {
+    return _conversations.doc(conversationId).snapshots().map(
+          (DocumentSnapshot<Map<String, dynamic>> snap) =>
+              (snap.data()?['lastReadBy'] as Map?)?.cast<String, dynamic>() ??
+                  const <String, dynamic>{},
+        );
+  }
+
+  /// "Delete for me": stamps `deletedFor.<myUid>` on the message doc so it
+  /// disappears only from my view (the other participant keeps it).
+  static Future<bool> deleteMessageForMe(
+    String conversationId,
+    String messageId,
+  ) async {
+    final String? myUid = _myUid;
+    if (myUid == null || conversationId.isEmpty || messageId.isEmpty) {
+      return false;
+    }
+    try {
+      await _conversations.doc(conversationId).collection('messages')
+          .doc(messageId).set(<String, dynamic>{
+        'deletedFor': <String, dynamic>{myUid: true},
+      }, SetOptions(merge: true));
+      return true;
+    } catch (e) {
+      debugPrint('deleteMessageForMe failed: ${_errorCode(e)} ($e)');
+      return false;
+    }
   }
 
   /// Returns the other participant's uid of a conversation (for sends that
