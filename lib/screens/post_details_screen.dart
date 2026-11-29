@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
@@ -429,6 +430,23 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     ));
   }
 
+  /// F15: system share sheet with a prefilled blood-request message.
+  void _shareRequest(BuildContext context, BloodRequestModel item) {
+    final List<String> parts = <String>[
+      '🩸 ${t(context, 'Blood needed')}',
+      '${item.bloodType} — ${item.title}',
+      if ((item.amount ?? '').isNotEmpty)
+        '${t(context, 'Amount')}: ${item.amount}',
+      if ((item.hospitalName ?? '').isNotEmpty)
+        '${t(context, 'Hospital')}: ${item.hospitalName}',
+      if ((item.city ?? '').isNotEmpty)
+        '${t(context, 'City')}: ${item.city}',
+      if ((item.phone ?? '').isNotEmpty)
+        '${t(context, 'Mobile')}: ${item.phone}',
+    ];
+    SharePlus.instance.share(ShareParams(text: parts.join('\n')));
+  }
+
   /// Full-screen viewer for the request's medical report photos.
   void _openReportViewer(
       BuildContext context, List<String> urls, int initial) {
@@ -604,6 +622,13 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                         );
                       },
                     ),
+                  ),
+                  const SizedBox(height: 20),
+                  BlButton(
+                    label: t(context, 'Share request'),
+                    icon: Icons.share_outlined,
+                    variant: BlButtonVariant.secondary,
+                    onPressed: () => _shareRequest(context, item),
                   ),
                   if (_isOwner(item)) ...<Widget>[
                     const SizedBox(height: 20),
