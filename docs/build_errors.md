@@ -84,3 +84,9 @@ Command: `flutter build apk --debug`
 
 ## Result
 Build passes. APK generated.
+
+## 2026-11 mega-round (upgrade branch)
+
+`flutter analyze` clean; `flutter build apk --debug` succeeded in one
+round. No compile errors; only Gradle/Java native-access warnings
+(toolchain noise). Built: build/app/outputs/flutter-apk/app-debug.apk.
