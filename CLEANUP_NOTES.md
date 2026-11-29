@@ -566,3 +566,63 @@ Two parallel "universes" were merged:
   respond via pushReplacement (no stacking).
 - flutter analyze: 0 issues; flutter build apk --debug: OK (first
   round). Nothing pushed; cleanup branch frozen.
+
+## Mega feature round (upgrade branch)
+
+- STEP 2 repairs: Google-account guards (Change Password hides password
+  fields for Google-only users; Delete Account re-auths via Google
+  credential), Firebase photoURL avatar fallback, "Deleted user" guards
+  in chat + pledges, one-time governorate prompt for users with no city,
+  eligibility counts only FULFILLED donations, persistent owner nudge to
+  mark fulfilled requests.
+- T3: real per-governorate Egyptian ambulance/blood-bank dataset in
+  DirectoryService (Ministry of Health + known hospital blood banks),
+  live governorate filtering, localized empty states.
+- F1 Emergency SOS (emergency_screen.dart): call 123, emergency contact,
+  WhatsApp/SMS share with live geolocator coordinates, nearest blood
+  banks; red SOS card on Home.
+- F2 Campaigns (campaigns_screen.dart): requests flagged isCampaign with
+  campaignGoal; progress rings, pledger list, pledge via existing
+  PledgeService; "make it a campaign" toggle on Create Request.
+- F3 Certificates (certificate_screen.dart): per fulfilled donation,
+  shareable via share_plus.
+- F4/F5 badges (badge_service.dart, badge_chip.dart): First Drop /
+  Lifesaver / Guardian / Legend / Top Donor / Community Builder +
+  verified-donor check on profiles and donor cards.
+- F6 leaderboard_screen.dart: monthly top donors, opt-in via
+  leaderboardOptIn pref, own rank private otherwise.
+- F7 thankyou_wall_screen.dart + per-pledger thank-you notes on
+  fulfilled requests.
+- F8 watchlist_screen.dart + WatchService: saved searches notify on
+  matching new requests.
+- F9 my_pledges_screen.dart: live pledge status list.
+- F10 blood_banks_screen.dart: directory banks with working-hours
+  "Open now" indicator.
+- F11 announcements_screen.dart: Firestore announcements board.
+- F12 health_tips_screen.dart: Firestore content hub with search.
+- F13 donation-reminder card on Home at eligibility countdown end.
+- F14 report photos on requests (Storage request_reports/, max 3,
+  thumbnails + full-screen viewer on Post Details).
+- F15 share request via share_plus prefilled Arabic text.
+- F16 referral: inviteCode on UserModel, generateInviteCode +
+  applyReferral in UserService, sign-up invite field, profile stats row.
+- F17 donor availability schedule (availableDays ISO 1-7 +
+  availableFrom/To HH:mm) on donor model, create-donor screen and
+  BloodDonorCard.
+- F18 demand ranking screen: governorates ranked by open requests and
+  low supply, tap-through to filtered request list.
+- F19 urgent countdown chips on cards/details from neededBy.
+- F20 Arabic normalization (hamza/alef/taa-marbuta/tashkeel) in search.
+- F21 donor_qr_card_screen.dart: QR card rendered offscreen, shared as
+  image.
+- F22 notification category prefs + auto-dark schedule in Settings;
+  NotificationService gates per category; ThemeProvider night window.
+- U1 greeting by time-of-day + eligibility countdown on Home.
+- U2 combined filter bar on Search screen.
+- U3 chat read receipts (lastReadBy) + delete-for-me (deletedFor map;
+  rules allow only deletedFor updates).
+- U4-U8 covered by F22 settings switches, pledges avatars/dates,
+  EmptyStateView action buttons, profile badges+QR entry, request sort
+  menu (newest/urgent/pledged).
+- Verification: flutter analyze 0 issues; flutter build apk --debug OK
+  (1 round). No physical device connected - runtime device check skipped.

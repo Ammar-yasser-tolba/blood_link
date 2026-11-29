@@ -83,3 +83,15 @@ Screens already built. Do not rebuild a screen listed here.
 | Sign Up | `lib/screens/sign_up.dart` |
 | Forget Password | `lib/screens/forget_password.dart` |
 | Verification Code | `lib/screens/verification_code.dart` |
+| Emergency SOS | `lib/screens/emergency_screen.dart` |
+| Campaigns list + detail | `lib/screens/campaigns_screen.dart` |
+| Donation certificate | `lib/screens/certificate_screen.dart` |
+| Monthly leaderboard | `lib/screens/leaderboard_screen.dart` |
+| Thank-you wall | `lib/screens/thankyou_wall_screen.dart` |
+| Saved searches / watchlist | `lib/screens/watchlist_screen.dart` |
+| My pledges | `lib/screens/my_pledges_screen.dart` |
+| Blood banks directory | `lib/screens/blood_banks_screen.dart` |
+| Announcements board | `lib/screens/announcements_screen.dart` |
+| Health tips hub | `lib/screens/health_tips_screen.dart` |
+| Demand ranking | `lib/screens/demand_ranking_screen.dart` |
+| Donor QR card | `lib/screens/donor_qr_card_screen.dart` |

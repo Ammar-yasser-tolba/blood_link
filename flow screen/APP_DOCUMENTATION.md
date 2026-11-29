@@ -730,3 +730,26 @@ New files: `lib/models/pledge_model.dart`, `lib/models/donation_record.dart`,
 - **Navigation**: `lib/navigation/home_tabs.dart` `goToHomeTab` is the
   single router for the Home/Search/More pill on every screen that
   shows it (pushReplacement, no stacking).
+
+## Mega feature round (upgrade branch)
+
+22 features + 8 screen upgrades + a logic-repair pass, all wired to
+Firestore/Storage through existing services. Highlights:
+
+- Emergency SOS center (call 123, emergency contact, WhatsApp/SMS
+  location share, nearest blood banks).
+- Campaigns = requests with isCampaign + campaignGoal and progress rings.
+- Certificates, badges/levels, verified-donor check, monthly leaderboard
+  (opt-in), thank-you wall, saved-search watchlist, my pledges, blood
+  banks directory with open-now hours, announcements board, health tips
+  hub, donation reminders, request report photos, share request,
+  referral codes, donor availability schedule, demand ranking, urgent
+  countdown chips, Arabic-aware search, donor QR card, granular
+  notification prefs + auto dark schedule.
+- Upgrades: time-of-day greeting + eligibility countdown on Home,
+  search filter bar, chat read receipts + delete-for-me, pledges
+  avatars/dates, branded empty states with actions, profile badges +
+  QR entry, request sort menu.
+- Logic repairs: Google-account password/delete guards, photoURL avatar
+  fallback, deleted-user rendering, governorate prompt, fulfilled-only
+  eligibility, owner fulfilment nudge.

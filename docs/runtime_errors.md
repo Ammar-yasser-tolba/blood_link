@@ -133,3 +133,9 @@ No Dart exceptions, RenderFlex overflows, Provider errors, or missing-asset erro
 
 ## Screenshot note
 Multiple diagnostic `adb screencap` captures were taken while trying to confirm which screen was foregrounded; this exceeded the “one screenshot per new screen” guidance. No screenshot was compared to the design image; specs were used instead.
+
+## Mega-round device check
+
+Skipped: `flutter devices` showed no physical Android device connected
+(Windows/Chrome/Edge only). Runtime errors therefore unverified on
+device; recommend a manual two-device pass before release.
