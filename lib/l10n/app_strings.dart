@@ -649,6 +649,15 @@ class AppStrings {
     'Based on your answers, you may not be eligible to donate at this time. Please consult a doctor before donating — your safety comes first.':
         'بناءً على إجاباتك، قد لا تكون مؤهلًا للتبرع في هذا الوقت. يرجى استشارة الطبيب قبل التبرع — سلامتك في المقام الأول.',
     'Quiz: eligible': 'الاختبار: مؤهل',
+    // --- Blood bank bookings (T4) ---
+    'Book an appointment': 'احجز موعدًا',
+    'Book appointment': 'احجز الموعد',
+    'Booking…': 'جارٍ الحجز…',
+    'Appointment booked': 'تم حجز الموعد',
+    'Could not book. Try again.': 'تعذر الحجز. حاول مرة أخرى.',
+    'Time slot': 'الفترة الزمنية',
+    'Bookings this day': 'الحجوزات في هذا اليوم',
+    'Your booking': 'حجزك',
     'Saved searches': 'عمليات البحث المحفوظة',
     'New saved search': 'بحث محفوظ جديد',
     'Any': 'الكل',

@@ -199,6 +199,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---- blood bank bookings (T4) ----------------------------------------
+    // Readable by signed-in users (the app only surfaces counts + the
+    // user's own booking). Created only by the booker; deletable only by
+    // the booker (cancel).
+    match /bookings/{bookingId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
+    }
+
     // ---- pledge index -----------------------------------------------------
     // Mirror of each user's pledges ({requestId}_{uid}) so "My pledges"
     // can list them without scanning subcollections. Owner-only.
