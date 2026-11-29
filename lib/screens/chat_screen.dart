@@ -104,10 +104,16 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted && !exists) setState(() => _otherUserDeleted = true);
   }
 
-  void _showSendError() {
+  void _showSendError({VoidCallback? onRetry}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(t(context, 'Message failed to send. Try again.')),
+        action: onRetry == null
+            ? null
+            : SnackBarAction(
+                label: t(context, 'Retry'),
+                onPressed: onRetry,
+              ),
       ),
     );
   }
@@ -174,22 +180,40 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
     if (picked == null || !mounted) return;
-    final File file = File(picked.path);
-    final _PendingImage pending = _PendingImage(file);
-    setState(() => _pendingImages.add(pending));
+    final _PendingImage pending = _PendingImage(File(picked.path));
+    setState(() {
+      _pendingImages.add(pending);
+      pending.sending = true;
+    });
     _scrollToEnd();
+    await _uploadAndSendImage(pending);
+  }
 
+  /// Uploads [pending]'s file to Storage then writes the image message.
+  /// On failure the bubble stays flagged `failed` and the snackbar offers
+  /// a Retry action that resends the same file (no re-pick needed).
+  Future<void> _uploadAndSendImage(_PendingImage pending) async {
+    final String? convId = _conversationId;
+    if (convId == null || !mounted) return;
+    setState(() {
+      pending.sending = true;
+      pending.failed = false;
+      pending.progress = 0;
+    });
     final String? url = await ChatService.uploadChatImage(
       convId,
-      file,
+      pending.file,
       onProgress: (double p) {
         if (mounted) setState(() => pending.progress = p);
       },
     );
     if (!mounted) return;
     if (url == null) {
-      setState(() => _pendingImages.remove(pending));
-      _showSendError();
+      setState(() {
+        pending.sending = false;
+        pending.failed = true;
+      });
+      _showSendError(onRetry: () => _uploadAndSendImage(pending));
       return;
     }
     String? otherId = _otherUserId ?? widget.otherUserId;
@@ -208,8 +232,15 @@ class _ChatScreenState extends State<ChatScreen> {
       otherName: widget.otherName,
     );
     if (!mounted) return;
+    if (!sent) {
+      setState(() {
+        pending.sending = false;
+        pending.failed = true;
+      });
+      _showSendError(onRetry: () => _uploadAndSendImage(pending));
+      return;
+    }
     setState(() => _pendingImages.remove(pending));
-    if (!sent) _showSendError();
     _scrollToEnd();
   }
 
@@ -326,7 +357,12 @@ class _ChatScreenState extends State<ChatScreen> {
                                   text: '',
                                   outgoing: true,
                                   localImageFile: p.file,
-                                  uploadProgress: p.progress,
+                                  uploadProgress: p.failed
+                                      ? null
+                                      : (p.sending ? p.progress : null),
+                                  imageFailed: p.failed,
+                                  onImageRetry: () =>
+                                      _uploadAndSendImage(p),
                                 ),
                               );
                             }
@@ -491,6 +527,11 @@ class _PendingImage {
 
   final File file;
   double progress = 0;
+
+  /// True while an upload/send attempt failed — the bubble stays and a
+  /// Retry snackbar action (or re-tap) resends the same file.
+  bool failed = false;
+  bool sending = false;
 }
 
 class _ComposerBar extends StatelessWidget {

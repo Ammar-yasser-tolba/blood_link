@@ -50,12 +50,18 @@ class ChatImageBubble extends StatelessWidget {
     this.localFile,
     this.progress,
     this.outgoing = false,
+    this.failed = false,
+    this.onRetry,
   });
 
   final String? imageUrl;
   final File? localFile;
   final double? progress;
   final bool outgoing;
+
+  /// Upload failed — shows an error badge; tap retries via [onRetry].
+  final bool failed;
+  final VoidCallback? onRetry;
 
   void _openFullScreen(BuildContext context) {
     final BlColors c = context.bl;
@@ -136,7 +142,7 @@ class ChatImageBubble extends StatelessWidget {
         maxWidth: MediaQuery.sizeOf(context).width * 0.66,
       ),
       child: InkWell(
-        onTap: () => _openFullScreen(context),
+        onTap: failed ? onRetry : () => _openFullScreen(context),
         borderRadius: BorderRadius.circular(BlTheme.radiusField),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(BlTheme.radiusField),
@@ -158,6 +164,12 @@ class ChatImageBubble extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+              if (failed)
+                Container(
+                  color: c.scrim,
+                  child: Icon(Icons.error_outline,
+                      color: c.onOverlay, size: 36),
                 ),
             ],
           ),
@@ -190,6 +202,10 @@ class ChatMessageRow extends StatelessWidget {
   /// Long-press menu (e.g. "Delete for me").
   final VoidCallback? onLongPress;
 
+  /// Pending-image failure state (chat composer uploads).
+  final bool imageFailed;
+  final VoidCallback? onImageRetry;
+
   const ChatMessageRow({
     super.key,
     required this.text,
@@ -201,6 +217,8 @@ class ChatMessageRow extends StatelessWidget {
     this.uploadProgress,
     this.isRead = false,
     this.onLongPress,
+    this.imageFailed = false,
+    this.onImageRetry,
   });
 
   @override
@@ -213,6 +231,8 @@ class ChatMessageRow extends StatelessWidget {
             localFile: localImageFile,
             progress: uploadProgress,
             outgoing: outgoing,
+            failed: imageFailed,
+            onRetry: onImageRetry,
           )
         : ChatMessageBubble(
             text: text,
