@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/profile_options.dart';
 import '../core/donor_model.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
@@ -21,7 +22,6 @@ import '../screens/create_donor_blood_screen.dart';
 import '../screens/home/widgets/home_bottom_nav.dart';
 import '../screens/profile_details.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
-import '../screens/select_city_screen.dart';
 
 /// Blood donor list (flow 19): directory header, city + group filter
 /// pills, live "N donors found" count with a sort control, and donor
@@ -35,9 +35,40 @@ class BloodDonorScreen extends StatefulWidget {
 
 class _BloodDonorScreenState extends State<BloodDonorScreen> {
   String _bloodGroup = 'B+';
-  late String _city = AppPrefs.city ?? '';
+  late String _city;
   bool _favouritesOnly = false;
   int _refreshKey = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Default scope = the governorate on the user document (Firestore-
+    // synced, identical on every device); AppPrefs is only a fallback.
+    final String? profileCity =
+        context.read<UserProvider>().user.city?.trim();
+    _city = (profileCity != null && profileCity.isNotEmpty)
+        ? profileCity
+        : (AppPrefs.city ?? '');
+  }
+
+  /// Governorate scope picker: "All governorates" or one governorate.
+  /// Local view filter only — never rewrites the profile governorate.
+  void _pickGovernorate() {
+    final String allLabel = t(context, 'All governorates');
+    AppNavigator.push(
+      context,
+      OptionPickerScreen(
+        title: t(context, 'Governorate'),
+        options: <String>[allLabel, ...profileGovernorates],
+        confirmLabel: t(context, 'Select'),
+        initialSelection: _city.isEmpty ? allLabel : _city,
+        onConfirm: (String value) {
+          setState(() => _city = value == allLabel ? '' : value);
+          Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  }
 
   List<DonorModel> _donors(BloodDataProvider data, UserModel user) {
     final List<DonorModel> filtered = data.donors
@@ -86,7 +117,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
     final UserModel user = context.watch<UserProvider>().user;
     final List<DonorModel> donors = _donors(data, user);
     final String place =
-        _city.isEmpty ? t(context, 'All cities') : _city;
+        _city.isEmpty ? t(context, 'All governorates') : _city;
 
     return Scaffold(
       extendBody: true,
@@ -116,15 +147,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                   BlFilterPill(
                     label: place,
                     icon: Icons.place_outlined,
-                    onTap: () async {
-                      await AppNavigator.push(
-                        context,
-                        const SelectCityScreen(),
-                      );
-                      if (mounted) {
-                        setState(() => _city = AppPrefs.city ?? '');
-                      }
-                    },
+                    onTap: _pickGovernorate,
                   ),
                   BlFilterPill(
                     label: '$_bloodGroup ${t(context, 'Blood')}',

@@ -244,8 +244,17 @@ class BloodDataProvider extends ChangeNotifier {
   List<BloodRequestModel> requestsByTag(String tag) =>
       BloodDataService.requestsByTagIn(visibleRequests, tag);
 
-  List<BloodRequestModel> donorResults({String? bloodGroup}) =>
-      BloodDataService.donorResultsFrom(donors, bloodGroup: bloodGroup);
+  /// [governorate] scopes donor results to one governorate; null/empty
+  /// means all of Egypt — same scope rule as the Home supply capsules.
+  List<BloodRequestModel> donorResults({
+    String? bloodGroup,
+    String? governorate,
+  }) =>
+      BloodDataService.donorResultsFrom(
+        donors,
+        bloodGroup: bloodGroup,
+        governorate: governorate,
+      );
 
   /// Real per-tag request counts.
   Map<String, int> get _tagCounts {

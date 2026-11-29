@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/blood_groups.dart';
-import '../../core/constants/profile_options.dart';
 import '../../core/theme/bl_colors.dart';
 import '../../core/theme/bl_theme.dart';
 import '../../core/utils/debouncer.dart';
@@ -57,6 +56,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _seenNotificationIds = <String>{};
   bool _notifPrimed = false;
   final Debouncer _searchDebouncer = Debouncer();
+
+  /// Blood Supply card scope: false = user's governorate, true = all Egypt.
+  bool _supplyAllEgypt = false;
 
   /// Live search: typing in the header field opens/updates the results
   /// screen after a short debounce — no submit needed.
@@ -434,24 +436,30 @@ class _HomeScreenState extends State<HomeScreen> {
     final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
 
-    // Header city: the user's selected city, falling back to their profile
-    // city, then the first city in the picker list.
-    String city = (AppPrefs.city ?? '').trim();
-    if (city.isEmpty) city = (user.city ?? '').trim();
-    if (city.isEmpty) {
-      city = profileGovernorates.isEmpty ? '' : profileGovernorates.first;
+    // Governorate scope comes from the USER DOCUMENT (Firestore-synced),
+    // not device-local prefs — two devices on the same account always see
+    // the same counts. AppPrefs is only a fallback for a missing profile.
+    String governorate = (user.city ?? '').trim();
+    if (governorate.isEmpty) {
+      governorate = (AppPrefs.city ?? '').trim();
     }
-    final String cityKey = city.toLowerCase();
+    // "All Egypt" counts every governorate; with no governorate set the
+    // card can only show the nationwide view.
+    final bool allEgypt = _supplyAllEgypt || governorate.isEmpty;
+    final String govKey = governorate.toLowerCase();
+    final String scopeLabel =
+        allEgypt ? t(context, 'All Egypt') : governorate;
 
-    // Live per-group counts of available donors in the user's city (all
-    // donors when no city is known).
+    // Live per-group counts of available donors in the selected scope —
+    // computed from the same Firestore donors stream the results screen
+    // reads, so capsule numbers and tapped-through lists always agree.
     final Map<String, int> counts = <String, int>{
       for (final String g in bloodGroups) g: 0,
     };
     for (final d in data.donors) {
       if (!d.available) continue;
-      if (cityKey.isNotEmpty &&
-          (d.city ?? '').trim().toLowerCase() != cityKey) {
+      if (!allEgypt &&
+          (d.city ?? '').trim().toLowerCase() != govKey) {
         continue;
       }
       if (counts.containsKey(d.bloodGroup)) {
@@ -484,7 +492,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  '${t(context, 'Blood supply').toUpperCase()} · ${city.toUpperCase()}',
+                  '${t(context, 'Blood supply').toUpperCase()} · ${scopeLabel.toUpperCase()}',
                   style: tt.labelMedium?.copyWith(
                     color: c.ink,
                     fontWeight: FontWeight.w800,
@@ -514,7 +522,30 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          // Scope switch: "My governorate" / "All Egypt".
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _ScopeChip(
+                  label: t(context, 'My governorate'),
+                  selected: !allEgypt,
+                  onTap: () =>
+                      setState(() => _supplyAllEgypt = false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ScopeChip(
+                  label: t(context, 'All Egypt'),
+                  selected: allEgypt,
+                  onTap: () =>
+                      setState(() => _supplyAllEgypt = true),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           // Counts/capsules/labels stay LTR so A+..O- never mirror in Arabic;
           // the row itself still mirrors its slot order via Directionality.
           Row(
@@ -525,6 +556,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _SupplyCapsule(
                     group: bloodGroups[i],
                     count: counts[bloodGroups[i]]!,
+                    governorate: allEgypt ? null : governorate,
                   ),
                 ),
               ],
@@ -659,13 +691,69 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// Compact selectable chip for the Blood Supply scope switch.
+class _ScopeChip extends StatelessWidget {
+  const _ScopeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: 32,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? c.primarySoft : c.field,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? c.crimson : c.fieldBorder,
+            ),
+          ),
+          child: Text(
+            label,
+            style: tt.labelSmall?.copyWith(
+              color: selected ? c.crimson : c.inkMuted,
+              fontWeight: FontWeight.w700,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One blood-supply capsule: live donor count above a rounded liquid
-/// container, group label below. Tap opens that group's donor results.
+/// container, group label below. Tap opens that group's donor results
+/// in the SAME governorate scope the count was computed with.
 class _SupplyCapsule extends StatelessWidget {
-  const _SupplyCapsule({required this.group, required this.count});
+  const _SupplyCapsule({
+    required this.group,
+    required this.count,
+    this.governorate,
+  });
 
   final String group;
   final int count;
+
+  /// Governorate scope for the results screen; null = all of Egypt.
+  final String? governorate;
 
   static const double _capsuleHeight = 104;
   static const double _minSliver = 8;
@@ -687,7 +775,10 @@ class _SupplyCapsule extends StatelessWidget {
       child: InkWell(
         onTap: () => AppNavigator.push(
           context,
-          DonorSearchResultsScreen(bloodGroup: group),
+          DonorSearchResultsScreen(
+            bloodGroup: group,
+            governorate: governorate,
+          ),
         ),
         borderRadius: BorderRadius.circular(12),
         child: Padding(

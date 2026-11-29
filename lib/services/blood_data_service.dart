@@ -187,13 +187,21 @@ class BloodDataService {
       );
 
   /// Donor cards rendered through the request-card widget.
+  /// [governorate] scopes results to one Egyptian governorate (case-
+  /// insensitive); null/empty means all of Egypt.
   static List<BloodRequestModel> donorResultsFrom(
     List<DonorModel> donors, {
     String? bloodGroup,
+    String? governorate,
   }) {
+    final String? gov = governorate?.trim().toLowerCase();
+    final bool scoped = gov != null && gov.isNotEmpty;
     return donors
         .where((DonorModel d) =>
-            d.available && (bloodGroup == null || d.bloodGroup == bloodGroup))
+            d.available &&
+            (bloodGroup == null || d.bloodGroup == bloodGroup) &&
+            (!scoped ||
+                (d.city ?? '').trim().toLowerCase() == gov))
         .map(_donorToResult)
         .toList(growable: false);
   }
