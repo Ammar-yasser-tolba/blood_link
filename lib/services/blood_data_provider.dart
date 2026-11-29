@@ -36,6 +36,11 @@ class BloodDataProvider extends ChangeNotifier {
   bool _donorsLoaded = false;
   bool _usersLoaded = false;
   bool _hasError = false;
+
+  /// T1.4: one-time donor↔user city reconciliation per subscription
+  /// cycle — donor entries whose city drifted from the owner's user
+  /// document are rewritten to match.
+  bool _cityAligned = false;
   final List<StreamSubscription<dynamic>> _subs =
       <StreamSubscription<dynamic>>[];
 
@@ -74,6 +79,7 @@ class BloodDataProvider extends ChangeNotifier {
     _hasError = false;
     _requestsLoaded = false;
     _donorsLoaded = false;
+    _cityAligned = false;
     _subscribe();
     notifyListeners();
   }
@@ -124,6 +130,7 @@ class BloodDataProvider extends ChangeNotifier {
             .toList();
         _donorsLoaded = true;
         _hasError = false;
+        _maybeAlignDonorCities();
         notifyListeners();
       },
       onError: (Object e) {
@@ -141,6 +148,7 @@ class BloodDataProvider extends ChangeNotifier {
             .toList();
         _usersCount = snap.size;
         _usersLoaded = true;
+        _maybeAlignDonorCities();
         notifyListeners();
       },
       onError: (Object e) {
@@ -150,6 +158,52 @@ class BloodDataProvider extends ChangeNotifier {
         notifyListeners();
       },
     ));
+  }
+
+  /// T1.4 one-time alignment: every donor entry's city must equal its
+  /// owner's user-document governorate, otherwise supply counts and
+  /// scope-filtered results disagree across devices. Runs once both the
+  /// donors and users streams have delivered; mismatched docs are
+  /// rewritten (the donors stream then re-emits the corrected value).
+  void _maybeAlignDonorCities() {
+    if (_cityAligned || !_donorsLoaded || !_usersLoaded) return;
+    _cityAligned = true;
+    unawaited(_alignDonorCities());
+  }
+
+  Future<void> _alignDonorCities() async {
+    try {
+      // ownerId -> governorate from the users collection (authoritative).
+      final QuerySnapshot<Map<String, dynamic>> usersSnap =
+          await _db.collection('users').get();
+      final Map<String, String?> cityByUid = <String, String?>{
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+            in usersSnap.docs)
+          d.id: (d.data()['city'] as String?)?.trim(),
+      };
+      for (final DonorModel donor in _donors) {
+        final String? ownerId = donor.ownerId;
+        if (ownerId == null || !cityByUid.containsKey(ownerId)) continue;
+        final String? ownerCity = cityByUid[ownerId];
+        final String donorCity = (donor.city ?? '').trim();
+        final String owner = (ownerCity ?? '').trim();
+        if (donorCity.toLowerCase() == owner.toLowerCase()) continue;
+        // Find the donors doc for this owner and fix its city.
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
+            .collection('donors')
+            .where('ownerId', isEqualTo: ownerId)
+            .limit(1)
+            .get();
+        if (snap.docs.isNotEmpty) {
+          await snap.docs.first.reference.set(<String, dynamic>{
+            'city': ownerCity,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
+    } catch (e) {
+      debugPrint('donor city alignment failed: $e');
+    }
   }
 
   @override

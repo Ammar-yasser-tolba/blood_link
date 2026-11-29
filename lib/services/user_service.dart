@@ -41,6 +41,7 @@ class UserService {
         'inviteCode': u.inviteCode,
         'referredByUid': u.referredByUid,
         'invitedCount': u.invitedCount,
+        'supplyScopeAll': u.supplyScopeAll,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
@@ -160,8 +161,40 @@ class UserService {
         field: value,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      // T1.4: a governorate change must reach the donors collection so
+      // supply counts and filtered results stay consistent.
+      if (field == 'city') {
+        unawaited(syncDonorCity(value as String?));
+      }
     } catch (e) {
       debugPrint('updateField($field) failed: $e');
+    }
+  }
+
+  /// Copies the owner's governorate onto their donors doc(s) so donor
+  /// entries always match the user document (T1 data consistency).
+  /// Best-effort; safe to call after every profile write that may change
+  /// the city.
+  static Future<void> syncDonorCity(String? city) async {
+    final String? id = uid;
+    if (id == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: id)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        final String? current = doc.data()['city'] as String?;
+        if ((current ?? '').trim() != (city ?? '').trim()) {
+          await doc.reference.set(<String, dynamic>{
+            'city': city,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
+    } catch (e) {
+      debugPrint('syncDonorCity failed: $e');
     }
   }
 
@@ -179,6 +212,9 @@ class UserService {
         ...fields,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      if (fields.containsKey('city')) {
+        unawaited(syncDonorCity(fields['city'] as String?));
+      }
     } catch (e) {
       debugPrint('updateFields failed: $e');
     }
@@ -196,6 +232,8 @@ class UserService {
         ...map,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      // persistAll always carries city — keep the donors doc aligned.
+      unawaited(syncDonorCity(map['city'] as String?));
     } catch (e) {
       debugPrint('persistAll failed: $e');
     }
