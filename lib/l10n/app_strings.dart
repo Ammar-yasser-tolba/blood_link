@@ -45,6 +45,9 @@ class AppStrings {
     'Verified': 'موثّق',
     'Not verified': 'غير موثّق',
     'Email is already verified.': 'البريد الإلكتروني موثّق بالفعل.',
+    // --- Share donation history (T13) ---
+    'Share donation history': 'مشاركة سجل التبرعات',
+    'My donation history': 'سجل تبرعاتي',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
