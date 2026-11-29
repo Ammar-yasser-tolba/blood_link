@@ -183,13 +183,18 @@ class BlSearchBar extends StatelessWidget {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final String hintText = hint ?? t(context, 'Search');
+    // Editable when the caller wires typing callbacks even without a
+    // controller — a bare TextField keeps its own state. Display-only
+    // (tap-to-open) bars pass only onTap.
+    final bool editable = !readOnly &&
+        (controller != null || onChanged != null || onSubmitted != null);
 
     final Widget field = Row(
       children: <Widget>[
         Icon(Icons.search_rounded, size: 22, color: c.hint),
         const SizedBox(width: 10),
         Expanded(
-          child: controller == null || readOnly
+          child: !editable
               ? Text(
                   hintText,
                   style: tt.bodyMedium?.copyWith(color: c.hint),
@@ -229,7 +234,7 @@ class BlSearchBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(BlTheme.radiusField),
       child: InkWell(
         borderRadius: BorderRadius.circular(BlTheme.radiusField),
-        onTap: controller == null || readOnly ? onTap : null,
+        onTap: editable ? null : onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
