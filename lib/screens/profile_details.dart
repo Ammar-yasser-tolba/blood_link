@@ -349,6 +349,31 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                     isSelf: !viewingOther,
                     ownerId: viewingOther ? widget.subject?.ownerId : null,
                   ),
+                  // T2: aggregated requester rating on donor profiles.
+                  if ((widget.subject?.ratingCount ?? 0) > 0 &&
+                      widget.subject?.ratingAvg != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(Icons.star_rounded, size: 16, color: c.amber),
+                        const SizedBox(width: 4),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            '${widget.subject!.ratingAvg!.toStringAsFixed(1)} (${widget.subject!.ratingCount})',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                  color: c.inkMuted,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   // F16 referral stats (own profile only): shareable
                   // invite code + live invited count.
                   if (!viewingOther &&

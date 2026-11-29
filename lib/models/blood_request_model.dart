@@ -53,6 +53,11 @@ class BloodRequestModel {
   /// results): when that donor last completed a donation.
   final DateTime? lastDonationAt;
 
+  /// Aggregated requester rating carried on donor-derived subjects (T2):
+  /// average 0-5 and number of ratings; null/0 when unrated.
+  final double? ratingAvg;
+  final int ratingCount;
+
   const BloodRequestModel({
     this.id,
     this.ownerId,
@@ -76,6 +81,8 @@ class BloodRequestModel {
     this.reportImageUrls = const <String>[],
     this.pledgedUnits = 0,
     this.lastDonationAt,
+    this.ratingAvg,
+    this.ratingCount = 0,
   });
 
   bool get isDonor => phone != null;

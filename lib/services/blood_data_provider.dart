@@ -283,6 +283,8 @@ class BloodDataProvider extends ChangeNotifier {
           const <int>[],
       availableFrom: _emptyToNull(m['availableFrom'] as String?),
       availableTo: _emptyToNull(m['availableTo'] as String?),
+      ratingSum: (m['ratingSum'] as num?)?.toInt() ?? 0,
+      ratingCount: (m['ratingCount'] as num?)?.toInt() ?? 0,
     );
   }
 

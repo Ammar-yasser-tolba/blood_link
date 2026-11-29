@@ -180,6 +180,8 @@ class _DonorSearchResultsScreenState
                               donor.ownerId!,
                             ),
                         lastDonationAt: donor.lastDonationAt,
+                        ratingAvg: donor.ratingAvg,
+                        ratingCount: donor.ratingCount,
                         // Flow: donor card -> that donor's User Profile.
                         onTap: () => AppNavigator.push(
                           context,
