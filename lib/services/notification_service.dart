@@ -105,7 +105,30 @@ class NotificationService {
             snap.docs.map(_fromDoc).toList(growable: false));
   }
 
+  /// F22: maps a notification [type] to the settings preference category
+  /// that gates it ('requests' covers requests/watch/donation events).
+  static String categoryOf(String type) => switch (type) {
+        'message' => 'chat',
+        'campaign' => 'campaigns',
+        'announcement' => 'announcements',
+        _ => 'requests',
+      };
+
+  /// True when the user document [m] allows [type]: the master
+  /// notifications switch plus the per-category field (absent = on).
+  static bool _docAllows(Map<String, dynamic> m, String type) {
+    if (m['notificationsEnabled'] == false) return false;
+    final String field = switch (categoryOf(type)) {
+      'chat' => 'notifyChat',
+      'campaigns' => 'notifyCampaigns',
+      'announcements' => 'notifyAnnouncements',
+      _ => 'notifyRequests',
+    };
+    return m[field] != false;
+  }
+
   /// Writes a notification for [userId] (e.g. "your request was posted").
+  /// Skipped when the recipient disabled this notification category.
   static Future<void> notify({
     required String userId,
     required String type,
@@ -118,6 +141,14 @@ class NotificationService {
     String? requestOwnerId,
   }) async {
     try {
+      // F22: respect the recipient's per-type preference (read from
+      // their user doc so it works across devices).
+      final DocumentSnapshot<Map<String, dynamic>> recip =
+          await _db.collection('users').doc(userId).get();
+      if (recip.exists &&
+          !_docAllows(recip.data() ?? const <String, dynamic>{}, type)) {
+        return;
+      }
       await _db.collection('notifications').add(<String, dynamic>{
         'userId': userId,
         'type': type,
@@ -205,6 +236,8 @@ class NotificationService {
         final String userCity =
             ((doc.data()['city'] as String?) ?? '').trim().toLowerCase();
         if (userCity != gov) continue;
+        // F22: skip recipients who muted this notification category.
+        if (!_docAllows(doc.data(), type)) continue;
         batch.set(_db.collection('notifications').doc(), <String, dynamic>{
           'userId': doc.id,
           'type': type,

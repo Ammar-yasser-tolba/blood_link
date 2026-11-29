@@ -78,6 +78,36 @@ class AppPrefs {
   static Future<void> setLeaderboardOptIn(bool value) =>
       _prefs?.setBool(_kLeaderboardOptIn, value) ?? Future.value();
 
+  // ---- Per-type notification preferences (F22) ----
+  // Local mirror for the signed-in user's own device; the Firestore
+  // users doc is the cross-device source of truth used by
+  // NotificationService when deciding whether to write a notification.
+  static const List<String> notificationCategories = <String>[
+    'requests',
+    'chat',
+    'campaigns',
+    'announcements',
+  ];
+
+  static bool notificationAllowed(String category) =>
+      (_prefs?.getString('notify_pref_$category') ?? '1') == '1';
+  static Future<void> setNotificationAllowed(
+          String category, bool value) =>
+      _prefs?.setString(
+              'notify_pref_$category', value ? '1' : '0') ??
+      Future.value();
+
+  // ---- Auto dark schedule (F22): dark only inside [start,end) hours ----
+  static bool get autoDark => _prefs?.getBool('auto_dark') ?? false;
+  static Future<void> setAutoDark(bool value) =>
+      _prefs?.setBool('auto_dark', value) ?? Future.value();
+  static int get autoDarkStart => _prefs?.getInt('auto_dark_start') ?? 19;
+  static int get autoDarkEnd => _prefs?.getInt('auto_dark_end') ?? 7;
+  static Future<void> setAutoDarkHours(int start, int end) async {
+    await _prefs?.setInt('auto_dark_start', start);
+    await _prefs?.setInt('auto_dark_end', end);
+  }
+
   // ---- Cached profile (instant start before Firestore responds) ----
   static Map<String, dynamic>? get profileCache {
     final String? raw = _prefs?.getString(_kProfileCache);
