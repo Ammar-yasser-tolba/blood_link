@@ -799,3 +799,14 @@ New collections and their rules: `bookings`, `health_logs`, `blocks`,
 `reports`, `ratings` (+ donor aggregate fields). Composite indexes:
 bookings (bankId+userId+createdAt), blocks (blockerId+createdAt).
 Deployed to blood-link-5535e.
+
+## Polish round (evolution — audit gap closure)
+
+- All hard-coded colours in screens/widgets tokenized to BlColors.
+- Fulfilment now prompts ratings for each unrated pledger immediately.
+- BookingService.book returns BookResult {booked, duplicate, failed};
+  one active appointment per user/bank/day enforced before write.
+- setRequestStatus(non-open) clears pledge onMyWay flags; rules permit
+  the owner exactly those two fields on pledges.
+- Passed donation-quiz answers cached in AppPrefs per
+  (uid, requestId) as JSON; reused instead of re-asking.
