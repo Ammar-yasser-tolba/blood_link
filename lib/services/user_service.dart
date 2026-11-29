@@ -35,6 +35,7 @@ class UserService {
         'gender': u.gender,
         'about': u.about,
         'emergencyPhone': u.emergencyPhone,
+        'emergencyContactName': u.emergencyContactName,
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
         'notificationsEnabled': true,

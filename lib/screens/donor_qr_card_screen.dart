@@ -29,11 +29,22 @@ class _DonorQrCardScreenState extends State<DonorQrCardScreen> {
   final GlobalKey _cardKey = GlobalKey();
   bool _sharing = false;
 
+  /// T16: "Name · phone" for the emergency contact, falling back to the
+  /// donor's own mobile when nothing is saved.
+  static String _emergencyLabel(UserModel u) {
+    final String name = (u.emergencyContactName ?? '').trim();
+    final String phone =
+        (u.emergencyPhone?.trim().isNotEmpty ?? false)
+            ? u.emergencyPhone!.trim()
+            : u.mobile;
+    return name.isEmpty ? phone : '$name · $phone';
+  }
+
   String _qrPayload(UserModel u) => <String>[
         'BloodLink Donor',
         'Name: ${u.name}',
         'Blood: ${u.bloodGroup ?? '-'}',
-        'Emergency: ${u.emergencyPhone ?? u.mobile}',
+        'Emergency: ${_emergencyLabel(u)}',
       ].join('\n');
 
   Future<void> _shareCard() async {
@@ -146,7 +157,7 @@ class _DonorQrCardScreenState extends State<DonorQrCardScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${t(context, 'Emergency contact')}: ${user.emergencyPhone ?? user.mobile}',
+                              '${t(context, 'Emergency contact')}: ${_DonorQrCardScreenState._emergencyLabel(user)}',
                               style: tt.bodySmall?.copyWith(color: c.hint),
                               textAlign: TextAlign.center,
                               maxLines: 1,
