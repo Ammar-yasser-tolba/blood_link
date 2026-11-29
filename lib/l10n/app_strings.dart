@@ -230,6 +230,9 @@ class AppStrings {
     'Could not pick the photo. Try again.':
         'تعذر اختيار الصورة. حاول مرة أخرى.',
     'Medical report': 'التقرير الطبي',
+    'Blood needed': 'دم مطلوب',
+    'Amount': 'الكمية',
+    'Share request': 'مشاركة الطلب',
     'Type why': 'اكتب السبب',
     'Contact person Name': 'اسم جهة الاتصال',
     'Type name': 'اكتب الاسم',
