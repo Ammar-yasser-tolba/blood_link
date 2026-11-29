@@ -90,3 +90,8 @@ Build passes. APK generated.
 `flutter analyze` clean; `flutter build apk --debug` succeeded in one
 round. No compile errors; only Gradle/Java native-access warnings
 (toolchain noise). Built: build/app/outputs/flutter-apk/app-debug.apk.
+
+## Fix round — flutter build apk --debug
+
+Success, one round. Only Gradle/Java native-access warnings (toolchain
+noise). Built: build/app/outputs/flutter-apk/app-debug.apk.
