@@ -493,40 +493,41 @@ class _ChatHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Semantics(
-            button: canOpenProfile,
-            label: name,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: canOpenProfile
-                  ? () => AppNavigator.push(
-                        context,
-                        ProfileDetailsScreen(
-                          subject: BloodRequestModel(
-                            title: name,
-                            ownerId: otherId,
-                            ownerName: name,
+          Expanded(
+            child: Semantics(
+              button: canOpenProfile,
+              label: name,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: canOpenProfile
+                    ? () => AppNavigator.push(
+                          context,
+                          ProfileDetailsScreen(
+                            subject: BloodRequestModel(
+                              title: name,
+                              ownerId: otherId,
+                              ownerName: name,
+                            ),
                           ),
+                        )
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 4, vertical: 8),
+                  child: Row(
+                    children: <Widget>[
+                      avatar,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: tt.titleMedium?.copyWith(color: c.ink),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      )
-                  : null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 4, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    avatar,
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        name,
-                        style: tt.titleMedium?.copyWith(color: c.ink),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
