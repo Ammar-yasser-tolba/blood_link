@@ -530,10 +530,38 @@ class BloodDataProvider extends ChangeNotifier {
       if (status == 'closed') {
         unawaited(_notifyPledgesClosed(requestId));
       }
+      // T4.2: once a request is fulfilled or closed, "on my way" is
+      // meaningless — reset every pledger's flag automatically.
+      if (status != 'open') {
+        unawaited(_resetPledgesOnMyWay(requestId));
+      }
       return true;
     } catch (e) {
       debugPrint('setRequestStatus failed: $e');
       return false;
+    }
+  }
+
+  /// T4.2: clears `onMyWay`/`onMyWayAt` on every pledge of a request
+  /// that just left the open state (fulfilled or closed). Best-effort —
+  /// the owner is permitted these two fields by firestore.rules.
+  Future<void> _resetPledgesOnMyWay(String requestId) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('requests')
+          .doc(requestId)
+          .collection('pledges')
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        if (doc.data()['onMyWay'] != true) continue;
+        await doc.reference.set(<String, dynamic>{
+          'onMyWay': false,
+          'onMyWayAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } catch (e) {
+      debugPrint('reset onMyWay failed: $e');
     }
   }
 

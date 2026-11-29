@@ -54,6 +54,10 @@ class BankBooking {
   }
 }
 
+/// Result of [BookingService.book] — distinguishes a real duplicate
+/// (same bank + same day already booked by this user) from failures.
+enum BookResult { booked, duplicate, failed }
+
 class BookingService {
   BookingService._();
 
@@ -113,7 +117,7 @@ class BookingService {
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.size);
   }
 
-  static Future<bool> book({
+  static Future<BookResult> book({
     required DirectoryListingModel item,
     required String userName,
     String? bloodGroup,
@@ -121,23 +125,34 @@ class BookingService {
     required String slot,
   }) async {
     final String? uid = _myUid;
-    if (uid == null) return false;
+    if (uid == null) return BookResult.failed;
+    final String bankId = bankIdFor(item);
+    final String day = dateKey(date);
     try {
+      // T4.1: one active appointment per user per bank per day. Cancel
+      // deletes the doc, so any matching doc means a live booking.
+      final QuerySnapshot<Map<String, dynamic>> existing = await _col
+          .where('bankId', isEqualTo: bankId)
+          .where('userId', isEqualTo: uid)
+          .where('date', isEqualTo: day)
+          .limit(1)
+          .get();
+      if (existing.docs.isNotEmpty) return BookResult.duplicate;
       await _col.add(<String, dynamic>{
-        'bankId': bankIdFor(item),
+        'bankId': bankId,
         'bankName': item.title,
         'governorate': item.governorate,
         'userId': uid,
         'userName': userName,
         'bloodGroup': bloodGroup,
-        'date': dateKey(date),
+        'date': day,
         'slot': slot,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      return true;
+      return BookResult.booked;
     } catch (e) {
       debugPrint('book appointment failed: $e');
-      return false;
+      return BookResult.failed;
     }
   }
 

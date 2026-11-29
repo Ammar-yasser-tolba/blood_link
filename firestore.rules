@@ -106,7 +106,14 @@ service cloud.firestore {
                 && request.resource.data.diff(resource.data).affectedKeys()
                     .hasOnly(['arrived', 'arrivedAt'])
                 && request.resource.data.arrived is bool
-                && request.resource.data.arrivedAt is timestamp));
+                && request.resource.data.arrivedAt is timestamp)
+            // T4.2: the owner may also clear onMyWay when the request is
+            // fulfilled or closed (same two-field shape as the pledger).
+            || (get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['onMyWay', 'onMyWayAt'])
+                && request.resource.data.onMyWay is bool
+                && request.resource.data.onMyWayAt is timestamp));
         allow delete: if signedIn() && pledgeId == request.auth.uid;
       }
     }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -178,44 +179,53 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       return;
     }
     final UserProvider userProvider = context.read<UserProvider>();
-    // T3: pre-donation readiness quiz gates every pledge. Any risk
-    // answer blocks with a respectful explanation; a passed result is
-    // stored on the pledge doc for the requester to see.
-    final Map<String, String>? quiz =
-        await DonationQuizDialog.show(context, age: userProvider.user.age);
-    if (!mounted || quiz == null) return;
-    if (!DonationQuizDialog.isPassed(quiz)) {
-      await showDialog<void>(
-        context: context,
-        builder: (BuildContext dialogContext) => AlertDialog(
-          backgroundColor: context.bl.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(BlTheme.radiusCard),
-          ),
-          title: Text(
-            t(dialogContext, 'Not eligible right now'),
-            style: Theme.of(dialogContext)
-                .textTheme
-                .titleMedium
-                ?.copyWith(color: context.bl.ink),
-          ),
-          content: Text(
-            t(dialogContext,
-                'Based on your answers, you may not be eligible to donate at this time. Please consult a doctor before donating — your safety comes first.'),
-            style: Theme.of(dialogContext)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: context.bl.inkMuted),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(t(dialogContext, 'OK')),
+    // T3.3: a passed quiz is remembered per (user, request) — the dialog
+    // is not shown again for the same request, while a failed or
+    // cancelled attempt is simply retaken next time.
+    final String quizKey = 'quiz_passed_${myUid}_$requestId';
+    Map<String, String>? quiz = _loadPassedQuiz(quizKey);
+    if (quiz == null) {
+      // T3: pre-donation readiness quiz gates every pledge. Any risk
+      // answer blocks with a respectful explanation; a passed result is
+      // stored on the pledge doc for the requester to see.
+      quiz = await DonationQuizDialog.show(
+          context, age: userProvider.user.age);
+      if (!mounted || quiz == null) return;
+      if (!DonationQuizDialog.isPassed(quiz)) {
+        await showDialog<void>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            backgroundColor: context.bl.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(BlTheme.radiusCard),
             ),
-          ],
-        ),
-      );
-      return;
+            title: Text(
+              t(dialogContext, 'Not eligible right now'),
+              style: Theme.of(dialogContext)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(color: context.bl.ink),
+            ),
+            content: Text(
+              t(dialogContext,
+                  'Based on your answers, you may not be eligible to donate at this time. Please consult a doctor before donating — your safety comes first.'),
+              style: Theme.of(dialogContext)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: context.bl.inkMuted),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(t(dialogContext, 'OK')),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      // Passed — remember for this request so the quiz is not repeated.
+      AppPrefs.setRawString(quizKey, jsonEncode(quiz));
     }
     final String myName = userProvider.user.name;
     final String displayName =
@@ -585,6 +595,21 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           ? t(context, 'Thank-you note posted')
           : t(context, 'Could not post the note. Try again.')),
     ));
+  }
+
+  /// T3.3: stored passing quiz answers for a (user, request) pair, or
+  /// null when the quiz was never passed / the blob is unreadable.
+  Map<String, String>? _loadPassedQuiz(String key) {
+    final String? raw = AppPrefs.rawString(key);
+    if (raw == null) return null;
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return decoded.map(
+          (Object? k, Object? v) => MapEntry('$k', '$v'));
+    } catch (_) {
+      return null;
+    }
   }
 
   /// T2: owner rates a pledger on a fulfilled request — 1-5 stars plus
