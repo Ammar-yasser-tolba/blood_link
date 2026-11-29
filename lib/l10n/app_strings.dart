@@ -40,6 +40,11 @@ class AppStrings {
         'اسم المستشفى مطلوب لطلبات المستشفيات.',
     // --- Owner expiry nudges (T11) ---
     'Request past its date': 'طلب تجاوز موعده',
+    // --- Email verification in Settings (T12) ---
+    'Email verification': 'التحقق من البريد الإلكتروني',
+    'Verified': 'موثّق',
+    'Not verified': 'غير موثّق',
+    'Email is already verified.': 'البريد الإلكتروني موثّق بالفعل.',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
