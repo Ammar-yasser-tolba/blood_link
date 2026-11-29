@@ -69,6 +69,9 @@ class AppStrings {
     'Compatible donors': 'فصائل متبرعة متوافقة',
     'You already have an appointment at this bank on this day.':
         'لديك بالفعل موعد في بنك الدم هذا في نفس اليوم.',
+    'On the way': 'في الطريق',
+    'You are eligible to donate again': 'يمكنك التبرع مرة أخرى الآن',
+    'User': 'مستخدم',
     'Inbox': 'البريد',
     'Notification': 'الإشعارات',
     'Settings': 'الإعدادات',
