@@ -341,13 +341,14 @@ class BloodDataProvider extends ChangeNotifier {
           requestOwnerId: ownerId,
         ));
       }
-      // Demo broadcast: every other user is notified of the new request.
+      // Broadcast to users in the request's governorate only.
       unawaited(NotificationService.notifyNewRequestToAll(
         title: title,
         requestId: ref.id,
         requestOwnerId: ownerId,
         excludeUid: ownerId,
         requesterName: ownerName,
+        governorate: city,
       ));
       return ref.id;
     } catch (e) {

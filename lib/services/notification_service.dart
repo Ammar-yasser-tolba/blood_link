@@ -174,15 +174,21 @@ class NotificationService {
     }
   }
 
-  /// Demo broadcast: when a new blood request is created, every OTHER user
-  /// gets a notification (per spec — demo behaviour, not per-need matching).
+  /// Broadcast: when a new blood request is created, users whose selected
+  /// governorate matches the request's governorate get a notification.
+  /// Users with no city set are skipped — never guessed. The request post
+  /// itself stays visible to everyone; only notification targeting is
+  /// scoped. An empty [governorate] broadcasts to nobody.
   static Future<void> notifyNewRequestToAll({
     required String title,
     String? requestId,
     String? requestOwnerId,
     String? excludeUid,
     String? requesterName,
+    String? governorate,
   }) async {
+    final String gov = (governorate ?? '').trim().toLowerCase();
+    if (gov.isEmpty) return;
     try {
       final QuerySnapshot<Map<String, dynamic>> users =
           await _db.collection('users').get();
@@ -191,6 +197,9 @@ class NotificationService {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in users.docs) {
         if (doc.id == excludeUid) continue;
+        final String userCity =
+            ((doc.data()['city'] as String?) ?? '').trim().toLowerCase();
+        if (userCity != gov) continue;
         batch.set(_db.collection('notifications').doc(), <String, dynamic>{
           'userId': doc.id,
           'type': 'request',
