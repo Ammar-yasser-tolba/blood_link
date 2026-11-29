@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../providers/user_provider.dart';
@@ -23,8 +24,8 @@ class VolunteerFormScreen extends StatefulWidget {
 class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _mobileController;
-  late final TextEditingController _cityController;
   late final TextEditingController _notesController;
+  String? _governorate;
   bool _busy = false;
   String? _error;
 
@@ -34,7 +35,8 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
     final user = context.read<UserProvider>().user;
     _nameController = TextEditingController(text: user.name);
     _mobileController = TextEditingController(text: user.mobile);
-    _cityController = TextEditingController(text: user.city ?? '');
+    _governorate =
+        profileGovernorates.contains(user.city) ? user.city : null;
     _notesController = TextEditingController();
   }
 
@@ -42,7 +44,6 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
   void dispose() {
     _nameController.dispose();
     _mobileController.dispose();
-    _cityController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -62,9 +63,7 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
       name: _nameController.text.trim(),
       mobile: _mobileController.text.trim(),
       email: user.email,
-      city: _cityController.text.trim().isEmpty
-          ? user.city
-          : _cityController.text.trim(),
+      city: _governorate ?? user.city,
       country: user.country,
       bloodGroup: user.bloodGroup,
       notes: _notesController.text.trim(),
@@ -124,10 +123,13 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
                     keyboardType: TextInputType.phone,
                   ),
                   const SizedBox(height: 16),
-                  BlTextField(
-                    label: t(context, 'City'),
-                    hint: t(context, 'Select city'),
-                    controller: _cityController,
+                  BlDropdownField<String>(
+                    label: t(context, 'Governorate'),
+                    hint: t(context, 'Select governorate'),
+                    items: profileGovernorates,
+                    value: _governorate,
+                    onChanged: (String? value) =>
+                        setState(() => _governorate = value),
                   ),
                   const SizedBox(height: 16),
                   BlTextField(

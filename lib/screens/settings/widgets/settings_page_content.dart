@@ -12,7 +12,7 @@ class SettingsPageContent extends StatelessWidget {
     super.key,
     this.onBack,
     this.onLanguageTap,
-    this.onCountryTap,
+    this.onGovernorateTap,
     this.onShareAppTap,
     this.onDeleteAccountTap,
     this.onLogoutTap,
@@ -20,7 +20,7 @@ class SettingsPageContent extends StatelessWidget {
 
   final VoidCallback? onBack;
   final VoidCallback? onLanguageTap;
-  final VoidCallback? onCountryTap;
+  final VoidCallback? onGovernorateTap;
   final VoidCallback? onShareAppTap;
   final VoidCallback? onDeleteAccountTap;
   final VoidCallback? onLogoutTap;
@@ -74,7 +74,7 @@ class SettingsPageContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         SettingsRow(label: t(context, 'Language'), onTap: onLanguageTap),
-        SettingsRow(label: t(context, 'Country'), onTap: onCountryTap),
+        SettingsRow(label: t(context, 'Governorate'), onTap: onGovernorateTap),
         const SizedBox(height: 16),
         SettingsRow(label: t(context, 'Share App'), onTap: onShareAppTap),
         SettingsRow(

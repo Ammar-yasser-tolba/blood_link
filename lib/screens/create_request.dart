@@ -41,7 +41,6 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   // and visible on the field.
   String? _bloodGroup;
   String? _date;
-  String? _country;
   String? _city;
   String _urgency = 'Normal';
   bool _busy = false;
@@ -68,16 +67,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _neededByOverride = r.neededBy;
     _date = r.neededBy != null ? _formatDate(r.neededBy!) : null;
     _urgency = r.isUrgent ? 'Urgent' : 'Normal';
-    // Country isn't stored on requests — recover it from the city catalogue.
+    // The request city is an Egyptian governorate from the shared list.
     final String? city = r.city;
-    if (city != null) {
-      for (final String c in profileCountryOptions) {
-        if (profileCitiesFor(c).contains(city)) {
-          _country = c;
-          _city = city;
-          break;
-        }
-      }
+    if (city != null && profileGovernorates.contains(city)) {
+      _city = city;
     }
   }
 
@@ -301,22 +294,9 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   ),
                   const SizedBox(height: 16),
                   _dropdown(
-                    label: t(context, 'Country'),
-                    hint: t(context, 'Select country'),
-                    items: profileCountryOptions,
-                    value: _country,
-                    onChanged: (String value) => setState(() {
-                      _country = value;
-                      _city = null;
-                    }),
-                  ),
-                  const SizedBox(height: 16),
-                  _dropdown(
-                    label: t(context, 'City'),
-                    hint: t(context, 'Select city'),
-                    items: profileCitiesFor(
-                      _country ?? profileCountryOptions.first,
-                    ),
+                    label: t(context, 'Governorate'),
+                    hint: t(context, 'Select governorate'),
+                    items: profileGovernorates,
                     value: _city,
                     onChanged: (String value) =>
                         setState(() => _city = value),

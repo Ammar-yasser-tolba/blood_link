@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import '../core/utils/phone_launcher.dart';
 
+import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
-import '../navigation/app_navigator.dart';
 import '../services/app_prefs.dart';
 import '../services/directory_service.dart';
+import '../widgets/bl/bl_field.dart';
 import '../widgets/bl/bl_top_bar.dart';
-import '../widgets/country_city_filter_row.dart';
 import '../widgets/directory_listing_card.dart';
-import 'country_screen.dart';
-import 'select_city_screen.dart';
-import '../l10n/app_strings.dart';
+import '../widgets/empty_state_view.dart';
 
 class AmbulanceScreen extends StatefulWidget {
   const AmbulanceScreen({super.key});
@@ -21,29 +20,15 @@ class AmbulanceScreen extends StatefulWidget {
 }
 
 class _AmbulanceScreenState extends State<AmbulanceScreen> {
-  late String _country = AppPrefs.country ?? 'Egypt';
   late String _city = AppPrefs.city ?? 'Cairo';
 
-  Future<void> _pickCountry() async {
-    await AppNavigator.push(context, const CountryScreen());
-    if (mounted) {
-      setState(() => _country = AppPrefs.country ?? 'Egypt');
-    }
-  }
-
-  Future<void> _pickCity() async {
-    await AppNavigator.push(context, const SelectCityScreen());
-    if (mounted) {
-      setState(() => _city = AppPrefs.city ?? 'Cairo');
-    }
-  }
-
-  List<DirectoryListingModel> get _ambulances =>
-      DirectoryService.ambulances;
+  List<DirectoryListingModel> get _ambulances => DirectoryService
+      .ambulancesFor(_city.isEmpty ? null : _city);
 
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
+    final List<DirectoryListingModel> ambulances = _ambulances;
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
@@ -54,27 +39,38 @@ class _AmbulanceScreenState extends State<AmbulanceScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
-                  // Flow: Country dropdown -> 47, City dropdown -> 48.
-                  CountryCityFilterRow(
-                    country: _country,
-                    city: _city,
-                    onCountryTap: _pickCountry,
-                    onCityTap: _pickCity,
+                  // Egypt only: a single governorate picker fed by the
+                  // shared catalogue. Local filter state — it does not
+                  // rewrite the user's profile governorate.
+                  BlDropdownField<String>(
+                    label: t(context, 'Governorate'),
+                    hint: t(context, 'Select governorate'),
+                    items: profileGovernorates,
+                    value:
+                        profileGovernorates.contains(_city) ? _city : null,
+                    onChanged: (String? value) {
+                      if (value != null) setState(() => _city = value);
+                    },
                   ),
                   const SizedBox(height: 20),
-                  for (int i = 0; i < _ambulances.length; i++) ...[
-                    // Call Now opens the phone dialer via url_launcher.
-                    DirectoryListingCard(
-                      item: _ambulances[i],
-                      onActionTap: _ambulances[i].phone == null
-                          ? null
-                          : () => launchPhoneDialer(
-                                context, _ambulances[i].phone!,
-                              ),
-                    ),
-                    if (i < _ambulances.length - 1)
-                      const SizedBox(height: 14),
-                  ],
+                  if (ambulances.isEmpty)
+                    EmptyStateView(
+                      message: t(context, 'Nothing found'),
+                    )
+                  else
+                    for (int i = 0; i < ambulances.length; i++) ...[
+                      // Call Now opens the phone dialer via url_launcher.
+                      DirectoryListingCard(
+                        item: ambulances[i],
+                        onActionTap: ambulances[i].phone == null
+                            ? null
+                            : () => launchPhoneDialer(
+                                  context, ambulances[i].phone!,
+                                ),
+                      ),
+                      if (i < ambulances.length - 1)
+                        const SizedBox(height: 14),
+                    ],
                 ],
               ),
             ),

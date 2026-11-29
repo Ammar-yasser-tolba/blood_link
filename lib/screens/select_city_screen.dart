@@ -8,33 +8,35 @@ import '../services/user_service.dart';
 import '../widgets/option_picker_screen.dart';
 import '../l10n/app_strings.dart';
 
-/// Select City — flow screen 48.
+/// Governorate selection — flow screen 48.
 ///
-/// Cities come from the shared [profileCitiesFor] catalogue for the
-/// currently selected country. Picking one and pressing Save persists the
-/// choice through [AppPrefs] and returns to the caller.
+/// Options come from the shared [profileGovernorates] catalogue (Egyptian
+/// governorates; the country is fixed to Egypt). Picking one and pressing
+/// Save persists the choice through [AppPrefs] and the user document, then
+/// returns to the caller.
 class SelectCityScreen extends StatelessWidget {
   const SelectCityScreen({super.key, this.onSaved});
 
-  /// Called instead of the default `maybePop` after the city is persisted.
-  /// Used by the Country -> City flow to pop both picker screens at once.
+  /// Called instead of the default `maybePop` after the governorate is
+  /// persisted.
   final VoidCallback? onSaved;
 
   @override
   Widget build(BuildContext context) {
-    final String? country = context.watch<UserProvider>().user.country ??
-        AppPrefs.country;
     return OptionPickerScreen(
-      title: t(context, 'Select City'),
-      options: profileCitiesFor(country),
+      title: t(context, 'Governorate'),
+      options: profileGovernorates,
       confirmLabel: t(context, 'Save'),
       initialSelection: AppPrefs.city,
-      onConfirm: (String city) {
-        AppPrefs.setCity(city);
-        UserService.updateField(
+      onConfirm: (String governorate) {
+        AppPrefs.setCity(governorate);
+        AppPrefs.setCountry(kCountryEgypt);
+        UserService.updateFields(
           context.read<UserProvider>(),
-          field: 'city',
-          value: city,
+          <String, Object?>{
+            'city': governorate,
+            'country': kCountryEgypt,
+          },
         );
         if (onSaved != null) {
           onSaved!();
