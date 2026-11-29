@@ -786,12 +786,19 @@ class ChatService {
 
     ctrl = StreamController<bool>(
       onListen: () {
+        // The `blocks` rules deny reads on docs that do not exist yet, so
+        // a pair with no block history produces PERMISSION_DENIED on
+        // these listens. That outcome (unblocked) is already the default
+        // state — swallow the error instead of letting it escape as an
+        // unhandled async exception.
         subA = _blocks
             .doc(_blockDocId(my, otherUserId))
             .snapshots()
             .listen((DocumentSnapshot<Map<String, dynamic>> s) {
           a = s.exists;
           emit();
+        }, onError: (Object e) {
+          debugPrint('blockedEitherWayStream(A) error: $e');
         });
         subB = _blocks
             .doc(_blockDocId(otherUserId, my))
@@ -799,6 +806,8 @@ class ChatService {
             .listen((DocumentSnapshot<Map<String, dynamic>> s) {
           b = s.exists;
           emit();
+        }, onError: (Object e) {
+          debugPrint('blockedEitherWayStream(B) error: $e');
         });
       },
       onCancel: () {

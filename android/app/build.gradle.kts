@@ -9,7 +9,8 @@ plugins {
 
 android {
     namespace = "com.yourname.blood_link"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android 14.x compiles against SDK 37.
+    compileSdk = 37
     // Pinned to the NDK installed on this machine. Flutter's default
     // (28.2.13676358) is not installed and the local SDK Manager cannot
     // fetch it. Revert to flutter.ndkVersion when that NDK is available.
