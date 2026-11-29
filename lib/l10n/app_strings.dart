@@ -863,6 +863,10 @@ class AppStrings {
         'يلزم إذن الميكروفون لتسجيل الرسائل الصوتية.',
     'Voice message is too large. Please record a shorter one.':
         'الرسالة الصوتية كبيرة جدًا. سجّل رسالة أقصر من فضلك.',
+    // --- Chat image download ---
+    'Download': 'تنزيل',
+    'Saved to gallery': 'تم الحفظ في المعرض',
+    'Could not save image': 'تعذّر حفظ الصورة',
     'Close request': 'إغلاق الطلب',
     'Reopen request': 'إعادة فتح الطلب',
     'Delete request': 'حذف الطلب',

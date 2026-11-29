@@ -70,5 +70,7 @@
 	<string>Blood Link uses your location only when you share it from the Emergency SOS screen.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Blood Link uses the microphone only when you record a voice message in chat.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Blood Link saves chat images to your photo library only when you tap Download.</string>
 </dict>
 </plist>
