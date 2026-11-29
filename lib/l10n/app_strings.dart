@@ -580,6 +580,9 @@ class AppStrings {
         'لا توجد تعهدات بعد. تعهد بطلب وسيظهر هنا.',
     'Request no longer available': 'الطلب لم يعد متاحًا',
     'Pledged on': 'تعهدت في',
+    'Blood Banks': 'بنوك الدم',
+    'Open now': 'مفتوح الآن',
+    'Closed now': 'مغلق الآن',
     'You pledged to donate': 'لقد تعهدت بالتبرع',
     'Cancel pledge': 'إلغاء التعهد',
     'Cancel your pledge to donate? The requester will see the update.':

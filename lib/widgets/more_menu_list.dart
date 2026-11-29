@@ -6,6 +6,7 @@ import '../models/more_menu_item_model.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/ambulance_screen.dart';
 import '../screens/blog_screen.dart';
+import '../screens/blood_banks_screen.dart';
 import '../screens/blood_donate_organization_screen.dart';
 import '../screens/campaigns_screen.dart';
 import '../screens/compatibility_screen.dart';
@@ -34,6 +35,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.water_drop_outlined, title: 'Create Request Blood'),
     MoreMenuItemModel(icon: Icons.add_box_outlined, title: 'Create Donor Blood'),
     MoreMenuItemModel(icon: Icons.local_hospital_outlined, title: 'Blood Donation Organization'),
+    MoreMenuItemModel(icon: Icons.bloodtype_outlined, title: 'Blood Banks'),
     MoreMenuItemModel(icon: Icons.local_shipping_outlined, title: 'Ambulance'),
     MoreMenuItemModel(icon: Icons.mail_outline, title: 'Inbox'),
     MoreMenuItemModel(icon: Icons.person_outline, title: 'Work as Volunteer'),
@@ -89,6 +91,7 @@ class MoreMenuList extends StatelessWidget {
       'Create Request Blood' => const CreateRequestScreen(),
       'Create Donor Blood' => const CreateDonorBloodScreen(),
       'Blood Donation Organization' => const BloodDonateOrganizationScreen(),
+      'Blood Banks' => const BloodBanksScreen(),
       'Ambulance' => const AmbulanceScreen(),
       'Inbox' => const InboxScreen(),
       'Work as Volunteer' => const WorkAsVolunteerScreen(),
