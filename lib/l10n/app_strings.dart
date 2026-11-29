@@ -629,6 +629,26 @@ class AppStrings {
     'Could not submit the rating. Try again.':
         'تعذر إرسال التقييم. حاول مرة أخرى.',
     'Add a short comment (optional)': 'أضف تعليقًا قصيرًا (اختياري)',
+    // --- Pre-donation quiz (T3) ---
+    'Before you donate': 'قبل أن تتبرع',
+    'Answer a few quick questions to confirm you can donate safely.':
+        'أجب عن بعض الأسئلة السريعة للتأكد من أنه يمكنك التبرع بأمان.',
+    'Are you 18 years old or older?': 'هل عمرك 18 عامًا أو أكثر؟',
+    'Is your weight at least 50 kg?': 'هل وزنك 50 كجم على الأقل؟',
+    'No, under 50 kg': 'لا، أقل من 50 كجم',
+    'Have you been ill or had a fever in the last two weeks?':
+        'هل كنت مريضًا أو مصابًا بالحمى خلال الأسبوعين الماضيين؟',
+    'Are you taking any medication right now?':
+        'هل تتناول أي دواء الآن؟',
+    'Did you donate blood in the last 90 days?':
+        'هل تبرعت بالدم خلال آخر 90 يومًا؟',
+    'Are you pregnant or breastfeeding?': 'هل أنتِ حامل أو مرضعة؟',
+    'Not applicable': 'لا ينطبق',
+    'Continue': 'متابعة',
+    'Not eligible right now': 'غير مؤهل الآن',
+    'Based on your answers, you may not be eligible to donate at this time. Please consult a doctor before donating — your safety comes first.':
+        'بناءً على إجاباتك، قد لا تكون مؤهلًا للتبرع في هذا الوقت. يرجى استشارة الطبيب قبل التبرع — سلامتك في المقام الأول.',
+    'Quiz: eligible': 'الاختبار: مؤهل',
     'Saved searches': 'عمليات البحث المحفوظة',
     'New saved search': 'بحث محفوظ جديد',
     'Any': 'الكل',

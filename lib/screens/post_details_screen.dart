@@ -21,6 +21,7 @@ import '../services/pledge_service.dart';
 import '../services/rating_service.dart';
 import '../services/thankyou_service.dart';
 import '../services/user_service.dart';
+import '../widgets/donation_quiz_dialog.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
@@ -175,12 +176,52 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       return;
     }
     final UserProvider userProvider = context.read<UserProvider>();
+    // T3: pre-donation readiness quiz gates every pledge. Any risk
+    // answer blocks with a respectful explanation; a passed result is
+    // stored on the pledge doc for the requester to see.
+    final Map<String, String>? quiz =
+        await DonationQuizDialog.show(context, age: userProvider.user.age);
+    if (!mounted || quiz == null) return;
+    if (!DonationQuizDialog.isPassed(quiz)) {
+      await showDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          backgroundColor: context.bl.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+          ),
+          title: Text(
+            t(dialogContext, 'Not eligible right now'),
+            style: Theme.of(dialogContext)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: context.bl.ink),
+          ),
+          content: Text(
+            t(dialogContext,
+                'Based on your answers, you may not be eligible to donate at this time. Please consult a doctor before donating — your safety comes first.'),
+            style: Theme.of(dialogContext)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: context.bl.inkMuted),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(t(dialogContext, 'OK')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final String myName = userProvider.user.name;
     final String displayName =
         myName.trim().isEmpty ? 'Someone' : myName.trim();
     final bool pledged = await PledgeService.pledge(
       request: item,
       name: displayName,
+      quizAnswers: quiz,
       // avatarUrl intentionally omitted: pledges render through
       // RemoteUserAvatar (live users-doc read) so base64 avatars never
       // get duplicated into pledge documents.
@@ -370,10 +411,17 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: when.isEmpty
-                      ? null
-                      : Text(when,
-                          style: tt.bodySmall?.copyWith(color: c.hint)),
+                  subtitle: Text(
+                    <String>[
+                      if (when.isNotEmpty) when,
+                      // T3: the owner sees the pledger's quiz outcome.
+                      if (p.quizPassed == true)
+                        t(context, 'Quiz: eligible'),
+                    ].join(' · '),
+                    style: tt.bodySmall?.copyWith(color: c.hint),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   trailing: thanked == null
                       ? null
                       : isThanked
