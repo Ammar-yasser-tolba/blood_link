@@ -439,7 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String city = (AppPrefs.city ?? '').trim();
     if (city.isEmpty) city = (user.city ?? '').trim();
     if (city.isEmpty) {
-      city = profileCitiesFor().isEmpty ? '' : profileCitiesFor().first;
+      city = profileGovernorates.isEmpty ? '' : profileGovernorates.first;
     }
     final String cityKey = city.toLowerCase();
 

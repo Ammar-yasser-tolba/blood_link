@@ -6,7 +6,7 @@ import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../services/auth_service.dart';
 import '../widgets/bl/bl_field.dart';
-import 'country_screen.dart';
+import 'select_city_screen.dart';
 import 'login_screen.dart';
 import 'logout_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
@@ -22,7 +22,7 @@ class DeleteAccountScreen extends StatefulWidget {
     super.key,
     this.onBack,
     this.onLanguageTap,
-    this.onCountryTap,
+    this.onGovernorateTap,
     this.onShareAppTap,
     this.onDeleteAccountTap,
     this.onLogoutTap,
@@ -32,7 +32,7 @@ class DeleteAccountScreen extends StatefulWidget {
 
   final VoidCallback? onBack;
   final VoidCallback? onLanguageTap;
-  final VoidCallback? onCountryTap;
+  final VoidCallback? onGovernorateTap;
   final VoidCallback? onShareAppTap;
   final VoidCallback? onDeleteAccountTap;
   final VoidCallback? onLogoutTap;
@@ -79,10 +79,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   // the Logout confirmation.
                   onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
                   onLanguageTap: widget.onLanguageTap,
-                  onCountryTap: widget.onCountryTap ??
+                  onGovernorateTap: widget.onGovernorateTap ??
                       () => AppNavigator.push(
                         context,
-                        const CountryScreen(),
+                        const SelectCityScreen(),
                       ),
                   onShareAppTap: widget.onShareAppTap,
                   onDeleteAccountTap: widget.onDeleteAccountTap,

@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme/bl_colors.dart';
-import '../screens/country/widgets/country_option_tile.dart';
+import 'option_tile.dart';
 import '../l10n/app_strings.dart';
 import 'bl/bl_button.dart';
 import 'bl/bl_field.dart';
 import 'bl/bl_top_bar.dart';
 
-/// Searchable single-choice picker used by the Language, Country and
-/// Select City screens: a titled list with a search field and a confirm
+/// Searchable single-choice picker used by the Language, Governorate and
+/// blood-group screens: a titled list with a search field and a confirm
 /// button. Selection stays local; [onConfirm] receives the chosen option.
 class OptionPickerScreen extends StatefulWidget {
   const OptionPickerScreen({
@@ -112,7 +112,7 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
                       for (int index = 0;
                           index < options.length;
                           index++) ...<Widget>[
-                        CountryOptionTile(
+                        OptionTile(
                           label: options[index],
                           selected: _selected == options[index],
                           onTap: () =>

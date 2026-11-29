@@ -5,8 +5,8 @@ import '../../../core/theme/bl_colors.dart';
 /// One selectable option row: radio mark + label.
 ///
 /// The selected state is local UI state only; no app state or backend is used.
-class CountryOptionTile extends StatelessWidget {
-  const CountryOptionTile({
+class OptionTile extends StatelessWidget {
+  const OptionTile({
     super.key,
     required this.label,
     required this.selected,

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/constants/profile_options.dart';
 import '../models/user_model.dart';
 import '../services/app_prefs.dart';
 
@@ -85,7 +86,8 @@ class UserProvider extends ChangeNotifier {
       'email': cache['email'] as String?,
       'mobile': cache['mobile'] as String?,
       'bloodGroup': cache['bloodGroup'] as String?,
-      'country': cache['country'] as String?,
+      // Egypt is the only country — normalize empty/missing to 'Egypt'.
+      'country': _normalizeCountry(cache['country'] as String?),
       'city': cache['city'] as String?,
       'avatarUrl': cache['avatarUrl'] as String?,
       'avatarPath': cache['avatarPath'] as String?,
@@ -112,13 +114,20 @@ class UserProvider extends ChangeNotifier {
     applyProfileCache(data);
   }
 
+  /// Egypt is the only country in the app — empty/missing values stored
+  /// on older documents become [kCountryEgypt].
+  static String _normalizeCountry(String? country) {
+    final String c = (country ?? '').trim();
+    return c.isEmpty ? kCountryEgypt : c;
+  }
+
   /// Map of the cacheable profile fields for AppPrefs.
   Map<String, dynamic> profileCacheMap() => <String, dynamic>{
         'name': _user.name,
         'email': _user.email,
         'mobile': _user.mobile,
         'bloodGroup': _user.bloodGroup,
-        'country': _user.country,
+        'country': _normalizeCountry(_user.country),
         'city': _user.city,
         'avatarUrl': _user.avatarUrl,
         'avatarPath': _user.avatarPath,

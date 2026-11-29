@@ -75,17 +75,39 @@ class BloodDataService {
         bloodType: 'O+',
       );
 
-  /// Egyptian city names in Arabic — lets Arabic queries like 'القاهرة'
-  /// match the English city values stored in Firestore.
+  /// Egyptian governorate names in Arabic — lets Arabic queries like
+  /// 'القاهرة' match the English governorate values stored in Firestore.
+  /// Mirrors [profileGovernorates]; keep both in sync.
   static const Map<String, String> _cityAr = <String, String>{
     'cairo': 'القاهرة',
     'giza': 'الجيزة',
     'alexandria': 'الإسكندرية',
-    'mansoura': 'المنصورة',
-    'aswan': 'أسوان',
-    'luxor': 'الأقصر',
     'qalyubia': 'القليوبية',
     'sharqia': 'الشرقية',
+    'dakahlia': 'الدقهلية',
+    'gharbia': 'الغربية',
+    'monufia': 'المنوفية',
+    'beheira': 'البحيرة',
+    'kafr el sheikh': 'كفر الشيخ',
+    'damietta': 'دمياط',
+    'port said': 'بورسعيد',
+    'ismailia': 'الإسماعيلية',
+    'suez': 'السويس',
+    'faiyum': 'الفيوم',
+    'beni suef': 'بني سويف',
+    'minya': 'المنيا',
+    'asyut': 'أسيوط',
+    'sohag': 'سوهاج',
+    'qena': 'قنا',
+    'luxor': 'الأقصر',
+    'aswan': 'أسوان',
+    'red sea': 'البحر الأحمر',
+    'new valley': 'الوادي الجديد',
+    'matrouh': 'مطروح',
+    'north sinai': 'شمال سيناء',
+    'south sinai': 'جنوب سيناء',
+    // Legacy free-text city names still found on older documents.
+    'mansoura': 'المنصورة',
   };
 
   /// Returns [value] plus its Arabic alias (when known), lowercased, so a

@@ -9,7 +9,7 @@ import '../providers/locale_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/user_provider.dart';
 import '../screens/change_password_screen.dart';
-import '../screens/country_screen.dart';
+import '../screens/select_city_screen.dart';
 import '../screens/delete_account_screen.dart';
 import '../screens/faq_screen.dart';
 import '../screens/language_screen.dart';
@@ -112,10 +112,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     };
   }
 
-  String? _countryLabel() {
-    final String pref = AppPrefs.country?.trim() ?? '';
+  String? _governorateLabel() {
+    final String pref = AppPrefs.city?.trim() ?? '';
     if (pref.isNotEmpty) return pref;
-    final String user = context.watch<UserProvider>().user.country?.trim() ?? '';
+    final String user = context.watch<UserProvider>().user.city?.trim() ?? '';
     return user.isEmpty ? null : user;
   }
 
@@ -151,13 +151,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             _SettingsRow(
-              label: t(context, 'Country'),
-              icon: Icons.public,
-              value: _countryLabel(),
-              // Flow: Settings -> Country (47).
+              label: t(context, 'Governorate'),
+              icon: Icons.place_outlined,
+              value: _governorateLabel(),
+              // Egypt only: governorate picker (48).
               onTap: () => AppNavigator.push(
                 context,
-                const CountryScreen(),
+                const SelectCityScreen(),
               ),
             ),
             _SettingsRow(

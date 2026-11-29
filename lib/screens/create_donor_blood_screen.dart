@@ -71,12 +71,8 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
           value: v(user.gender)),
       DonorInfoRowModel(
           icon: Icons.near_me_outlined,
-          label: t(context, 'City'),
+          label: t(context, 'Governorate'),
           value: v(user.city)),
-      DonorInfoRowModel(
-          icon: Icons.language,
-          label: t(context, 'Country'),
-          value: v(user.country)),
       DonorInfoRowModel(
           icon: Icons.phone_outlined,
           label: t(context, 'Mobile'),

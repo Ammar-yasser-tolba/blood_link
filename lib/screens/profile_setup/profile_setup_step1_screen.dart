@@ -56,8 +56,9 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
     final TextTheme tt = Theme.of(context).textTheme;
     final UserModel user = context.watch<UserProvider>().user;
     final UserProvider provider = context.read<UserProvider>();
-    final List<String> cityItems =
-        profileCitiesFor(user.country ?? profileCountryOptions.first);
+    // Egypt is the only country — the governorate list is the single
+    // catalogue shared by every picker in the app.
+    final List<String> governorates = profileGovernorates;
 
     return ProfileSetupPage(
       stepLabel: 'STEP 1 OF 3',
@@ -134,45 +135,17 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
             },
           ),
           const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: BlDropdownField<String>(
-                  label: t(context, 'Country'),
-                  hint: t(context, 'Select country'),
-                  items: profileCountryOptions,
-                  value: user.country,
-                  onChanged: (String? value) {
-                    if (value != null) {
-                      // Keep the city only when it belongs to the new country.
-                      provider.updateProfile(
-                        country: value,
-                        city: profileCitiesFor(value).contains(user.city)
-                            ? user.city
-                            : '',
-                      );
-                      UserService.persistAll(provider);
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: BlDropdownField<String>(
-                  label: t(context, 'City'),
-                  hint: t(context, 'Select city'),
-                  items: cityItems,
-                  value: cityItems.contains(user.city) ? user.city : null,
-                  onChanged: (String? value) {
-                    if (value != null) {
-                      provider.updateProfile(city: value);
-                      UserService.persistAll(provider);
-                    }
-                  },
-                ),
-              ),
-            ],
+          BlDropdownField<String>(
+            label: t(context, 'Governorate'),
+            hint: t(context, 'Select governorate'),
+            items: governorates,
+            value: governorates.contains(user.city) ? user.city : null,
+            onChanged: (String? value) {
+              if (value != null) {
+                provider.updateProfile(country: kCountryEgypt, city: value);
+                UserService.persistAll(provider);
+              }
+            },
           ),
           const SizedBox(height: 20),
           Text(

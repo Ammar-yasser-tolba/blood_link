@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/auth_session.dart';
 import '../core/theme/bl_colors.dart';
 import '../navigation/app_navigator.dart';
-import 'country_screen.dart';
+import 'select_city_screen.dart';
 import 'delete_account_screen.dart';
 import 'login_screen.dart';
 import 'settings/widgets/confirmation_dialog.dart';
@@ -20,7 +20,7 @@ class LogoutScreen extends StatelessWidget {
     super.key,
     this.onBack,
     this.onLanguageTap,
-    this.onCountryTap,
+    this.onGovernorateTap,
     this.onShareAppTap,
     this.onDeleteAccountTap,
     this.onLogoutTap,
@@ -30,7 +30,7 @@ class LogoutScreen extends StatelessWidget {
 
   final VoidCallback? onBack;
   final VoidCallback? onLanguageTap;
-  final VoidCallback? onCountryTap;
+  final VoidCallback? onGovernorateTap;
   final VoidCallback? onShareAppTap;
   final VoidCallback? onDeleteAccountTap;
   final VoidCallback? onLogoutTap;
@@ -61,10 +61,10 @@ class LogoutScreen extends StatelessWidget {
                 child: SettingsPageContent(
                   onBack: onBack ?? () => Navigator.of(context).maybePop(),
                   onLanguageTap: onLanguageTap,
-                  onCountryTap: onCountryTap ??
+                  onGovernorateTap: onGovernorateTap ??
                       () => AppNavigator.push(
                         context,
-                        const CountryScreen(),
+                        const SelectCityScreen(),
                       ),
                   onShareAppTap: onShareAppTap,
                   onDeleteAccountTap: onDeleteAccountTap ??
