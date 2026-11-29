@@ -626,3 +626,36 @@ Two parallel "universes" were merged:
   menu (newest/urgent/pledged).
 - Verification: flutter analyze 0 issues; flutter build apk --debug OK
   (1 round). No physical device connected - runtime device check skipped.
+
+## Fix round (real-device regressions)
+
+- T1 chat images: code path verified end-to-end (pick -> Storage
+  conversations/{id}/ -> image message doc). ROOT CAUSE found: Firebase
+  Storage was never provisioned on blood-link-5535e — `firebase deploy
+  --only storage` fails "Storage has not been set up", the Cloud Storage
+  API lists 0 buckets, and projects.defaultBucket.create returns
+  PERMISSION_DENIED (new default buckets require the Blaze plan). This
+  also explains T2. firestore.rules WAS deployed successfully this
+  session. Added retry: failed image sends keep the pending bubble with
+  an error overlay; snackbar Retry action + tap-to-retry resend the same
+  file; upload/send log exact FirebaseException codes.
+- T2 avatars: UserAvatar swallowed NetworkImage errors and rendered an
+  empty circle for any broken avatarUrl — now stateful, falls back to
+  the default avatar on load error. All avatar surfaces verified to read
+  users/{uid}.avatarUrl.
+- T3 ambulances: 2-4 real entries per governorate (national 123,
+  Red Crescent 137, plus up to 2 hospital Ambulance & ER entries from
+  the real hospital blood-bank dataset).
+- T4 blog: three real articles with full EN+AR bodies, branded SVG
+  covers in assets/blog/, featured card + rows + article page all show
+  covers; bilingual search via searchTerms.
+- T5 banners: new InAppBanner overlay service — slide-in, exactly 3 s,
+  auto-dismiss, tap-to-open, swipe/close dismiss, serialized queue;
+  app-reopen shows up to 3 recent unread notifications staggered.
+- BLOCKER for T1/T2 image features: Firebase Storage must be enabled in
+  the console (Storage -> Get Started). New buckets require the Blaze
+  (pay-as-you-go) plan; Spark cannot create one. Until then every
+  Storage upload (chat images, avatars, report photos) will fail with
+  storage/unknown or bucket-not-found errors — the code now surfaces
+  those codes in logs and offers retry.
+- flutter analyze 0 issues; flutter build apk --debug OK.
