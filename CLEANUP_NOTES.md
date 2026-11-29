@@ -659,3 +659,34 @@ Two parallel "universes" were merged:
   storage/unknown or bucket-not-found errors — the code now surfaces
   those codes in logs and offers retry.
 - flutter analyze 0 issues; flutter build apk --debug OK.
+
+## Fix round 2 (Storage-free image pipeline + banner/setup/chat fixes)
+
+- Root cause confirmed: Firebase Storage is unprovisioned on
+  blood-link-5535e (Spark plan; bucket creation needs Blaze). All image
+  features now bypass Storage entirely — images live in Firestore docs.
+- T1 image pipeline: new lib/core/utils/image_pipeline.dart compresses
+  picks to <=1024px JPEG <250KB (280KB hard guard,
+  ImageTooLargeException). Chat images store imageBase64 on the message
+  doc; bubbles render from memory bytes; failed sends keep the bubble
+  with Retry. Avatar picks store a data:image/...;base64 URI in
+  avatarUrl on the user doc (no Storage). UserAvatar renders data URIs
+  from memory, network URLs via stream watch, local file, then default.
+  RemoteUserAvatar reads other users' avatarUrl — other people's photos
+  now render for everyone (T2 closed).
+- T3 banners: listener moved out of HomeScreen (tab switches unmounted
+  it, killing banners) into app-level InAppNotifier started once from
+  MaterialApp's builder; root navigatorKey reaches Overlay+Navigator on
+  every screen. Every notification type (message/request/campaign/
+  watch/thank-you/pledge) -> InAppBanner: animated, exactly 3s,
+  auto-dismiss, tap opens target, swipe dismisses; reopen queues max 3
+  unread (24h) staggered 3.5s.
+- T4 chat header: title was Flexible inside a mainAxisSize.min Row in an
+  unbounded outer Row — never constrained, overflowed ~34px. Now
+  Expanded + maxLines:2 ellipsis.
+- T5 profile setup step 2: About BlTextField maxLines:null -> expands
+  inside unbounded scroll view threw "infinite height"; the grey error
+  box was the faint overlapping text over the Yes/Not-now buttons.
+  Fixed with a bounded 144px box (spec height).
+- Verification: flutter analyze 0 issues; flutter build apk --debug OK.
+  No physical device connected — two-device retest pending.
