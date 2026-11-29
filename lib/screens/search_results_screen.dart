@@ -70,15 +70,41 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     setState(() => _query = '');
   }
 
+  /// Shared search bar — identical in every list state. The clear icon
+  /// shows only when there is a non-empty query.
+  Widget _searchBar(BlColors c) {
+    return BlSearchBar(
+      controller: _controller,
+      hint: t(context, 'Search by name or city'),
+      onChanged: _onQueryChanged,
+      onSubmitted: (String value) {
+        _debouncer.cancel();
+        setState(() => _query = value);
+      },
+      trailing: _query.trim().isEmpty
+          ? null
+          : IconButton(
+              icon: Icon(
+                Icons.close_rounded,
+                color: c.hint,
+                size: 20,
+              ),
+              onPressed: _clear,
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.bl;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final UserModel user = context.watch<UserProvider>().user;
-    final List<BloodRequestModel> entries = data.searchAll(_query);
     final String trimmed = _query.trim();
-    final String displayQuery =
-        trimmed.isEmpty ? t(context, 'B+ Blood') : trimmed;
+    // An empty query must not hit the search service — it would return
+    // every entry and render a misleading "results for" header.
+    final List<BloodRequestModel> entries = trimmed.isEmpty
+        ? const <BloodRequestModel>[]
+        : data.searchAll(_query);
     final String languageCode =
         Localizations.localeOf(context).languageCode;
 
@@ -114,52 +140,48 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                     await Future<void>.delayed(
                         const Duration(milliseconds: 300));
                   },
-                  child: entries.isEmpty
+                  child: trimmed.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(16),
                           children: <Widget>[
-                            BlSearchBar(
-                              controller: _controller,
-                              hint: t(context, 'Search by name or city'),
-                              onChanged: _onQueryChanged,
-                              onSubmitted: (String value) {
-                                _debouncer.cancel();
-                                setState(() => _query = value);
-                              },
-                              trailing: trimmed.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      icon: Icon(
-                                        Icons.close_rounded,
-                                        color: c.hint,
-                                        size: 20,
-                                      ),
-                                      onPressed: _clear,
-                                    ),
-                            ),
+                            _searchBar(c),
                             const SizedBox(height: 40),
                             EmptyStateView(
-                              message: '${t(context, 'Nothing found')}\n${t(context, 'No requests or donors match')} "$displayQuery".\n${t(context, 'Try another blood group or a nearby city.')}',
-                            ),
-                            const SizedBox(height: 16),
-                            Center(
-                              child: BlButton(
-                                label: t(context, 'Clear search'),
-                                variant: BlButtonVariant.secondary,
-                                onPressed: _clear,
-                              ),
+                              message: t(context,
+                                  'Type what you\'re looking for'),
                             ),
                           ],
                         )
-                      : PagedListView(
+                      : entries.isEmpty
+                          ? ListView(
+                              physics:
+                                  const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.all(16),
+                              children: <Widget>[
+                                _searchBar(c),
+                                const SizedBox(height: 40),
+                                EmptyStateView(
+                                  message: '${t(context, 'Nothing found')}\n${t(context, 'No requests or donors match')} "$trimmed".\n${t(context, 'Try another blood group or a nearby city.')}',
+                                ),
+                                const SizedBox(height: 16),
+                                Center(
+                                  child: BlButton(
+                                    label: t(context, 'Clear search'),
+                                    variant: BlButtonVariant.secondary,
+                                    onPressed: _clear,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : PagedListView(
                           resetKey: _refreshKey,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
                               16, 12, 16, 120),
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
-                          itemCount: entries.length + 2,
+                          itemCount: entries.length + 1,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 12),
                           itemBuilder: (context, index) {
@@ -168,27 +190,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 crossAxisAlignment:
                                     CrossAxisAlignment.stretch,
                                 children: <Widget>[
-                                  BlSearchBar(
-                                    controller: _controller,
-                                    hint: t(context,
-                                        'Search by name or city'),
-                                    onChanged: _onQueryChanged,
-                                    onSubmitted: (String value) {
-                                      _debouncer.cancel();
-                                      setState(() => _query = value);
-                                    },
-                                    trailing: IconButton(
-                                      icon: Icon(
-                                        Icons.close_rounded,
-                                        color: c.hint,
-                                        size: 20,
-                                      ),
-                                      onPressed: _clear,
-                                    ),
-                                  ),
+                                  _searchBar(c),
                                   const SizedBox(height: 16),
                                   Text(
-                                    '${entries.length} ${t(context, 'results for')} “$displayQuery”',
+                                    '${entries.length} ${t(context, 'results for')} “$trimmed”',
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleSmall
@@ -200,9 +205,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 ],
                               );
                             }
-                            if (index == 1) return const SizedBox.shrink();
                             final BloodRequestModel entry =
-                                entries[index - 2];
+                                entries[index - 1];
                             // Flow: request card -> Post Details (16);
                             // donor card -> User Profile (17).
                             if (entry.isDonor) {

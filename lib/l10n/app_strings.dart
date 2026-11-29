@@ -505,6 +505,7 @@ class AppStrings {
     'Nearest': 'الأقرب',
     'members': 'عضو',
     'Search by name or city': 'ابحث بالاسم أو المدينة',
+    'Type what you\'re looking for': 'اكتب ما تبحث عنه',
     'Nothing found': 'لا توجد نتائج',
     'Clear search': 'مسح البحث',
     'No requests or donors match': 'لا توجد طلبات أو متبرعون يطابقون',

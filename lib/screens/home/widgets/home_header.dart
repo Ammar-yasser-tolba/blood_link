@@ -14,7 +14,6 @@ class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
     required this.user,
-    this.onSearchChanged,
     this.onSearchSubmitted,
     this.onMessagesPressed,
     this.onNotificationsPressed,
@@ -25,7 +24,6 @@ class HomeHeader extends StatelessWidget {
   });
 
   final UserModel user;
-  final ValueChanged<String>? onSearchChanged;
   final ValueChanged<String>? onSearchSubmitted;
   final VoidCallback? onMessagesPressed;
   final VoidCallback? onNotificationsPressed;
@@ -166,7 +164,6 @@ class HomeHeader extends StatelessWidget {
           const SizedBox(height: 16),
           BlSearchBar(
             hint: t(context, 'Search blood, donors, city...'),
-            onChanged: onSearchChanged,
             onSubmitted: onSearchSubmitted,
             trailing: IconButton(
               onPressed: onFilterPressed,
