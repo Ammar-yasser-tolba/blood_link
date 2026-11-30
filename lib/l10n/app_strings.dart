@@ -965,6 +965,35 @@ class AppStrings {
         'التعرف على الصوت غير متوفر على هذا الجهاز.',
     'Microphone permission is needed for voice input.':
         'يلزم إذن الميكروفون للإدخال الصوتي.',
+
+    // --- Accessibility assistant ---
+    'Assistant': 'المساعد',
+    'Ask the assistant': 'اسأل المساعد',
+    'Read this screen': 'اقرأ هذا الشاشة',
+    'Voice command': 'أمر صوتي',
+    'Listening…': 'أستمع…',
+    'Command not recognized': 'لم يتم التعرف على الأمر',
+    'This screen shows app content.': 'تعرض هذه الشاشة محتوى التطبيق.',
+    'Home screen: blood requests, donors and quick actions.':
+        'الشاشة الرئيسية: طلبات الدم والمتبرعون والإجراءات السريعة.',
+    'Blood requests list: browse open requests by group and city.':
+        'قائمة طلبات الدم: تصفح الطلبات المفتوحة حسب الفصيلة والمحافظة.',
+    'Search screen: find blood requests and donors.':
+        'شاشة البحث: ابحث عن طلبات الدم والمتبرعين.',
+    'More screen: settings, tools and account options.':
+        'شاشة المزيد: الإعدادات والأدوات وخيارات الحساب.',
+    'Inbox: your conversations and messages.':
+        'البريد الوارد: محادثاتك ورسائلك.',
+    'Notifications: alerts about requests, chat and campaigns.':
+        'الإشعارات: تنبيهات حول الطلبات والمحادثات والحملات.',
+    'Settings: account, notifications, language and accessibility.':
+        'الإعدادات: الحساب والإشعارات واللغة وإمكانية الوصول.',
+    'Post details: one blood request with pledges and actions.':
+        'تفاصيل الطلب: طلب دم واحد مع التعهدات والإجراءات.',
+    'Profile details: a donor profile with badges and contact options.':
+        'تفاصيل الملف: ملف متبرع مع الأوسمة وخيارات التواصل.',
+    'Donors list: browse available blood donors.':
+        'قائمة المتبرعين: تصفح المتبرعين المتاحين.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

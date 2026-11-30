@@ -20,6 +20,7 @@ import 'services/auth_service.dart';
 import 'services/blood_data_provider.dart';
 import 'services/user_service.dart';
 import 'services/weekly_digest_service.dart';
+import 'widgets/assistant_floating_button.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -91,7 +92,12 @@ class BloodLink extends StatelessWidget {
                     textScaler: TextScaler.linear(scale),
                   ),
                   child: _NotifierStarter(
-                    child: child ?? const SizedBox.shrink(),
+                    child: Stack(
+                      children: <Widget>[
+                        child ?? const SizedBox.shrink(),
+                        const AssistantFloatingButton(),
+                      ],
+                    ),
                   ),
                 );
               },

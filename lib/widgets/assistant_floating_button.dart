@@ -1,0 +1,438 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+
+import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
+import '../core/utils/phone_launcher.dart';
+import '../l10n/app_strings.dart';
+import '../navigation/app_navigator.dart';
+import '../screens/assistant/ai_chat_screen.dart';
+import '../screens/blood_donor.dart';
+import '../screens/blood_request_screen.dart';
+import '../screens/forget_password.dart';
+import '../screens/inbox_screen.dart';
+import '../screens/login_screen.dart';
+import '../screens/more_screen.dart';
+import '../screens/settings_screen.dart';
+import '../screens/sign_up.dart';
+import '../screens/splash_screen.dart';
+import '../screens/verification_code.dart';
+import '../screens/welcome_screen.dart';
+import '../services/app_prefs.dart';
+import '../services/assistant_nav_tracker.dart';
+import '../services/auth_service.dart';
+import '../services/in_app_banner.dart';
+import '../services/screen_reader_registry.dart';
+import 'bl/bl_card.dart';
+
+/// Screens where the floating assistant must stay hidden (pre-auth /
+/// onboarding flow only — it appears everywhere else once signed in).
+const Set<Type> _hiddenScreenTypes = <Type>{
+  SplashScreen,
+  Welcome,
+  LoginScreen,
+  SignUpScreen,
+  VerificationCodeScreen,
+  ForgetPasswordScreen,
+};
+
+/// A context BELOW the root Navigator (the Overlay's) — valid for
+/// `Navigator.of`, `showModalBottomSheet`, `AppNavigator.push` and
+/// `ScaffoldMessenger`. The floating button's own context sits ABOVE
+/// the Navigator inside MaterialApp's builder, so it cannot be used.
+BuildContext? _rootNavContext() =>
+    InAppBanner.navigatorKey?.currentState?.overlay?.context;
+
+/// Floating accessibility assistant button (Phase 3): a 44 px draggable
+/// circle shown only when signed in, enabled in prefs, and the current
+/// route is not an auth/onboarding screen.
+class AssistantFloatingButton extends StatefulWidget {
+  const AssistantFloatingButton({super.key});
+
+  @override
+  State<AssistantFloatingButton> createState() =>
+      _AssistantFloatingButtonState();
+}
+
+class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
+  double _dy = 0;
+  bool _authSignedIn = AuthService.isSignedIn;
+  StreamSubscription<User?>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((User? u) {
+      if (mounted) setState(() => _authSignedIn = u != null);
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  bool get _visible {
+    if (!_authSignedIn) return false;
+    if (!AppPrefs.assistantEnabledListenable.value) return false;
+    final Type? type = AssistantNavTracker.currentScreenType.value;
+    if (type == null) return false;
+    return !_hiddenScreenTypes.contains(type);
+  }
+
+  Future<void> _openSheet() async {
+    final BuildContext? root = _rootNavContext();
+    if (root == null) return;
+    await showModalBottomSheet<void>(
+      context: root,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext sheetContext) => const _AssistantSheet(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Type?>(
+      valueListenable: AssistantNavTracker.currentScreenType,
+      builder: (BuildContext context, Type? _, Widget? child) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: AppPrefs.assistantEnabledListenable,
+          builder: (BuildContext context, bool enabled, Widget? child2) {
+            if (!_visible) return const SizedBox.shrink();
+            final double maxDy =
+                MediaQuery.of(context).size.height - 120;
+            return PositionedDirectional(
+              end: 16,
+              top: 120 + _dy.clamp(0.0, maxDy > 0 ? maxDy : 0.0).toDouble(),
+              child: GestureDetector(
+                onPanUpdate: (DragUpdateDetails d) {
+                  setState(() {
+                    _dy += d.delta.dy;
+                    final double limit = maxDy;
+                    if (_dy < 0) _dy = 0;
+                    if (_dy > limit) _dy = limit;
+                  });
+                },
+                child: Semantics(
+                  button: true,
+                  label: t(context, 'Assistant'),
+                  child: Opacity(
+                    opacity: 0.7,
+                    child: Material(
+                      color: context.bl.crimson,
+                      shape: const CircleBorder(),
+                      elevation: 4,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _openSheet,
+                        child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.accessibility_new_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Bottom sheet with the three assistant actions.
+class _AssistantSheet extends StatefulWidget {
+  const _AssistantSheet();
+
+  @override
+  State<_AssistantSheet> createState() => _AssistantSheetState();
+}
+
+class _AssistantSheetState extends State<_AssistantSheet> {
+  final FlutterTts _tts = FlutterTts();
+  final SpeechToText _speech = SpeechToText();
+  bool _speechReady = false;
+  bool _listening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initSpeech();
+    _initTts();
+  }
+
+  Future<void> _initSpeech() async {
+    try {
+      _speechReady = await _speech.initialize(
+        onStatus: (String status) {
+          if ((status == 'done' || status == 'notListening') &&
+              mounted) {
+            setState(() => _listening = false);
+          }
+        },
+      );
+    } catch (_) {
+      _speechReady = false;
+    }
+  }
+
+  Future<void> _initTts() async {
+    try {
+      await _tts.setSpeechRate(0.45);
+      await _tts.awaitSpeakCompletion(false);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    try {
+      _tts.stop();
+      _speech.stop();
+    } catch (_) {}
+    super.dispose();
+  }
+
+  bool _looksArabic(String text) {
+    for (final int r in text.runes) {
+      if (r >= 0x0600 && r <= 0x06FF) return true;
+    }
+    return false;
+  }
+
+  Future<void> _speakText(String text) async {
+    try {
+      await _tts.stop();
+      await _tts.setLanguage(_looksArabic(text) ? 'ar-EG' : 'en-US');
+      await _tts.speak(text);
+    } catch (_) {}
+  }
+
+  // Capture the localized text BEFORE the sheet pops — after pop the
+  // State is disposed and `context`/`t()` are no longer usable.
+  String _speakKeyNow(String key) => t(context, key);
+
+  // ---------- Actions ----------
+
+  void _askAssistant() {
+    final BuildContext? root = _rootNavContext();
+    Navigator.of(context).pop();
+    if (root != null) AppNavigator.push(root, const AiChatScreen());
+  }
+
+  void _readScreen() {
+    final String key = ScreenReaderRegistry.summaryKeyFor(
+        AssistantNavTracker.currentScreenType.value);
+    final String text = _speakKeyNow(key);
+    Navigator.of(context).pop();
+    // Small delay so the sheet finishes dismissing before speech starts.
+    Future<void>.delayed(const Duration(milliseconds: 250), () {
+      _speakText(text);
+    });
+  }
+
+  Future<void> _voiceCommand() async {
+    if (!_speechReady) {
+      _speechReady = await _speech.initialize();
+      if (!mounted) return;
+      if (!_speechReady) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context,
+              'Speech recognition is not available on this device.')),
+        ));
+        return;
+      }
+    }
+    final PermissionStatus status =
+        await Permission.microphone.request();
+    if (!mounted) return;
+    if (!status.isGranted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            'Microphone permission is needed for voice input.')),
+      ));
+      return;
+    }
+    final bool ok = await _speech.listen(
+      onResult: (SpeechRecognitionResult r) {
+        if (r.finalResult && r.recognizedWords.isNotEmpty) {
+          _handleCommand(r.recognizedWords);
+        }
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: 'ar_EG',
+        listenMode: ListenMode.confirmation,
+        cancelOnError: true,
+        partialResults: false,
+      ),
+    );
+    if (mounted) setState(() => _listening = ok);
+  }
+
+  void _handleCommand(String raw) {
+    final String cmd = raw.trim().toLowerCase();
+    // Resolve everything BEFORE popping — the sheet State dies on pop.
+    Widget? target;
+    bool dialAmbulance = false;
+    if (cmd.contains('الطلبات') || cmd.contains('طلب') ||
+        cmd.contains('requests') || cmd.contains('request')) {
+      target = const BloodRequestScreen();
+    } else if (cmd.contains('المتبرعين') || cmd.contains('متبرع') ||
+        cmd.contains('donors') || cmd.contains('donor')) {
+      target = const BloodDonorScreen();
+    } else if (cmd.contains('المزيد') || cmd.contains('more')) {
+      target = const MoreScreen();
+    } else if (cmd.contains('الرسائل') || cmd.contains('رسالة') ||
+        cmd.contains('inbox') || cmd.contains('chat')) {
+      target = const InboxScreen();
+    } else if (cmd.contains('الإعدادات') ||
+        cmd.contains('اعدادات') || cmd.contains('settings')) {
+      target = const SettingsScreen();
+    } else if (cmd.contains('الإسعاف') ||
+        cmd.contains('اسعاف') || cmd.contains('ambulance') ||
+        cmd.contains('123')) {
+      dialAmbulance = true;
+    }
+    final String notRecognized = t(context, 'Command not recognized');
+    final BuildContext? root = _rootNavContext();
+    Navigator.of(context).pop();
+    if (root == null) return;
+
+    if (dialAmbulance) {
+      launchPhoneDialer(root, '123');
+      return;
+    }
+    if (target != null) {
+      AppNavigator.push(root, target);
+      return;
+    }
+    // Unmatched: speak the message and reopen the sheet.
+    _speakText(notRecognized);
+    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+      _openSheetFromRoot();
+    });
+  }
+
+  /// Reopens the sheet using the ROOT navigator context — the sheet's
+  /// own context is gone after pop.
+  void _openSheetFromRoot() {
+    final BuildContext? root = _rootNavContext();
+    if (root == null) return;
+    showModalBottomSheet<void>(
+      context: root,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext sheetContext) => const _AssistantSheet(),
+    );
+  }
+
+  // ---------- Build ----------
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: BlCard(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              t(context, 'Assistant'),
+              style: tt.titleSmall?.copyWith(
+                color: c.ink,
+                fontWeight: FontWeight.w800,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14),
+            _SheetAction(
+              icon: Icons.chat_bubble_outline,
+              label: t(context, 'Ask the assistant'),
+              onTap: _askAssistant,
+            ),
+            const SizedBox(height: 8),
+            _SheetAction(
+              icon: Icons.volume_up_outlined,
+              label: t(context, 'Read this screen'),
+              onTap: _readScreen,
+            ),
+            const SizedBox(height: 8),
+            _SheetAction(
+              icon: _listening ? Icons.stop_rounded : Icons.mic_none_rounded,
+              label: _listening
+                  ? t(context, 'Listening…')
+                  : t(context, 'Voice command'),
+              onTap: _listening ? null : _voiceCommand,
+            ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: c.field,
+          borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20, color: c.crimson),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: c.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

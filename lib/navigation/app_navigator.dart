@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/assistant_nav_tracker.dart';
+
 /// Plain Flutter navigation helpers.
 ///
 /// Every transition in the app goes through [Navigator.push] /
@@ -27,11 +29,13 @@ abstract final class AppNavigator {
     if (_isDuplicatePush(screen)) {
       return Future<T?>.value();
     }
+    AssistantNavTracker.pushed(screen.runtimeType);
     return Navigator.of(context)
         .push<T>(MaterialPageRoute<T>(builder: (_) => screen));
   }
 
   static Future<T?> pushReplacement<T>(BuildContext context, Widget screen) {
+    AssistantNavTracker.replaced(screen.runtimeType);
     return Navigator.of(context).pushReplacement<T, void>(
       MaterialPageRoute<T>(builder: (_) => screen),
     );
@@ -39,6 +43,7 @@ abstract final class AppNavigator {
 
   /// Clears the whole stack (used after Login / Sign Up / profile setup).
   static Future<T?> resetTo<T>(BuildContext context, Widget screen) {
+    AssistantNavTracker.reset(screen.runtimeType);
     return Navigator.of(context).pushAndRemoveUntil<T>(
       MaterialPageRoute<T>(builder: (_) => screen),
       (_) => false,
