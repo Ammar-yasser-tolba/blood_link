@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -21,6 +21,7 @@ import '../providers/user_provider.dart';
 import '../services/chat_service.dart';
 import '../services/user_service.dart';
 import '../services/voice_player.dart';
+import '../widgets/bl/bl_button.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/user_report_dialog.dart';
@@ -77,9 +78,225 @@ class _ChatScreenState extends State<ChatScreen> {
   /// auto-stops at [AudioPipeline.maxDurationSeconds].
   final AudioRecorder _recorder = AudioRecorder();
   bool _recording = false;
-  Duration _recordElapsed = Duration.zero;
+
+  /// T4: the 200 ms ticker only notifies this — the screen-level setState
+  /// used to rebuild the whole message list (and re-resolve every cached
+  /// image) five times a second while recording.
+  final ValueNotifier<Duration> _recordElapsed =
+      ValueNotifier<Duration>(Duration.zero);
   Timer? _recordTicker;
   DateTime? _recordStartedAt;
+
+  /// T8: pages of history older than the streamed newest-50 window,
+  /// prepended above it. [_streamMessages] mirrors the latest snapshot
+  /// so "Load earlier" knows the oldest loaded timestamp.
+  final List<ChatMessage> _olderMessages = <ChatMessage>[];
+  List<ChatMessage> _streamMessages = const <ChatMessage>[];
+  bool _hasEarlier = true;
+  bool _loadingEarlier = false;
+
+  /// Stable stream objects (perf round): created ONCE per conversation in
+  /// [_openStreams] so a parent-doc emission never hands the inner
+  /// StreamBuilder a new stream — the old inline `stream:` argument
+  /// resubscribed on every rebuild and flashed the list empty.
+  Stream<ConversationMarkers>? _markersStream;
+  Stream<List<ChatMessage>>? _messagesStream;
+
+  /// Composer-block banner stream (perf round): cached per other-user id
+  /// so screen rebuilds never resubscribe it.
+  final Map<String, Stream<bool>> _blockedStreams =
+      <String, Stream<bool>>{};
+
+  Stream<bool> _blockedStreamFor(String? uid) {
+    if (uid == null || uid.isEmpty) {
+      return Stream<bool>.value(false);
+    }
+    return _blockedStreams.putIfAbsent(
+        uid, () => ChatService.blockedEitherWayStream(uid));
+  }
+
+  /// Bookkeeping listener on the broadcast messages stream — runs BEFORE
+  /// the StreamBuilder's own subscription (order of subscription) so
+  /// [_olderMessages]/[_streamMessages]/scroll state are current by the
+  /// time build() merges items. Keeps build() side-effect free.
+  StreamSubscription<List<ChatMessage>>? _messagesSub;
+
+  /// Ids ever seen in the stream window — drives the T3 auto-scroll rule
+  /// (scroll only when a NEW id arrived AND the viewport is near bottom).
+  final Set<String> _seenMessageIds = <String>{};
+
+  /// Base64 decode cache (perf round): keyed per message, capped at 40
+  /// entries (oldest evicted). Returning the SAME Uint8List across
+  /// rebuilds keeps Image.memory / audio provider identity, so images no
+  /// longer flash blank and ~300 KB payloads are not re-decoded per
+  /// visible row per rebuild.
+  final Map<String, Uint8List> _decodedMedia = <String, Uint8List>{};
+  static const int _decodedMediaCap = 40;
+
+  /// Decodes [encoded] once per [key]; null/undecodable payloads are not
+  /// cached (they stay cheap failures). LRU refresh on hit.
+  Uint8List? _cachedDecode(
+    String key,
+    String? encoded,
+    Uint8List? Function(String?) decode,
+  ) {
+    if (encoded == null || encoded.isEmpty) return null;
+    final Uint8List? hit = _decodedMedia[key];
+    if (hit != null) {
+      _decodedMedia.remove(key);
+      _decodedMedia[key] = hit;
+      return hit;
+    }
+    final Uint8List? bytes = decode(encoded);
+    if (bytes == null) return null;
+    if (_decodedMedia.length >= _decodedMediaCap) {
+      _decodedMedia.remove(_decodedMedia.keys.first);
+    }
+    return _decodedMedia[key] = bytes;
+  }
+
+  Uint8List? _imageBytes(ChatMessage m) => _cachedDecode(
+        'img_${m.id}',
+        m.imageBase64,
+        ImagePipeline.decodeBytes,
+      );
+
+  /// Voice notes share the same cache (key prefix 'voice_') so bubbles
+  /// scrolled back into view do not re-decode (T13).
+  Uint8List? _voiceBytes(ChatMessage m) => _cachedDecode(
+        'voice_${m.id}',
+        m.audioBase64,
+        AudioPipeline.decodeBytes,
+      );
+
+  /// (Re)creates the stable streams for [_conversationId] plus the
+  /// bookkeeping listener. Called from initState and didUpdateWidget —
+  /// the conversation id is deterministic per participant pair, so this
+  /// normally runs exactly once per screen.
+  void _openStreams() {
+    _messagesSub?.cancel();
+    _messagesSub = null;
+    final String? convId = _conversationId;
+    if (convId == null) {
+      _markersStream = null;
+      _messagesStream = null;
+      return;
+    }
+    _markersStream = ChatService.readMarkersStream(convId);
+    // Broadcast so the bookkeeping listener and the StreamBuilder share
+    // ONE underlying Firestore subscription instead of two.
+    final Stream<List<ChatMessage>> messages =
+        ChatService.messagesStream(convId).asBroadcastStream();
+    _messagesStream = messages;
+    _messagesSub = messages.listen(
+      _onStreamMessages,
+      onError: (Object e) => debugPrint('messages stream error: $e'),
+    );
+  }
+
+  /// Runs on EVERY messages emission BEFORE the StreamBuilder rebuilds
+  /// (subscription order guarantees this):
+  /// - T7: rescues ids that slid out of the newest-50 window into
+  ///   [_olderMessages] so nothing a user saw ever disappears.
+  /// - T3: auto-scrolls only when an id was never seen before AND the
+  ///   viewport is near the bottom.
+  /// - T10: keeps [_streamMessages] current here so build() stays pure.
+  void _onStreamMessages(List<ChatMessage> window) {
+    final Set<String> windowIds =
+        window.map((ChatMessage m) => m.id).toSet();
+    for (final ChatMessage old in _streamMessages) {
+      if (windowIds.contains(old.id)) continue;
+      if (_olderMessages.any((ChatMessage m) => m.id == old.id)) {
+        continue;
+      }
+      _insertOlder(old);
+    }
+    _streamMessages = window;
+    bool hasNew = false;
+    for (final ChatMessage m in window) {
+      if (_seenMessageIds.add(m.id)) hasNew = true;
+    }
+    if (hasNew) _scrollToEndIfNearBottom();
+  }
+
+  /// Inserts [m] into [_olderMessages] keeping ascending createdAt order
+  /// (display order is re-sorted at merge anyway; this keeps the paging
+  /// math and dedupe sane).
+  void _insertOlder(ChatMessage m) {
+    final int key = m.createdAt?.millisecondsSinceEpoch ?? 0;
+    int i = _olderMessages.length;
+    while (i > 0) {
+      final int pk =
+          _olderMessages[i - 1].createdAt?.millisecondsSinceEpoch ?? 0;
+      if (pk <= key) break;
+      i--;
+    }
+    _olderMessages.insert(i, m);
+  }
+
+  /// T3: jump to the end ONLY when the viewport is already near the
+  /// bottom (~250 px) — a user reading older messages keeps their place
+  /// when new messages arrive. Own sends still call [_scrollToEnd]
+  /// explicitly from the send handlers.
+  void _scrollToEndIfNearBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final ScrollPosition pos = _scrollController.position;
+      if (pos.maxScrollExtent - pos.pixels < 250) {
+        pos.jumpTo(pos.maxScrollExtent);
+      }
+    });
+  }
+
+  /// Fetches the next 50 messages older than the oldest loaded one and
+  /// prepends them. Hides the button once a short page comes back.
+  Future<void> _loadEarlierMessages(String convId) async {
+    if (_loadingEarlier || !_hasEarlier) return;
+    DateTime? oldest;
+    for (final ChatMessage m in <ChatMessage>[
+      ..._olderMessages,
+      ..._streamMessages,
+    ]) {
+      final DateTime? at = m.createdAt;
+      if (at != null && (oldest == null || at.isBefore(oldest))) {
+        oldest = at;
+      }
+    }
+    if (oldest == null) return;
+    setState(() => _loadingEarlier = true);
+    final List<ChatMessage> page =
+        await ChatService.olderMessages(convId, oldest);
+    if (!mounted) return;
+    // T8: capture the viewport before prepending — after the insert the
+    // ListView shifts down by the added height, so we jump by that delta
+    // post-frame and the same messages stay in view.
+    final double pixelsBefore = _scrollController.hasClients
+        ? _scrollController.position.pixels
+        : 0;
+    final double maxBefore = _scrollController.hasClients
+        ? _scrollController.position.maxScrollExtent
+        : 0;
+    setState(() {
+      _loadingEarlier = false;
+      if (page.length < 50) _hasEarlier = false;
+      // Prepend keeping oldest-first order; dedupe against itself.
+      final Set<String> known =
+          _olderMessages.map((ChatMessage m) => m.id).toSet();
+      _olderMessages.insertAll(
+        0,
+        page.where((ChatMessage m) => !known.contains(m.id)),
+      );
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final ScrollPosition pos = _scrollController.position;
+      final double delta = pos.maxScrollExtent - maxBefore;
+      if (delta <= 0) return;
+      final double target = pixelsBefore + delta;
+      pos.jumpTo(
+          target > pos.maxScrollExtent ? pos.maxScrollExtent : target);
+    });
+  }
 
   @override
   void initState() {
@@ -104,6 +321,29 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
     _checkOtherUserDeleted();
+    _openStreams();
+  }
+
+  @override
+  void didUpdateWidget(ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The conversation id derives only from the widget params — rebuild
+    // the stable streams if they ever change.
+    if (oldWidget.conversationId != widget.conversationId ||
+        oldWidget.otherUserId != widget.otherUserId) {
+      _otherUserId = widget.otherUserId;
+      _conversationId = widget.conversationId ??
+          (widget.otherUserId != null
+              ? ChatService.conversationIdFor(
+                  otherUserId: widget.otherUserId!)
+              : null);
+      // Bookkeeping belongs to the OLD conversation — reset it.
+      _seenMessageIds.clear();
+      _streamMessages = const <ChatMessage>[];
+      _olderMessages.clear();
+      _hasEarlier = true;
+      _openStreams();
+    }
   }
 
   Future<void> _resolveOtherUser() async {
@@ -399,12 +639,12 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
     _recordStartedAt = DateTime.now();
-    _recordElapsed = Duration.zero;
+    _recordElapsed.value = Duration.zero;
     _recordTicker = Timer.periodic(const Duration(milliseconds: 200), (_) {
       final DateTime? started = _recordStartedAt;
       if (started == null || !mounted) return;
       final Duration elapsed = DateTime.now().difference(started);
-      setState(() => _recordElapsed = elapsed);
+      _recordElapsed.value = elapsed;
       if (elapsed >=
           const Duration(seconds: AudioPipeline.maxDurationSeconds)) {
         _stopRecording(send: true);
@@ -428,11 +668,11 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     if (!mounted) return;
     final Duration elapsed = started == null
-        ? _recordElapsed
+        ? _recordElapsed.value
         : DateTime.now().difference(started);
     setState(() {
       _recording = false;
-      _recordElapsed = Duration.zero;
+      _recordElapsed.value = Duration.zero;
     });
     if (!send || path == null || path.isEmpty) {
       if (path != null && path.isNotEmpty) {
@@ -540,6 +780,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _messagesSub?.cancel();
+    _recordElapsed.dispose();
     _recordTicker?.cancel();
     _recorder.dispose();
     // Navigating away stops any in-progress voice playback.
@@ -625,11 +867,17 @@ class _ChatScreenState extends State<ChatScreen> {
             Expanded(
               child: convId == null
                   ? Center(child: Text(t(context, 'Could not open chat')))
-                  : StreamBuilder<Map<String, dynamic>>(
-                      stream: ChatService.readMarkersStream(convId),
-                      builder: (context, readSnap) {
+                  : StreamBuilder<ConversationMarkers>(
+                      stream: _markersStream,
+                      builder: (context, markersSnap) {
+                        final ConversationMarkers markers =
+                            markersSnap.data ??
+                                (
+                                  lastReadBy: const <String, dynamic>{},
+                                  blockedBy: const <String, dynamic>{},
+                                );
                         final Map<String, dynamic> readBy =
-                            readSnap.data ?? const <String, dynamic>{};
+                            markers.lastReadBy;
                         final Object? otherRead =
                             readBy[_otherUserId ?? ''];
                         DateTime? otherReadAt;
@@ -637,20 +885,49 @@ class _ChatScreenState extends State<ChatScreen> {
                           otherReadAt = otherRead.toDate();
                         }
                         return StreamBuilder<List<ChatMessage>>(
-                      stream: ChatService.messagesStream(convId),
+                      stream: _messagesStream,
                       builder: (context, snapshot) {
                         final List<ChatMessage> messages =
                             snapshot.data ?? const <ChatMessage>[];
+                        // T6: the blocked-party filter moved here from the
+                        // service — `blockedBy.<myUid>` on the parent doc
+                        // hides the counterpart's incoming messages,
+                        // identical semantics to the old asyncMap filter.
+                        final String? myUid = UserService.uid;
+                        final bool hideIncoming = myUid != null &&
+                            markers.blockedBy[myUid] == true;
+                        final List<ChatMessage> visibleMessages =
+                            hideIncoming
+                                ? messages
+                                    .where((ChatMessage m) => m.outgoing)
+                                    .toList(growable: false)
+                                : messages;
+                        // T8: history pages older than the newest-50
+                        // window sit above it; dedupe in case the stream
+                        // window grew to overlap a fetched page.
+                        final Set<String> streamIds = messages
+                            .map((ChatMessage m) => m.id)
+                            .toSet();
                         // Merge pending optimistic bubbles with stream
                         // messages by send time so a voice/image sent
                         // before a text keeps its position.
                         final List<Object> items = <Object>[
-                          ...messages,
+                          ..._olderMessages.where(
+                              (ChatMessage m) =>
+                                  !streamIds.contains(m.id) &&
+                                  (!hideIncoming || m.outgoing)),
+                          ...visibleMessages,
                           ..._pendingImages,
                           ..._pendingVoices,
                         ]..sort((Object a, Object b) =>
                             _rowSortKey(a).compareTo(_rowSortKey(b)));
-                        if (items.isNotEmpty) _scrollToEnd();
+                        // The stream caps at the newest 50 — a short first
+                        // page with nothing older loaded means there is no
+                        // earlier history, so the button stays hidden.
+                        final bool showEarlier = _hasEarlier &&
+                            items.isNotEmpty &&
+                            !(visibleMessages.length < 50 &&
+                                _olderMessages.isEmpty);
                         if (snapshot.hasError) {
                           return Center(
                             child: Text(t(context, 'Could not load messages')),
@@ -667,21 +944,46 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                           );
                         }
+                        // T5: ONE avatar instance per build shared by
+                        // every incoming row — N RemoteUserAvatar widgets
+                        // used to each fire their own users-doc lookup.
+                        final Widget otherAvatar = RemoteUserAvatar(
+                          userId: _otherUserId,
+                          size: 40,
+                        );
                         return ListView.builder(
                           controller: _scrollController,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 12,
                           ),
-                          itemCount: items.length,
+                          itemCount: items.length + (showEarlier ? 1 : 0),
                           itemBuilder: (context, i) {
-                            final Object item = items[i];
+                            if (showEarlier && i == 0) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: BlButton(
+                                  label: t(context,
+                                      'Load earlier messages'),
+                                  variant: BlButtonVariant.secondary,
+                                  height: 40,
+                                  expanded: true,
+                                  loading: _loadingEarlier,
+                                  onPressed: _loadingEarlier
+                                      ? null
+                                      : () => _loadEarlierMessages(convId),
+                                ),
+                              );
+                            }
+                            final int index = showEarlier ? i - 1 : i;
+                            final Object item = items[index];
                             if (item is _PendingImage) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: ChatMessageRow(
                                   text: '',
                                   outgoing: true,
+                                  voiceId: item.id,
                                   localImageFile: item.file,
                                   uploadProgress: item.failed
                                       ? null
@@ -711,31 +1013,38 @@ class _ChatScreenState extends State<ChatScreen> {
                             final ChatMessage m = item as ChatMessage;
                             final bool isLastOutgoing = m.outgoing &&
                                 !items
-                                    .skip(i + 1)
+                                    .skip(index + 1)
                                     .any((Object x) => _rowOutgoing(x));
                             final bool read = m.outgoing &&
                                 otherReadAt != null &&
                                 m.createdAt != null &&
                                 !m.createdAt!.isAfter(otherReadAt) &&
                                 isLastOutgoing;
-                            final Object? prev = i > 0 ? items[i - 1] : null;
+                            final Object? prev =
+                                index > 0 ? items[index - 1] : null;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
                               child: ChatMessageRow(
                                 text: m.text,
                                 outgoing: m.outgoing,
-                                showAvatar: i == 0 ||
+                                showAvatar: index == 0 ||
                                     prev == null ||
                                     _rowOutgoing(prev) != m.outgoing,
-                                avatar: RemoteUserAvatar(
-                                  userId: _otherUserId,
-                                  size: 40,
-                                ),
+                                avatar: otherAvatar,
                                 imageUrl: m.isImage ? m.imageUrl : null,
+                                // T2: decode once per message via the
+                                // screen cache — the SAME Uint8List keeps
+                                // Image.memory provider identity across
+                                // rebuilds (no blank flash, no re-decode).
                                 imageBytes:
-                                    ImagePipeline.decodeBytes(m.imageBase64),
+                                    m.isImage ? _imageBytes(m) : null,
                                 audioBase64:
                                     m.isVoice ? m.audioBase64 : null,
+                                // T13: voice bytes come through the same
+                                // decode cache so scrolled-back bubbles
+                                // do not re-decode on State recreation.
+                                audioBytes:
+                                    m.isVoice ? _voiceBytes(m) : null,
                                 voiceDurationMs: m.durationMs,
                                 voiceId: m.id,
                                 isRead: read,
@@ -756,10 +1065,7 @@ class _ChatScreenState extends State<ChatScreen> {
             // T7: while a block exists in either direction the composer
             // is replaced by an explanatory banner — no new messages.
             StreamBuilder<bool>(
-              stream: (_otherUserId ?? widget.otherUserId) == null
-                  ? Stream<bool>.value(false)
-                  : ChatService.blockedEitherWayStream(
-                      (_otherUserId ?? widget.otherUserId)!),
+              stream: _blockedStreamFor(_otherUserId ?? widget.otherUserId),
               builder: (BuildContext context, AsyncSnapshot<bool> blockedSnap) {
                 if (blockedSnap.data == true) {
                   return Container(
@@ -916,6 +1222,10 @@ class _PendingImage {
 
   final File file;
 
+  /// Stable row id — ChatMessageRow.voiceId is required (unused for
+  /// images, but keeps the constructor honest).
+  final String id = 'pi_${DateTime.now().microsecondsSinceEpoch}';
+
   /// Local send time — used to interleave pending bubbles with stream
   /// messages by chronological order.
   final DateTime sentAt = DateTime.now();
@@ -958,7 +1268,9 @@ class _RecordingBar extends StatelessWidget {
     required this.onSend,
   });
 
-  final Duration elapsed;
+  /// T4: the 200 ms ticker writes here; only the `m:ss` label rebuilds
+  /// via the ValueListenableBuilder below — the screen stays untouched.
+  final ValueListenable<Duration> elapsed;
   final VoidCallback onCancel;
   final VoidCallback onSend;
 
@@ -984,9 +1296,12 @@ class _RecordingBar extends StatelessWidget {
               style: tt.bodyMedium?.copyWith(color: c.ink),
             ),
             const SizedBox(width: 8),
-            Text(
-              AudioPipeline.formatDuration(elapsed.inMilliseconds),
-              style: tt.bodyMedium?.copyWith(color: c.hint),
+            ValueListenableBuilder<Duration>(
+              valueListenable: elapsed,
+              builder: (BuildContext context, Duration d, _) => Text(
+                AudioPipeline.formatDuration(d.inMilliseconds),
+                style: tt.bodyMedium?.copyWith(color: c.hint),
+              ),
             ),
             const Spacer(),
             Semantics(
@@ -996,7 +1311,7 @@ class _RecordingBar extends StatelessWidget {
                 onTap: onCancel,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(14),
                   child: Icon(Icons.close, size: 20, color: c.hint),
                 ),
               ),
@@ -1072,7 +1387,7 @@ class _ComposerBar extends StatelessWidget {
                 onTap: onImageTap,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(13),
                   child: Icon(
                     Icons.image_outlined,
                     size: 22,
@@ -1089,7 +1404,7 @@ class _ComposerBar extends StatelessWidget {
                 onTap: onMicTap,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(13),
                   child: Icon(
                     Icons.mic_none,
                     size: 22,

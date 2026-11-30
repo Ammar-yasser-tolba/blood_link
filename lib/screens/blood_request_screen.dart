@@ -63,6 +63,8 @@ class BloodRequestScreen extends StatefulWidget {
 enum _RequestSort { newest, urgent, pledged }
 
 class _BloodRequestScreenState extends State<BloodRequestScreen> {
+  /// Stable stream (perf round).
+  late final _unreadCountStream = NotificationService.unreadCountStream();
   late String _bloodGroup = widget.initialGroup ??
       (widget.allGroups ? '' : 'B+');
   late String _city;
@@ -178,7 +180,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             StreamBuilder<int>(
-              stream: NotificationService.unreadCountStream(),
+              stream: _unreadCountStream,
               initialData: 0,
               builder: (context, snapshot) => BlDirectoryHeader(
                 title: t(

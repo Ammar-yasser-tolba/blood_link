@@ -9,7 +9,6 @@ import '../core/donor_model.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
-import '../models/user_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'donation_service.dart';
@@ -33,11 +32,10 @@ class BloodDataProvider extends ChangeNotifier {
 
   List<BloodRequestModel> _requests = const <BloodRequestModel>[];
   List<DonorModel> _donors = const <DonorModel>[];
-  List<UserModel> _users = const <UserModel>[];
   int _usersCount = 0;
   bool _requestsLoaded = false;
   bool _donorsLoaded = false;
-  bool _usersLoaded = false;
+  bool _usersCountReady = false;
   bool _hasError = false;
 
   /// T1.4: one-time donor↔user city reconciliation per subscription
@@ -50,14 +48,11 @@ class BloodDataProvider extends ChangeNotifier {
   List<BloodRequestModel> get requests => _requests;
   List<DonorModel> get donors => _donors;
 
-  /// Registered users (public profile fields) for the users list screen.
-  List<UserModel> get users => _users;
-  bool get usersLoaded => _usersLoaded;
-
-  /// True once the first snapshots for requests, donors and users arrived —
-  /// stats tiles show a neutral placeholder until then.
+  /// True once the first requests+donors snapshots and the users count
+  /// aggregate arrived — stats tiles show a neutral placeholder until
+  /// then.
   bool get statsReady =>
-      _requestsLoaded && _donorsLoaded && _usersLoaded;
+      _requestsLoaded && _donorsLoaded && _usersCountReady;
 
   int get usersCount => _usersCount;
   int get availableDonorsCount =>
@@ -82,6 +77,7 @@ class BloodDataProvider extends ChangeNotifier {
     _hasError = false;
     _requestsLoaded = false;
     _donorsLoaded = false;
+    _usersCountReady = false;
     _cityAligned = false;
     _subscribe();
     notifyListeners();
@@ -126,7 +122,9 @@ class BloodDataProvider extends ChangeNotifier {
   static bool canDonate(String d, String r) => BloodDataService.canDonate(d, r);
 
   void _subscribe() {
-    _subs.add(_db.collection('requests').orderBy('createdAt', descending: true).snapshots().listen(
+    // T8: bound the streams — urgent-first ordering still happens
+    // client-side in visibleRequests, so the cap only trims the tail.
+    _subs.add(_db.collection('requests').orderBy('createdAt', descending: true).limit(300).snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _requests = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
@@ -144,7 +142,7 @@ class BloodDataProvider extends ChangeNotifier {
         notifyListeners();
       },
     ));
-    _subs.add(_db.collection('donors').snapshots().listen(
+    _subs.add(_db.collection('donors').limit(1000).snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _donors = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
@@ -162,33 +160,36 @@ class BloodDataProvider extends ChangeNotifier {
         notifyListeners();
       },
     ));
-    _subs.add(_db.collection('users').snapshots().listen(
-      (QuerySnapshot<Map<String, dynamic>> snap) {
-        _users = snap.docs
-            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
-                _userFromDoc(d))
-            .toList();
-        _usersCount = snap.size;
-        _usersLoaded = true;
-        _maybeAlignDonorCities();
-        notifyListeners();
-      },
-      onError: (Object e) {
-        debugPrint('users stream error: $e');
-        _usersLoaded = true;
-        _hasError = true;
-        notifyListeners();
-      },
-    ));
+    // T4: the whole `users` collection is NEVER streamed to clients —
+    // only the aggregate count feeds the stats tiles.
+    unawaited(_refreshUsersCount());
+  }
+
+  /// One-shot `count()` aggregate for the users tile. Re-runs on every
+  /// (re)subscription so retry() picks up new accounts.
+  Future<void> _refreshUsersCount() async {
+    try {
+      final AggregateQuerySnapshot snap =
+          await _db.collection('users').count().get();
+      _usersCount = snap.count ?? 0;
+      _usersCountReady = true;
+      _hasError = false;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('users count failed: $e');
+      _usersCountReady = true;
+      notifyListeners();
+    }
   }
 
   /// T1.4 one-time alignment: every donor entry's city must equal its
   /// owner's user-document governorate, otherwise supply counts and
-  /// scope-filtered results disagree across devices. Runs once both the
-  /// donors and users streams have delivered; mismatched docs are
-  /// rewritten (the donors stream then re-emits the corrected value).
+  /// scope-filtered results disagree across devices. Runs once the
+  /// donors stream has delivered (the users side is a one-shot get);
+  /// mismatched docs are rewritten (the donors stream then re-emits the
+  /// corrected value).
   void _maybeAlignDonorCities() {
-    if (_cityAligned || !_donorsLoaded || !_usersLoaded) return;
+    if (_cityAligned || !_donorsLoaded) return;
     _cityAligned = true;
     unawaited(_alignDonorCities());
   }
@@ -266,25 +267,6 @@ class BloodDataProvider extends ChangeNotifier {
               const <String>[],
       pledgedUnits: (m['pledgedUnits'] as num?)?.toInt() ?? 0,
       collectedUnits: (m['collectedUnits'] as num?)?.toInt() ?? 0,
-    );
-  }
-
-  static UserModel _userFromDoc(
-      QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final Map<String, dynamic> m = d.data();
-    return UserModel(
-      name: (m['name'] as String?) ?? '',
-      email: (m['email'] as String?) ?? '',
-      mobile: (m['mobile'] as String?) ?? '',
-      bloodGroup: m['bloodGroup'] as String?,
-      country: m['country'] as String?,
-      city: m['city'] as String?,
-      gender: m['gender'] as String?,
-      about: m['about'] as String?,
-      avatarUrl: m['avatarUrl'] as String?,
-      favourites:
-          (m['favourites'] as List?)?.whereType<String>().toList() ??
-              const <String>[],
     );
   }
 

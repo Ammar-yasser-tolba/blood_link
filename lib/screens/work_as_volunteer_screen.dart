@@ -11,13 +11,23 @@ import 'volunteer_form_screen.dart';
 import '../l10n/app_strings.dart';
 
 /// Work as volunteer — hero card plus the live volunteers list.
-class WorkAsVolunteerScreen extends StatelessWidget {
+class WorkAsVolunteerScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
   const WorkAsVolunteerScreen({super.key, this.onBack});
 
   @override
+  State<WorkAsVolunteerScreen> createState() =>
+      _WorkAsVolunteerScreenState();
+}
+
+class _WorkAsVolunteerScreenState extends State<WorkAsVolunteerScreen> {
+  /// Stable stream (perf round).
+  late final _volunteersStream = VolunteerService.volunteersStream();
+
+  @override
   Widget build(BuildContext context) {
+    final VoidCallback? onBack = widget.onBack;
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     return Scaffold(
@@ -49,7 +59,7 @@ class WorkAsVolunteerScreen extends StatelessWidget {
             const SizedBox(height: 18),
             // Live volunteers from Firestore only — no demo fallback.
             StreamBuilder<List<Volunteer>>(
-              stream: VolunteerService.volunteersStream(),
+              stream: _volunteersStream,
               builder: (BuildContext context,
                   AsyncSnapshot<List<Volunteer>> snap) {
                 if (!snap.hasData) {

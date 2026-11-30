@@ -175,7 +175,7 @@ class HomeHeader extends StatelessWidget {
               icon: Icon(Icons.tune_rounded, size: 20, color: c.hint),
               tooltip: t(context, 'Search'),
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             ),
           ),
         ],

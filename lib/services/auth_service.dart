@@ -363,8 +363,10 @@ class AuthService {
     }
   }
 
-  /// Best-effort removal of the deleted user's own requests and donors so
-  /// their content does not linger in public lists.
+  /// Best-effort removal of everything the deleted user owns or authored,
+  /// so their data does not linger in public lists. Runs while still
+  /// authenticated (rules require it); every step is isolated so one
+  /// failure never blocks the auth-account deletion.
   static Future<void> _deleteOwnedContent(String uid) async {
     final FirebaseFirestore db = FirebaseFirestore.instance;
     for (final String collection in <String>['requests', 'donors']) {
@@ -373,15 +375,120 @@ class AuthService {
             .collection(collection)
             .where('ownerId', isEqualTo: uid)
             .get();
-        final WriteBatch batch = db.batch();
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-            in snap.docs) {
-          batch.delete(doc.reference);
-        }
-        await batch.commit();
+        await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
       } catch (e) {
         debugPrint('cleanup $collection failed: $e');
       }
+    }
+    // Collections keyed by a plain userId/blockerId field.
+    for (final MapEntry<String, String> entry in <MapEntry<String, String>>[
+      const MapEntry<String, String>('pledge_index', 'userId'),
+      const MapEntry<String, String>('watches', 'userId'),
+      const MapEntry<String, String>('bookings', 'userId'),
+      const MapEntry<String, String>('health_logs', 'userId'),
+      const MapEntry<String, String>('notifications', 'userId'),
+      const MapEntry<String, String>('blocks', 'blockerId'),
+    ]) {
+      try {
+        final QuerySnapshot<Map<String, dynamic>> snap = await db
+            .collection(entry.key)
+            .where(entry.value, isEqualTo: uid)
+            .get();
+        await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
+      } catch (e) {
+        debugPrint('cleanup ${entry.key} failed: $e');
+      }
+    }
+    // Pledges live in requests/{id}/pledges — a collectionGroup query
+    // finds every pledge the user ever made (doc id = pledger uid, and
+    // the `uid` field mirrors it). TWO PASSES are required: the rules
+    // only allow a -1 `pledgedUnits` write while the pledge doc does NOT
+    // exist, and within one batch the pre-commit state is what rules
+    // evaluate — so deletes must COMMIT before the decrements run.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await db
+          .collectionGroup('pledges')
+          .where('uid', isEqualTo: uid)
+          .get();
+      // Pass 1: delete every pledge doc first.
+      await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
+      // Pass 2: group by parent request (path requests/{rid}/pledges/{pid})
+      // and decrement pledgedUnits once per deleted pledge. A user can
+      // pledge a request at most once (doc id = uid), but count anyway.
+      final Map<String, int> perRequest = <String, int>{};
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        final List<String> segs = doc.reference.path.split('/');
+        if (segs.length >= 4 &&
+            segs[0] == 'requests' &&
+            segs[2] == 'pledges') {
+          perRequest[segs[1]] = (perRequest[segs[1]] ?? 0) + 1;
+        }
+      }
+      for (final MapEntry<String, int> entry in perRequest.entries) {
+        try {
+          await db.collection('requests').doc(entry.key).set(
+              <String, dynamic>{
+                'pledgedUnits': FieldValue.increment(-entry.value),
+              },
+              SetOptions(merge: true));
+        } catch (e) {
+          debugPrint(
+              'pledgedUnits decrement ${entry.key} failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('cleanup pledges failed: $e');
+    }
+    // Immutable-by-design docs keep their rows but lose the real name.
+    await _anonymizeName(db, 'ratings', 'donorUid', 'donorName', uid);
+    await _anonymizeName(db, 'thank_yous', 'donorUid', 'donorName', uid);
+    await _anonymizeName(db, 'leaderboard', 'uid', 'name', uid);
+  }
+
+  /// Deletes [refs] in WriteBatches of at most 400 (Firestore limit is
+  /// 500 writes per batch — leave headroom).
+  static Future<void> _deleteDocs(
+    FirebaseFirestore db,
+    List<DocumentReference<Map<String, dynamic>>> refs,
+  ) async {
+    for (int i = 0; i < refs.length; i += 400) {
+      final WriteBatch batch = db.batch();
+      for (final DocumentReference<Map<String, dynamic>> ref
+          in refs.skip(i).take(400)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  }
+
+  /// Replaces the display-name field with 'Deleted user' on every doc in
+  /// [collection] whose owner field equals [uid]. Rules allow this single
+  /// field-diff update for the doc owner only.
+  static Future<void> _anonymizeName(
+    FirebaseFirestore db,
+    String collection,
+    String ownerField,
+    String nameField,
+    String uid,
+  ) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await db
+          .collection(collection)
+          .where(ownerField, isEqualTo: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        try {
+          await doc.reference.set(<String, dynamic>{
+            nameField: 'Deleted user',
+          }, SetOptions(merge: true));
+        } catch (e) {
+          debugPrint('anonymize $collection/${doc.id} failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('anonymize $collection failed: $e');
     }
   }
 

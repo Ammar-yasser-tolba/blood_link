@@ -157,12 +157,15 @@ class ChatImageBubble extends StatelessWidget {
             InteractiveViewer(
               child: Center(
                 child: localFile != null
-                    ? Image.file(localFile!, fit: BoxFit.contain)
+                    ? Image.file(localFile!,
+                        fit: BoxFit.contain, gaplessPlayback: true)
                     : imageBytes != null
-                        ? Image.memory(imageBytes!, fit: BoxFit.contain)
+                        ? Image.memory(imageBytes!,
+                            fit: BoxFit.contain, gaplessPlayback: true)
                         : Image.network(
                         imageUrl ?? '',
                         fit: BoxFit.contain,
+                        gaplessPlayback: true,
                         loadingBuilder:
                             (context, child, loadingProgress) =>
                                 loadingProgress == null
@@ -194,6 +197,7 @@ class ChatImageBubble extends StatelessWidget {
               end: 12,
               child: IconButton(
                 icon: Icon(Icons.close, color: c.onOverlay),
+                tooltip: t(dialogContext, 'Close'),
                 onPressed: () => Navigator.of(dialogContext).pop(),
               ),
             ),
@@ -208,12 +212,15 @@ class ChatImageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final Widget image = localFile != null
-        ? Image.file(localFile!, fit: BoxFit.cover)
+        ? Image.file(localFile!,
+            fit: BoxFit.cover, gaplessPlayback: true)
         : imageBytes != null
-            ? Image.memory(imageBytes!, fit: BoxFit.cover)
+            ? Image.memory(imageBytes!,
+                fit: BoxFit.cover, gaplessPlayback: true)
             : Image.network(
             imageUrl ?? '',
             fit: BoxFit.cover,
+            gaplessPlayback: true,
             loadingBuilder: (context, child, loadingProgress) =>
                 loadingProgress == null
                     ? child
@@ -327,13 +334,89 @@ class _ChatVoiceBubbleState extends State<ChatVoiceBubble> {
     await VoicePlayerService.instance.toggle(widget.id, bytes);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// The bubble row for a given playback state. Extracted so the outer
+  /// builder can keep inactive bubbles cheap: only the ACTIVE bubble
+  /// subscribes to the position ticker (T9).
+  Widget _bubbleRow(
+    BuildContext context, {
+    required bool active,
+    required bool playing,
+    required Duration pos,
+  }) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final Color fg = widget.outgoing ? c.onPrimary : c.ink;
     final Color accent = widget.outgoing ? c.onPrimary : c.crimson;
     final int totalMs = widget.durationMs ?? 0;
+    final double progress = totalMs > 0
+        ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0)
+        : 0.0;
+    final String label = playing || (active && pos > Duration.zero)
+        ? '${AudioPipeline.formatDuration(pos.inMilliseconds)} / ${AudioPipeline.formatDuration(totalMs)}'
+        : AudioPipeline.formatDuration(totalMs);
+    return InkWell(
+      borderRadius: BorderRadius.circular(BlTheme.radiusField),
+      onTap: widget.failed
+          ? widget.onRetry
+          : (_bytes == null ? null : _toggle),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (widget.sending)
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: accent,
+                    ),
+                  ),
+                ),
+              )
+            else if (widget.failed || _bytes == null)
+              Icon(Icons.error_outline, size: 24, color: accent)
+            else
+              Icon(
+                playing ? Icons.pause : Icons.play_arrow,
+                size: 26,
+                color: accent,
+              ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 56,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: widget.sending || widget.failed
+                      ? null
+                      : progress,
+                  minHeight: 3,
+                  backgroundColor: fg.withValues(alpha: 0.25),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: tt.bodySmall?.copyWith(color: fg),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final VoicePlayerService player = VoicePlayerService.instance;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -345,79 +428,34 @@ class _ChatVoiceBubbleState extends State<ChatVoiceBubble> {
           color: widget.outgoing ? c.bubbleOutgoing : c.bubbleIncoming,
           borderRadius: BorderRadius.circular(BlTheme.radiusField),
         ),
+        // T9: rebuild on active-id / play-state changes only. The
+        // position ticker is subscribed by the ONE active bubble via the
+        // nested ValueListenableBuilder — every other visible voice
+        // bubble stays static instead of rebuilding on each tick.
         child: AnimatedBuilder(
           animation: Listenable.merge(<Listenable>[
-            VoicePlayerService.instance.activeId,
-            VoicePlayerService.instance.isPlaying,
-            VoicePlayerService.instance.position,
+            player.activeId,
+            player.isPlaying,
           ]),
           builder: (BuildContext context, _) {
-            final VoicePlayerService player = VoicePlayerService.instance;
             final bool active = player.activeId.value == widget.id;
             final bool playing = active && player.isPlaying.value;
-            final Duration pos = active ? player.position.value : Duration.zero;
-            final double progress = totalMs > 0
-                ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0)
-                : 0.0;
-            final String label = playing || (active && pos > Duration.zero)
-                ? '${AudioPipeline.formatDuration(pos.inMilliseconds)} / ${AudioPipeline.formatDuration(totalMs)}'
-                : AudioPipeline.formatDuration(totalMs);
-            return InkWell(
-              borderRadius: BorderRadius.circular(BlTheme.radiusField),
-              onTap: widget.failed
-                  ? widget.onRetry
-                  : (_bytes == null ? null : _toggle),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 4, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (widget.sending)
-                      SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: accent,
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (widget.failed || _bytes == null)
-                      Icon(Icons.error_outline, size: 24, color: accent)
-                    else
-                      Icon(
-                        playing ? Icons.pause : Icons.play_arrow,
-                        size: 26,
-                        color: accent,
-                      ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 56,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: widget.sending || widget.failed
-                              ? null
-                              : progress,
-                          minHeight: 3,
-                          backgroundColor: fg.withValues(alpha: 0.25),
-                          valueColor: AlwaysStoppedAnimation<Color>(accent),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      label,
-                      style: tt.bodySmall?.copyWith(color: fg),
-                    ),
-                  ],
-                ),
+            if (!active) {
+              return _bubbleRow(
+                context,
+                active: false,
+                playing: false,
+                pos: Duration.zero,
+              );
+            }
+            return ValueListenableBuilder<Duration>(
+              valueListenable: player.position,
+              builder: (BuildContext context, Duration pos, _) =>
+                  _bubbleRow(
+                context,
+                active: true,
+                playing: playing,
+                pos: pos,
               ),
             );
           },
@@ -461,7 +499,9 @@ class ChatMessageRow extends StatelessWidget {
   final int? voiceDurationMs;
 
   /// Stable id used by [VoicePlayerService] to track the playing bubble.
-  final String? voiceId;
+  /// Required: two voice notes with equal byte length used to collide on
+  /// the old length-based fallback id (T11).
+  final String voiceId;
 
   /// Voice-note send state for optimistic pending bubbles.
   final bool voiceSending;
@@ -485,7 +525,7 @@ class ChatMessageRow extends StatelessWidget {
     this.audioBase64,
     this.audioBytes,
     this.voiceDurationMs,
-    this.voiceId,
+    required this.voiceId,
     this.voiceSending = false,
     this.voiceFailed = false,
     this.onVoiceRetry,
@@ -501,7 +541,7 @@ class ChatMessageRow extends StatelessWidget {
             localImageFile != null);
     Widget bubble() => isVoice
         ? ChatVoiceBubble(
-            id: voiceId ?? 'voice_${audioBase64?.length ?? 0}_${audioBytes?.length ?? 0}',
+            id: voiceId,
             audioBase64: audioBase64,
             audioBytes: audioBytes,
             durationMs: voiceDurationMs,

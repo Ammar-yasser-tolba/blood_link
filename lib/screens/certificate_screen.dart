@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -16,12 +20,21 @@ import '../widgets/blood_drop.dart';
 /// Donation certificate for one fulfilled donation record. Official
 /// styling (double border, seal, blood drop) built entirely from theme
 /// tokens so it renders correctly in both light and dark.
-class CertificateScreen extends StatelessWidget {
+class CertificateScreen extends StatefulWidget {
   const CertificateScreen({super.key, required this.record});
 
   final DonationRecord record;
 
+  @override
+  State<CertificateScreen> createState() => _CertificateScreenState();
+}
+
+class _CertificateScreenState extends State<CertificateScreen> {
+  final GlobalKey _cardKey = GlobalKey();
+  bool _sharing = false;
+
   String _shareText(BuildContext context, String name, String group) {
+    final DonationRecord record = widget.record;
     final String languageCode =
         Localizations.localeOf(context).languageCode;
     final String date = record.createdAt != null
@@ -40,10 +53,40 @@ class CertificateScreen extends StatelessWidget {
     ].join('\n');
   }
 
+  /// Shares the certificate card as a PNG image (same capture pattern
+  /// as the donor QR card).
+  Future<void> _shareCardImage() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      final RenderRepaintBoundary boundary = _cardKey.currentContext!
+          .findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage(pixelRatio: 3);
+      final ByteData? bytes =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (bytes == null) return;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[
+            XFile.fromData(
+              bytes.buffer.asUint8List(),
+              mimeType: 'image/png',
+              name: 'bloodlink_certificate.png',
+            ),
+          ],
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
+    final DonationRecord record = widget.record;
     final user = context.watch<UserProvider>().user;
     final String name = user.name.trim().isEmpty
         ? t(context, 'Donor')
@@ -94,85 +137,88 @@ class CertificateScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: <Widget>[
                   // Certificate: outer frame + inner hairline border.
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: c.crimson, width: 2),
-                      borderRadius:
-                          BorderRadius.circular(BlTheme.radiusCard + 6),
-                    ),
+                  RepaintBoundary(
+                    key: _cardKey,
                     child: Container(
-                      padding: const EdgeInsets.all(2),
+                      padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        border: Border.all(color: c.crimson.withValues(alpha: 0.4)),
+                        border: Border.all(color: c.crimson, width: 2),
                         borderRadius:
-                            BorderRadius.circular(BlTheme.radiusCard + 4),
+                            BorderRadius.circular(BlTheme.radiusCard + 6),
                       ),
-                      child: BlCard(
-                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                        child: Column(
-                          children: <Widget>[
-                            Text(
-                              'BLOOD LINK',
-                              style: tt.labelMedium?.copyWith(
-                                color: c.crimson,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.4,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              t(context, 'Donation Certificate'),
-                              style: tt.titleLarge?.copyWith(
-                                color: c.ink,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              t(context,
-                                  'This certifies a life-saving blood donation'),
-                              style:
-                                  tt.bodySmall?.copyWith(color: c.hint),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 20),
-                            Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                color: c.primarySoft,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: BloodDrop(
-                                  width: 26,
-                                  height: 34,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: c.crimson.withValues(alpha: 0.4)),
+                          borderRadius:
+                              BorderRadius.circular(BlTheme.radiusCard + 4),
+                        ),
+                        child: BlCard(
+                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                'BLOOD LINK',
+                                style: tt.labelMedium?.copyWith(
                                   color: c.crimson,
-                                  label: group.isNotEmpty ? group : null,
-                                  labelStyle: tt.labelSmall?.copyWith(
-                                    color: c.onPrimary,
-                                    fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 2.4,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                t(context, 'Donation Certificate'),
+                                style: tt.titleLarge?.copyWith(
+                                  color: c.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                t(context,
+                                    'This certifies a life-saving blood donation'),
+                                style:
+                                    tt.bodySmall?.copyWith(color: c.hint),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 20),
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: c.primarySoft,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: BloodDrop(
+                                    width: 26,
+                                    height: 34,
+                                    color: c.crimson,
+                                    label: group.isNotEmpty ? group : null,
+                                    labelStyle: tt.labelSmall?.copyWith(
+                                      color: c.onPrimary,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 20),
-                            row(t(context, 'Donor'), name),
-                            if (group.isNotEmpty)
-                              row(t(context, 'Blood group'), group),
-                            if ((record.hospitalName ?? '').isNotEmpty)
-                              row(t(context, 'Hospital'),
-                                  record.hospitalName!),
-                            if ((record.city ?? '').isNotEmpty)
-                              row(t(context, 'Governorate'), record.city!),
-                            if (date.isNotEmpty)
-                              row(t(context, 'Date'), date),
-                            if (record.requestTitle.isNotEmpty)
-                              row(t(context, 'Request'),
-                                  record.requestTitle),
-                          ],
+                              const SizedBox(height: 20),
+                              row(t(context, 'Donor'), name),
+                              if (group.isNotEmpty)
+                                row(t(context, 'Blood group'), group),
+                              if ((record.hospitalName ?? '').isNotEmpty)
+                                row(t(context, 'Hospital'),
+                                    record.hospitalName!),
+                              if ((record.city ?? '').isNotEmpty)
+                                row(t(context, 'Governorate'), record.city!),
+                              if (date.isNotEmpty)
+                                row(t(context, 'Date'), date),
+                              if (record.requestTitle.isNotEmpty)
+                                row(t(context, 'Request'),
+                                    record.requestTitle),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -184,6 +230,14 @@ class CertificateScreen extends StatelessWidget {
                     onPressed: () => SharePlus.instance.share(
                       ShareParams(text: _shareText(context, name, group)),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  BlButton(
+                    label: t(context, 'Share as image'),
+                    icon: Icons.image_outlined,
+                    variant: BlButtonVariant.secondary,
+                    loading: _sharing,
+                    onPressed: _shareCardImage,
                   ),
                 ],
               ),

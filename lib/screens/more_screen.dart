@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/app_version.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
@@ -313,7 +314,7 @@ class _MoreScreenState extends State<MoreScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      'BLOODLINK · V1.0.4',
+                      'BLOODLINK · V$kAppVersion',
                       style: tt.labelSmall?.copyWith(color: c.hint),
                     ),
                   ),

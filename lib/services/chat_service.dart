@@ -1,12 +1,20 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
+import 'notification_service.dart';
 import 'user_service.dart';
+
+/// Parent-doc live markers surfaced by [ChatService.readMarkersStream]:
+/// `lastReadBy` (read receipts) plus `blockedBy` (T7 block stamps — the
+/// chat screen filters blocked-party messages client-side so
+/// [ChatService.messagesStream] stays fetch-free).
+typedef ConversationMarkers = ({
+  Map<String, dynamic> lastReadBy,
+  Map<String, dynamic> blockedBy,
+});
 
 /// One row in the Inbox conversation list (22/34/35).
 class ChatConversation {
@@ -246,8 +254,10 @@ class ChatService {
   static Stream<int> unreadConversationsStream() {
     final String? uid = _myUid;
     if (uid == null) return Stream<int>.value(0);
+    // Badge accuracy beyond 200 conversations is acceptable to lose.
     return _conversations
         .where('participantIds', arrayContains: uid)
+        .limit(200)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
             .map(_conversationFromDoc)
@@ -304,77 +314,133 @@ class ChatService {
     await ref.set(data, SetOptions(merge: true));
   }
 
-  /// Live messages of a conversation, oldest first. T7: when the current
-  /// user has blocked the counterpart (`blockedBy.<myUid>` on the
-  /// conversation doc), the blocked party's incoming messages are hidden
-  /// from this view — the other participant is unaffected.
+  /// Live messages of a conversation, oldest first, capped at the newest
+  /// 50 — "Load earlier messages" pages backwards via [olderMessages].
+  ///
+  /// Pure decode+reverse: the T7 blocked-party filter moved to the
+  /// consumer (the screen reads `blockedBy` from [readMarkersStream],
+  /// which already listens to the same parent doc). This stream used to
+  /// await a parent-doc get on EVERY snapshot, serializing and delaying
+  /// every emission — the literal chat flicker. Delete-for-me stays
+  /// here because `deletedFor` lives on each message doc (no fetch).
   static Stream<List<ChatMessage>> messagesStream(String conversationId) {
     return _conversations
         .doc(conversationId)
         .collection('messages')
-        .orderBy('createdAt')
+        .orderBy('createdAt', descending: true)
+        .limit(50)
         .snapshots()
-        .asyncMap((QuerySnapshot<Map<String, dynamic>> snap) async {
-      Map<String, dynamic> blockedBy = const <String, dynamic>{};
-      try {
-        final DocumentSnapshot<Map<String, dynamic>> parent =
-            await _conversations.doc(conversationId).get();
-        blockedBy = (parent.data()?['blockedBy'] as Map?)
-                ?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
-      } catch (e) {
-        debugPrint('blockedBy read failed: ${_errorCode(e)} ($e)');
-      }
-      final String? my = _myUid;
-      final bool hideIncoming =
-          my != null && blockedBy[my] == true;
-      return snap.docs
-          .where((QueryDocumentSnapshot<Map<String, dynamic>> d) {
-        // "Delete for me" stamps deletedFor.<uid>; hide it for that user.
-        final Map<String, dynamic> del =
-            (d.data()['deletedFor'] as Map?)?.cast<String, dynamic>() ??
-                const <String, dynamic>{};
-        if (del[my] == true) return false;
-        // T7: blocked counterpart's messages never reach the blocker's view.
-        if (hideIncoming && (d.data()['senderId'] as String?) != my) {
-          return false;
-        }
-        return true;
-      }).map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
-          final Map<String, dynamic> m = d.data();
-          final String sender = (m['senderId'] as String?) ?? '';
-          final Object? at = m['createdAt'];
-          DateTime? createdAt;
-          String time = '';
-          if (at is Timestamp) {
-            createdAt = at.toDate();
-            time =
-                '${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}';
-          }
-          return ChatMessage(
-            id: d.id,
-            text: (m['text'] as String?) ?? '',
-            senderId: sender,
-            outgoing: sender == _myUid,
-            time: time,
-            type: (m['type'] as String?) ?? 'text',
-            imageUrl: m['imageUrl'] as String?,
-            imageBase64: m['imageBase64'] as String?,
-            audioBase64: m['audioBase64'] as String?,
-            durationMs: (m['durationMs'] as num?)?.toInt(),
-            createdAt: createdAt,
-          );
-        }).toList(growable: false);
-    });
+        .map((QuerySnapshot<Map<String, dynamic>> snap) =>
+            _mapMessageDocs(snap.docs.reversed, const <String, dynamic>{}));
   }
 
-  /// Live `lastReadBy` map of a conversation — powers read receipts on
-  /// outgoing messages (U3).
-  static Stream<Map<String, dynamic>> readMarkersStream(String conversationId) {
+  /// One-shot page of messages OLDER than [before] (exclusive) for the
+  /// "Load earlier messages" button — same filters as [messagesStream],
+  /// returned oldest-first.
+  static Future<List<ChatMessage>> olderMessages(
+    String conversationId,
+    DateTime before,
+  ) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _conversations
+          .doc(conversationId)
+          .collection('messages')
+          .orderBy('createdAt', descending: true)
+          .startAfter(<Object>[Timestamp.fromDate(before)])
+          .limit(50)
+          .get();
+      final Map<String, dynamic> blockedBy =
+          await _blockedByMap(conversationId);
+      return _mapMessageDocs(snap.docs.reversed, blockedBy);
+    } catch (e) {
+      debugPrint('olderMessages failed: ${_errorCode(e)} ($e)');
+      return const <ChatMessage>[];
+    }
+  }
+
+  /// Reads the conversation's `blockedBy` map (empty on any failure —
+  /// the functional path must keep working).
+  static Future<Map<String, dynamic>> _blockedByMap(
+      String conversationId) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> parent =
+          await _conversations.doc(conversationId).get();
+      return (parent.data()?['blockedBy'] as Map?)
+              ?.cast<String, dynamic>() ??
+          const <String, dynamic>{};
+    } catch (e) {
+      debugPrint('blockedBy read failed: ${_errorCode(e)} ($e)');
+      return const <String, dynamic>{};
+    }
+  }
+
+  /// Applies the shared visibility filters (delete-for-me + T7 block)
+  /// and maps docs to [ChatMessage]s, preserving iteration order.
+  static List<ChatMessage> _mapMessageDocs(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    Map<String, dynamic> blockedBy,
+  ) {
+    final String? my = _myUid;
+    final bool hideIncoming = my != null && blockedBy[my] == true;
+    return docs
+        .where((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+      // "Delete for me" stamps deletedFor.<uid>; hide it for that user.
+      final Map<String, dynamic> del =
+          (d.data()['deletedFor'] as Map?)?.cast<String, dynamic>() ??
+              const <String, dynamic>{};
+      if (del[my] == true) return false;
+      // T7: blocked counterpart's messages never reach the blocker's view.
+      if (hideIncoming && (d.data()['senderId'] as String?) != my) {
+        return false;
+      }
+      return true;
+    }).map(_chatMessageFromDoc).toList(growable: false);
+  }
+
+  static ChatMessage _chatMessageFromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final Map<String, dynamic> m = d.data();
+    final String sender = (m['senderId'] as String?) ?? '';
+    final Object? at = m['createdAt'];
+    DateTime? createdAt;
+    String time = '';
+    if (at is Timestamp) {
+      createdAt = at.toDate();
+      time =
+          '${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}';
+    }
+    return ChatMessage(
+      id: d.id,
+      text: (m['text'] as String?) ?? '',
+      senderId: sender,
+      outgoing: sender == _myUid,
+      time: time,
+      type: (m['type'] as String?) ?? 'text',
+      imageUrl: m['imageUrl'] as String?,
+      imageBase64: m['imageBase64'] as String?,
+      audioBase64: m['audioBase64'] as String?,
+      durationMs: (m['durationMs'] as num?)?.toInt(),
+      createdAt: createdAt,
+    );
+  }
+
+  /// Live parent-doc markers of a conversation — powers read receipts on
+  /// outgoing messages (U3) and the T7 blocked-party message filter. One
+  /// listener on the conversation doc feeds both, so the messages stream
+  /// itself needs no parent-doc round-trip per snapshot.
+  static Stream<ConversationMarkers> readMarkersStream(
+      String conversationId) {
     return _conversations.doc(conversationId).snapshots().map(
-          (DocumentSnapshot<Map<String, dynamic>> snap) =>
-              (snap.data()?['lastReadBy'] as Map?)?.cast<String, dynamic>() ??
-                  const <String, dynamic>{},
+          (DocumentSnapshot<Map<String, dynamic>> snap) => (
+            lastReadBy:
+                (snap.data()?['lastReadBy'] as Map?)
+                    ?.cast<String, dynamic>() ??
+                    const <String, dynamic>{},
+            blockedBy:
+                (snap.data()?['blockedBy'] as Map?)
+                    ?.cast<String, dynamic>() ??
+                    const <String, dynamic>{},
+          ),
         );
   }
 
@@ -453,66 +519,24 @@ class ChatService {
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      // Notification for the recipient (Stage 8) — best-effort: a
-      // notification failure must never fail the message send itself.
+      // Notification for the recipient — routed through
+      // NotificationService.notify so the Settings → Chat mute is
+      // respected. Best-effort: notify() never throws.
       if (otherUserId.isNotEmpty) {
-        try {
-          await _db.collection('notifications').add(<String, dynamic>{
-            'userId': otherUserId,
-            'senderId': myUid,
-            'type': 'message',
-            'title': 'New message',
-            'body': trimmed,
-            'senderName': myName.isEmpty ? 'Someone' : myName,
-            'conversationId': conversationId,
-            'createdAt': FieldValue.serverTimestamp(),
-            'read': false,
-          });
-        } catch (e) {
-          debugPrint('chat notification failed: ${_errorCode(e)} ($e)');
-        }
+        await NotificationService.notify(
+          userId: otherUserId,
+          type: 'message',
+          title: 'New message',
+          body: trimmed,
+          senderId: myUid,
+          senderName: myName.isEmpty ? 'Someone' : myName,
+          conversationId: conversationId,
+        );
       }
       return true;
     } catch (e) {
       debugPrint('sendMessage failed: ${_errorCode(e)} ($e)');
       return false;
-    }
-  }
-
-  /// Uploads a picked image to Storage under
-  /// `conversations/{conversationId}/` and returns its download URL.
-  /// [onProgress] receives 0..1 upload progress when provided.
-  static Future<String?> uploadChatImage(
-    String conversationId,
-    File file, {
-    void Function(double progress)? onProgress,
-  }) async {
-    try {
-      final String ext = file.path.split('.').last.toLowerCase();
-      final String contentType = switch (ext) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        'gif' => 'image/gif',
-        'heic' || 'heif' => 'image/heic',
-        _ => 'image/jpeg',
-      };
-      final String name =
-          '${DateTime.now().millisecondsSinceEpoch}.$ext';
-      final Reference ref = FirebaseStorage.instance
-          .ref('conversations/$conversationId/$name');
-      final UploadTask task = ref.putFile(
-          file, SettableMetadata(contentType: contentType));
-      if (onProgress != null) {
-        await for (final TaskSnapshot s in task.snapshotEvents) {
-          final int total = s.totalBytes;
-          if (total > 0) onProgress(s.bytesTransferred / total);
-        }
-      }
-      final TaskSnapshot snap = await task;
-      return await snap.ref.getDownloadURL();
-    } catch (e) {
-      debugPrint('uploadChatImage failed: ${_errorCode(e)} ($e)');
-      return null;
     }
   }
 
@@ -555,22 +579,15 @@ class ChatService {
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       if (otherUserId.isNotEmpty) {
-        try {
-          await _db.collection('notifications').add(
-              <String, dynamic>{
-            'userId': otherUserId,
-            'senderId': myUid,
-            'type': 'message',
-            'title': 'New message',
-            'body': 'Sent a photo',
-            'senderName': myName.isEmpty ? 'Someone' : myName,
-            'conversationId': conversationId,
-            'createdAt': FieldValue.serverTimestamp(),
-            'read': false,
-          });
-        } catch (e) {
-          debugPrint('chat notification failed: ${_errorCode(e)} ($e)');
-        }
+        await NotificationService.notify(
+          userId: otherUserId,
+          type: 'message',
+          title: 'New message',
+          body: 'Sent a photo',
+          senderId: myUid,
+          senderName: myName.isEmpty ? 'Someone' : myName,
+          conversationId: conversationId,
+        );
       }
       return true;
     } catch (e) {
@@ -621,22 +638,15 @@ class ChatService {
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       if (otherUserId.isNotEmpty) {
-        try {
-          await _db.collection('notifications').add(
-              <String, dynamic>{
-            'userId': otherUserId,
-            'senderId': myUid,
-            'type': 'message',
-            'title': 'New message',
-            'body': 'Sent a voice message',
-            'senderName': myName.isEmpty ? 'Someone' : myName,
-            'conversationId': conversationId,
-            'createdAt': FieldValue.serverTimestamp(),
-            'read': false,
-          });
-        } catch (e) {
-          debugPrint('chat notification failed: ${_errorCode(e)} ($e)');
-        }
+        await NotificationService.notify(
+          userId: otherUserId,
+          type: 'message',
+          title: 'New message',
+          body: 'Sent a voice message',
+          senderId: myUid,
+          senderName: myName.isEmpty ? 'Someone' : myName,
+          conversationId: conversationId,
+        );
       }
       return true;
     } catch (e) {
@@ -840,6 +850,7 @@ class ChatService {
     required String reportedId,
     String? reportedName,
     String? conversationId,
+    String? requestId,
     required String reason,
     String? details,
   }) async {
@@ -851,6 +862,7 @@ class ChatService {
         'reportedId': reportedId,
         'reportedName': reportedName,
         'conversationId': conversationId,
+        'requestId': requestId,
         'reason': reason,
         'details': details,
         'createdAt': FieldValue.serverTimestamp(),

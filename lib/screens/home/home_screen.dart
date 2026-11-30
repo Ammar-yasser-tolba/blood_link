@@ -13,11 +13,13 @@ import '../../models/user_model.dart';
 import '../../navigation/app_navigator.dart';
 import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
+import '../../services/auth_service.dart';
 import '../../services/blood_data_provider.dart';
 import '../../services/chat_service.dart';
 import '../../services/donation_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/user_service.dart';
+import '../../widgets/bl/bl_banner.dart';
 import '../../widgets/bl/bl_card.dart';
 import '../../widgets/bl/bl_chips.dart';
 import '../../widgets/donation_age_notice.dart';
@@ -55,12 +57,27 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver {
   /// Governorate prompt bookkeeping — the sheet is one-time per device.
   int _govPromptAttempts = 0;
 
+  /// T5: null = unknown (hidden); false = persistent verify banner.
+  bool? _emailVerified;
+
   /// T14: beginner-guide card is hidden once opened or dismissed.
   bool _guideDismissed = false;
+
+  /// Stable stream objects (perf round): created once so parent rebuilds
+  /// never resubscribe the underlying Firestore listeners.
+  late final Stream<int> _unreadNotificationsStream =
+      NotificationService.unreadCountStream();
+  late final Stream<int> _unreadChatsStream =
+      ChatService.unreadConversationsStream();
+  late final Stream<List<DonationRecord>> _donationsStream =
+      DonationService.donationsStream();
+  late final Stream<int> _donationCountStream =
+      DonationService.donationCountStream();
 
   /// Users with no governorate are skipped by governorate-targeted
   /// notifications, so Home asks once (a couple of delayed attempts give
@@ -195,9 +212,83 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybePromptGovernorate();
+      _refreshEmailVerification();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Re-check verification whenever the user returns to the app — they
+    // may have tapped the link in the mail app.
+    if (state == AppLifecycleState.resumed) {
+      _refreshEmailVerification();
+    }
+  }
+
+  /// Reloads `emailVerified` from Firebase; the banner hides itself once
+  /// the user verifies. A null result (signed out) leaves state as-is.
+  Future<void> _refreshEmailVerification() async {
+    final bool? verified = await AuthService.reloadEmailVerified();
+    if (!mounted || verified == null) return;
+    setState(() => _emailVerified = verified);
+  }
+
+  Future<void> _resendVerificationEmail() async {
+    final String? error = await AuthService.sendVerificationEmail();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error == null
+              ? t(context, 'Verification email resent.')
+              : authErrorText(context, error),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _checkEmailVerified() async {
+    await _refreshEmailVerification();
+    if (!mounted) return;
+    if (_emailVerified == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Email is already verified.'))),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(context,
+                'Still not verified. Check your spam folder or resend.'),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Persistent verify banner under the header — the old gate could be
+  /// bypassed by killing the app, so unverified users always see this.
+  Widget _buildVerificationBanner(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: BlNoticeBanner(
+        icon: Icons.mark_email_read_outlined,
+        message: t(context, 'Please verify your email to unlock everything'),
+        actionLabel: t(context, 'Resend email'),
+        onAction: _resendVerificationEmail,
+        secondaryActionLabel: t(context, 'Check again'),
+        onSecondaryAction: _checkEmailVerified,
+      ),
+    );
   }
 
   /// Donate Blood switch: the ONE write pattern — UserProvider + users doc +
@@ -226,11 +317,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  void dispose() {
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     // Watches the single app-wide user state. Any update made anywhere in the
     // app rebuilds this screen automatically.
@@ -251,7 +337,14 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         extendBody: true,
         backgroundColor: c.background,
-        body: SingleChildScrollView(
+        body: RefreshIndicator(
+          onRefresh: () async {
+            context.read<BloodDataProvider>().retry();
+            await Future<void>.delayed(
+                const Duration(milliseconds: 300));
+          },
+          child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -259,11 +352,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 valueListenable: AppPrefs.notificationsEnabledListenable,
                 builder: (BuildContext context, bool notifyOn, Widget? _) {
                   return StreamBuilder<int>(
-                stream: NotificationService.unreadCountStream(),
+                stream: _unreadNotificationsStream,
                 initialData: 0,
                 builder: (BuildContext context, AsyncSnapshot<int> snap) {
                   return StreamBuilder<int>(
-                    stream: ChatService.unreadConversationsStream(),
+                    stream: _unreadChatsStream,
                     initialData: 0,
                     builder: (BuildContext context,
                         AsyncSnapshot<int> chatSnap) {
@@ -303,6 +396,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
+              // T5: unverified accounts get a persistent banner — the
+              // verification gate alone could be bypassed by killing
+              // the app before it completed.
+              if (_emailVerified == false) ...<Widget>[
+                const SizedBox(height: 16),
+                _buildVerificationBanner(context),
+              ],
               const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -339,7 +439,12 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 24),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _buildStatsRow(context),
+                // T12: each data section watches BloodDataProvider in its
+                // OWN build — a donors/requests snapshot rebuilds only
+                // that small widget, never the whole Home column.
+                child: _StatsRowSection(
+                  donationCountStream: _donationCountStream,
+                ),
               ),
               const SizedBox(height: 24),
               Padding(
@@ -353,7 +458,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _buildBloodSupply(context, user),
+                child: _BloodSupplySection(user: user),
               ),
               const SizedBox(height: 24),
               Padding(
@@ -369,7 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _buildRecentlyViewedList(context),
+                child: _RecentlyViewedSection(),
               ),
               const SizedBox(height: 24),
               Padding(
@@ -379,7 +484,9 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _buildContributionGrid(context),
+                child: _ContributionSection(
+                  onTileTap: _openContribution,
+                ),
               ),
               const SizedBox(height: 24),
               Padding(
@@ -394,26 +501,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildRecentPosts(context),
+              const _RecentPostsSection(),
               const SizedBox(height: 16),
-              if (context
-                  .watch<BloodDataProvider>()
-                  .visibleRequests
-                  .isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Center(
-                    child: Text(
-                      t(context, "You're all caught up"),
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelMedium
-                          ?.copyWith(color: c.hint),
-                    ),
-                  ),
-                ),
+              const _AllCaughtUpNote(),
               const SizedBox(height: 24),
             ],
+          ),
           ),
         ),
         bottomNavigationBar: HomeBottomNav(
@@ -627,7 +720,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return const SizedBox.shrink();
     }
     return StreamBuilder<List<DonationRecord>>(
-      stream: DonationService.donationsStream(),
+      stream: _donationsStream,
       builder: (BuildContext context,
           AsyncSnapshot<List<DonationRecord>> snap) {
         final List<DonationRecord> donations = snap.data ??
@@ -747,9 +840,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Stats row (design 14.2): ONE card with Donors / Requests / Create post /
-  /// Blood given cells separated by vertical dividers. Counts are live.
-  Widget _buildStatsRow(BuildContext context) {
+  /// Routes each tappable "Our Contribution" tile to its live list:
+  /// donors / requests / urgent. Index 3 (Users) is display-only.
+  void _openContribution(BuildContext context, int index) {
+    final Widget? screen = switch (index) {
+      0 => const BloodDonorScreen(),
+      1 => const BloodRequestScreen(allGroups: true),
+      2 => const BloodRequestScreen(urgentOnly: true, allGroups: true),
+      _ => null,
+    };
+    if (screen == null) return;
+    AppNavigator.push(context, screen);
+  }
+
+}
+
+/// T12: stats row — watches [BloodDataProvider] in its OWN build so a
+/// donors/requests snapshot rebuilds only this card, never the whole
+/// Home column. [donationCountStream] is the screen's stable stream.
+class _StatsRowSection extends StatelessWidget {
+  const _StatsRowSection({required this.donationCountStream});
+
+  final Stream<int> donationCountStream;
+
+  @override
+  Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
@@ -844,7 +959,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // "Blood given" = real completed donations (users/{uid}/donations),
           // not donor-profile entries.
           StreamBuilder<int>(
-            stream: DonationService.donationCountStream(),
+            stream: donationCountStream,
             initialData: 0,
             builder: (BuildContext context, AsyncSnapshot<int> snap) =>
                 stat('${snap.data ?? 0}', 'Blood given'),
@@ -853,15 +968,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
 
-  /// "BLOOD SUPPLY - city" card (design 14.2): one capsule per blood group
-  /// whose liquid level is the LIVE count of available donors for that group
-  /// (count / 10, capped at full, minimum sliver). Crimson = enough supply
-  /// (>= 3 donors), amber = low. Status chip: LOW / MEDIUM / GOOD.
-  Widget _buildBloodSupply(BuildContext context, UserModel user) {
+/// T12: "BLOOD SUPPLY - city" card — watches [BloodDataProvider] in its
+/// own build. One capsule per blood group whose liquid level is the LIVE
+/// count of available donors for that group (count / 10, capped at full,
+/// minimum sliver). Crimson = enough supply (>= 3 donors), amber = low.
+/// Status chip: LOW / MEDIUM / GOOD.
+class _BloodSupplySection extends StatelessWidget {
+  const _BloodSupplySection({required this.user});
+
+  final UserModel user;
+
+  @override
+  Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
+    final UserModel user = this.user;
 
     // Governorate scope comes from the USER DOCUMENT (Firestore-synced),
     // not device-local prefs — two devices on the same account always see
@@ -1003,8 +1127,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
 
-  Widget _buildRecentlyViewedList(BuildContext context) {
+/// T12: "Recently viewed" rows — watches [BloodDataProvider] in its own
+/// build (requests the user actually opened, resolved live).
+class _RecentlyViewedSection extends StatelessWidget {
+  const _RecentlyViewedSection();
+
+  @override
+  Widget build(BuildContext context) {
     final items = recentlyViewedItems(
       context.watch<BloodDataProvider>().visibleRequests,
       unitsSuffix: t(context, 'units'),
@@ -1028,9 +1159,18 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
+}
 
-  /// "Our Contribution": 4 live tiles — Donors / Requests / Urgent / Users.
-  Widget _buildContributionGrid(BuildContext context) {
+/// T12: "Our Contribution" — 4 live tiles (Donors / Requests / Urgent /
+/// Users) watching [BloodDataProvider] in its own build.
+class _ContributionSection extends StatelessWidget {
+  const _ContributionSection({required this.onTileTap});
+
+  /// Routes a tile index to its live list (see _HomeScreenState).
+  final void Function(BuildContext context, int index) onTileTap;
+
+  @override
+  Widget build(BuildContext context) {
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final bool ready = data.statsReady;
     final List<ContributionItem> items = contributionItemsFor(
@@ -1050,14 +1190,12 @@ class _HomeScreenState extends State<HomeScreen> {
           : const <int>[],
       '—',
     );
-    // Each tile opens its own live list (see _openContribution). The Users
-    // tile is display-only — it must NOT open a list of registered users.
+    // Each tile opens its own live list. The Users tile is display-only —
+    // it must NOT open a list of registered users.
     Widget tile(int index) => Expanded(
           child: ContributionTile(
             item: items[index],
-            onTap: index == 3
-                ? null
-                : () => _openContribution(context, index),
+            onTap: index == 3 ? null : () => onTileTap(context, index),
           ),
         );
     return Row(
@@ -1069,23 +1207,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
+}
 
-  /// Routes each tappable "Our Contribution" tile to its live list:
-  /// donors / requests / urgent. Index 3 (Users) is display-only.
-  void _openContribution(BuildContext context, int index) {
-    final Widget? screen = switch (index) {
-      0 => const BloodDonorScreen(),
-      1 => const BloodRequestScreen(allGroups: true),
-      2 => const BloodRequestScreen(urgentOnly: true, allGroups: true),
-      _ => null,
-    };
-    if (screen == null) return;
-    AppNavigator.push(context, screen);
-  }
+/// T12: "Recent posts" two-column grid (up to 4) watching
+/// [BloodDataProvider] in its own build; "View more" opens the full list.
+class _RecentPostsSection extends StatelessWidget {
+  const _RecentPostsSection();
 
-  /// Recent posts: newest REAL requests in a two-column grid (up to 4 on
-  /// Home); "View more" opens [RecentPostsScreen] with the full list.
-  Widget _buildRecentPosts(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final String languageCode = Localizations.localeOf(context).languageCode;
     final List<BloodRequestModel> posts = context
         .watch<BloodDataProvider>()
@@ -1127,6 +1257,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// T12: the "You're all caught up" footnote — a tiny consumer of
+/// [BloodDataProvider] so it never forces a Home-wide rebuild.
+class _AllCaughtUpNote extends StatelessWidget {
+  const _AllCaughtUpNote();
+
+  @override
+  Widget build(BuildContext context) {
+    if (context
+        .watch<BloodDataProvider>()
+        .visibleRequests
+        .isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Center(
+        child: Text(
+          t(context, "You're all caught up"),
+          style: Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(color: context.bl.hint),
+        ),
       ),
     );
   }

@@ -39,6 +39,8 @@ class SearchResultsScreen extends StatefulWidget {
 }
 
 class _SearchResultsScreenState extends State<SearchResultsScreen> {
+  /// Stable stream (perf round).
+  late final _unreadCountStream = NotificationService.unreadCountStream();
   late final TextEditingController _controller;
   final Debouncer _debouncer = Debouncer();
   late String _query;
@@ -89,6 +91,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 color: c.hint,
                 size: 20,
               ),
+              tooltip: t(context, 'Clear'),
               onPressed: _clear,
             ),
     );
@@ -115,7 +118,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             StreamBuilder<int>(
-              stream: NotificationService.unreadCountStream(),
+              stream: _unreadCountStream,
               initialData: 0,
               builder: (context, snapshot) => BlDirectoryHeader(
                 title: t(context, 'Search'),

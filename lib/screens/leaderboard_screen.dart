@@ -25,6 +25,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
   int _retryKey = 0;
 
+  /// Stable stream (perf round).
+  late final _leaderboardStream = LeaderboardService.monthlyStream();
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -41,7 +44,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             Expanded(
               child: StreamBuilder<List<LeaderboardEntry>>(
                 key: ValueKey<int>(_retryKey),
-                stream: LeaderboardService.monthlyStream(),
+                stream: _leaderboardStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(

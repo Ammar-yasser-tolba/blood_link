@@ -22,7 +22,9 @@ import '../services/pledge_service.dart';
 import '../services/rating_service.dart';
 import '../services/thankyou_service.dart';
 import '../services/user_service.dart';
+import '../services/watch_service.dart';
 import '../widgets/donation_quiz_dialog.dart';
+import '../widgets/user_report_dialog.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
@@ -55,6 +57,17 @@ class PostDetailsScreen extends StatefulWidget {
 }
 
 class _PostDetailsScreenState extends State<PostDetailsScreen> {
+  /// Stable pledges stream (perf round): created once per request id so
+  /// the BloodDataProvider watch above never resubscribes the listener.
+  final Map<String, Stream<List<PledgeModel>>> _pledgeStreams =
+      <String, Stream<List<PledgeModel>>>{};
+
+  Stream<List<PledgeModel>>? _pledgesStreamFor(String? id) {
+    if (id == null || id.isEmpty) return null;
+    return _pledgeStreams.putIfAbsent(
+        id, () => PledgeService.pledgesStream(id));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -335,6 +348,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         _isOwner(item) && item.status == 'fulfilled' && item.id != null;
     // T5: on an open request the owner can confirm pledger arrivals.
     final bool canTrack = _isOwner(item) && item.isOpen && item.id != null;
+    // Perf round: hoist both dialog streams OUT of the builders — the
+    // inner StreamBuilder used to recreate its stream on every outer
+    // emission (same resubscribe flicker as the chat screen had).
+    final Stream<List<ThankYou>>? thanksStream = canThank
+        ? ThankYouService.forRequestStream(item.id!)
+        : null;
+    final Stream<Set<String>>? ratingsStream = canThank
+        ? RatingService.myRatingsStream(item.id!)
+        : null;
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) => Dialog(
@@ -361,7 +383,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                 Flexible(
                   child: canThank
                       ? StreamBuilder<List<ThankYou>>(
-                          stream: ThankYouService.forRequestStream(item.id!),
+                          stream: thanksStream,
                           builder: (BuildContext context,
                               AsyncSnapshot<List<ThankYou>> thanksSnap) {
                             final Set<String> thanked = <String>{
@@ -370,8 +392,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                 ty.donorUid,
                             };
                             return StreamBuilder<Set<String>>(
-                              stream:
-                                  RatingService.myRatingsStream(item.id!),
+                              stream: ratingsStream,
                               builder: (BuildContext context,
                                   AsyncSnapshot<Set<String>> ratedSnap) {
                                 return _pledgesList(
@@ -642,14 +663,18 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
                     for (int i = 1; i <= 5; i++)
-                      IconButton(
-                        onPressed: () => setDlg(() => stars = i),
-                        icon: Icon(
-                          i <= stars
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          size: 32,
-                          color: i <= stars ? c.amber : c.hint,
+                      Semantics(
+                        button: true,
+                        label: '${t(ctx, 'Rate')} $i',
+                        child: IconButton(
+                          onPressed: () => setDlg(() => stars = i),
+                          icon: Icon(
+                            i <= stars
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            size: 32,
+                            color: i <= stars ? c.amber : c.hint,
+                          ),
                         ),
                       ),
                   ],
@@ -713,6 +738,39 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         '${t(context, 'Mobile')}: ${item.phone}',
     ];
     SharePlus.instance.share(ShareParams(text: parts.join('\n')));
+  }
+
+  /// Reports this request for moderation — the reports doc carries
+  /// `requestId` so reviewers can find the flagged post.
+  Future<void> _reportRequest(
+      BuildContext context, BloodRequestModel item) async {
+    final bool? sent = await UserReportDialog.show(
+      context,
+      reportedId: item.ownerId ?? item.id ?? '',
+      reportedName: item.ownerName ?? item.contactName,
+      requestId: item.id,
+    );
+    if (!context.mounted || sent != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t(context, 'Report submitted. Thank you.')),
+    ));
+  }
+
+  /// One-tap watch for future requests of the same blood group + city.
+  Future<void> _quickWatch(
+      BuildContext context, BloodRequestModel item) async {
+    final bool ok = await WatchService.addWatch(
+      bloodGroup: item.bloodType,
+      governorate: item.city,
+      urgentOnly: false,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t(
+        context,
+        ok ? 'Watch added' : 'Something went wrong. Try again.',
+      )),
+    ));
   }
 
   /// Full-screen viewer for the request's medical report photos.
@@ -822,9 +880,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 4),
                     child: StreamBuilder<List<PledgeModel>>(
-                      stream: item.id == null || item.id!.isEmpty
-                          ? null
-                          : PledgeService.pledgesStream(item.id!),
+                      stream: _pledgesStreamFor(item.id),
                       builder: (BuildContext context,
                           AsyncSnapshot<List<PledgeModel>> snap) {
                         final List<PledgeModel> pledges =
@@ -898,6 +954,36 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     variant: BlButtonVariant.secondary,
                     onPressed: () => _shareRequest(context, item),
                   ),
+                  // Report a request (viewer only — never your own post).
+                  if (!_isOwner(item) &&
+                      (item.ownerId?.isNotEmpty ?? false)) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => _reportRequest(context, item),
+                        child: Text(
+                          t(context, 'Report'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: context.bl.hint),
+                        ),
+                      ),
+                    ),
+                  ],
+                  // Quick watch: viewers of an OPEN request can get
+                  // notified about future requests for the same group.
+                  if (!_isOwner(item) && item.isOpen) ...<Widget>[
+                    const SizedBox(height: 10),
+                    BlButton(
+                      label:
+                          '${t(context, 'Notify me about')} ${item.bloodType} ${t(context, 'requests')}',
+                      icon: Icons.notifications_active_outlined,
+                      variant: BlButtonVariant.secondary,
+                      height: 40,
+                      onPressed: () => _quickWatch(context, item),
+                    ),
+                  ],
                   if (_isOwner(item)) ...<Widget>[
                     const SizedBox(height: 20),
                     // Owner management row: Edit + Close/Reopen + Delete.
@@ -1191,7 +1277,7 @@ String? _amountLabel(BuildContext context, String? amount) {
 /// "I can donate" button that reflects the live pledge state: primary
 /// "I can donate" when unpledged, a status line + secondary "Cancel
 /// pledge" once the user has pledged.
-class _DonatePledgeButton extends StatelessWidget {
+class _DonatePledgeButton extends StatefulWidget {
   const _DonatePledgeButton({
     required this.request,
     required this.onDonate,
@@ -1203,19 +1289,40 @@ class _DonatePledgeButton extends StatelessWidget {
   final VoidCallback onCancel;
 
   @override
+  State<_DonatePledgeButton> createState() => _DonatePledgeButtonState();
+}
+
+class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
+  /// Stable stream (perf round): the parent screen watches
+  /// BloodDataProvider, so a per-build stream used to resubscribe on
+  /// every provider emission.
+  Stream<PledgeModel?>? _stream;
+  String? _streamFor;
+
+  Stream<PledgeModel?> _streamForId(String requestId) {
+    if (_streamFor != requestId) {
+      _streamFor = requestId;
+      _stream = PledgeService.myPledgeStream(requestId);
+    }
+    return _stream!;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final String? requestId = request.id;
+    final String? requestId = widget.request.id;
     if (requestId == null || requestId.isEmpty) {
-      return BlButton(label: t(context, 'I can donate'), onPressed: onDonate);
+      return BlButton(
+          label: t(context, 'I can donate'),
+          onPressed: widget.onDonate);
     }
     return StreamBuilder<PledgeModel?>(
-      stream: PledgeService.myPledgeStream(requestId),
+      stream: _streamForId(requestId),
       builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
         final PledgeModel? mine = snap.data;
         if (mine == null) {
           return BlButton(
             label: t(context, 'I can donate'),
-            onPressed: onDonate,
+            onPressed: widget.onDonate,
           );
         }
         final BlColors c = context.bl;
@@ -1233,7 +1340,7 @@ class _DonatePledgeButton extends StatelessWidget {
             ),
             // T5: one-tap "on my way" toggle, visible while the request
             // is still open. The owner sees the live chip + time.
-            if (request.isOpen) ...<Widget>[
+            if (widget.request.isOpen) ...<Widget>[
               const SizedBox(height: 8),
               BlButton(
                 label: mine.onMyWay
@@ -1251,7 +1358,7 @@ class _DonatePledgeButton extends StatelessWidget {
             BlButton(
               label: t(context, 'Cancel pledge'),
               variant: BlButtonVariant.secondary,
-              onPressed: onCancel,
+              onPressed: widget.onCancel,
             ),
           ],
         );

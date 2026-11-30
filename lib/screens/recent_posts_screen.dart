@@ -29,6 +29,8 @@ class RecentPostsScreen extends StatefulWidget {
 }
 
 class _RecentPostsScreenState extends State<RecentPostsScreen> {
+  /// Stable stream (perf round).
+  late final _unreadCountStream = NotificationService.unreadCountStream();
   int _refreshKey = 0;
 
   @override
@@ -47,7 +49,7 @@ class _RecentPostsScreenState extends State<RecentPostsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             StreamBuilder<int>(
-              stream: NotificationService.unreadCountStream(),
+              stream: _unreadCountStream,
               initialData: 0,
               builder: (context, snapshot) => BlDirectoryHeader(
                 title: t(context, 'All posts'),

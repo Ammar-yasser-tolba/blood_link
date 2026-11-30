@@ -239,7 +239,6 @@ class InboxChatRow extends StatelessWidget {
                     color: c.hint,
                   ),
                   tooltip: t(context, 'Delete conversation'),
-                  visualDensity: VisualDensity.compact,
                 ),
             ],
           ),

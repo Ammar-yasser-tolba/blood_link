@@ -230,13 +230,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (int i = 1; i <= 5; i++)
-                IconButton(
-                  icon: Icon(
-                    i <= selected ? Icons.star : Icons.star_border,
-                    color: context.bl.amber,
-                    size: 32,
+                Semantics(
+                  button: true,
+                  label: '${t(context, 'Rate')} $i',
+                  child: IconButton(
+                    icon: Icon(
+                      i <= selected ? Icons.star : Icons.star_border,
+                      color: context.bl.amber,
+                      size: 32,
+                    ),
+                    onPressed: () => setDialogState(() => selected = i),
                   ),
-                  onPressed: () => setDialogState(() => selected = i),
                 ),
             ],
           ),

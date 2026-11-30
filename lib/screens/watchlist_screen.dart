@@ -27,6 +27,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
   int _retryKey = 0;
 
+  /// Stable stream (perf round).
+  late final _watchesStream = WatchService.myWatchesStream();
+
   Future<void> _addWatch(BuildContext context) async {
     String? bloodGroup;
     String? governorate;
@@ -138,7 +141,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
             Expanded(
               child: StreamBuilder<List<Watch>>(
                 key: ValueKey<int>(_retryKey),
-                stream: WatchService.myWatchesStream(),
+                stream: _watchesStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(

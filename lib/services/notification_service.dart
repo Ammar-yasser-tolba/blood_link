@@ -101,6 +101,7 @@ class NotificationService {
         .collection('notifications')
         .where('userId', isEqualTo: uid)
         .orderBy('createdAt', descending: true)
+        .limit(100)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) =>
             snap.docs.map(_fromDoc).toList(growable: false));

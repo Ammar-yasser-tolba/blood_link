@@ -184,7 +184,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            BlTopBar(title: t(context, 'Create Donot Blood')),
+            BlTopBar(title: t(context, 'Create Donor Blood')),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -234,7 +234,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
                   BlButton(
                     label: _busy
                         ? '...'
-                        : t(context, 'Create Donot Blood'),
+                        : t(context, 'Create Donor Blood'),
                     onPressed: _busy ? null : _submit,
                   ),
                 ],
@@ -372,7 +372,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
               children: <Widget>[
                 Text(
                   t(context,
-                      'Are you sure willing donet blood with below information.'),
+                      'Are you willing to donate blood with the information below?'),
                   style: tt.bodyMedium?.copyWith(color: c.ink),
                 ),
                 const SizedBox(height: 4),

@@ -75,17 +75,26 @@ int _donationCountFor(BuildContext context, String? ownerId) {
 /// Row of earned badges for a profile. Pass [isSelf] for the signed-in
 /// user's own profile (reads private donation records); otherwise
 /// [ownerId] is the viewed user's uid (reads the public donors counter).
-class DonorBadgesRow extends StatelessWidget {
+class DonorBadgesRow extends StatefulWidget {
   const DonorBadgesRow({super.key, this.ownerId, this.isSelf = false});
 
   final String? ownerId;
   final bool isSelf;
 
   @override
+  State<DonorBadgesRow> createState() => _DonorBadgesRowState();
+}
+
+class _DonorBadgesRowState extends State<DonorBadgesRow> {
+  /// Stable stream (perf round): lazily created on first access, so it
+  /// is only subscribed when [DonorBadgesRow.isSelf] is true.
+  late final _donationsStream = DonationService.donationsStream();
+
+  @override
   Widget build(BuildContext context) {
-    if (isSelf) {
+    if (widget.isSelf) {
       return StreamBuilder<List<DonationRecord>>(
-        stream: DonationService.donationsStream(),
+        stream: _donationsStream,
         builder: (context, snap) {
           final int count = snap.data?.length ?? 0;
           // F16: Community Builder badge from the signed-in user's own
@@ -97,7 +106,7 @@ class DonorBadgesRow extends StatelessWidget {
         },
       );
     }
-    final int count = _donationCountFor(context, ownerId);
+    final int count = _donationCountFor(context, widget.ownerId);
     return _BadgesWrap(count: count);
   }
 }

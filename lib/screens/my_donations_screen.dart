@@ -20,8 +20,11 @@ import '../widgets/list_status_view.dart';
 
 /// "My donations" (More menu): the user's completed donation history
 /// plus the 90-day eligibility countdown computed from the latest record.
-class MyDonationsScreen extends StatelessWidget {
+class MyDonationsScreen extends StatefulWidget {
   const MyDonationsScreen({super.key});
+
+  @override
+  State<MyDonationsScreen> createState() => _MyDonationsScreenState();
 
   /// Days until the donor may give again (90-day rule). 0 = eligible now.
   static int daysUntilEligible(DateTime? lastDonation) {
@@ -54,6 +57,11 @@ class MyDonationsScreen extends StatelessWidget {
     }
     SharePlus.instance.share(ShareParams(text: lines.join('\n')));
   }
+}
+
+class _MyDonationsScreenState extends State<MyDonationsScreen> {
+  /// Stable stream (perf round).
+  late final _donationsStream = DonationService.donationsStream();
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +77,7 @@ class MyDonationsScreen extends StatelessWidget {
             BlTopBar(title: t(context, 'My donations')),
             Expanded(
               child: StreamBuilder<List<DonationRecord>>(
-                stream: DonationService.donationsStream(),
+                stream: _donationsStream,
                 builder: (BuildContext context,
                     AsyncSnapshot<List<DonationRecord>> snap) {
                   if (snap.hasError) {
@@ -91,7 +99,7 @@ class MyDonationsScreen extends StatelessWidget {
                     children: <Widget>[
                       _EligibilityCard(
                         donations: donations,
-                        daysLeft: daysUntilEligible(
+                        daysLeft: MyDonationsScreen.daysUntilEligible(
                             donations.isEmpty
                                 ? null
                                 : donations.first.createdAt),
@@ -106,7 +114,7 @@ class MyDonationsScreen extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: TextButton.icon(
-                            onPressed: () => _shareHistory(
+                            onPressed: () => MyDonationsScreen._shareHistory(
                                 context, donations, languageCode),
                             icon: Icon(Icons.ios_share,
                                 size: 16, color: c.crimson),
@@ -195,14 +203,26 @@ class _EligibilityCard extends StatelessWidget {
 }
 
 /// One past donation: blood drop, request title, hospital · group · date.
-class _DonationCard extends StatelessWidget {
+class _DonationCard extends StatefulWidget {
   const _DonationCard({required this.record, required this.languageCode});
 
   final DonationRecord record;
   final String languageCode;
 
   @override
+  State<_DonationCard> createState() => _DonationCardState();
+}
+
+class _DonationCardState extends State<_DonationCard> {
+  /// Stable stream (perf round): the card rebuilds with the list, so a
+  /// per-build stream used to resubscribe on every parent emission.
+  late final _healthLogStream =
+      HealthLogService.forDonationStream(widget.record.requestId);
+
+  @override
   Widget build(BuildContext context) {
+    final DonationRecord record = widget.record;
+    final String languageCode = widget.languageCode;
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
 
@@ -270,8 +290,7 @@ class _DonationCard extends StatelessWidget {
                 // T6: optional health note — shown inline once logged,
                 // otherwise a small action opens the log dialog.
                 StreamBuilder<HealthLog?>(
-                  stream:
-                      HealthLogService.forDonationStream(record.requestId),
+                  stream: _healthLogStream,
                   builder: (BuildContext context,
                       AsyncSnapshot<HealthLog?> snap) {
                     final HealthLog? log = snap.data;
