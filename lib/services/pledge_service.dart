@@ -112,6 +112,9 @@ class PledgeService {
     if (requestId == null || requestId.isEmpty || uid == null) {
       return false;
     }
+    // Pledges exist only on OPEN requests and never by the owner —
+    // enforced client-side too so the UI never relies on rules alone.
+    if (!request.isOpen || request.ownerId == uid) return false;
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _col(requestId).doc(uid);

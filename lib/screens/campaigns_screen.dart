@@ -208,15 +208,15 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
   late final Stream<List<PledgeModel>>? _pledgesStream =
       _requestId == null ? null : PledgeService.pledgesStream(_requestId);
 
-  Future<void> _togglePledge(bool pledged) async {
+  Future<void> _togglePledge(BloodRequestModel request, bool pledged) async {
     setState(() => _busy = true);
-    final String? requestId = widget.request.id;
+    final String? requestId = request.id;
     bool ok;
     if (pledged) {
       ok = await PledgeService.cancelPledge(requestId ?? '');
     } else {
       ok = await PledgeService.pledge(
-        request: widget.request,
+        request: request,
         name: context.read<UserProvider>().user.name,
         avatarUrl: context.read<UserProvider>().user.avatarUrl,
       );
@@ -234,7 +234,12 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final BloodRequestModel r = widget.request;
+    // Live data: the ring, units and status come from the provider so
+    // they update without reopening the screen.
+    final BloodRequestModel r = context
+            .watch<BloodDataProvider>()
+            .requestById(_requestId) ??
+        widget.request;
     final int goal = CampaignsScreen._goalOf(r);
     final double progress = goal <= 0 ? 0 : r.pledgedUnits / goal;
     final String? requestId = r.id;
@@ -276,7 +281,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (requestId != null && r.status == 'open')
+                  if (requestId != null && r.status == 'open' && !isOwner)
                     StreamBuilder<PledgeModel?>(
                       stream: _myPledgeStream,
                       builder: (context, snap) {
@@ -289,7 +294,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                                   : t(context, 'Pledge to donate'),
                           onPressed: _busy
                               ? null
-                              : () => _togglePledge(pledged),
+                              : () => _togglePledge(r, pledged),
                         );
                       },
                     ),

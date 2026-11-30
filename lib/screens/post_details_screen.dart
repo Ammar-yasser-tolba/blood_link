@@ -108,6 +108,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     return ownerId != FirebaseAuth.instance.currentUser?.uid;
   }
 
+  /// Viewers (never the owner) may see the pledge area. Unlike
+  /// [_canChatWithOwner] this does NOT exclude expired requests — a user
+  /// who pledged before expiry must still be able to cancel.
+  bool _canShowPledgeArea(BloodRequestModel item) {
+    final String? ownerId = item.ownerId;
+    if (ownerId == null || ownerId.isEmpty) return false;
+    return ownerId != FirebaseAuth.instance.currentUser?.uid;
+  }
+
   bool _isOwner(BloodRequestModel item) {
     final String? ownerId = item.ownerId;
     return ownerId != null &&
@@ -194,6 +203,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         myUid == null) {
       return;
     }
+    // Defense in depth: pledges exist only on open requests.
+    if (!item.isOpen) return;
     final UserProvider userProvider = context.read<UserProvider>();
     // T3.3: a passed quiz is remembered per (user, request) — the dialog
     // is not shown again for the same request, while a failed or
@@ -954,7 +965,12 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                     Icons.volunteer_activism_outlined,
                                     size: 20,
                                     color: context.bl.crimson),
-                                onTap: () => _showPledges(pledges, item),
+                                // Pledger names/avatars are owner-only —
+                                // viewers see the count row but cannot
+                                // open the names dialog.
+                                onTap: _isOwner(item)
+                                    ? () => _showPledges(pledges, item)
+                                    : null,
                               ),
                           ],
                         );
@@ -1087,7 +1103,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                         onPressed: () => _markFulfilled(item),
                       ),
                     ],
-                  ] else if (_canChatWithOwner(item)) ...<Widget>[
+                  ] else if (_canShowPledgeArea(item)) ...<Widget>[
                     const SizedBox(height: 20),
                     _DonatePledgeButton(
                       request: item,
@@ -1338,6 +1354,11 @@ class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
       builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
         final PledgeModel? mine = snap.data;
         if (mine == null) {
+          // Unpledged viewers may pledge ONLY on open requests. An
+          // expired request with no pledge shows nothing at all.
+          if (!widget.request.isOpen) {
+            return const SizedBox.shrink();
+          }
           return BlButton(
             label: t(context, 'I can donate'),
             onPressed: widget.onDonate,

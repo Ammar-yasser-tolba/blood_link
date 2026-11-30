@@ -93,7 +93,8 @@ service cloud.firestore {
         allow create: if signedIn()
             && pledgeId == request.auth.uid
             && request.resource.data.uid == request.auth.uid
-            && request.resource.data.status == 'pending';
+            && request.resource.data.status == 'pending'
+            && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open';
         // T5: narrow updates only — the pledger toggles onMyWay fields,
         // the request owner stamps arrival fields. Nothing else.
         allow update: if signedIn() && (
@@ -103,6 +104,7 @@ service cloud.firestore {
                 && request.resource.data.onMyWay is bool
                 && request.resource.data.onMyWayAt is timestamp)
             || (get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid
+                && resource.data.get('arrived', false) == false
                 && request.resource.data.diff(resource.data).affectedKeys()
                     .hasOnly(['arrived', 'arrivedAt'])
                 && request.resource.data.arrived is bool
