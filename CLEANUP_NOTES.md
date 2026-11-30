@@ -836,3 +836,23 @@ Two parallel "universes" were merged:
 - Device check pending human-run `node server/index.js` with
   `GEMINI_API_KEY` set; physical device SM A245F connected, LAN IP
   192.168.1.59 (no emulator installed).
+
+## Full-project fix round (assistant branch)
+
+- `flutter analyze` clean after every phase; `flutter test` 44/44.
+- Server changes verified with `node --check` + a Node REPL pass over
+  `matchTopic` (16 topics; KB hits EN+AR, non-KB falls through to
+  Gemini). No `flutter build`/`run` yet — deferred to the task's
+  Phase 8 per the audit prompt.
+- `assistantBaseUrl` stays `http://10.0.2.2:3000` (emulator). For a
+  physical device set the PC LAN IP before device testing.
+- Notification bodies/titles are still WRITTEN in English at notify()
+  time; only known fixed strings translate at render via t(). Dynamic
+  bodies (names, request titles) remain English — needs typed params,
+  deferred.
+- `openPledges` in the assistant personal block counts pledge_index
+  docs (deleted on cancel); fulfilled pledges linger in the index so
+  the count can slightly overstate — approximation accepted.
+- Dead `onRetry: () {}` remained in health_tips / inbox /
+  notification-adjacent screens beyond the ones converted; revisit in
+  a later round if desired.

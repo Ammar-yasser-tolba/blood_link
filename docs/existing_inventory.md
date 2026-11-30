@@ -552,6 +552,51 @@ Reusable code that already exists in the project. Check this file before creatin
 - `lib/services/in_app_banner.dart` — `HapticFeedback.mediumImpact()`
   when `AppPrefs.vibrateOnNotifications`.
 - `lib/screens/settings_screen.dart` — Accessibility section (3 switches).
-- `android/app/src/main/AndroidManifest.xml` —
-  `usesCleartextTraffic="true"` for the plain-HTTP local assistant.
+- `android/app/src/main/AndroidManifest.xml` — `<queries>` block for
+  tel/sms/mailto/geo/https (Android 11+ package visibility); cleartext
+  moved to the DEBUG manifest only.
 - Plugins added: `speech_to_text`, `flutter_tts`, `permission_handler`.
+
+## Full-project fix round (branch `assistant`)
+
+- `server/knowledge.js` — bilingual app-knowledge base (16 topics:
+  keywords/answers/steps ar+en), Arabic normalizer, `matchTopic`
+  scorer, `replyFor`, `KB_PROMPT_TEXT`, `TOPIC_LIST`.
+- `server/index.js` — `GET /assistant/topics`; KB-first routing in
+  `POST /assistant/chat` (`source:'kb'` vs `'ai'`); full KB appended to
+  the Gemini system prompt; `personal` allow-list sanitizer
+  (`bloodGroup`/`lastDonation`/`openPledges`/`language`, never logged);
+  trust proxy only in production/TRUST_PROXY; model fallback only on
+  404+not-found.
+- `lib/services/assistant_service.dart` — `AssistantReply` (text,
+  source, topic), `AssistantTimeoutException` (504),
+  `AssistantPersonalContext` (own-data wire block + `fromUser`),
+  `reset()` on sign-out, 45 s client timeout, real locale + personal
+  payload on `chat()`.
+- `lib/services/blood_data_service.dart` — `isDonorEntry` on
+  `BloodRequestModel` set ONLY by `_donorToResult`/`donorSubject`;
+  search dispatch no longer uses `phone != null`.
+- `lib/services/user_service.dart` — `updateField`/`updateRaw` return
+  bool; `ensureProfileForSocialSignIn` distinguishes missing doc from
+  read error; `listPledges(strict:)`.
+- `lib/services/chat_service.dart` — WriteBatch message+conversation
+  writes, block checks before send, `ConversationMarkers.exists`,
+  `olderMessages` raw count, `unreadConversationsStream` orderBy.
+- `lib/services/pledge_service.dart` / `thankyou_service.dart` /
+  `donation_service.dart` / `leaderboard_service.dart` — open-only
+  pledges, owner-never-pledges, create-only thanks, idempotent
+  donation stamps.
+- `lib/core/utils/audio_pipeline.dart` — base64 ceiling aligned with
+  the 1,000,000-char messages rule; `ImagePipeline.compress` via
+  `compute`; voice decode off-isolate + LRU in chat_screen.
+- `test/assistant_service_test.dart` — HttpServer fake: status→exception
+  mapping, cooldown, history, personal block, isDonorEntry dispatch.
+- `lib/widgets/voice_player.dart` — toggle/play failure recovery.
+- `lib/widgets/in_app_banner.dart` — `onDismissed` fires from dispose.
+- `firestore.indexes.json` — bookings (bankId+date,
+  bankId+userId+date), ratings (requestId+requestOwnerId),
+  notifications (userId+read).
+- `firestore.rules` — message-create block checks, tighter request/
+  donor/notification field caps, conversation update field list,
+  blocks read for missing docs, pledge create/arrival guards,
+  volunteers mobile moved to owner-only subcollection.

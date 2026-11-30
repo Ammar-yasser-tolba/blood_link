@@ -12,7 +12,26 @@ Branch: `assistant`. Two related features:
 - No database. `express` is the only dependency; Node 18+ global `fetch`
   calls Gemini `generateContent`.
 - `GET /health` → `{ok:true, model:"<model>"}`.
-- `POST /assistant/chat` → `{message, history? (max 12), language?}`.
+- `GET /assistant/topics` → `{topics:[{id,title:{ar,en}}]}` (public KB list).
+- `POST /assistant/chat` → `{message, history? (max 12), language?,
+  personal?}` → `{reply, source:'kb'|'ai', topic?}`.
+- **Knowledge-base layer** (`server/knowledge.js`): 16 bilingual topics
+  describing the app's real flows (donate, create request, pledge,
+  arrival, eligibility, emergency numbers, every screen, thank-you wall,
+  leaderboard/badges, floating assistant). The message is normalized
+  (Arabic diacritics/tatweel/alef/taa-marbuta + lowercase) and scored
+  against keywords; a hit above threshold answers instantly
+  (`source:'kb'`, no Gemini call, still rate-limited, works without
+  `GEMINI_API_KEY`). Otherwise the FULL KB is appended to the Gemini
+  system prompt → `source:'ai'`.
+- **Personal layer**: `personal` accepts only the allow-listed keys
+  `bloodGroup`, `lastDonation`, `openPledges`, `language` (values
+  length-capped). The block is sanitized, injected into the system
+  prompt for that single request, and never logged or stored.
+- `trust proxy` is set only when `NODE_ENV=production` or
+  `TRUST_PROXY=1` (local clients cannot spoof `req.ip`).
+- Model fallback (`gemini-2.0-flash`) triggers ONLY on HTTP 404 with a
+  model-not-found body — never on 400/other errors.
 - Server-side system prompt: Blood Link health assistant for Egypt;
   answers in the user's language, ≤180 words; never diagnoses, never
   prescribes; emergencies → call 123; every reply ends with the
@@ -32,8 +51,9 @@ Branch: `assistant`. Two related features:
 - `lib/core/constants/assistant_config.dart` — `assistantBaseUrl`
   default `http://10.0.2.2:3000` (emulator loopback). Real device → PC
   LAN IP; deployed → `https://` URL.
-- `android:usesCleartextTraffic="true"` added so plain-HTTP LAN/deploy
-  URLs work on Android 9+.
+- `android:usesCleartextTraffic="true"` lives in the DEBUG manifest only
+  (`android/app/src/debug/AndroidManifest.xml`) — release builds talk
+  https only.
 
 ## AI chat screen (`lib/screens/assistant/ai_chat_screen.dart`)
 
@@ -48,8 +68,19 @@ Branch: `assistant`. Two related features:
   fallback, RECORD_AUDIO runtime permission + rationale). Transcript
   fills the field.
 - TTS toggle (volume icon) in the top bar: auto-reads new assistant
-  replies, language matches the reply; stops on leaving.
-- 5 s client-side cooldown between sends.
+  replies, language matches the reply; stops on leaving. The toggle
+  listens to `AppPrefs.assistantAutoReadListenable` so Settings changes
+  apply live.
+- KB answers show a small "From the app" chip (`source:'kb'`).
+- Sends carry the real app locale and the signed-in user's OWN personal
+  block (blood group, last donation, open pledges, language — built by
+  `AssistantPersonalContext.fromUser` in `_personalContext`).
+- Failed sends mark the user turn `sendFailed` → excluded from the
+  history payload; history is capped at 12 turns server-side.
+- 504 maps to a distinct "taking too long" error card.
+- 5 s client-side cooldown between sends; `AuthService.signOut` calls
+  `AssistantService.reset()` (history + cooldown) so sessions never
+  leak across accounts.
 
 ## Services
 

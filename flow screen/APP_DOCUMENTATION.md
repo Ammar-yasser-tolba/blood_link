@@ -879,3 +879,62 @@ Deployed to blood-link-5535e.
 - **Settings**: new Accessibility section with 3 switches.
 - **Manifest**: `usesCleartextTraffic="true"` for the plain-HTTP local
   assistant server.
+
+## Full-project fix round (assistant branch)
+
+- **Search fix**: `BloodRequestModel.isDonorEntry` flag replaces the
+  `phone != null` heuristic — requests (which always have a phone) no
+  longer render as donor cards in combined search.
+- **Chat hardening**: blocks enforced at rules level (message create,
+  both directions) AND in `ChatService` send paths + notification
+  fan-out; sends are one `WriteBatch` (message + conversation
+  metadata); voice notes capped at 60 s and the 1,000,000-char audio
+  rule matches the pipeline ceiling; delete-for-me prunes every local
+  cache; read receipts mark on mount and on markers-snapshot confirm.
+- **Requests/pledges**: pledges allowed only on open requests and never
+  by the owner (service + rules + campaigns screen); "Cancel pledge"
+  independent of the donate gate; thank-yous are create-only; fulfilment
+  awaits every pledger write and reports partial failures by name;
+  "Reopen" only exists for `closed`, never `fulfilled`.
+- **Home/settings**: donor toggle requires a real blood group (no O+
+  default) with rollback + localized nudge; `_alignDonorCities` touches
+  only the current user's donor doc; recently-viewed stores
+  newest-last; theme picker highlights the selected mode; identical
+  auto-dark hours rejected; settings switches persist via
+  `updateRaw` → bool with rollback on failure; emergency-contact
+  controllers disposed; emergency launches wrapped (tel/sms/whatsapp/
+  mailto/geo/https `<queries>` added); certificate share null-safe;
+  donate-us email display == mailto target; diastolic >= systolic
+  rejected in health log; donor schedule no longer latches on an empty
+  donors list and validates from < to.
+- **Content**: leaderboard retry recreates the stream; ranks use the
+  full list; tag counts over `visibleRequests`; dead `onRetry` handlers
+  replaced by stream-resubscribe; `InAppBanner` `onDismissed` fires from
+  dispose.
+- **Assistant**: `server/knowledge.js` bilingual KB (16 topics) —
+  keyword-scored instant answers (`source:'kb'`) with the full KB
+  appended to the Gemini system prompt otherwise (`source:'ai'`);
+  `GET /assistant/topics`; `personal` own-data block sanitized and
+  forwarded per-request only; trust proxy only in production;
+  model fallback only on 404+not-found; client sends real locale +
+  personal context, shows "From the app" chip, 504 → distinct timeout
+  message, failed turns excluded from history, session reset on
+  sign-out. See `docs/specs/assistant.md`.
+- **Firestore rules** (`firestore.rules`, NOT yet deployed): message
+  create gains the two block checks; `requests`/`donors`/`notifications`
+  creates cap free-text/URL-array fields; `conversations` update limited
+  to `['lastMessage','lastMessageType','lastSenderId','lastMessageAt',
+  'lastReadBy','blockedBy']`; `blocks` get allows reading non-existent
+  docs; pledges create requires parent `status=='open'`, arrival update
+  requires `arrived==false`; volunteers write `mobile` to an
+  owner-only subcollection instead of the public doc.
+- **Firestore indexes** (`firestore.indexes.json`, NOT yet deployed):
+  bookings `(bankId ASC, date ASC)` and `(bankId ASC, userId ASC,
+  date ASC)`; ratings `(requestId ASC, requestOwnerId ASC)`;
+  notifications `(userId ASC, read ASC)`.
+- **i18n**: ~35 new EN→AR keys (notification bodies that are stored in
+  English — 'Sent a photo', 'New favourite', section labels, FAQ Q&A,
+  new dialogs); NotificationRow subtitle/linkLabel/section labels,
+  FAQ, volunteer errors, compatibility 'Recipient', 'Expired' badge,
+  'User' fallbacks, 'Edit profile' semantics, home supply-cap
+  semantics, privacy-policy Arabic body.
