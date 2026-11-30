@@ -199,6 +199,7 @@ class BloodDataService {
         lastDonationAt: d.lastDonationAt,
         ratingAvg: d.ratingAvg,
         ratingCount: d.ratingCount,
+        isDonorEntry: true,
       );
 
   /// Converts a [DonorModel] into the subject shape [ProfileDetailsScreen]
@@ -213,6 +214,7 @@ class BloodDataService {
         lastDonationAt: d.lastDonationAt,
         ratingAvg: d.ratingAvg,
         ratingCount: d.ratingCount,
+        isDonorEntry: true,
       );
 
   /// Donor cards rendered through the request-card widget.

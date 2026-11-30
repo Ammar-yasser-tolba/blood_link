@@ -80,6 +80,12 @@ class BloodRequestModel {
   final double? ratingAvg;
   final int ratingCount;
 
+  /// True ONLY on donor-derived subjects (built by
+  /// `BloodDataService._donorToResult` / `donorSubject`). Requests always
+  /// have a phone, so `phone != null` cannot distinguish them — search
+  /// results dispatch donor cards vs request cards on this flag.
+  final bool isDonorEntry;
+
   const BloodRequestModel({
     this.id,
     this.ownerId,
@@ -108,9 +114,10 @@ class BloodRequestModel {
     this.lastDonationAt,
     this.ratingAvg,
     this.ratingCount = 0,
+    this.isDonorEntry = false,
   });
 
-  bool get isDonor => phone != null;
+  bool get isDonor => isDonorEntry;
 
   /// True while the request is publicly visible (open).
   bool get isOpen => status == 'open';
