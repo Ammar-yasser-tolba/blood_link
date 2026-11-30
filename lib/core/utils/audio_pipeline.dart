@@ -9,8 +9,9 @@ import 'dart:typed_data';
 ///
 /// Size discipline: the recorder targets ~32 kbps AAC so a full 60 s
 /// note lands around 240 KB raw. [hardLimitBytes] refuses anything
-/// larger — base64 inflates ~4/3, so 700 KB raw ≈ 933 KB which must
-/// stay under the 1 MiB Firestore document limit.
+/// larger — base64 inflates ~4/3, so 700 KB raw ≈ 956 K chars incl. the
+/// data-URI prefix, kept under the rules' 1,000,000-char
+/// `audioBase64` cap (itself under the 1 MiB Firestore doc limit).
 class AudioPipeline {
   AudioPipeline._();
 
@@ -39,8 +40,8 @@ class AudioPipeline {
     if (stored == null || stored.isEmpty) return null;
     try {
       final String payload = _payload(stored);
-      // ~933 KB base64 chars is the theoretical max for hardLimitBytes;
-      // a small margin covers container overhead.
+      // ~956 K base64 chars is the theoretical max for hardLimitBytes
+      // (incl. the data-URI prefix); a small margin covers overhead.
       if (payload.length > (hardLimitBytes * 4 / 3).ceil() + 1024) {
         return null;
       }

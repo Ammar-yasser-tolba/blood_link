@@ -703,7 +703,9 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     final _PendingVoice pending = _PendingVoice(
       bytes: bytes,
-      durationMs: elapsed.inMilliseconds,
+      // Rules cap durationMs at 60000 — a late ticker tick could push
+      // elapsed past it and get the message rejected.
+      durationMs: elapsed.inMilliseconds.clamp(1, 60000),
     );
     setState(() {
       _pendingVoices.add(pending);
