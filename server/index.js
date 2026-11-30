@@ -1,15 +1,33 @@
 'use strict';
 
-// Tiny hand-rolled .env loader (<=10 lines): reads KEY=VALUE lines from
-// .env in the server folder into process.env without overwriting real env.
+// Tiny hand-rolled .env loader: reads KEY=VALUE lines from env files in
+// the server folder into process.env without overwriting real env.
+// `.env` wins; `KEY.env` is a fallback for users who saved the key under
+// that name. Malformed lines (no KEY= prefix, e.g. pasted PowerShell
+// `$env:...` commands) are skipped by the regex.
 const fs = require('fs');
 const path = require('path');
-try {
-  for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
-  }
-} catch (_) { /* no .env file — fine */ }
+for (const envFile of ['.env', 'KEY.env']) {
+  try {
+    for (const line of fs.readFileSync(path.join(__dirname, envFile), 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!m || process.env[m[1]] !== undefined) continue;
+      let v = m[2].trim();
+      // Unquote "..." / '...' values and strip inline comments on bare
+      // values — `KEY="abc"` used to keep its quotes and break every
+      // upstream call.
+      const quoted =
+        (v.startsWith('"') && v.endsWith('"') && v.length >= 2) ||
+        (v.startsWith("'") && v.endsWith("'") && v.length >= 2);
+      if (quoted) {
+        v = v.slice(1, -1);
+      } else {
+        v = v.replace(/\s+#.*$/, '').trim();
+      }
+      if (v) process.env[m[1]] = v;
+    }
+  } catch (_) { /* env file missing/unreadable — fine */ }
+}
 
 const express = require('express');
 const {
@@ -21,12 +39,22 @@ const {
 
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-// Current free-tier flash model; previous flash kept as one-shot fallback.
-const GEMINI_MODEL = 'gemini-2.5-flash';
-const GEMINI_MODEL_FALLBACK = 'gemini-2.0-flash';
+// gemini-2.5-flash is retired for new API keys; 3.x flash models are
+// current. Both overridable via env for future model rotations.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.7-flash';
+const GEMINI_MODEL_FALLBACK =
+  process.env.GEMINI_MODEL_FALLBACK || 'gemini-3.1-flash-lite';
 const UPSTREAM_TIMEOUT_MS = 20000;
 const RATE_LIMIT = 20; // requests
 const RATE_WINDOW_MS = 60 * 1000;
+// Optional shared secret: when ASSISTANT_API_KEY is set, /assistant/chat
+// requires the `x-assistant-key` header to match — the per-IP rate limit
+// alone let anyone who found the URL burn the owner's Gemini quota.
+// Unset = open (documented in README-server.md for local dev).
+const ASSISTANT_API_KEY = process.env.ASSISTANT_API_KEY || '';
+// Total serialized history budget — per-string caps alone allowed
+// 12 x 4000 chars to blow past the upstream payload limit.
+const HISTORY_TOTAL_MAX = 24000;
 
 const SYSTEM_PROMPT = [
   'You are the Blood Link health assistant for Egypt (مساعد بلود لينك الصحي).',
@@ -117,6 +145,10 @@ function personalPromptBlock(personal) {
 }
 
 app.post('/assistant/chat', async (req, res) => {
+  if (ASSISTANT_API_KEY &&
+      req.get('x-assistant-key') !== ASSISTANT_API_KEY) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   if (rateLimited(ip)) {
     return res.status(429).json({ error: 'rate_limited' });
@@ -132,6 +164,25 @@ app.post('/assistant/chat', async (req, res) => {
     .filter((h) => h && (h.role === 'user' || h.role === 'assistant') &&
       typeof h.content === 'string')
     .map((h) => ({ role: h.role, content: h.content.slice(0, 4000) }));
+  // Gemini rejects a conversation whose FIRST turn is not 'user' — fold
+  // leading assistant turns into the first user turn instead of 502ing.
+  const leading = [];
+  while (history.length && history[0].role !== 'user') {
+    leading.unshift(history.shift());
+  }
+  if (leading.length && history.length) {
+    history[0].content =
+      leading.map((h) => h.content).join('\n') + '\n' + history[0].content;
+  }
+  // Total-size cap: keep the NEWEST turns that fit the budget.
+  let budget = HISTORY_TOTAL_MAX;
+  const cappedHistory = [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].content.length > budget) break;
+    budget -= history[i].content.length;
+    cappedHistory.unshift(history[i]);
+  }
+  history = cappedHistory;
   const language = body.language === 'ar' ? 'ar' : 'en';
 
   // Layer 1 — knowledge-base instant answers (no Gemini call, still
@@ -194,14 +245,16 @@ app.post('/assistant/chat', async (req, res) => {
 
   try {
     let upstream = await callModel(GEMINI_MODEL);
-    // One-shot fallback to the previous flash model — ONLY on a concrete
-    // model-not-found (404 + model error body). Other errors must not
-    // trigger a second paid call.
+    // One-shot fallback to the backup model — on a concrete model-not-
+    // found (404) OR a transient 503 capacity spike on the primary.
+    // Other errors must not trigger a second paid call.
     if (upstream.status === 404) {
       const peek = await upstream.clone().text().catch(() => '');
       if (/model|not found|is not found/i.test(peek)) {
         upstream = await callModel(GEMINI_MODEL_FALLBACK);
       }
+    } else if (upstream.status === 503) {
+      upstream = await callModel(GEMINI_MODEL_FALLBACK);
     }
     if (upstream.status === 429) {
       return res.status(429).json({ error: 'quota' });

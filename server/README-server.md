@@ -83,5 +83,24 @@ then set `assistantBaseUrl` in
 - `GET /health` → `{ok:true, model}`
 - `POST /assistant/chat` body `{message, history?, language?}` →
   `{reply, language}` or `{error}` with codes:
-  `server_not_configured` (503), `quota` (429), `rate_limited` (429),
-  `timeout` (504), `upstream`/`bad_request` (502/400).
+  `unauthorized` (401), `server_not_configured` (503), `quota` (429),
+  `rate_limited` (429), `timeout` (504), `upstream`/`bad_request` (502/400).
+
+## Optional shared-secret auth
+
+`/assistant/chat` is open by default (fine for local dev) — anyone who
+finds the URL can burn your Gemini quota, limited only by the per-IP
+rate limit. For any deployed/production instance, set `ASSISTANT_API_KEY`
+in the environment (or `.env`). The server then requires the
+`x-assistant-key` header to match; the app sends it from
+`assistantApiKey` in `lib/core/constants/assistant_config.dart` — set the
+same value there before building.
+
+```powershell
+$env:ASSISTANT_API_KEY="a-long-random-string"
+```
+
+Note: the key ships inside the app binary, so this stops casual abuse
+but not a determined attacker — it is obfuscation, not real security.
+Keep the endpoint on HTTPS and treat the Gemini key itself as the real
+secret.
