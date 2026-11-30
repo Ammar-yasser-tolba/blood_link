@@ -942,6 +942,29 @@ class AppStrings {
     'SMS': 'رسالة نصية',
     'Blood banks near you': 'بنوك الدم القريبة منك',
     'Could not open the app.': 'تعذر فتح التطبيق.',
+
+    // --- Health Assistant ---
+    'Health Assistant': 'المساعد الصحي',
+    'Informational only — not medical advice. In an emergency call 123.':
+        'لأغراض التوعية فقط — ليست نصيحة طبية. في الطوارئ اتصل بـ 123.',
+    'Please wait a few seconds before sending again.':
+        'يرجى الانتظار بضع ثوانٍ قبل الإرسال مرة أخرى.',
+    'The assistant is not configured on the server yet.':
+        'المساعد غير مهيأ على الخادم بعد.',
+    'Assistant limit reached — please try again later.':
+        'تم بلوغ حد المساعد — يرجى المحاولة لاحقًا.',
+    'No connection to the assistant server.':
+        'لا يوجد اتصال بخادم المساعد.',
+    'Ask about blood donation…': 'اسأل عن التبرع بالدم…',
+    'Read aloud': 'قراءة بصوت عالٍ',
+    'Auto-read replies: on': 'القراءة التلقائية للردود: مفعّلة',
+    'Auto-read replies: off': 'القراءة التلقائية للردود: متوقفة',
+    'Stop listening': 'إيقاف الاستماع',
+    'Voice input': 'إدخال صوتي',
+    'Speech recognition is not available on this device.':
+        'التعرف على الصوت غير متوفر على هذا الجهاز.',
+    'Microphone permission is needed for voice input.':
+        'يلزم إذن الميكروفون للإدخال الصوتي.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

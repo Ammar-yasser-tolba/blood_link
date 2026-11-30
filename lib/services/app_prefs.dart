@@ -24,6 +24,8 @@ class AppPrefs {
   static const _kGovPromptShown = 'gov_prompt_shown';
   static const _kLeaderboardOptIn = 'leaderboard_opt_in';
   static const _kGuideSeen = 'guide_seen';
+  static const _kAssistantAutoRead = 'assistant_auto_read';
+  static const _kAssistantEnabled = 'assistant_enabled';
 
   static SharedPreferences? _prefs;
 
@@ -32,9 +34,19 @@ class AppPrefs {
   static final ValueNotifier<bool> notificationsEnabledListenable =
       ValueNotifier<bool>(true);
 
+  /// Live mirror of the assistant auto-read toggle (Phase 2/4).
+  static final ValueNotifier<bool> assistantAutoReadListenable =
+      ValueNotifier<bool>(false);
+
+  /// Live mirror of the floating-assistant visibility toggle (Phase 3).
+  static final ValueNotifier<bool> assistantEnabledListenable =
+      ValueNotifier<bool>(true);
+
   static Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
     notificationsEnabledListenable.value = notificationsEnabled;
+    assistantAutoReadListenable.value = assistantAutoRead;
+    assistantEnabledListenable.value = assistantEnabled;
   }
 
   // ---- Language ----
@@ -198,4 +210,19 @@ class AppPrefs {
   static int? get rating => _prefs?.getInt(_kRating);
   static Future<void> setRating(int value) =>
       _prefs?.setInt(_kRating, value) ?? Future.value();
+
+  // ---- Accessibility assistant (default: auto-read OFF, button ON) ----
+  static bool get assistantAutoRead =>
+      _prefs?.getBool(_kAssistantAutoRead) ?? false;
+  static Future<void> setAssistantAutoRead(bool value) {
+    assistantAutoReadListenable.value = value;
+    return _prefs?.setBool(_kAssistantAutoRead, value) ?? Future.value();
+  }
+
+  static bool get assistantEnabled =>
+      _prefs?.getBool(_kAssistantEnabled) ?? true;
+  static Future<void> setAssistantEnabled(bool value) {
+    assistantEnabledListenable.value = value;
+    return _prefs?.setBool(_kAssistantEnabled, value) ?? Future.value();
+  }
 }

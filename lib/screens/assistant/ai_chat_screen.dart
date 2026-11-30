@@ -1,0 +1,668 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+import '../../core/theme/bl_colors.dart';
+import '../../core/theme/bl_theme.dart';
+import '../../l10n/app_strings.dart';
+import '../../services/app_prefs.dart';
+import '../../services/assistant_service.dart';
+import '../../widgets/bl/bl_card.dart';
+import '../../widgets/bl/bl_top_bar.dart';
+
+/// One rendered chat bubble (user or assistant, or a send-error card).
+class _ChatMsg {
+  _ChatMsg.user(this.text) : isUser = true, failed = false;
+  _ChatMsg.assistant(this.text) : isUser = false, failed = false;
+  _ChatMsg.failure(this.text) : isUser = false, failed = true;
+
+  final bool isUser;
+  final bool failed;
+  String text;
+}
+
+/// "Health Assistant" — bilingual AI chat backed by the local proxy in
+/// `server/`. Voice in (STT), voice out (TTS per reply + auto-read
+/// toggle), 5 s send cooldown, localized error cards.
+class AiChatScreen extends StatefulWidget {
+  const AiChatScreen({super.key});
+
+  @override
+  State<AiChatScreen> createState() => _AiChatScreenState();
+}
+
+class _AiChatScreenState extends State<AiChatScreen>
+    with SingleTickerProviderStateMixin {
+  final TextEditingController _controller = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  final List<_ChatMsg> _messages = <_ChatMsg>[];
+  final FlutterTts _tts = FlutterTts();
+  final SpeechToText _speech = SpeechToText();
+
+  bool _sending = false;
+  bool _listening = false;
+  bool _autoRead = false;
+  bool _speechReady = false;
+
+  /// Drives the three-dot typing indicator.
+  late final AnimationController _dots = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    _autoRead = AppPrefs.assistantAutoReadListenable.value;
+    _initSpeech();
+    _initTts();
+  }
+
+  Future<void> _initSpeech() async {
+    try {
+      _speechReady = await _speech.initialize(
+        onError: (_) {},
+        onStatus: (String status) {
+          if (status == 'done' || status == 'notListening') {
+            if (mounted) setState(() => _listening = false);
+          }
+        },
+      );
+    } catch (_) {
+      _speechReady = false;
+    }
+  }
+
+  Future<void> _initTts() async {
+    try {
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.45);
+      await _tts.awaitSpeakCompletion(false);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _dots.dispose();
+    _controller.dispose();
+    _scroll.dispose();
+    try {
+      _tts.stop();
+    } catch (_) {}
+    super.dispose();
+  }
+
+  // ---------- Send ----------
+
+  Future<void> _send() async {
+    final String text = _controller.text.trim();
+    if (text.isEmpty || _sending) return;
+    if (AssistantService.coolingDown) {
+      _showError(t(context, 'Please wait a few seconds before sending again.'));
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _messages.add(_ChatMsg.user(text));
+    });
+    _controller.clear();
+    _scrollToEnd();
+
+    final List<AssistantTurn> history = <AssistantTurn>[
+      for (final _ChatMsg m in _messages)
+        if (!m.failed)
+          AssistantTurn(isUser: m.isUser, text: m.text),
+    ];
+
+    try {
+      final String reply = await AssistantService.chat(
+        text,
+        history: history,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages.add(_ChatMsg.assistant(reply));
+        _sending = false;
+      });
+      _scrollToEnd();
+      if (_autoRead) _speak(reply);
+    } on AssistantRateLimitedException {
+      _failSend(t(context, 'Please wait a few seconds before sending again.'));
+    } on AssistantNotConfiguredException {
+      _failSend(t(context, 'The assistant is not configured on the server yet.'));
+    } on AssistantQuotaException {
+      _failSend(t(context, 'Assistant limit reached — please try again later.'));
+    } on AssistantOfflineException {
+      _failSend(t(context, 'No connection to the assistant server.'));
+    } catch (_) {
+      _failSend(t(context, 'Something went wrong. Please try again.'));
+    }
+  }
+
+  void _failSend(String reason) {
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _messages.add(_ChatMsg.failure(reason));
+    });
+    _scrollToEnd();
+  }
+
+  void _showError(String reason) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(reason)));
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  // ---------- Retry (re-sends the last user message) ----------
+
+  Future<void> _retry() async {
+    // Drop the failed marker card, then resend the last user text.
+    final int lastUser = _messages.lastIndexWhere((m) => m.isUser);
+    if (lastUser < 0) return;
+    final String text = _messages[lastUser].text;
+    setState(() {
+      while (_messages.isNotEmpty &&
+          (_messages.last.failed || !_messages.last.isUser)) {
+        _messages.removeLast();
+      }
+      if (_messages.isNotEmpty && _messages.last.isUser) {
+        _messages.removeLast();
+      }
+    });
+    _controller.text = text;
+    await _send();
+  }
+
+  // ---------- TTS ----------
+
+  bool _looksArabic(String text) {
+    for (final int r in text.runes) {
+      if (r >= 0x0600 && r <= 0x06FF) return true;
+    }
+    return false;
+  }
+
+  Future<void> _speak(String text) async {
+    try {
+      await _tts.stop();
+      await _tts.setLanguage(_looksArabic(text) ? 'ar-EG' : 'en-US');
+      await _tts.speak(text);
+    } catch (_) {}
+  }
+
+  void _toggleAutoRead(bool value) {
+    setState(() => _autoRead = value);
+    AppPrefs.setAssistantAutoRead(value);
+    if (!value) {
+      try {
+        _tts.stop();
+      } catch (_) {}
+    }
+  }
+
+  // ---------- STT ----------
+
+  Future<void> _toggleListen() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    if (!_speechReady) {
+      _speechReady = await _speech.initialize();
+      if (!mounted) return;
+      if (!_speechReady) {
+        _showError(t(context, 'Speech recognition is not available on this device.'));
+        return;
+      }
+    }
+    // Runtime RECORD_AUDIO permission with a localized rationale first.
+    final PermissionStatus status = await Permission.microphone.request();
+    if (!status.isGranted) {
+      if (mounted) {
+        _showError(t(context,
+            'Microphone permission is needed for voice input.'));
+      }
+      return;
+    }
+    final bool ok = await _speech.listen(
+      onResult: (SpeechRecognitionResult r) {
+        if (r.recognizedWords.isNotEmpty) {
+          _controller.text = r.recognizedWords;
+          _controller.selection = TextSelection.collapsed(
+              offset: _controller.text.length);
+        }
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: 'ar_EG',
+        listenMode: ListenMode.confirmation,
+        cancelOnError: true,
+        partialResults: true,
+      ),
+    );
+    if (mounted) setState(() => _listening = ok);
+  }
+
+  // ---------- Build ----------
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final double width = MediaQuery.of(context).size.width;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BlTopBar(
+              title: t(context, 'Health Assistant'),
+              actions: <Widget>[
+                IconButton(
+                  tooltip: _autoRead
+                      ? t(context, 'Auto-read replies: on')
+                      : t(context, 'Auto-read replies: off'),
+                  icon: Icon(
+                    _autoRead ? Icons.volume_up : Icons.volume_off,
+                    color: _autoRead ? c.crimson : c.hint,
+                  ),
+                  onPressed: () => _toggleAutoRead(!_autoRead),
+                ),
+              ],
+            ),
+            // Fixed disclaimer banner.
+            Container(
+              width: double.infinity,
+              color: c.badgeInfoBg,
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 16, vertical: 8),
+              child: Text(
+                t(context,
+                    'Informational only — not medical advice. In an emergency call 123.'),
+                style: tt.bodySmall?.copyWith(
+                  color: c.badgeInfoFg,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                itemCount: _messages.length + (_sending ? 1 : 0),
+                itemBuilder: (BuildContext context, int index) {
+                  if (index == _messages.length) {
+                    return _TypingRow(controller: _dots);
+                  }
+                  final _ChatMsg m = _messages[index];
+                  if (m.failed) {
+                    return _ErrorCard(
+                      reason: m.text,
+                      onRetry: _retry,
+                    );
+                  }
+                  return _Bubble(
+                    msg: m,
+                    maxWidth: width * 0.78,
+                    onSpeak: m.isUser ? null : () => _speak(m.text),
+                  );
+                },
+              ),
+            ),
+            _Composer(
+              controller: _controller,
+              sending: _sending,
+              listening: _listening,
+              onSend: _send,
+              onMic: _toggleListen,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One chat bubble: user → end edge (bubbleOutgoing), assistant → start
+/// edge (surface + fieldBorder). Assistant bubbles carry a speaker button.
+class _Bubble extends StatelessWidget {
+  const _Bubble({
+    required this.msg,
+    required this.maxWidth,
+    this.onSpeak,
+  });
+
+  final _ChatMsg msg;
+  final double maxWidth;
+  final VoidCallback? onSpeak;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+
+    final Widget bubble = Container(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: msg.isUser ? c.bubbleOutgoing : c.surface,
+        borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+        border: msg.isUser ? null : Border.all(color: c.fieldBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            msg.text,
+            style: tt.bodyMedium?.copyWith(
+              color: msg.isUser ? Colors.white : c.ink,
+              height: 1.35,
+            ),
+          ),
+          if (onSpeak != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: IconButton(
+                tooltip: t(context, 'Read aloud'),
+                icon: Icon(Icons.volume_up_outlined,
+                    size: 18, color: c.hint),
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: onSpeak,
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return Align(
+      alignment: msg.isUser
+          ? (rtl ? Alignment.centerLeft : Alignment.centerRight)
+          : (rtl ? Alignment.centerRight : Alignment.centerLeft),
+      child: bubble,
+    );
+  }
+}
+
+/// Three animated dots shown while the assistant is thinking.
+class _TypingRow extends StatelessWidget {
+  const _TypingRow({required this.controller});
+
+  final AnimationController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+          border: Border.all(color: c.fieldBorder),
+        ),
+        child: AnimatedBuilder(
+          animation: controller,
+          builder: (BuildContext context, _) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (int i = 0; i < 3; i++)
+                  _Dot(
+                    phase: (controller.value + i / 3) % 1.0,
+                    color: c.hint,
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.phase, required this.color});
+
+  final double phase;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final double t = (1 - (phase * 2 - 1).abs()).clamp(0.0, 1.0);
+    return Container(
+      width: 7,
+      height: 7,
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.35 + 0.65 * t),
+      ),
+    );
+  }
+}
+
+/// Inline error card with the localized reason + Retry button.
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.reason, required this.onRetry});
+
+  final String reason;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    final TextTheme tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: BlCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        borderColor: c.badgeUrgentFg.withValues(alpha: 0.4),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.error_outline, size: 18, color: c.badgeUrgentFg),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                reason,
+                style: tt.bodySmall?.copyWith(color: c.ink),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(t(context, 'Retry')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom composer: rounded field + mic (STT, pulsing while listening)
+/// + send button.
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.controller,
+    required this.sending,
+    required this.listening,
+    required this.onSend,
+    required this.onMic,
+  });
+
+  final TextEditingController controller;
+  final bool sending;
+  final bool listening;
+  final VoidCallback onSend;
+  final VoidCallback onMic;
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    return Container(
+      color: c.surface,
+      padding: EdgeInsets.only(
+        left: 12,
+        right: 12,
+        top: 8,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 8,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: TextField(
+              controller: controller,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => onSend(),
+              decoration: InputDecoration(
+                hintText: t(context, 'Ask about blood donation…'),
+                hintStyle: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: c.hint),
+                filled: true,
+                fillColor: c.field,
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: c.fieldBorder),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: c.fieldBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: c.crimson),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _MicButton(listening: listening, onTap: onMic),
+          const SizedBox(width: 4),
+          IconButton.filled(
+            tooltip: t(context, 'Send'),
+            onPressed: sending ? null : onSend,
+            icon: sending
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: c.onPrimary,
+                    ),
+                  )
+                : Icon(Icons.send_rounded, color: c.onPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mic button with a pulsing ring while listening.
+class _MicButton extends StatefulWidget {
+  const _MicButton({required this.listening, required this.onTap});
+
+  final bool listening;
+  final VoidCallback onTap;
+
+  @override
+  State<_MicButton> createState() => _MicButtonState();
+}
+
+class _MicButtonState extends State<_MicButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.listening) _pulse.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(_MicButton old) {
+    super.didUpdateWidget(old);
+    if (widget.listening && !_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    } else if (!widget.listening && _pulse.isAnimating) {
+      _pulse.stop();
+      _pulse.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlColors c = context.bl;
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (BuildContext context, Widget? child) {
+        return Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            if (widget.listening)
+              Container(
+                width: 44 + 10 * _pulse.value,
+                height: 44 + 10 * _pulse.value,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.crimson.withValues(alpha: 0.25 * (1 - _pulse.value)),
+                ),
+              ),
+            child!,
+          ],
+        );
+      },
+      child: IconButton(
+        tooltip: widget.listening
+            ? t(context, 'Stop listening')
+            : t(context, 'Voice input'),
+        style: IconButton.styleFrom(
+          backgroundColor: widget.listening ? c.crimson : c.primarySoft,
+        ),
+        onPressed: widget.onTap,
+        icon: Icon(
+          widget.listening ? Icons.stop_rounded : Icons.mic_none_rounded,
+          color: widget.listening ? Colors.white : c.crimson,
+        ),
+      ),
+    );
+  }
+}
