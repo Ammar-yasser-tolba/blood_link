@@ -1,7 +1,7 @@
 {
   "installCommand": "cd server && npm install",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" }
+    { "source": "/api/(health|assistant/.*|push)", "destination": "/api" }
   ],
   "functions": {
     "api/index.js": {
