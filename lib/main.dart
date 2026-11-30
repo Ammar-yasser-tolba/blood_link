@@ -16,6 +16,7 @@ import 'services/in_app_notifier.dart';
 import 'providers/theme_provider.dart';
 import 'providers/user_provider.dart';
 import 'services/app_prefs.dart';
+import 'services/assistant_nav_tracker.dart';
 import 'services/auth_service.dart';
 import 'services/blood_data_provider.dart';
 import 'services/user_service.dart';
@@ -65,6 +66,9 @@ class BloodLink extends StatelessWidget {
             return MaterialApp(
               title: 'Blood Link',
               navigatorKey: appNavigatorKey,
+              navigatorObservers: <NavigatorObserver>[
+                AssistantRouteObserver(),
+              ],
               debugShowCheckedModeBanner: false,
               theme: BlTheme.light(),
               darkTheme: BlTheme.dark(),

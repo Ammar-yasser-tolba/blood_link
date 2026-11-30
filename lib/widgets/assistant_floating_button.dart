@@ -15,15 +15,9 @@ import '../navigation/app_navigator.dart';
 import '../screens/assistant/ai_chat_screen.dart';
 import '../screens/blood_donor.dart';
 import '../screens/blood_request_screen.dart';
-import '../screens/forget_password.dart';
 import '../screens/inbox_screen.dart';
-import '../screens/login_screen.dart';
 import '../screens/more_screen.dart';
 import '../screens/settings_screen.dart';
-import '../screens/sign_up.dart';
-import '../screens/splash_screen.dart';
-import '../screens/verification_code.dart';
-import '../screens/welcome_screen.dart';
 import '../services/app_prefs.dart';
 import '../services/assistant_nav_tracker.dart';
 import '../services/auth_service.dart';
@@ -33,13 +27,15 @@ import 'bl/bl_card.dart';
 
 /// Screens where the floating assistant must stay hidden (pre-auth /
 /// onboarding flow only — it appears everywhere else once signed in).
-const Set<Type> _hiddenScreenTypes = <Type>{
-  SplashScreen,
-  Welcome,
-  LoginScreen,
-  SignUpScreen,
-  VerificationCodeScreen,
-  ForgetPasswordScreen,
+/// Keys are route names (`runtimeType.toString()`), matching
+/// [AssistantNavTracker.currentScreenName].
+final Set<String> _hiddenScreenNames = <String>{
+  'SplashScreen',
+  'Welcome',
+  'LoginScreen',
+  'SignUpScreen',
+  'VerificationCodeScreen',
+  'ForgetPasswordScreen',
 };
 
 /// A context BELOW the root Navigator (the Overlay's) — valid for
@@ -82,9 +78,9 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
   bool get _visible {
     if (!_authSignedIn) return false;
     if (!AppPrefs.assistantEnabledListenable.value) return false;
-    final Type? type = AssistantNavTracker.currentScreenType.value;
-    if (type == null) return false;
-    return !_hiddenScreenTypes.contains(type);
+    final String? name = AssistantNavTracker.currentScreenName.value;
+    if (name == null) return false;
+    return !_hiddenScreenNames.contains(name);
   }
 
   Future<void> _openSheet() async {
@@ -100,9 +96,9 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Type?>(
-      valueListenable: AssistantNavTracker.currentScreenType,
-      builder: (BuildContext context, Type? _, Widget? child) {
+    return ValueListenableBuilder<String?>(
+      valueListenable: AssistantNavTracker.currentScreenName,
+      builder: (BuildContext context, String? _, Widget? child) {
         return ValueListenableBuilder<bool>(
           valueListenable: AppPrefs.assistantEnabledListenable,
           builder: (BuildContext context, bool enabled, Widget? child2) {
@@ -236,7 +232,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
 
   void _readScreen() {
     final String key = ScreenReaderRegistry.summaryKeyFor(
-        AssistantNavTracker.currentScreenType.value);
+        AssistantNavTracker.currentScreenName.value);
     final String text = _speakKeyNow(key);
     Navigator.of(context).pop();
     // Small delay so the sheet finishes dismissing before speech starts.
