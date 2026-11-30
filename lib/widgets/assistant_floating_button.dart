@@ -36,6 +36,9 @@ final Set<String> _hiddenScreenNames = <String>{
   'SignUpScreen',
   'VerificationCodeScreen',
   'ForgetPasswordScreen',
+  // The assistant is redundant on its own chat screen and the button
+  // can cover the composer.
+  'AiChatScreen',
 };
 
 /// A context BELOW the root Navigator (the Overlay's) — valid for
@@ -78,6 +81,8 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
   bool get _visible {
     if (!_authSignedIn) return false;
     if (!AppPrefs.assistantEnabledListenable.value) return false;
+    // Hide while a dialog / bottom sheet / popup is on top.
+    if (AssistantRouteObserver.overlayRoutesActive.value > 0) return false;
     final String? name = AssistantNavTracker.currentScreenName.value;
     if (name == null) return false;
     return !_hiddenScreenNames.contains(name);
@@ -102,6 +107,10 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
         return ValueListenableBuilder<bool>(
           valueListenable: AppPrefs.assistantEnabledListenable,
           builder: (BuildContext context, bool enabled, Widget? child2) {
+            return ValueListenableBuilder<int>(
+              valueListenable:
+                  AssistantRouteObserver.overlayRoutesActive,
+              builder: (BuildContext context, int overlay, Widget? child3) {
             if (!_visible) return const SizedBox.shrink();
             final double maxDy =
                 MediaQuery.of(context).size.height - 120;
@@ -143,6 +152,8 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
                   ),
                 ),
               ),
+            );
+              },
             );
           },
         );
