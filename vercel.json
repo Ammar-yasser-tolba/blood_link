@@ -1,5 +1,8 @@
 {
   "installCommand": "cd server && npm install",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" }
+  ],
   "functions": {
     "api/index.js": {
       "maxDuration": 60
