@@ -131,6 +131,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 ),
               ),
             ),
+            // The search bar lives OUTSIDE the conditional branches —
+            // rendering it inside them swapped the subtree (and killed
+            // the TextField's focus/keyboard) on every keystroke that
+            // flipped empty/results state.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: _searchBar(c),
+            ),
             Expanded(
               child: ListStatusView(
                 loading: data.isLoading,
@@ -148,7 +156,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(16),
                           children: <Widget>[
-                            _searchBar(c),
                             const SizedBox(height: 40),
                             EmptyStateView(
                               message: t(context,
@@ -162,7 +169,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                   const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.all(16),
                               children: <Widget>[
-                                _searchBar(c),
                                 const SizedBox(height: 40),
                                 EmptyStateView(
                                   message: '${t(context, 'Nothing found')}\n${t(context, 'No requests or donors match')} "$trimmed".\n${t(context, 'Try another blood group or a nearby city.')}',
@@ -189,23 +195,14 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             if (index == 0) {
-                              return Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
-                                children: <Widget>[
-                                  _searchBar(c),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    '${entries.length} ${t(context, 'results for')} “$trimmed”',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(color: c.ink),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 12),
-                                ],
+                              return Text(
+                                '${entries.length} ${t(context, 'results for')} “$trimmed”',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(color: c.ink),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               );
                             }
                             final BloodRequestModel entry =

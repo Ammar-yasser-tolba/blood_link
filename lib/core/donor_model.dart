@@ -57,18 +57,24 @@ class DonorModel {
   bool get isVerified => donationCount > 0;
 
   /// True when [at] falls inside the donor's declared schedule.
+  /// Semantics: an empty day list = every day; a missing/unparseable
+  /// time bound = open-ended on that side; from == to = all day (a
+  /// zero-length window is meaningless — legacy docs used it for
+  /// "available all day"). Overnight ranges wrap past midnight.
   bool isAvailableAt(DateTime at) {
     if (availableDays.isNotEmpty && !availableDays.contains(at.weekday)) {
       return false;
     }
     final String? from = availableFrom;
     final String? to = availableTo;
-    if (from == null || to == null) return true;
+    if (from == null && to == null) return true;
     final int now = at.hour * 60 + at.minute;
-    final int? f = _minutesOfDay(from);
-    final int? t = _minutesOfDay(to);
-    if (f == null || t == null) return true;
-    // Overnight ranges (e.g. 20:00-02:00) wrap past midnight.
+    final int? f = from == null ? null : _minutesOfDay(from);
+    final int? t = to == null ? null : _minutesOfDay(to);
+    if (f == null && t == null) return true;
+    if (f != null && t != null && f == t) return true;
+    if (f == null) return now <= t!;
+    if (t == null) return now >= f;
     return f <= t ? (now >= f && now <= t) : (now >= f || now <= t);
   }
 

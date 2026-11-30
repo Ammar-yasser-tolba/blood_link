@@ -24,6 +24,7 @@ class InAppNotifier {
   static final Set<String> _seenIds = <String>{};
   static bool _primed = false;
   static BuildContext? _ctx;
+  static final List<Timer> _pendingTimers = <Timer>[];
 
   /// Starts listening. [context] must sit UNDER MaterialApp (has
   /// Localizations + providers); the app's root Navigator is used for
@@ -42,6 +43,11 @@ class InAppNotifier {
     _sub = null;
     _primed = false;
     _seenIds.clear();
+    for (final Timer t in _pendingTimers) {
+      t.cancel();
+    }
+    _pendingTimers.clear();
+    _ctx = null;
   }
 
   static void _onItems(List<AppNotification> items) {
@@ -100,9 +106,12 @@ class InAppNotifier {
         .toList(growable: false);
     for (int i = 0; i < queued.length; i++) {
       final AppNotification n = queued[i];
-      Timer(InAppBanner.stagger * i, () {
+      late final Timer timer;
+      timer = Timer(InAppBanner.stagger * i, () {
+        _pendingTimers.remove(timer);
         _banner(n);
       });
+      _pendingTimers.add(timer);
     }
   }
 }

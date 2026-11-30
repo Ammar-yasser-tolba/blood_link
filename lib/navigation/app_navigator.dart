@@ -12,18 +12,20 @@ import '../services/assistant_nav_tracker.dart';
 /// so [AssistantRouteObserver] can track the visible screen for the
 /// floating accessibility assistant.
 abstract final class AppNavigator {
-  // Double-tap guard: pushing the SAME screen type twice within 500ms is a
-  // duplicate tap, not two intentional navigations — drop the second push.
+  // Double-tap guard: pushing the SAME screen instance twice within
+  // 500ms is a duplicate tap, not two intentional navigations — drop the
+  // second push. Identity (not runtimeType) is the key: two pushes of the
+  // same screen TYPE with different arguments are legitimate navigation
+  // and must never be deduped.
   static DateTime _lastPushAt = DateTime.fromMillisecondsSinceEpoch(0);
-  static String? _lastPushScreen;
+  static Widget? _lastPushScreen;
 
   static bool _isDuplicatePush(Widget screen) {
     final DateTime now = DateTime.now();
-    final String key = screen.runtimeType.toString();
-    final bool dup = key == _lastPushScreen &&
+    final bool dup = identical(screen, _lastPushScreen) &&
         now.difference(_lastPushAt) < const Duration(milliseconds: 500);
     if (!dup) {
-      _lastPushScreen = key;
+      _lastPushScreen = screen;
       _lastPushAt = now;
     }
     return dup;

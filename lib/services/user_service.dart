@@ -252,7 +252,10 @@ class UserService {
 
   /// Writes the provider's whole cacheable profile to Firestore + AppPrefs.
   /// Use after bulk `updateProfile` calls (e.g. profile setup steps).
+  /// No-op until the provider has actually loaded a profile — writing
+  /// default field values would wipe inviteCode/favourites/invitedCount.
   static Future<void> persistAll(UserProvider provider) async {
+    if (!provider.profileLoaded) return;
     final Map<String, dynamic> map = provider.profileCacheMap();
     await AppPrefs.setProfileCache(map);
     final String? id = uid;

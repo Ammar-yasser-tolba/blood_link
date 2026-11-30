@@ -23,10 +23,10 @@ class PledgeService {
   static CollectionReference<Map<String, dynamic>> _col(String requestId) =>
       _db.collection('requests').doc(requestId).collection('pledges');
 
-  /// "My pledges" index stream: equality-only query on `pledge_index`
-  /// (index-free — `where(userId) + orderBy(createdAt)` would need a
-  /// composite index), sorted client-side newest-first and capped at
-  /// [limit].
+  /// "My pledges" index stream: equality + createdAt ordering on
+  /// `pledge_index` (composite index declared in firestore.indexes.json),
+  /// newest first and capped at [limit] — the limit now applies AFTER
+  /// ordering so the newest pledges can never be pushed out.
   static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
       myPledgesIndexStream({int limit = 100}) {
     final String? uid = _myUid;
@@ -37,25 +37,10 @@ class PledgeService {
     return _db
         .collection('pledge_index')
         .where('userId', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) {
-      final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs =
-          snap.docs.toList(growable: true);
-      docs.sort((a, b) {
-        final DateTime? x = a.data()['createdAt'] is Timestamp
-            ? (a.data()['createdAt'] as Timestamp).toDate()
-            : null;
-        final DateTime? y = b.data()['createdAt'] is Timestamp
-            ? (b.data()['createdAt'] as Timestamp).toDate()
-            : null;
-        if (x == null && y == null) return 0;
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return y.compareTo(x);
-      });
-      return docs;
-    });
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs);
   }
 
   /// Live pledge list for one request, newest first.
@@ -112,9 +97,12 @@ class PledgeService {
     if (requestId == null || requestId.isEmpty || uid == null) {
       return false;
     }
-    // Pledges exist only on OPEN requests and never by the owner —
-    // enforced client-side too so the UI never relies on rules alone.
-    if (!request.isOpen || request.ownerId == uid) return false;
+    // Pledges exist only on OPEN, non-expired requests and never by the
+    // owner — enforced client-side too so the UI never relies on rules
+    // alone (rules cannot compare dates, so expiry is checked here).
+    if (!request.isOpen || request.isExpired || request.ownerId == uid) {
+      return false;
+    }
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _col(requestId).doc(uid);
@@ -167,11 +155,18 @@ class PledgeService {
   }
 
   /// T5: the pledger toggles "I'm on my way" on their own pledge doc.
-  /// One tap flips it; the timestamp always refreshes to now.
+  /// One tap flips it; the timestamp always refreshes to now. Refused on
+  /// requests that are no longer open so a stale caller cannot resurrect
+  /// the flag after fulfilment/close.
   static Future<bool> setOnMyWay(String requestId, bool value) async {
     final String? uid = _myUid;
     if (uid == null || requestId.isEmpty) return false;
     try {
+      final DocumentSnapshot<Map<String, dynamic>> req = await _db
+          .collection('requests')
+          .doc(requestId)
+          .get();
+      if (!req.exists || req.data()?['status'] != 'open') return false;
       await _col(requestId).doc(uid).set(<String, dynamic>{
         'onMyWay': value,
         'onMyWayAt': FieldValue.serverTimestamp(),
@@ -205,20 +200,59 @@ class PledgeService {
     }
   }
 
-  /// Cancels the current user's pledge: delete their doc, then -1.
+  /// Cancels the current user's pledge: tombstone -> delete pledge ->
+  /// decrement `pledgedUnits` + consume tombstone in one batch.
+  ///
+  /// The `pledge_cancels` tombstone is what the security rules check for
+  /// the -1 counter write: it can only be created while the pledge doc
+  /// exists and is deleted in the same batch as the decrement, so the
+  /// decrement is provably single-use (it cannot be replayed). Only open
+  /// requests may be cancelled — a fulfilled/closed request keeps its
+  /// pledge records for donations/ratings.
   static Future<bool> cancelPledge(String requestId) async {
     final String? uid = _myUid;
     if (uid == null || requestId.isEmpty) return false;
+    final DocumentReference<Map<String, dynamic>> pledgeRef =
+        _col(requestId).doc(uid);
+    final DocumentReference<Map<String, dynamic>> tombRef = _db
+        .collection('pledge_cancels')
+        .doc('${requestId}_$uid');
     try {
-      await _col(requestId).doc(uid).delete();
+      // Guard: the request must still be open, and a pledge must exist —
+      // anything else means there is nothing (left) to cancel.
+      final DocumentSnapshot<Map<String, dynamic>> req = await _db
+          .collection('requests')
+          .doc(requestId)
+          .get();
+      if (!req.exists || req.data()?['status'] != 'open') return false;
+      if (!(await pledgeRef.get()).exists) return true;
+      // Clear a stale tombstone left by an earlier failed cancel, then
+      // create a fresh one (rules require the pledge doc to exist).
       try {
-        await _db.collection('requests').doc(requestId).set(
+        await tombRef.delete();
+      } catch (_) {}
+      await tombRef.set(<String, dynamic>{
+        'userId': uid,
+        'requestId': requestId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await pledgeRef.delete();
+      try {
+        final WriteBatch batch = _db.batch();
+        batch.delete(tombRef);
+        batch.set(
+            _db.collection('requests').doc(requestId),
             <String, dynamic>{
               'pledgedUnits': FieldValue.increment(-1),
             },
             SetOptions(merge: true));
+        await batch.commit();
       } catch (e) {
         debugPrint('pledgedUnits decrement failed: $e');
+        // Best-effort tombstone cleanup so a retry can start clean.
+        try {
+          await tombRef.delete();
+        } catch (_) {}
       }
       try {
         await _db

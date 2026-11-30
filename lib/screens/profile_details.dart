@@ -536,12 +536,12 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                       Expanded(
                         child: BlButton(
                           label: t(context, 'Chat Now'),
-                          // Unlinked donors have no account to chat with —
-                          // a null otherUserId would open a dead chat.
-                          onPressed:
-                              viewingOther && _otherUid == null
-                                  ? null
-                                  : () => AppNavigator.push(
+                          // Own profile has nobody to chat with, and
+                          // unlinked donors have no account — a null
+                          // otherUserId would open a dead self-chat.
+                          onPressed: !viewingOther || _otherUid == null
+                              ? null
+                              : () => AppNavigator.push(
                                         context,
                                         ChatScreen(
                                           otherUserId: viewingOther

@@ -203,8 +203,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         myUid == null) {
       return;
     }
-    // Defense in depth: pledges exist only on open requests.
-    if (!item.isOpen) return;
+    // Defense in depth: pledges exist only on open, non-expired
+    // requests (PledgeService.pledge enforces the same).
+    if (!item.isOpen || item.isExpired) return;
     final UserProvider userProvider = context.read<UserProvider>();
     // T3.3: a passed quiz is remembered per (user, request) — the dialog
     // is not shown again for the same request, while a failed or
@@ -629,7 +630,11 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         );
       },
     );
-    if (sent != true || !mounted) return;
+    // Dispose on EVERY path — cancel, unmount, or success.
+    if (sent != true || !mounted) {
+      ctrl.dispose();
+      return;
+    }
     final bool ok = await ThankYouService.postThanks(
       request: item,
       pledge: pledge,
@@ -1355,9 +1360,9 @@ class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
       builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
         final PledgeModel? mine = snap.data;
         if (mine == null) {
-          // Unpledged viewers may pledge ONLY on open requests. An
-          // expired request with no pledge shows nothing at all.
-          if (!widget.request.isOpen) {
+          // Unpledged viewers may pledge ONLY on open, non-expired
+          // requests. An expired request with no pledge shows nothing.
+          if (!widget.request.isOpen || widget.request.isExpired) {
             return const SizedBox.shrink();
           }
           return BlButton(

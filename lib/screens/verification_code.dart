@@ -8,8 +8,8 @@ import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
+import '../screens/login_screen.dart';
 import '../screens/profile_setup/profile_setup_step1_screen.dart';
-import '../screens/sign_up.dart';
 import '../services/auth_service.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
@@ -39,7 +39,14 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
   Future<void> _openMailApp() async {
     final Uri uri = Uri(scheme: 'mailto', path: _email);
     try {
-      await launchUrl(uri);
+      // launchUrl returns false (not throws) when no handler exists —
+      // a silent failure leaves the user staring at nothing.
+      final bool opened = await launchUrl(uri);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t(context, 'Could not open mail app'))),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -271,9 +278,13 @@ class _ChangeEmailScreen extends StatelessWidget {
                         onPressed: () async {
                           await AuthSession.signOut();
                           if (context.mounted) {
+                            // Login (not SignUp) as root: SignUp's only exit
+                            // is maybePop, which no-ops on the root route.
+                            // Login pushes SignUp, whose back link pops
+                            // safely back here.
                             AppNavigator.resetTo(
                               context,
-                              const SignUpScreen(),
+                              const LoginScreen(),
                             );
                           }
                         },

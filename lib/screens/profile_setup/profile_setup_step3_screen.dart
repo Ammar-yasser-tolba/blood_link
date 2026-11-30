@@ -179,12 +179,15 @@ class _ProfileSetupStep3ScreenState extends State<ProfileSetupStep3Screen> {
   void _goHome(BuildContext context) {
     UserService.persistAll(context.read<UserProvider>());
     if (widget.isEdit) {
-      // Stack is [caller, step1, step2, step3] — pop the three setup
-      // screens to land back on the screen editing started from.
+      // Edit mode can enter at ANY step (More screen pushes step 2/3
+      // directly), so the number of setup screens on the stack varies.
+      // Pop until the route beneath the setup chain instead of counting.
       final NavigatorState nav = Navigator.of(context);
-      nav.pop();
-      nav.pop();
-      nav.pop();
+      nav.popUntil(
+        (Route<dynamic> route) =>
+            route.settings.name == null ||
+            !route.settings.name!.startsWith('ProfileSetupStep'),
+      );
       return;
     }
     AppNavigator.resetTo(context, const HomeScreen());

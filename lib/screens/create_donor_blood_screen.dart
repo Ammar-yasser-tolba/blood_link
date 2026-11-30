@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -81,37 +83,51 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
       _consentDirty ? _consent : (user.donateBloodEnabled ?? _consent);
 
   /// Shared write path: UserProvider + users doc + AppPrefs, then the
-  /// donors doc — identical to the Home header switch.
+  /// donors doc — identical to the Home header switch. Both writes are
+  /// checked: if the users write fails the donors doc is NOT touched,
+  /// and on any failure both sides roll back (same pattern as Home's
+  /// _setDonateAvailability) so the two stores never diverge.
   Future<bool> _applyAvailability(bool value) async {
     final UserProvider users = context.read<UserProvider>();
     final BloodDataProvider data = context.read<BloodDataProvider>();
-    await UserService.updateField(
+    final user = users.user;
+    final bool userOk = await UserService.updateField(
       users,
       field: 'donateBloodEnabled',
       value: value,
     );
-    final user = users.user;
-    return data.setDonorAvailability(
-          available: value,
-          name: user.name,
-          bloodGroup: user.bloodGroup,
-          city: user.city,
-          phone: user.mobile,
-          availableDays: _days.toList()..sort(),
-          availableFrom: _from == null ? '' : _fmtTod(_from!),
-          availableTo: _to == null ? '' : _fmtTod(_to!),
-        );
-  }
-
-  /// Persists the schedule on an existing donors doc (no-op when the
-  /// donor entry was just created — setDonorAvailability already wrote
-  /// the same fields).
-  Future<void> _saveSchedule() async {
-    await context.read<BloodDataProvider>().updateDonorSchedule(
-          availableDays: _days.toList()..sort(),
-          availableFrom: _from == null ? '' : _fmtTod(_from!),
-          availableTo: _to == null ? '' : _fmtTod(_to!),
-        );
+    final bool donorOk = userOk
+        ? await data.setDonorAvailability(
+            available: value,
+            name: user.name,
+            bloodGroup: user.bloodGroup,
+            city: user.city,
+            phone: user.mobile,
+            availableDays: _days.toList()..sort(),
+            availableFrom: _from == null ? '' : _fmtTod(_from!),
+            availableTo: _to == null ? '' : _fmtTod(_to!),
+          )
+        : false;
+    if (!userOk || !donorOk) {
+      // Roll both writes back to the previous state (best effort).
+      unawaited(UserService.updateField(
+        users,
+        field: 'donateBloodEnabled',
+        value: !value,
+      ));
+      unawaited(data.setDonorAvailability(
+        available: !value,
+        name: user.name,
+        bloodGroup: user.bloodGroup,
+        city: user.city,
+        phone: user.mobile,
+        availableDays: _days.toList()..sort(),
+        availableFrom: _from == null ? '' : _fmtTod(_from!),
+        availableTo: _to == null ? '' : _fmtTod(_to!),
+      ));
+      return false;
+    }
+    return true;
   }
 
   List<DonorInfoRowModel> _profileRows(BuildContext context) {
@@ -173,7 +189,8 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
       setState(() => _error = t(context, 'Could not save. Please try again.'));
       return;
     }
-    await _saveSchedule();
+    // _applyAvailability already persisted the schedule via
+    // setDonorAvailability — no second write needed.
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

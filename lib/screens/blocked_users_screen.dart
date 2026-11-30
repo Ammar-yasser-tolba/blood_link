@@ -19,7 +19,8 @@ class BlockedUsersScreen extends StatefulWidget {
 
 class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
   /// Stable stream (perf round).
-  late final _blockedUsersStream = ChatService.blockedUsersStream();
+  late Stream<List<BlockedUser>> _blockedUsersStream =
+      ChatService.blockedUsersStream();
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,9 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () => setState(() =>
+                          _blockedUsersStream =
+                              ChatService.blockedUsersStream()),
                       child: const SizedBox(height: 120),
                     );
                   }

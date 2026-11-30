@@ -129,7 +129,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     if (phone.isEmpty) return;
     setState(() => _savingContact = true);
     final UserProvider users = context.read<UserProvider>();
-    await UserService.updateField(
+    final bool ok = await UserService.updateField(
       users,
       field: 'emergencyPhone',
       value: phone,
@@ -137,7 +137,11 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     if (!mounted) return;
     setState(() => _savingContact = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t(context, 'Emergency contact saved.'))),
+      SnackBar(
+        content: Text(ok
+            ? t(context, 'Emergency contact saved.')
+            : t(context, 'Could not save. Please try again.')),
+      ),
     );
   }
 

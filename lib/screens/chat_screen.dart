@@ -18,7 +18,9 @@ import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
+import '../services/active_chat_tracker.dart';
 import '../services/chat_service.dart';
+import '../services/screen_content_registry.dart';
 import '../services/user_service.dart';
 import '../services/voice_player.dart';
 import '../widgets/bl/bl_button.dart';
@@ -128,6 +130,11 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Ids ever seen in the stream window — drives the T3 auto-scroll rule
   /// (scroll only when a NEW id arrived AND the viewport is near bottom).
   final Set<String> _seenMessageIds = <String>{};
+
+  /// True once the first non-empty window scrolled the list to the
+  /// bottom — opening a chat must land on the latest message, not the
+  /// top of the history.
+  bool _didInitialScroll = false;
 
   /// Message ids the user deleted "for me" this session. They must never
   /// be rescued into [_olderMessages] (a departed deleted id used to
@@ -241,7 +248,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _didInitialReadMark = true;
         ChatService.markConversationRead(convId);
       }
-    });
+    }, onError: (Object e) => debugPrint('markers stream error: $e'));
     final Stream<List<ChatMessage>> messages =
         ChatService.messagesStream(convId).asBroadcastStream();
     _messagesStream = messages;
@@ -310,12 +317,29 @@ class _ChatScreenState extends State<ChatScreen> {
         if (!m.outgoing) hasNewIncoming = true;
       }
     }
+    // Bound memory: the id set only exists to detect NEW arrivals —
+    // past a long conversation's worth, keep only the current window's
+    // ids so nothing is falsely reported as new afterwards.
+    if (_seenMessageIds.length > 2000) {
+      _seenMessageIds
+        ..clear()
+        ..addAll(windowIds);
+    }
     // Read receipt: a new incoming message while the chat is open marks
     // the conversation read for me.
     if (hasNewIncoming && _conversationId != null) {
       ChatService.markConversationRead(_conversationId!);
     }
     if (hasNew) _scrollToEndIfNearBottom();
+    // First load: pixels=0 is NOT "near bottom" for the T3 rule, so jump
+    // unconditionally once — the chat opens on the newest message.
+    if (!_didInitialScroll && window.isNotEmpty) {
+      _didInitialScroll = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      });
+    }
   }
 
   /// Inserts [m] into [_olderMessages] keeping ascending createdAt order
@@ -425,6 +449,42 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     _checkOtherUserDeleted();
     _openStreams();
+    // Accessibility assistant: let "Read this screen" speak the recent
+    // messages of THIS conversation while the screen is open.
+    ScreenContentRegistry.register(
+        'ChatScreen', (_) => _describeForAssistant());
+    // The user is reading this conversation — suppress incoming-message
+    // notifications (in-app + push) for it while the screen is open.
+    ActiveChatTracker.setActive(_conversationId);
+  }
+
+  /// Spoken summary for the floating assistant: counterpart name + the
+  /// last few visible messages (sender + preview).
+  Future<String> _describeForAssistant() async {
+    final String me = t(context, 'Me');
+    final String sender = (widget.otherName?.isNotEmpty == true)
+        ? widget.otherName!
+        : t(context, 'Someone');
+    final List<ChatMessage> recent = _streamMessages.length >
+            ScreenContentRegistry.maxItems
+        ? _streamMessages.sublist(
+            _streamMessages.length - ScreenContentRegistry.maxItems)
+        : _streamMessages;
+    final List<String> items = <String>[
+      for (final ChatMessage m in recent)
+        if (m.type == 'image')
+          '${m.outgoing ? me : sender}: ${t(context, 'Sent a photo')}'
+        else if (m.type == 'voice')
+          '${m.outgoing ? me : sender}: ${t(context, 'Sent a voice message')}'
+        else if (m.text.trim().isNotEmpty)
+          '${m.outgoing ? me : sender}: ${m.text.trim()}',
+    ];
+    return ScreenContentRegistry.assemble(
+      context,
+      title: sender,
+      items: items,
+      totalCount: _streamMessages.length,
+    );
   }
 
   @override
@@ -447,7 +507,17 @@ class _ChatScreenState extends State<ChatScreen> {
       _streamMessages = const <ChatMessage>[];
       _olderMessages.clear();
       _hasEarlier = true;
+      // Per-conversation UI state must not leak into the new chat:
+      // pending bubbles would retry-send to the WRONG conversation and
+      // cached decodes/blocked streams belong to the old counterpart.
+      _pendingImages.clear();
+      _pendingVoices.clear();
+      _decodedMedia.clear();
+      _decodingMedia.clear();
+      _blockedStreams.clear();
+      _didInitialScroll = false;
       _openStreams();
+      ActiveChatTracker.setActive(_conversationId);
     }
   }
 
@@ -906,6 +976,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    ScreenContentRegistry.unregister('ChatScreen');
+    ActiveChatTracker.clear();
     _messagesSub?.cancel();
     _markersSub?.cancel();
     _recordElapsed.dispose();

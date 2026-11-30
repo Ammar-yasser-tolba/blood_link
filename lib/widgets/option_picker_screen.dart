@@ -153,7 +153,10 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
                 child: BlButton(
                   label: widget.confirmLabel,
                   expanded: true,
-                  onPressed: _selected == null
+                  // Confirm only when the selection is actually visible —
+                  // a search filter or an initialSelection that is not in
+                  // `options` must never be confirmable.
+                  onPressed: (_selected == null || !options.contains(_selected))
                       ? null
                       : () {
                           // The callback decides navigation: screens that

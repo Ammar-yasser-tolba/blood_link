@@ -2,31 +2,47 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
 import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../widgets/bl/bl_card.dart';
+import '../widgets/bl/bl_field.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 
 /// One announcement from the `announcements` collection (MoH campaigns,
-/// app news). Read-only for users; written by admins.
+/// app news). Read-only for users; admins (users.isAdmin == true) can
+/// post new ones from this screen.
 class Announcement {
   const Announcement({
     required this.id,
     required this.title,
     required this.body,
+    this.titleAr = '',
+    this.bodyAr = '',
     this.createdAt,
   });
 
   final String id;
   final String title;
   final String body;
+  final String titleAr;
+  final String bodyAr;
   final DateTime? createdAt;
+
+  /// Locale-aware title (falls back to English when no Arabic stored).
+  String titleFor(bool isAr) =>
+      isAr && titleAr.isNotEmpty ? titleAr : title;
+
+  /// Locale-aware body (falls back to English when no Arabic stored).
+  String bodyFor(bool isAr) =>
+      isAr && bodyAr.isNotEmpty ? bodyAr : body;
 
   factory Announcement.fromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
@@ -36,6 +52,8 @@ class Announcement {
       id: doc.id,
       title: (m['title'] as String?) ?? '',
       body: (m['body'] as String?) ?? '',
+      titleAr: (m['titleAr'] as String?) ?? '',
+      bodyAr: (m['bodyAr'] as String?) ?? '',
       createdAt: at is Timestamp ? at.toDate() : null,
     );
   }
@@ -54,6 +72,31 @@ class AnnouncementService {
             .map(Announcement.fromDoc)
             .toList(growable: false));
   }
+
+  /// Admin-only post (Firestore rules require users/{uid}.isAdmin).
+  /// Returns true on success.
+  static Future<bool> create({
+    required String title,
+    required String body,
+    String titleAr = '',
+    String bodyAr = '',
+  }) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('announcements')
+          .add(<String, dynamic>{
+        'title': title.trim(),
+        'body': body.trim(),
+        'titleAr': titleAr.trim(),
+        'bodyAr': bodyAr.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('announcement create failed: $e');
+      return false;
+    }
+  }
 }
 
 /// Announcements board (F11): newest first, unread items highlighted
@@ -69,7 +112,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   static const String _readKey = 'announcements_read';
 
   /// Stable stream (perf round).
-  late final _announcementsStream = AnnouncementService.stream();
+  late Stream<List<Announcement>> _announcementsStream =
+      AnnouncementService.stream();
 
   Set<String> _read = <String>{};
 
@@ -97,6 +141,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final TextTheme tt = Theme.of(context).textTheme;
     final String languageCode =
         Localizations.localeOf(context).languageCode;
+    final bool isAr = languageCode == 'ar';
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) => Dialog(
@@ -113,7 +158,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  a.title,
+                  a.titleFor(isAr),
                   style: tt.titleMedium?.copyWith(
                     color: c.ink,
                     fontWeight: FontWeight.w800,
@@ -130,7 +175,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 Flexible(
                   child: SingleChildScrollView(
                     child: Text(
-                      a.body,
+                      a.bodyFor(isAr),
                       style: tt.bodyMedium?.copyWith(color: c.inkMuted),
                     ),
                   ),
@@ -143,11 +188,107 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
+  /// Admin-only composer: title/body in English and Arabic (Arabic
+  /// fields optional — the app falls back to English per item).
+  Future<void> _compose() async {
+    final TextEditingController titleEn = TextEditingController();
+    final TextEditingController titleAr = TextEditingController();
+    final TextEditingController bodyEn = TextEditingController();
+    final TextEditingController bodyAr = TextEditingController();
+    final bool? sent = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final BlColors dc = context.bl;
+        return AlertDialog(
+          backgroundColor: dc.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+          ),
+          title: Text(
+            t(dialogContext, 'New announcement'),
+            style: Theme.of(dialogContext)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: dc.ink),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                BlTextField(
+                  controller: titleEn,
+                  hint: t(dialogContext, 'Title (English)'),
+                  maxLength: 200,
+                ),
+                const SizedBox(height: 8),
+                BlTextField(
+                  controller: titleAr,
+                  hint: t(dialogContext, 'Title (Arabic)'),
+                  maxLength: 200,
+                ),
+                const SizedBox(height: 8),
+                BlTextField(
+                  controller: bodyEn,
+                  hint: t(dialogContext, 'Body (English)'),
+                  maxLines: 4,
+                  maxLength: 5000,
+                ),
+                const SizedBox(height: 8),
+                BlTextField(
+                  controller: bodyAr,
+                  hint: t(dialogContext, 'Body (Arabic)'),
+                  maxLines: 4,
+                  maxLength: 5000,
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(t(dialogContext, 'Cancel')),
+            ),
+            TextButton(
+              onPressed: titleEn.text.trim().isEmpty ||
+                      bodyEn.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(true),
+              child: Text(t(dialogContext, 'Post')),
+            ),
+          ],
+        );
+      },
+    );
+    final bool ok = sent == true &&
+        await AnnouncementService.create(
+          title: titleEn.text,
+          titleAr: titleAr.text,
+          body: bodyEn.text,
+          bodyAr: bodyAr.text,
+        );
+    titleEn.dispose();
+    titleAr.dispose();
+    bodyEn.dispose();
+    bodyAr.dispose();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t(
+        context,
+        ok
+            ? 'Announcement posted'
+            : 'Could not post the announcement. Try again.',
+      )),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final String languageCode =
         Localizations.localeOf(context).languageCode;
+    final bool isAr = languageCode == 'ar';
+    final bool isAdmin =
+        context.watch<UserProvider>().user.isAdmin;
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
@@ -162,7 +303,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () => setState(() =>
+                          _announcementsStream =
+                              AnnouncementService.stream()),
                       child: const SizedBox(height: 120),
                     );
                   }
@@ -211,7 +354,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                     CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    a.title,
+                                    a.titleFor(isAr),
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleSmall
@@ -224,7 +367,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    a.body,
+                                    a.bodyFor(isAr),
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodySmall
@@ -257,6 +400,15 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           ],
         ),
       ),
+      // Admin-only composer — hidden for regular users (isAdmin is set
+      // manually on the user doc in the Firebase console; rules enforce).
+      floatingActionButton: isAdmin
+          ? FloatingActionButton.extended(
+              onPressed: _compose,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(t(context, 'New announcement')),
+            )
+          : null,
     );
   }
 }

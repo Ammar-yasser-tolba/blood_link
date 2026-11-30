@@ -63,10 +63,18 @@ class RatingService {
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _col.doc(_docId(requestId, pledge.uid));
-      final DocumentSnapshot<Map<String, dynamic>> existing =
-          await ref.get();
       // One rating per request per donor — rules allow create only.
-      if (existing.exists) return true;
+      // The read rule cannot evaluate a doc that does not exist yet
+      // (resource == null), so this get() throws permission-denied for a
+      // FIRST-time rating — that is "not rated yet", not a failure.
+      // An existing rating is readable by the owner and short-circuits.
+      bool exists = false;
+      try {
+        exists = (await ref.get()).exists;
+      } catch (_) {
+        exists = false;
+      }
+      if (exists) return true;
       await ref.set(<String, dynamic>{
         'requestId': requestId,
         'requestOwnerId': ownerId,
@@ -78,6 +86,7 @@ class RatingService {
       });
       unawaited(_bumpDonorAggregate(
         donorUid: pledge.uid,
+        requestId: requestId,
         deltaSum: stars,
         deltaCount: 1,
       ));
@@ -93,21 +102,32 @@ class RatingService {
   /// truth and rules constrain non-owner writes to these counters.
   static Future<void> _bumpDonorAggregate({
     required String donorUid,
+    required String requestId,
     required int deltaSum,
     required int deltaCount,
   }) async {
     if (deltaSum == 0 && deltaCount == 0) return;
     try {
-      final QuerySnapshot<Map<String, dynamic>> snap = await _db
-          .collection('donors')
-          .where('ownerId', isEqualTo: donorUid)
-          .limit(1)
-          .get();
-      if (snap.docs.isEmpty) return;
-      await snap.docs.first.reference.set(<String, dynamic>{
+      // Prefer the deterministic donors/{uid} doc; fall back to a legacy
+      // random-id doc for pre-migration entries.
+      DocumentReference<Map<String, dynamic>>? ref =
+          _db.collection('donors').doc(donorUid);
+      if (!(await ref.get()).exists) {
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
+            .collection('donors')
+            .where('ownerId', isEqualTo: donorUid)
+            .limit(1)
+            .get();
+        if (snap.docs.isEmpty) return;
+        ref = snap.docs.first.reference;
+      }
+      await ref.set(<String, dynamic>{
         'ratingSum': FieldValue.increment(deltaSum),
         'ratingCount': FieldValue.increment(deltaCount),
         'updatedAt': FieldValue.serverTimestamp(),
+        // The rules bind this aggregate bump to a real rating doc on a
+        // fulfilled request the caller owns.
+        'lastRatingRequestId': requestId,
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('rating aggregate failed: $e');

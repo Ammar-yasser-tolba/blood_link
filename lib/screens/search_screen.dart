@@ -198,7 +198,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(height: 24),
                   _SectionLabel(t(context, 'Recent Blood Donor')),
                   const SizedBox(height: 10),
-                  _DonorRow(),
+                  _DonorRow(group: _filterGroup, gov: _filterGov),
                 ],
               ),
             ),
@@ -454,11 +454,27 @@ class _RequestList extends StatelessWidget {
 }
 
 class _DonorRow extends StatelessWidget {
+  const _DonorRow({this.group, this.gov});
+
+  /// Active filter-bar values — the donor card must honour the same
+  /// group/governorate scope as the request list above it, otherwise a
+  /// filtered search still surfaces donors of other blood groups.
+  final String? group;
+  final String? gov;
+
   @override
   Widget build(BuildContext context) {
+    final String? govKey = gov?.trim().toLowerCase();
     final donors = context.watch<BloodDataProvider>().donors;
-    if (donors.isEmpty) return const SizedBox.shrink();
-    final donor = donors.first;
+    // Same filter as blood_donor.dart: unavailable donors are not shown.
+    final donor = donors
+        .where((d) =>
+            d.available &&
+            (group == null || d.bloodGroup == group) &&
+            (govKey == null ||
+                (d.city ?? '').trim().toLowerCase() == govKey))
+        .firstOrNull;
+    if (donor == null) return const SizedBox.shrink();
     final UserModel user = context.watch<UserProvider>().user;
     return BlDonorCard(
       name: donor.name,

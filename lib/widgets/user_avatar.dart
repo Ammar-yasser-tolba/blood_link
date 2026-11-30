@@ -79,6 +79,12 @@ class _UserAvatarState extends State<UserAvatar> {
   Widget build(BuildContext context) {
     final BlColors c = BlColors.of(context);
     final String? url = widget.avatarUrl;
+    // url -> null/empty/data: transition: drop the old network listener —
+    // _watch is only reached on the network branch, so without this the
+    // stream listener leaked until the widget was disposed.
+    if (url == null || url.isEmpty || url.startsWith('data:')) {
+      _unwatch();
+    }
     final Widget fallback =
         widget.fallback ?? ProfileAvatar(size: widget.size);
     // Firestore-backed avatar (fix round 2): `avatarUrl` may hold a

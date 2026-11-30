@@ -41,6 +41,10 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
     final UserModel user = context.read<UserProvider>().user;
     _nameController = TextEditingController(text: user.name);
     _mobileController = TextEditingController(text: user.mobile);
+    // Validate the PREFILLED mobile too — _mobileError only recomputes
+    // in onChanged, so an invalid stored number used to pass untouched.
+    final String mobile = user.mobile.trim();
+    if (mobile.isNotEmpty) _mobileError = AppValidators.mobile(mobile);
   }
 
   @override

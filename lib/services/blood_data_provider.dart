@@ -282,9 +282,12 @@ class BloodDataProvider extends ChangeNotifier {
       available: m['available'] as bool? ?? true,
       lastDonationAt: _tsDate(m['lastDonationAt']),
       donationCount: (m['donationCount'] as num?)?.toInt() ?? 0,
+      // Firestore data is unvalidated — only ISO weekdays 1..7 are
+      // meaningful downstream (a stray 0/8 would RangeError the card).
       availableDays: (m['availableDays'] as List?)
               ?.whereType<num>()
               .map((num n) => n.toInt())
+              .where((int d) => d >= 1 && d <= 7)
               .toList() ??
           const <int>[],
       availableFrom: _emptyToNull(m['availableFrom'] as String?),
@@ -382,37 +385,46 @@ class BloodDataProvider extends ChangeNotifier {
   /// `expiryNudgeSent` on the doc and send the owner a nudge notification
   /// (close it or mark it fulfilled). Runs on every requests snapshot;
   /// the doc flag makes repeats no-ops.
+  /// Reentrancy guard — overlapping requests snapshots must not send
+  /// duplicate nudge notifications for the same request.
+  bool _nudgesInFlight = false;
+
   Future<void> _maybeSendExpiryNudges() async {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    for (final BloodRequestModel r in _requests) {
-      if (r.ownerId != uid ||
-          !r.isOpen ||
-          r.expiryNudgeSent ||
-          r.id == null ||
-          !r.isPastDue) {
-        continue;
+    if (uid == null || _nudgesInFlight) return;
+    _nudgesInFlight = true;
+    try {
+      for (final BloodRequestModel r in _requests) {
+        if (r.ownerId != uid ||
+            !r.isOpen ||
+            r.expiryNudgeSent ||
+            r.id == null ||
+            !r.isPastDue) {
+          continue;
+        }
+        try {
+          // Stamp first so a failed notification can never double-send.
+          await _db.collection('requests').doc(r.id).set(
+              <String, dynamic>{
+                'expiryNudgeSent': true,
+                'expiryNudgedAt': FieldValue.serverTimestamp(),
+              },
+              SetOptions(merge: true));
+          unawaited(NotificationService.notify(
+            userId: uid,
+            type: 'expiry',
+            title: 'Request past its date',
+            body:
+                '"${r.title}" passed its needed-by date — close it or mark it fulfilled.',
+            requestId: r.id,
+            requestOwnerId: uid,
+          ));
+        } catch (e) {
+          debugPrint('expiry nudge failed: $e');
+        }
       }
-      try {
-        // Stamp first so a failed notification can never double-send.
-        await _db.collection('requests').doc(r.id).set(
-            <String, dynamic>{
-              'expiryNudgeSent': true,
-              'expiryNudgedAt': FieldValue.serverTimestamp(),
-            },
-            SetOptions(merge: true));
-        unawaited(NotificationService.notify(
-          userId: uid,
-          type: 'expiry',
-          title: 'Request past its date',
-          body:
-              '"${r.title}" passed its needed-by date — close it or mark it fulfilled.',
-          requestId: r.id,
-          requestOwnerId: uid,
-        ));
-      } catch (e) {
-        debugPrint('expiry nudge failed: $e');
-      }
+    } finally {
+      _nudgesInFlight = false;
     }
   }
 
@@ -605,26 +617,37 @@ class BloodDataProvider extends ChangeNotifier {
           await PledgeService.listPledges(requestId, strict: true);
       final List<String> failed = <String>[];
       for (final PledgeModel pledge in pledges) {
-        bool pledgeOk = await DonationService.recordDonation(
+        // The donation record must carry the DONOR's blood group, not
+        // the request's — an O- donor fulfilling an A+ request is still
+        // an O- donor on their certificate/history.
+        final String? donorGroup = await _donorBloodGroup(pledge.uid);
+        final DonationRecordResult rec =
+            await DonationService.recordDonation(
           donorUid: pledge.uid,
           markedByUid: myUid,
           requestId: requestId,
           requestTitle: request.title,
           hospitalName: request.hospitalName,
-          bloodType: request.bloodType,
+          bloodType: donorGroup,
           amount: request.amount,
           city: request.city,
         );
-        pledgeOk = await DonationService.stampLastDonation(
-                pledge.uid, requestId) &&
-            pledgeOk;
-        pledgeOk = await LeaderboardService.recordDonation(
-              donorUid: pledge.uid,
-              donorName: pledge.name,
-              requestId: requestId,
-              markedByUid: myUid,
-            ) &&
-            pledgeOk;
+        bool pledgeOk = rec != DonationRecordResult.failed;
+        // Aggregates only count a NEWLY recorded donation — a repeated
+        // fulfilment of the same request must not double-count badges
+        // or leaderboard points.
+        if (rec == DonationRecordResult.created) {
+          pledgeOk = await DonationService.stampLastDonation(
+                  pledge.uid, requestId) &&
+              pledgeOk;
+          pledgeOk = await LeaderboardService.recordDonation(
+                donorUid: pledge.uid,
+                donorName: pledge.name,
+                requestId: requestId,
+                markedByUid: myUid,
+              ) &&
+              pledgeOk;
+        }
         if (!pledgeOk) {
           failed.add(pledge.name.isEmpty ? pledge.uid : pledge.name);
         }
@@ -647,6 +670,29 @@ class BloodDataProvider extends ChangeNotifier {
       debugPrint('markRequestFulfilled failed: $e');
       return false;
     }
+  }
+
+  /// Reads the donor's OWN blood group (users doc first, donors doc as
+  /// fallback). Null when neither has one — callers must not substitute
+  /// the request's group.
+  Future<String?> _donorBloodGroup(String donorUid) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> u = await _db
+          .collection('users')
+          .doc(donorUid)
+          .get();
+      final String? g = u.data()?['bloodGroup'] as String?;
+      if (g != null && g.isNotEmpty) return g;
+    } catch (_) {}
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> d = await _db
+          .collection('donors')
+          .doc(donorUid)
+          .get();
+      final String? g = d.data()?['bloodGroup'] as String?;
+      if (g != null && g.isNotEmpty) return g;
+    } catch (_) {}
+    return null;
   }
 
   /// Auto thank-you on fulfilment: posts ONE default note per pledger so
@@ -763,9 +809,13 @@ class BloodDataProvider extends ChangeNotifier {
             'bloodType': bloodType,
             'amount': amount,
             'hospitalName': hospitalName,
-            'neededBy':
-                neededBy != null ? Timestamp.fromDate(neededBy) : null,
-            'city': city,
+            // city/neededBy are omitted when unresolved — writing an
+            // explicit null would erase a stored value the edit form
+            // never seeded (e.g. a legacy city outside the governorate
+            // list).
+            if (neededBy != null)
+              'neededBy': Timestamp.fromDate(neededBy),
+            'city': ?city,
             'contactName': contactName,
             'phone': phone,
             'description': description,
@@ -787,8 +837,34 @@ class BloodDataProvider extends ChangeNotifier {
     }
   }
 
+  /// Deterministic donor doc id — ONE donor entry per user
+  /// (`donors/{uid}`), so concurrent upserts can never create duplicates.
+  DocumentReference<Map<String, dynamic>> _myDonorRef(String uid) =>
+      _db.collection('donors').doc(uid);
+
+  /// Removes legacy random-id donor docs owned by [uid] AFTER the
+  /// deterministic doc was written — best-effort migration cleanup.
+  Future<void> _cleanupLegacyDonors(String uid) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> legacy = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+          in legacy.docs) {
+        if (d.id == uid) continue;
+        try {
+          await d.reference.delete();
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('donor migration cleanup failed: $e');
+    }
+  }
+
   /// Creates the donor entry for the current user, or UPDATES the existing
-  /// one (keyed by ownerId) so repeat submissions never duplicate.
+  /// one (deterministic `donors/{uid}` id) so repeat submissions never
+  /// duplicate — even under concurrent calls.
   Future<bool> createDonor({
     required String name,
     required String bloodGroup,
@@ -798,12 +874,10 @@ class BloodDataProvider extends ChangeNotifier {
     final String? ownerId = FirebaseAuth.instance.currentUser?.uid;
     if (ownerId == null) return false;
     try {
-      final QuerySnapshot<Map<String, dynamic>> snap = await _db
-          .collection('donors')
-          .where('ownerId', isEqualTo: ownerId)
-          .limit(1)
-          .get();
-      final Map<String, dynamic> data = <String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> ref =
+          _myDonorRef(ownerId);
+      final bool exists = (await ref.get()).exists;
+      await ref.set(<String, dynamic>{
         'name': name,
         'bloodGroup': bloodGroup,
         'phone': phone,
@@ -811,16 +885,9 @@ class BloodDataProvider extends ChangeNotifier {
         'ownerId': ownerId,
         'available': true,
         'updatedAt': FieldValue.serverTimestamp(),
-      };
-      if (snap.docs.isNotEmpty) {
-        await snap.docs.first.reference
-            .set(data, SetOptions(merge: true));
-      } else {
-        await _db.collection('donors').add(<String, dynamic>{
-          ...data,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
+        if (!exists) 'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (!exists) await _cleanupLegacyDonors(ownerId);
       return true;
     } catch (e) {
       debugPrint('createDonor failed: $e');
@@ -850,16 +917,15 @@ class BloodDataProvider extends ChangeNotifier {
     final String? bg = bloodGroup?.trim();
     if (available && (bg == null || bg.isEmpty)) return false;
     try {
-      final QuerySnapshot<Map<String, dynamic>> snap = await _db
-          .collection('donors')
-          .where('ownerId', isEqualTo: uid)
-          .limit(1)
-          .get();
-      final Map<String, dynamic> data = <String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> ref =
+          _myDonorRef(uid);
+      final bool exists = (await ref.get()).exists;
+      await ref.set(<String, dynamic>{
         'name': name,
         'bloodGroup': ?bg,
         'phone': phone ?? '',
         'city': city,
+        'ownerId': uid,
         'available': available,
         'updatedAt': FieldValue.serverTimestamp(),
         // F17 schedule fields — written only when the caller supplies
@@ -867,17 +933,9 @@ class BloodDataProvider extends ChangeNotifier {
         'availableDays': ?availableDays,
         'availableFrom': ?availableFrom,
         'availableTo': ?availableTo,
-      };
-      if (snap.docs.isNotEmpty) {
-        await snap.docs.first.reference
-            .set(data, SetOptions(merge: true));
-      } else {
-        await _db.collection('donors').add(<String, dynamic>{
-          ...data,
-          'ownerId': uid,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
+        if (!exists) 'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (!exists) await _cleanupLegacyDonors(uid);
       return true;
     } catch (e) {
       debugPrint('setDonorAvailability failed: $e');
@@ -896,13 +954,20 @@ class BloodDataProvider extends ChangeNotifier {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return false;
     try {
-      final QuerySnapshot<Map<String, dynamic>> snap = await _db
-          .collection('donors')
-          .where('ownerId', isEqualTo: uid)
-          .limit(1)
-          .get();
-      if (snap.docs.isEmpty) return false;
-      await snap.docs.first.reference.set(<String, dynamic>{
+      // Prefer the deterministic donors/{uid} doc; fall back to a legacy
+      // random-id doc so pre-migration entries still get scheduled.
+      DocumentReference<Map<String, dynamic>>? ref =
+          _db.collection('donors').doc(uid);
+      if (!(await ref.get()).exists) {
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
+            .collection('donors')
+            .where('ownerId', isEqualTo: uid)
+            .limit(1)
+            .get();
+        if (snap.docs.isEmpty) return false;
+        ref = snap.docs.first.reference;
+      }
+      await ref.set(<String, dynamic>{
         'availableDays': availableDays,
         'availableFrom': availableFrom,
         'availableTo': availableTo,

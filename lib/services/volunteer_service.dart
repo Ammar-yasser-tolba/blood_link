@@ -30,7 +30,6 @@ class VolunteerService {
       final DocumentReference<Map<String, dynamic>> ref =
           await _col.add(<String, dynamic>{
         'name': name,
-        'email': email,
         'city': city,
         'country': country,
         'bloodGroup': bloodGroup,
@@ -39,8 +38,10 @@ class VolunteerService {
         'createdAt': FieldValue.serverTimestamp(),
       });
       // Private contact doc — readable only by the owner per rules.
+      // mobile AND email are PII: neither belongs on the public doc.
       await ref.collection('private').doc('contact').set(<String, dynamic>{
         'mobile': mobile,
+        'email': email,
         'ownerId': uid,
       });
       return true;

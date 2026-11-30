@@ -20,7 +20,7 @@ class ThankYouWallScreen extends StatefulWidget {
 
 class _ThankYouWallScreenState extends State<ThankYouWallScreen> {
   /// Stable stream (perf round).
-  late final _wallStream = ThankYouService.wallStream();
+  late Stream<List<ThankYou>> _wallStream = ThankYouService.wallStream();
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +41,8 @@ class _ThankYouWallScreenState extends State<ThankYouWallScreen> {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () => setState(
+                          () => _wallStream = ThankYouService.wallStream()),
                       child: const SizedBox(height: 120),
                     );
                   }

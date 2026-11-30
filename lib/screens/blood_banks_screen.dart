@@ -63,7 +63,15 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
                     EmptyStateView(message: t(context, 'Nothing found'))
                   else
                     for (int i = 0; i < banks.length; i++) ...<Widget>[
-                      _BankCard(item: banks[i]),
+                      // Keyed by bank id: without it the State is reused
+                      // for a DIFFERENT bank when the governorate filter
+                      // changes, and the late-final booking stream would
+                      // keep listening to the old bank.
+                      _BankCard(
+                        key: ValueKey<String>(
+                            BookingService.bankIdFor(banks[i])),
+                        item: banks[i],
+                      ),
                       if (i < banks.length - 1)
                         const SizedBox(height: 14),
                     ],
@@ -78,7 +86,7 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
 }
 
 class _BankCard extends StatefulWidget {
-  const _BankCard({required this.item});
+  const _BankCard({super.key, required this.item});
 
   final DirectoryListingModel item;
 

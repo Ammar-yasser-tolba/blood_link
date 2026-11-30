@@ -1,16 +1,23 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
+import '../core/theme/bl_theme.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
+import '../services/app_prefs.dart';
 import '../services/blood_data_provider.dart';
+import '../services/notification_service.dart';
 import '../services/pledge_service.dart';
 import '../widgets/bl/bl_button.dart';
+import '../widgets/donation_quiz_dialog.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_top_bar.dart';
@@ -215,11 +222,13 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
     if (pledged) {
       ok = await PledgeService.cancelPledge(requestId ?? '');
     } else {
-      ok = await PledgeService.pledge(
-        request: request,
-        name: context.read<UserProvider>().user.name,
-        avatarUrl: context.read<UserProvider>().user.avatarUrl,
-      );
+      // null = quiz cancelled/not eligible — silent, no error snackbar.
+      final bool? pledgedOk = await _pledge(request);
+      if (pledgedOk == null) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      ok = pledgedOk;
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -227,6 +236,103 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(t(context, 'Could not save the pledge. Try again.')),
       ));
+    }
+  }
+
+  /// Campaign pledges go through the SAME pre-donation quiz + owner
+  /// notification flow as Post Details — a direct PledgeService.pledge
+  /// call here used to bypass both (and stored base64 avatarUrls).
+  Future<bool?> _pledge(BloodRequestModel request) async {
+    final String? requestId = request.id;
+    final String? ownerId = request.ownerId;
+    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    if (requestId == null ||
+        requestId.isEmpty ||
+        ownerId == null ||
+        ownerId.isEmpty ||
+        myUid == null) {
+      return false;
+    }
+    if (!request.isOpen || request.isExpired) return null;
+    final UserProvider userProvider = context.read<UserProvider>();
+    final String quizKey = 'quiz_passed_${myUid}_$requestId';
+    Map<String, String>? quiz = _loadPassedQuiz(quizKey);
+    if (quiz == null) {
+      quiz = await DonationQuizDialog.show(
+          context, age: userProvider.user.age);
+      if (!mounted || quiz == null) return null;
+      if (!DonationQuizDialog.isPassed(quiz)) {
+        await showDialog<void>(
+          context: context,
+          builder: (BuildContext dialogContext) => AlertDialog(
+            backgroundColor: context.bl.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(BlTheme.radiusCard),
+            ),
+            title: Text(
+              t(dialogContext, 'Not eligible right now'),
+              style: Theme.of(dialogContext)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(color: context.bl.ink),
+            ),
+            content: Text(
+              t(dialogContext,
+                  'Based on your answers, you may not be eligible to donate at this time. Please consult a doctor before donating — your safety comes first.'),
+              style: Theme.of(dialogContext)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: context.bl.inkMuted),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(t(dialogContext, 'OK')),
+              ),
+            ],
+          ),
+        );
+        return null;
+      }
+      AppPrefs.setRawString(quizKey, jsonEncode(quiz));
+    }
+    final String myName = userProvider.user.name;
+    final String displayName =
+        myName.trim().isEmpty ? 'Someone' : myName.trim();
+    final bool pledged = await PledgeService.pledge(
+      request: request,
+      name: displayName,
+      quizAnswers: quiz,
+      // avatarUrl intentionally omitted (same as Post Details): pledges
+      // render via RemoteUserAvatar, so base64 avatars never land in
+      // pledge documents.
+    );
+    if (!pledged || !mounted) return pledged;
+    unawaited(NotificationService.notify(
+      userId: ownerId,
+      type: 'donate-offer',
+      title: 'Donation offer',
+      body:
+          '$displayName pledged to donate for your request "${request.title}".',
+      senderId: myUid,
+      senderName: displayName,
+      requestId: requestId,
+    ));
+    return true;
+  }
+
+  /// Stored passing quiz answers for a (user, request) pair, or null —
+  /// mirrors Post Details' T3.3 helper.
+  Map<String, String>? _loadPassedQuiz(String key) {
+    final String? raw = AppPrefs.rawString(key);
+    if (raw == null) return null;
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return decoded.map(
+          (Object? k, Object? v) => MapEntry('$k', '$v'));
+    } catch (_) {
+      return null;
     }
   }
 

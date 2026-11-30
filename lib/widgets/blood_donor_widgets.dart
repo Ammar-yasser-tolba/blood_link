@@ -421,15 +421,18 @@ String _availabilityLabel(BuildContext context, DonorModel donor) {
   const List<String> dayKeys = <String>[
     'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
   ];
-  final String days = donor.availableDays.isEmpty
+  // Firestore data is untrusted: drop any day outside 1..7 before
+  // indexing dayKeys — a corrupt value must never crash the card.
+  final List<int> days = donor.availableDays
+      .where((int d) => d >= 1 && d <= 7)
+      .toList(growable: false);
+  final String daysLabel = days.isEmpty
       ? t(context, 'Every day')
-      : donor.availableDays
-          .map((int d) => t(context, dayKeys[d - 1]))
-          .join(', ');
+      : days.map((int d) => t(context, dayKeys[d - 1])).join(', ');
   final String? from = donor.availableFrom;
   final String? to = donor.availableTo;
   final String times = (from == null || to == null)
       ? t(context, 'All day')
       : '$from–$to';
-  return '$days • $times';
+  return '$daysLabel • $times';
 }

@@ -42,13 +42,22 @@ class _HealthLogDialogState extends State<HealthLogDialog> {
   bool _saving = false;
   String? _error;
 
+  /// null = empty (field optional); a non-empty unparseable value must
+  /// NOT silently become null — [_save] flags it as invalid instead.
   double? _num(TextEditingController c) {
     final String v = c.text.trim();
     if (v.isEmpty) return null;
     return double.tryParse(v.replaceAll(',', '.'));
   }
 
+  bool _invalid(TextEditingController c) =>
+      c.text.trim().isNotEmpty && _num(c) == null;
+
   Future<void> _save() async {
+    if (_invalid(_hb) || _invalid(_sys) || _invalid(_dia)) {
+      setState(() => _error = t(context, 'Enter a valid value'));
+      return;
+    }
     final double? hb = _num(_hb);
     final double? sysD = _num(_sys);
     final double? diaD = _num(_dia);

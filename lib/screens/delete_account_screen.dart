@@ -48,12 +48,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     // Google-only accounts have no password — they re-authenticate with a
     // fresh Google credential instead of typing a password.
     final bool googleOnly = !AuthService.hasPasswordProvider;
+    // The dialog's own context is deactivated once it pops, so the success
+    // path needs the parent screen's context for snackbar + navigation.
+    final BuildContext parentContext = context;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => googleOnly
-          ? const _DeleteGoogleDialog()
-          : const _DeletePasswordDialog(),
+          ? _DeleteGoogleDialog(parentContext: parentContext)
+          : _DeletePasswordDialog(parentContext: parentContext),
     );
   }
 
@@ -125,7 +128,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 /// Google re-authentication dialog for Google-only accounts: one tap opens
 /// the Google account sheet, then the same deletion pipeline runs.
 class _DeleteGoogleDialog extends StatefulWidget {
-  const _DeleteGoogleDialog();
+  const _DeleteGoogleDialog({required this.parentContext});
+
+  final BuildContext parentContext;
 
   @override
   State<_DeleteGoogleDialog> createState() => _DeleteGoogleDialogState();
@@ -144,10 +149,11 @@ class _DeleteGoogleDialogState extends State<_DeleteGoogleDialog> {
     if (!mounted) return;
     if (code == null) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t(context, 'Account deleted.'))),
+      if (!widget.parentContext.mounted) return;
+      ScaffoldMessenger.of(widget.parentContext).showSnackBar(
+        SnackBar(content: Text(t(widget.parentContext, 'Account deleted.'))),
       );
-      AppNavigator.resetTo(context, const LoginScreen());
+      AppNavigator.resetTo(widget.parentContext, const LoginScreen());
       return;
     }
     setState(() {
@@ -210,7 +216,9 @@ class _DeleteGoogleDialogState extends State<_DeleteGoogleDialog> {
 
 /// Password re-authentication dialog shown before account deletion.
 class _DeletePasswordDialog extends StatefulWidget {
-  const _DeletePasswordDialog();
+  const _DeletePasswordDialog({required this.parentContext});
+
+  final BuildContext parentContext;
 
   @override
   State<_DeletePasswordDialog> createState() => _DeletePasswordDialogState();
@@ -244,10 +252,11 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
     if (!mounted) return;
     if (code == null) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t(context, 'Account deleted.'))),
+      if (!widget.parentContext.mounted) return;
+      ScaffoldMessenger.of(widget.parentContext).showSnackBar(
+        SnackBar(content: Text(t(widget.parentContext, 'Account deleted.'))),
       );
-      AppNavigator.resetTo(context, const LoginScreen());
+      AppNavigator.resetTo(widget.parentContext, const LoginScreen());
       return;
     }
     setState(() {

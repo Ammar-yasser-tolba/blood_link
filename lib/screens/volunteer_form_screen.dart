@@ -49,6 +49,9 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
   }
 
   Future<void> _submit() async {
+    // Synchronous re-entry guard: _busy only flips inside setState, so a
+    // fast double-tap could fire two signUp writes before the rebuild.
+    if (_busy) return;
     if (_nameController.text.trim().isEmpty ||
         _mobileController.text.trim().isEmpty) {
       setState(() =>

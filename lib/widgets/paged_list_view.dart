@@ -44,7 +44,7 @@ class PagedListView extends StatefulWidget {
 class _PagedListViewState extends State<PagedListView> {
   static const double _loadMoreThreshold = 240;
 
-  int _visible = 20;
+  int _visible = 0;
   ScrollController? _ownedController;
 
   ScrollController get _scrollController =>
@@ -53,13 +53,19 @@ class _PagedListViewState extends State<PagedListView> {
   @override
   void initState() {
     super.initState();
+    _visible = widget.pageSize;
     _scrollController.addListener(_onScroll);
   }
 
   @override
   void didUpdateWidget(PagedListView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.resetKey != oldWidget.resetKey) {
+    if (widget.resetKey != oldWidget.resetKey ||
+        widget.itemCount != oldWidget.itemCount) {
+      // Any change in the matching-set size (filter change, pull-refresh,
+      // or the list growing back after shrinking) restarts paging at
+      // page 1 — otherwise _visible could stay clamped small and the
+      // load-more row would be unreachable, hiding items permanently.
       _visible = widget.pageSize;
     }
     if (widget.itemCount < _visible) {

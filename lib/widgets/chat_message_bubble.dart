@@ -331,7 +331,13 @@ class _ChatVoiceBubbleState extends State<ChatVoiceBubble> {
   Future<void> _toggle() async {
     final Uint8List? bytes = _bytes;
     if (bytes == null || widget.sending || widget.failed) return;
-    await VoicePlayerService.instance.toggle(widget.id, bytes);
+    try {
+      await VoicePlayerService.instance.toggle(widget.id, bytes);
+    } catch (_) {
+      // VoicePlayerService already resets its state on failure — this
+      // catch is a last-resort guard so a corrupt clip can never surface
+      // as an unhandled async error.
+    }
   }
 
   /// The bubble row for a given playback state. Extracted so the outer

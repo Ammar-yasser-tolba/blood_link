@@ -291,8 +291,12 @@ class DirectoryService {
     return out;
   }
 
-  /// Blood-bank entries only (MoH + hospital blood banks — no Red
-  /// Crescent, no ambulances) for the Blood Banks directory screen.
+  /// Blood-bank entries only (real hospital/university blood banks —
+  /// no synthetic MoH card, no Red Crescent, no ambulances) for the
+  /// Blood Banks directory screen. The generic per-governorate MoH
+  /// entry was removed here: it carried no real address/phone and its
+  /// fixed hours made it look broken. It remains on the Organizations
+  /// screen where it is documented content.
   /// [governorate] null/empty returns all of Egypt.
   static List<DirectoryListingModel> bloodBanksFor(String? governorate) {
     final List<DirectoryListingModel> out = <DirectoryListingModel>[];
@@ -303,7 +307,6 @@ class DirectoryService {
           g.gov != governorate) {
         continue;
       }
-      out.add(_mohBank(g.gov, _orgAssets[i % _orgAssets.length]));
       var j = 0;
       for (final bank in _hospitalBanks) {
         if (bank.gov != g.gov) continue;

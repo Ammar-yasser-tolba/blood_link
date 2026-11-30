@@ -10,6 +10,7 @@ import '../providers/user_provider.dart';
 import '../screens/forget_password.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/sign_up.dart';
+import '../screens/welcome_screen.dart';
 import '../services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/bl/bl_button.dart';
@@ -113,7 +114,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 InkWell(
-                  onTap: () => Navigator.of(context).maybePop(),
+                  // Login is usually the ROOT route (pushReplacement /
+                  // resetTo) — maybePop alone would be a dead tap, so
+                  // fall back to Welcome when there is nothing to pop.
+                  onTap: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).maybePop();
+                    } else {
+                      AppNavigator.resetTo(context, const Welcome());
+                    }
+                  },
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),

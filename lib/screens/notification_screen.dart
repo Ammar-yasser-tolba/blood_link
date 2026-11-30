@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/chat_screen.dart';
-import '../screens/inbox_screen.dart';
 import '../screens/post_details_screen.dart';
 import '../services/blood_data_provider.dart';
 import '../services/notification_service.dart';
@@ -113,7 +112,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               badgeColor: groups[section]![i].badgeColor,
                               badgeLabel:
                                   groups[section]![i].badgeLabel,
-                              title: groups[section]![i].title,
+                              // Message rows lead with the sender's name
+                              // (the badge already says "Message") so the
+                              // list reads like a chat inbox: name + preview.
+                              title: groups[section]![i].type == 'message' &&
+                                      (groups[section]![i]
+                                              .senderName
+                                              ?.isNotEmpty ??
+                                          false)
+                                  ? groups[section]![i].senderName!
+                                  : groups[section]![i].title,
                               subtitle: groups[section]![i].subtitle,
                               time: groups[section]![i].time,
                               linkLabel: groups[section]![i].linkLabel,
@@ -124,9 +132,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               onLinkTap: groups[section]![i]
                                           .linkLabel !=
                                       null
-                                  ? () => AppNavigator.push(
+                                  ? () => openNotificationTarget(
                                         context,
-                                        const InboxScreen(),
+                                        groups[section]![i],
                                       )
                                   : null,
                             ),

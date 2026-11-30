@@ -138,7 +138,10 @@ class BookingService {
           .limit(1)
           .get();
       if (existing.docs.isNotEmpty) return BookResult.duplicate;
-      await _col.add(<String, dynamic>{
+      // Deterministic doc id per user+bank+day: a concurrent second
+      // book() becomes a denied update instead of a duplicate row, and
+      // myBookingStream can never hide an uncancellable extra booking.
+      await _col.doc('${uid}_${bankId}_$day').set(<String, dynamic>{
         'bankId': bankId,
         'bankName': item.title,
         'governorate': item.governorate,

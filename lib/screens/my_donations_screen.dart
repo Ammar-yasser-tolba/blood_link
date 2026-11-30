@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -59,10 +61,39 @@ class MyDonationsScreen extends StatefulWidget {
   }
 }
 
-class _MyDonationsScreenState extends State<MyDonationsScreen> {
+class _MyDonationsScreenState extends State<MyDonationsScreen>
+    with WidgetsBindingObserver {
   /// Recreated on retry — a fresh stream resubscribes to Firestore.
   late Stream<List<DonationRecord>> _donationsStream =
       DonationService.donationsStream();
+
+  /// The 90-day countdown is wall-clock math, not stream data — rebuild
+  /// hourly and on app resume so "days left" actually decreases while
+  /// the screen sits open (the donations stream only re-emits on writes).
+  Timer? _dayTicker;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _dayTicker = Timer.periodic(const Duration(hours: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _dayTicker?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

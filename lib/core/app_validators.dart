@@ -19,9 +19,12 @@ class AppValidators {
   }
 
   static String? mobile(String? value) {
-    final v = value ?? '';
-    if (v.length < 11) return 'Mobile number must be 11 digits';
-    if (!v.startsWith('01')) return 'Invalid number';
+    final v = (value ?? '').trim();
+    // Egyptian mobile: 01 followed by exactly 9 digits — letters and
+    // wrong lengths must not pass ("01abcdefghijk" used to).
+    if (!RegExp(r'^01\d{9}$').hasMatch(v)) {
+      return 'Enter a valid 11-digit mobile number';
+    }
     return null;
   }
 

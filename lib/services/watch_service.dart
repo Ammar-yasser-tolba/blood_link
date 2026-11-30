@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
+import 'notification_service.dart';
 
 /// One saved search ("watch"): notify me when a new request matches
 /// blood group + governorate, optionally urgent-only.
@@ -102,6 +106,25 @@ class WatchService {
     final String? uid = _myUid;
     if (uid == null) return false;
     try {
+      // Dedupe: an identical watch (same group + governorate + urgency)
+      // would only produce duplicate match notifications.
+      final QuerySnapshot<Map<String, dynamic>> mine = await _db
+          .collection('watches')
+          .where('userId', isEqualTo: uid)
+          .get();
+      final String bg = (bloodGroup ?? '').trim().toLowerCase();
+      final String gov = (governorate ?? '').trim().toLowerCase();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+          in mine.docs) {
+        final Map<String, dynamic> m = d.data();
+        if (((m['bloodGroup'] as String?) ?? '').trim().toLowerCase() ==
+                bg &&
+            ((m['governorate'] as String?) ?? '').trim().toLowerCase() ==
+                gov &&
+            (m['urgentOnly'] as bool? ?? false) == urgentOnly) {
+          return true; // already watching this exact combination
+        }
+      }
       await _db.collection('watches').add(<String, dynamic>{
         'userId': uid,
         'bloodGroup': bloodGroup,
@@ -142,8 +165,6 @@ class WatchService {
       // with a null ("any") blood group or governorate still hit.
       final QuerySnapshot<Map<String, dynamic>> snap =
           await _db.collection('watches').get();
-      WriteBatch batch = _db.batch();
-      int pending = 0;
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in snap.docs) {
         final Watch w = Watch.fromDoc(doc);
@@ -155,23 +176,18 @@ class WatchService {
         )) {
           continue;
         }
-        batch.set(_db.collection('notifications').doc(), <String, dynamic>{
-          'userId': w.userId,
-          'type': 'watch',
-          'title': 'Saved search match',
-          'body': 'New request matching your watch: "$title"',
-          'requestId': requestId,
-          'requestOwnerId': requestOwnerId,
-          'createdAt': FieldValue.serverTimestamp(),
-          'read': false,
-        });
-        if (++pending == 400) {
-          await batch.commit();
-          batch = _db.batch();
-          pending = 0;
-        }
+        // Route through NotificationService.notify so the recipient's
+        // per-category mute preferences (and block list) are respected —
+        // a raw batch write would bypass both.
+        unawaited(NotificationService.notify(
+          userId: w.userId,
+          type: 'watch',
+          title: 'Saved search match',
+          body: 'New request matching your watch: "$title"',
+          requestId: requestId,
+          requestOwnerId: requestOwnerId,
+        ));
       }
-      if (pending > 0) await batch.commit();
     } catch (e) {
       debugPrint('notifyMatches failed: $e');
     }

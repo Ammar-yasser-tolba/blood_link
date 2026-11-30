@@ -70,15 +70,17 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
     );
     if (!mounted) return;
     setState(() => _booking = false);
+    // Capture messenger AND labels BEFORE pop — the sheet's context is
+    // dead afterwards (same deactivated-ancestor bug as delete-account).
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final String message = switch (result) {
+      BookResult.booked => t(context, 'Appointment booked'),
+      BookResult.duplicate => t(context,
+          'You already have an appointment at this bank on this day.'),
+      BookResult.failed => t(context, 'Could not book. Try again.'),
+    };
     if (result == BookResult.booked) Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(switch (result) {
-        BookResult.booked => t(context, 'Appointment booked'),
-        BookResult.duplicate => t(context,
-            'You already have an appointment at this bank on this day.'),
-        BookResult.failed => t(context, 'Could not book. Try again.'),
-      }),
-    ));
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

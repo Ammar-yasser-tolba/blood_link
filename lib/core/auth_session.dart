@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/app_prefs.dart';
@@ -12,16 +14,27 @@ class AuthSession {
   AuthSession._();
 
   static bool _restoredSession = false;
+  static StreamSubscription<User?>? _authSub;
 
-  /// Call once after [AppPrefs.init] + Firebase init.
-  static void restore() {
-    _restoredSession = AppPrefs.loggedIn;
+  /// Keeps [_restoredSession] honest: when Firebase reports NO user
+  /// (token revoked, account deleted on another device, sign-out in a
+  /// different isolate), the persisted flag must not keep reporting
+  /// logged-in. Lazily subscribed on first [isLoggedIn] read.
+  static void _ensureAuthSync() {
+    _authSub ??= FirebaseAuth.instance.authStateChanges().listen(
+      (User? user) {
+        if (user == null) _restoredSession = false;
+      },
+      onError: (_) {},
+    );
   }
 
-  static bool get isLoggedIn =>
-      AuthService.isSignedIn ||
-      (FirebaseAuth.instance.currentUser != null) ||
-      _restoredSession;
+  static bool get isLoggedIn {
+    _ensureAuthSync();
+    return AuthService.isSignedIn ||
+        (FirebaseAuth.instance.currentUser != null) ||
+        _restoredSession;
+  }
 
   /// The signed-in account's real email (null when signed out).
   static String? get currentEmail =>
