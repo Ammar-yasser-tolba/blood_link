@@ -151,6 +151,16 @@ class NotificationService {
           !_docAllows(recip.data() ?? const <String, dynamic>{}, type)) {
         return;
       }
+      // T7: never notify a recipient who has blocked the sender
+      // (directional blocks/{recipient}_{sender} doc). Best-effort.
+      if (senderId != null && senderId.isNotEmpty) {
+        final DocumentSnapshot<Map<String, dynamic>> blockDoc =
+            await _db
+                .collection('blocks')
+                .doc('${userId}_$senderId')
+                .get();
+        if (blockDoc.exists) return;
+      }
       await _db.collection('notifications').add(<String, dynamic>{
         'userId': userId,
         'type': type,

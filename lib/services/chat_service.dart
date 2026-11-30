@@ -498,6 +498,12 @@ class ChatService {
     if (myUid == null || conversationId.isEmpty || trimmed.isEmpty) {
       return false;
     }
+    // T7: a block in either direction forbids new messages — checked
+    // client-side too so the UI fails fast instead of relying on rules.
+    if (otherUserId.isNotEmpty &&
+        await isBlockedEitherWay(otherUserId)) {
+      return false;
+    }
     try {
       // First send materializes the conversation doc (idempotent merge).
       await _ensureConversation(
@@ -557,6 +563,10 @@ class ChatService {
         imageData.isEmpty) {
       return false;
     }
+    if (otherUserId.isNotEmpty &&
+        await isBlockedEitherWay(otherUserId)) {
+      return false;
+    }
     try {
       await _ensureConversation(
         conversationId,
@@ -613,6 +623,10 @@ class ChatService {
     if (myUid == null ||
         conversationId.isEmpty ||
         audioData.isEmpty) {
+      return false;
+    }
+    if (otherUserId.isNotEmpty &&
+        await isBlockedEitherWay(otherUserId)) {
       return false;
     }
     try {
