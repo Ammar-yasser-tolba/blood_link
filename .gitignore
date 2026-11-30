@@ -50,6 +50,11 @@ app.*.map.json
 # Node deps
 node_modules/
 
+# Secrets — API keys / env files, never commit
+.env
+*.env
+server/KEY.env
+
 # Firebase service-account keys — never commit
 *firebase-adminsdk*.json
 fire/
