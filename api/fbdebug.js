@@ -1,23 +1,34 @@
 'use strict';
-// Diagnostic: reports FIREBASE_SERVICE_ACCOUNT presence/parseability.
-module.exports = (req, res) => {
+// Diagnostic: reports FIREBASE_SERVICE_ACCOUNT presence/parseability,
+// then attempts a real firebase-admin init + Firestore read.
+module.exports = async (req, res) => {
+  const out = {};
   const sa = process.env.FIREBASE_SERVICE_ACCOUNT || '';
-  const out = {
-    hasSA: sa.length > 0,
-    saLen: sa.length,
-    saStart: sa.slice(0, 40),
-    saEnd: sa.slice(-40),
-  };
+  out.hasSA = sa.length > 0;
+  out.saLen = sa.length;
   if (sa) {
     try {
       const j = JSON.parse(sa);
-      out.parsed = true;
       out.project = j.project_id;
       out.hasKey = typeof j.private_key === 'string' && j.private_key.includes('BEGIN PRIVATE KEY');
     } catch (e) {
-      out.parsed = false;
       out.parseError = String(e && e.message || e);
+      return res.json(out);
     }
+  }
+  try {
+    const admin = require('firebase-admin');
+    out.adminLoaded = true;
+    const app = admin.initializeApp({
+      credential: admin.credential.cert(JSON.parse(sa)),
+    });
+    out.appInit = true;
+    const db = app.firestore();
+    const snap = await db.collection('users').doc('cred-test-nonexistent').get();
+    out.firestoreOk = true;
+    out.userExists = snap.exists;
+  } catch (e) {
+    out.error = String((e && e.stack) || e).slice(0, 1200);
   }
   res.json(out);
 };
