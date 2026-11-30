@@ -85,6 +85,12 @@ then set `assistantBaseUrl` in
   `{reply, language}` or `{error}` with codes:
   `unauthorized` (401), `server_not_configured` (503), `quota` (429),
   `rate_limited` (429), `timeout` (504), `upstream`/`bad_request` (502/400).
+- `POST /push` body `{userId, type, title, body, data?}` → relays an FCM
+  push to `users/{userId}.fcmTokens`. Requires the `X-App-Key` header to
+  match `APP_API_KEY`; disabled (503 `push_not_configured`) until both
+  `APP_API_KEY` and Firebase credentials (`FIREBASE_SERVICE_ACCOUNT` or
+  `GOOGLE_APPLICATION_CREDENTIALS`) are set. Full setup:
+  `docs/PUSH_NOTIFICATIONS.md`.
 
 ## Optional shared-secret auth
 

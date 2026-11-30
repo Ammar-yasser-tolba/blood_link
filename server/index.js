@@ -39,6 +39,34 @@ const {
 
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+// FCM push relay (issues 12+13): firebase-admin is initialized lazily on
+// the first /push call. Credentials come from FIREBASE_SERVICE_ACCOUNT
+// (the service-account JSON as a single-line string) or
+// GOOGLE_APPLICATION_CREDENTIALS (path to the JSON file). Never commit
+// the key — see docs/PUSH_NOTIFICATIONS.md.
+const FIREBASE_SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+// Shared secret required on POST /push as the `X-App-Key` header. When
+// unset the endpoint stays disabled (503) so the URL cannot be abused
+// to spam pushes.
+const APP_API_KEY = process.env.APP_API_KEY || '';
+let _adminApp = null;
+function adminApp() {
+  if (_adminApp) return _adminApp;
+  const admin = require('firebase-admin');
+  if (FIREBASE_SERVICE_ACCOUNT) {
+    _adminApp = admin.initializeApp({
+      credential: admin.credential.cert(
+        JSON.parse(FIREBASE_SERVICE_ACCOUNT)),
+    });
+  } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    _adminApp = admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+    });
+  } else {
+    throw new Error('no firebase credentials configured');
+  }
+  return _adminApp;
+}
 // gemini-2.5-flash is retired for new API keys; 3.x flash models are
 // current. Both overridable via env for future model rotations.
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.7-flash';
@@ -277,6 +305,103 @@ app.post('/assistant/chat', async (req, res) => {
       return res.status(504).json({ error: 'timeout' });
     }
     return res.status(502).json({ error: 'upstream' });
+  }
+});
+
+// --- FCM push relay (issues 12+13) ----------------------------------------
+// The app calls this AFTER NotificationService.notify has already applied
+// every in-app rule (prefs, blocks, active-chat suppression), so the
+// server does NOT re-check preferences — it only relays to FCM.
+// Auth: `X-App-Key` header must equal APP_API_KEY. Endpoint is disabled
+// (503) until APP_API_KEY is configured.
+app.post('/push', async (req, res) => {
+  if (!APP_API_KEY) {
+    return res.status(503).json({ error: 'push_not_configured' });
+  }
+  if (req.get('X-App-Key') !== APP_API_KEY) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const body = req.body || {};
+  const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+  const type = typeof body.type === 'string' ? body.type.trim() : 'info';
+  const title = typeof body.title === 'string' ? body.title.slice(0, 200) : '';
+  const text = typeof body.body === 'string' ? body.body.slice(0, 1000) : '';
+  if (!userId || userId.length > 128 || !title) {
+    return res.status(400).json({ error: 'bad_request' });
+  }
+  // FCM data payloads are string:string only — coerce + cap every value.
+  const rawData =
+    body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+      ? body.data
+      : {};
+  const data = {};
+  for (const [k, v] of Object.entries(rawData).slice(0, 20)) {
+    if (typeof k !== 'string' || k.length > 64) continue;
+    data[k] = String(v ?? '').slice(0, 500);
+  }
+  data.type = type.slice(0, 50);
+  try {
+    const admin = adminApp();
+    const db = admin.firestore();
+    const userSnap = await db.collection('users').doc(userId).get();
+    if (!userSnap.exists) {
+      return res.json({ ok: true, sent: 0 });
+    }
+    const tokensMap = userSnap.data()?.fcmTokens;
+    const tokens =
+      tokensMap && typeof tokensMap === 'object'
+        ? Object.keys(tokensMap).filter((t) => typeof t === 'string')
+        : [];
+    if (!tokens.length) {
+      return res.json({ ok: true, sent: 0 });
+    }
+    const targets = tokens.slice(0, 20);
+    const response = await admin.messaging().sendEachForMulticast({
+      tokens: targets,
+      notification: { title, body: text },
+      data,
+      android: {
+        priority: 'high',
+        notification: {
+          channelId: 'blood_link_default',
+          sound: 'default',
+        },
+      },
+      apns: {
+        payload: {
+          aps: { sound: 'default', badge: 1 },
+        },
+      },
+    });
+    // Prune tokens FCM reports as dead so the user doc stays clean.
+    const dead = [];
+    response.responses.forEach((r, i) => {
+      if (r.success) return;
+      const code = r.error?.code || '';
+      if (
+        code.includes('registration-token-not-registered') ||
+        code.includes('invalid-argument')
+      ) {
+        dead.push(targets[i]);
+      }
+    });
+    if (dead.length) {
+      const update = { fcmTokens: {} };
+      const current =
+        userSnap.data()?.fcmTokens &&
+        typeof userSnap.data().fcmTokens === 'object'
+          ? userSnap.data().fcmTokens
+          : {};
+      const kept = { ...current };
+      for (const t of dead) delete kept[t];
+      update.fcmTokens = kept;
+      await db.collection('users').doc(userId).set(update, { merge: true });
+    }
+    return res.json({ ok: true, sent: response.successCount });
+  } catch (e) {
+    // Best-effort relay — log and never crash the request path.
+    console.error('push failed:', e && e.message ? e.message : e);
+    return res.status(502).json({ error: 'push_failed' });
   }
 });
 
