@@ -153,7 +153,9 @@ class UserService {
   }
 
   /// THE write pattern: provider first, Firestore second, AppPrefs last.
-  static Future<void> updateField(
+  /// Returns false when the Firestore write fails so callers can roll
+  /// back optimistic UI state (the provider/prefs update still happened).
+  static Future<bool> updateField(
     UserProvider provider, {
     required String field,
     required Object? value,
@@ -161,7 +163,7 @@ class UserService {
     provider.updateProfileField(field, value);
     await AppPrefs.setProfileCache(provider.profileCacheMap());
     final String? id = uid;
-    if (id == null) return;
+    if (id == null) return false;
     try {
       await _col.doc(id).set(<String, dynamic>{
         field: value,
@@ -173,8 +175,10 @@ class UserService {
       if (_donorSyncFields.contains(field)) {
         unawaited(syncDonorProfile(provider.user));
       }
+      return true;
     } catch (e) {
       debugPrint('updateField($field) failed: $e');
+      return false;
     }
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -293,22 +295,58 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// Donate Blood switch: the ONE write pattern — UserProvider + users doc +
   /// AppPrefs via UserService, then the donors doc via BloodDataProvider.
+  /// Both writes are awaited; on failure BOTH are rolled back and the
+  /// switch returns to its previous state.
   Future<void> _setDonateAvailability(bool value) async {
     final UserProvider users = context.read<UserProvider>();
     final BloodDataProvider data = context.read<BloodDataProvider>();
-    await UserService.updateField(
+    final UserModel u = users.user;
+    // Becoming a donor requires a real blood group — nudge instead of
+    // silently writing a wrong 'O+' default.
+    if (value && (u.bloodGroup == null || u.bloodGroup!.trim().isEmpty)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              t(context, 'Set your blood group first to become a donor.')),
+        ));
+      }
+      return;
+    }
+    final bool userOk = await UserService.updateField(
       users,
       field: 'donateBloodEnabled',
       value: value,
     );
-    final UserModel u = users.user;
-    await data.setDonorAvailability(
-          available: value,
-          name: u.name,
-          bloodGroup: u.bloodGroup,
-          city: u.city,
-          phone: u.mobile,
-        );
+    final bool donorOk = userOk
+        ? await data.setDonorAvailability(
+            available: value,
+            name: u.name,
+            bloodGroup: u.bloodGroup,
+            city: u.city,
+            phone: u.mobile,
+          )
+        : false;
+    if (!userOk || !donorOk) {
+      // Roll both writes back to the previous state (best effort).
+      unawaited(UserService.updateField(
+        users,
+        field: 'donateBloodEnabled',
+        value: !value,
+      ));
+      unawaited(data.setDonorAvailability(
+        available: !value,
+        name: u.name,
+        bloodGroup: u.bloodGroup,
+        city: u.city,
+        phone: u.mobile,
+      ));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context, 'Something went wrong. Try again.')),
+        ));
+      }
+      return;
+    }
     // Soft notice only — the toggle is never blocked.
     final int? age = u.age;
     if (value && age != null && age < 18 && mounted) {

@@ -429,6 +429,8 @@ class AppStrings {
     'Egypt': 'مصر',
     'Blood Group: Not set': 'فصيلة الدم: غير محدد',
     'Blood group not set': 'فصيلة الدم غير محددة',
+    'Set your blood group first to become a donor.':
+        'حدد فصيلة دمك أولاً لتصبح متبرعاً.',
     'Not set': 'غير محدد',
     'No phone number': 'لا يوجد رقم هاتف',
     'Contact person': 'جهة الاتصال',

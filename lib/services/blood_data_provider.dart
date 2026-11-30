@@ -196,25 +196,24 @@ class BloodDataProvider extends ChangeNotifier {
 
   Future<void> _alignDonorCities() async {
     try {
-      // ownerId -> governorate from the users collection (authoritative).
-      final QuerySnapshot<Map<String, dynamic>> usersSnap =
-          await _db.collection('users').get();
-      final Map<String, String?> cityByUid = <String, String?>{
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> d
-            in usersSnap.docs)
-          d.id: (d.data()['city'] as String?)?.trim(),
-      };
+      // Only the CURRENT user's own donor doc may be rewritten — other
+      // users' docs are not ours to touch (and rules reject it anyway).
+      final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+      if (myUid == null) return;
+      // The users doc is authoritative for the city.
+      final DocumentSnapshot<Map<String, dynamic>> me =
+          await _db.collection('users').doc(myUid).get();
+      final String? ownerCity =
+          (me.data()?['city'] as String?)?.trim();
       for (final DonorModel donor in _donors) {
-        final String? ownerId = donor.ownerId;
-        if (ownerId == null || !cityByUid.containsKey(ownerId)) continue;
-        final String? ownerCity = cityByUid[ownerId];
+        if (donor.ownerId != myUid) continue;
         final String donorCity = (donor.city ?? '').trim();
         final String owner = (ownerCity ?? '').trim();
         if (donorCity.toLowerCase() == owner.toLowerCase()) continue;
         // Find the donors doc for this owner and fix its city.
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
-            .where('ownerId', isEqualTo: ownerId)
+            .where('ownerId', isEqualTo: myUid)
             .limit(1)
             .get();
         if (snap.docs.isNotEmpty) {
@@ -843,6 +842,12 @@ class BloodDataProvider extends ChangeNotifier {
   }) async {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return false;
+    // Becoming a donor REQUIRES a real blood group — never silently
+    // default to 'O+'. Turning availability OFF still works without one
+    // (the existing group on the doc is preserved via the null-aware
+    // entry below).
+    final String? bg = bloodGroup?.trim();
+    if (available && (bg == null || bg.isEmpty)) return false;
     try {
       final QuerySnapshot<Map<String, dynamic>> snap = await _db
           .collection('donors')
@@ -851,7 +856,7 @@ class BloodDataProvider extends ChangeNotifier {
           .get();
       final Map<String, dynamic> data = <String, dynamic>{
         'name': name,
-        'bloodGroup': bloodGroup ?? 'O+',
+        'bloodGroup': ?bg,
         'phone': phone ?? '',
         'city': city,
         'available': available,

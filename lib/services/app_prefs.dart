@@ -177,7 +177,10 @@ class AppPrefs {
     final List<String> ids = recentlyViewedIds..remove(id);
     ids.insert(0, id);
     if (ids.length > 10) ids.removeRange(10, ids.length);
-    return _prefs?.setStringList(_kRecentIds, ids) ?? Future.value();
+    // Store NEWEST-LAST: the getter reverses, so callers always get
+    // newest-first regardless of what is persisted.
+    return _prefs?.setStringList(_kRecentIds, ids.reversed.toList()) ??
+        Future.value();
   }
 
   /// Removes a request id (e.g. when the request is deleted).

@@ -262,6 +262,7 @@ class ChatService {
     // Badge accuracy beyond 200 conversations is acceptable to lose.
     return _conversations
         .where('participantIds', arrayContains: uid)
+        .orderBy('lastMessageAt', descending: true)
         .limit(200)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs

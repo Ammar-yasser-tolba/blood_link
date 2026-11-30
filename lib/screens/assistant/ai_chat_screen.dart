@@ -94,6 +94,7 @@ class _AiChatScreenState extends State<AiChatScreen>
     _scroll.dispose();
     try {
       _tts.stop();
+      _speech.stop();
     } catch (_) {}
     super.dispose();
   }
@@ -263,7 +264,7 @@ class _AiChatScreenState extends State<AiChatScreen>
         }
       },
       listenOptions: SpeechListenOptions(
-        localeId: 'ar_EG',
+        localeId: (AppPrefs.language ?? 'en') == 'ar' ? 'ar_EG' : 'en_US',
         listenMode: ListenMode.dictation,
         cancelOnError: true,
         partialResults: true,

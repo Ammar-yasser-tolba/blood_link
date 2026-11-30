@@ -31,6 +31,8 @@ import 'bl/bl_card.dart';
 /// [AssistantNavTracker.currentScreenName].
 final Set<String> _hiddenScreenNames = <String>{
   'SplashScreen',
+  // The splash route is named '/' — the button must not float over it.
+  '/',
   'Welcome',
   'LoginScreen',
   'SignUpScreen',
@@ -112,18 +114,25 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
                   AssistantRouteObserver.overlayRoutesActive,
               builder: (BuildContext context, int overlay, Widget? child3) {
             if (!_visible) return const SizedBox.shrink();
-            final double maxDy =
-                MediaQuery.of(context).size.height - 120;
+            // Keyboard-aware + clamped: the button can never leave the
+            // screen. usable = height minus the on-screen keyboard; the
+            // top offset stays within [120, usable - 52] so the 44 px
+            // circle plus its margin always fits above the keyboard.
+            final double usable = MediaQuery.of(context).size.height -
+                MediaQuery.of(context).viewInsets.bottom;
+            final double maxDy = usable - 172;
+            final double clampedDy =
+                _dy.clamp(0.0, maxDy > 0 ? maxDy : 0.0).toDouble();
             return PositionedDirectional(
               end: 16,
-              top: 120 + _dy.clamp(0.0, maxDy > 0 ? maxDy : 0.0).toDouble(),
+              top: 120 + clampedDy,
               child: GestureDetector(
                 onPanUpdate: (DragUpdateDetails d) {
                   setState(() {
                     _dy += d.delta.dy;
                     final double limit = maxDy;
                     if (_dy < 0) _dy = 0;
-                    if (_dy > limit) _dy = limit;
+                    if (_dy > limit) _dy = limit > 0 ? limit : 0;
                   });
                 },
                 child: Semantics(
@@ -281,7 +290,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
         }
       },
       listenOptions: SpeechListenOptions(
-        localeId: 'ar_EG',
+        localeId: (AppPrefs.language ?? 'en') == 'ar' ? 'ar_EG' : 'en_US',
         listenMode: ListenMode.confirmation,
         cancelOnError: true,
         partialResults: false,
