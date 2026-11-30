@@ -46,6 +46,8 @@ class DonorSearchResultsScreen extends StatefulWidget {
 
 class _DonorSearchResultsScreenState
     extends State<DonorSearchResultsScreen> {
+  /// Stable stream (perf round).
+  late final _unreadCountStream = NotificationService.unreadCountStream();
   int _refreshKey = 0;
 
   String get _query => widget.bloodGroup ?? 'B+';
@@ -72,7 +74,7 @@ class _DonorSearchResultsScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             StreamBuilder<int>(
-              stream: NotificationService.unreadCountStream(),
+              stream: _unreadCountStream,
               initialData: 0,
               builder: (context, snapshot) => BlDirectoryHeader(
                 title: t(context, 'Search'),

@@ -322,3 +322,204 @@ Reusable code that already exists in the project. Check this file before creatin
 - `firestore.indexes.json` — added composite indexes: watches
   (userId+createdAt), pledge_index (userId+createdAt), leaderboard
   (month+count). DEPLOYED to blood-link-5535e.
+
+## Fix round — correctness/privacy/reliability (T1–T13)
+
+- `lib/core/constants/app_version.dart` — NEW: `kAppVersion` single
+  source for the version footer (MoreScreen renders
+  'BLOODLINK · V$kAppVersion').
+- `lib/services/user_service.dart` — `syncDonorCity` REPLACED by
+  `syncDonorProfile(UserModel)` (merge-sets name/phone/bloodGroup/city
+  on every donors doc owned by the user, per-doc diff skip); triggered
+  from updateField/updateFields/persistAll when any of the 4 fields
+  change. `userExists` now caches results in a session-scoped
+  `_existsCache` map (kills the inbox N+1 gets).
+- `lib/services/auth_service.dart` — `_deleteOwnedContent` extended:
+  deletes pledge_index/watches/bookings/health_logs/notifications by
+  userId, blocks by blockerId, all pledges via
+  collectionGroup('pledges').where('uid'), then anonymizes
+  ratings/thank_yous/leaderboard name fields to 'Deleted user'.
+  Helpers `_deleteDocs` (400-per-batch) and `_anonymizeName`.
+- `firestore.rules` — narrow update paths added: ratings + thank_yous
+  allow the donorUid owner to change ONLY donorName; leaderboard update
+  split into create vs update with an added uid-owner name-only diff
+  branch. All other update/delete stays false.
+- `lib/services/pledge_service.dart` — pledge docs no longer store the
+  raw `quiz` answers map (only quizPassed + quizAt); new
+  `myPledgesIndexStream({int limit = 100})` (index-free, client sort).
+- `lib/services/blood_data_provider.dart` — users collection stream
+  REMOVED; `usersCount` now comes from a one-shot `count()` aggregate
+  (`_refreshUsersCount`, re-run per subscribe/retry); `_userFromDoc`,
+  `users`, `usersLoaded` removed; `statsReady` waits on
+  `_usersCountReady`. requests stream `.limit(300)`, donors `.limit(1000)`.
+- `lib/services/notification_service.dart` — notificationsStream
+  `.limit(100)` (unreadCountStream inherits the cap).
+- `lib/services/chat_service.dart` — messagesStream now pages the
+  newest 50 (desc + reverse); new `olderMessages(convId, before)` for
+  history paging; shared `_blockedByMap`/`_mapMessageDocs`/
+  `_chatMessageFromDoc` helpers. sendMessage/sendImageMessage/
+  sendVoiceMessage notifications now go through
+  `NotificationService.notify` (respects the chat mute).
+- `lib/screens/chat_screen.dart` — "Load earlier messages" BlButton at
+  the top of the list pages older history via `olderMessages`, with
+  `_olderMessages`/`_streamMessages`/`_hasEarlier`/`_loadingEarlier`
+  state and id dedupe.
+- `lib/screens/my_pledges_screen.dart` — raw pledge_index query moved
+  into `PledgeService.myPledgesIndexStream`.
+- `lib/screens/home/home_screen.dart` + `lib/widgets/bl/bl_banner.dart`
+  — persistent email-verification banner under the header for
+  unverified accounts (WidgetsBindingObserver re-check on resume);
+  BlNoticeBanner gained optional `secondaryActionLabel`/
+  `onSecondaryAction`.
+- `lib/screens/more_screen.dart` — version footer uses kAppVersion.
+- `lib/screens/create_donor_blood_screen.dart` — copy fixes
+  ('Create Donor Blood', 'Are you willing to donate blood...').
+- `lib/screens/create_request.dart` — busy label '...' →
+  t(context, 'Saving…').
+- `lib/l10n/app_strings.dart` — added 'Please verify your email to
+  unlock everything', 'Check again', 'Load earlier messages'; fixed
+  'Are you willing...' key; removed dead 'Create Donot Blood' key.
+- `test/core_logic_test.dart` — NEW: pure-Dart tests for AppValidators,
+  canDonate, normalizeArabic, searchRequestsIn, donorSubject/
+  donorResultsFrom, quiz isPassed, Debouncer, isAvailableAt overnight,
+  daysUntilEligible.
+- NOTE: `lib/screens/forget_password.dart` already implemented the
+  email + sendPasswordReset flow (audit pointer was stale) — no change.
+- NOTE: PostDetailsScreen pledge count/subtitle already used
+  pledges.length — no change needed for T10.
+
+## Hardening round (T1–T14)
+- `lib/services/auth_service.dart` — `_deleteOwnedContent` pledge cleanup
+  is now TWO-PASS: delete all pledge docs first (committed), then
+  `pledgedUnits` `FieldValue.increment(-count)` per parent request
+  (rules require the pledge doc absent for a -1 write).
+- `storage.rules` — `request_reports/` and `conversations/` are now
+  create-only (read signedIn, create signedIn, update/delete false);
+  conversations path kept for legacy data only (chat images are base64
+  in Firestore). `users/{uid}` avatars unchanged.
+- `lib/screens/create_request.dart` — report photo uploads use
+  timestamped names `{requestId}/{ms}_{i}.jpg` (create-only rules mean
+  an edit can never reuse a path).
+- `firestore.rules` — messages create rule caps payloads: text ≤4000,
+  imageBase64 ≤400000, audioBase64 ≤950000, durationMs int 1–60000
+  (`in`-guarded so absent fields pass).
+- `lib/services/chat_service.dart` — `unreadConversationsStream`
+  `.limit(200)`; `uploadChatImage` + firebase_storage/dart:io imports
+  REMOVED (dead code — images are base64); `reportUser` gained optional
+  `requestId` written to the reports doc.
+- `lib/services/voice_player.dart` — AudioContext set (Android
+  gainTransient focus, iOS duckOthers); non-user-initiated
+  pause/stop clears activeId+position so interruptions don't stick the
+  bubble in "playing".
+- `lib/screens/home/home_screen.dart` — body wrapped in RefreshIndicator
+  (AlwaysScrollableScrollPhysics) → BloodDataProvider.retry() + 300ms.
+- `lib/widgets/bl/bl_banner.dart` — (prev round) BlNoticeBanner optional
+  secondary action.
+- `lib/widgets/user_report_dialog.dart` — optional `requestId`; title
+  becomes 'Report this request' and the reports doc carries requestId.
+- `lib/screens/profile_details.dart` — BlTopBar more_vert menu on other
+  linked users' profiles (Report user / Block user via
+  UserReportDialog + showBlConfirmDialog + ChatService.blockUser);
+  invite-code row gained a share IconButton (SharePlus).
+- `lib/screens/post_details_screen.dart` — 'Report' TextButton under
+  Share (non-owner, linked ownerId) and 'Notify me about {group}
+  requests' secondary BlButton height 40 (non-owner + open) →
+  WatchService.addWatch; rating stars wrapped in Semantics.
+- `lib/screens/certificate_screen.dart` — StatelessWidget →
+  StatefulWidget; card wrapped in RepaintBoundary+GlobalKey; new
+  secondary 'Share as image' BlButton (pixelRatio 3 PNG, _sharing guard).
+- `lib/screens/chat_screen.dart` — attach/mic/cancel-recording hit
+  areas raised to 48px (padding 8→13, 10→14).
+- `lib/screens/home/widgets/home_header.dart` — filter IconButton
+  constraints 32→48.
+- `lib/screens/search_screen.dart` — chip clear IconButton 32→48.
+- `lib/screens/search_results_screen.dart` — clear IconButton gained
+  'Clear' tooltip.
+- `lib/widgets/chat_message_bubble.dart` — fullscreen viewer close
+  IconButton gained 'Close' tooltip.
+- `lib/widgets/inbox_widgets.dart` — delete IconButton visualDensity
+  compact removed (back to 48px target).
+- `lib/screens/settings_screen.dart` — rating stars wrapped in
+  Semantics('Rate i').
+- `lib/l10n/app_strings.dart` — added 'Report this request', 'Report',
+  'Notify me about', 'requests', 'Watch added', 'Share as image',
+  'Join me on Blood Link', 'My invite code', 'Share invite code',
+  'More options' (EN+AR).
+- `test/core_logic_test.dart` — AudioPipeline group: formatDuration
+  boundaries, toBase64/decodeBytes roundtrip, oversized/malformed/null
+  rejection.
+
+## Performance round (chat flicker + app-wide sweep)
+
+- `lib/services/chat_service.dart` — `messagesStream` is now a PURE
+  snapshots->map stream (decode + reverse only); the per-snapshot
+  parent-doc `asyncMap`/`_blockedByMap` round-trip was REMOVED.
+  `readMarkersStream` now returns `ConversationMarkers`
+  (`{lastReadBy, blockedBy}`) so consumers get both maps from the ONE
+  parent-doc listener; delete-for-me + incoming-block filtering moved
+  client-side into the screen merge (same semantics).
+- `lib/services/user_service.dart` — session-scoped `getUser` cache:
+  static `_userDocs` map (cap 100) + in-flight `_userDocInflight`
+  dedupe; `_forgetUserDoc(id)` invalidates after every user-doc write
+  (createUserDoc, applyReferral, updateField(s), updateRaw, persistAll,
+  toggleFavourite, deleteUserDoc). `userExists` unchanged.
+- `lib/widgets/user_avatar.dart` — `RemoteUserAvatar` is now a
+  StatefulWidget; the `UserService.getUser` future is created once per
+  instance instead of per build.
+- `lib/widgets/chat_message_bubble.dart` — `gaplessPlayback: true` on
+  every Image.memory/Image.file/Image.network (bubble + fullscreen
+  viewer) so rebuilds never flash blank. `ChatVoiceBubble` rebuilds are
+  scoped: only the ACTIVE bubble (player.activeId match) subscribes to
+  position ticks; non-active bubbles render statically. `ChatMessageRow.
+  voiceId` is now REQUIRED (length-based fallback removed — unique per
+  message).
+- `lib/screens/chat_screen.dart` — stable stream fields
+  `_markersStream`/`_messagesStream` created once per conversation in
+  `_openStreams()` (initState + didUpdateWidget); messages stream is
+  `.asBroadcastStream()` shared by a bookkeeping `_messagesSub`
+  listener (runs before the StreamBuilder subscription) and the
+  StreamBuilder — build() stays side-effect free (T10). Media decode
+  cache `_decodedMedia` (cap 40, LRU) keyed `img_<id>`/`voice_<id>`
+  feeds BOTH image rows and voice bubbles via `_voiceBytes` (T13) so
+  scrolled-back rows never re-decode ~300 KB base64. Auto-scroll gated
+  on `_lastNewestId` + near-bottom check (~250 px); own sends still
+  scroll explicitly. `_loadEarlierMessages` preserves viewport by
+  scroll-delta compensation. Recording timer moved to
+  `ValueNotifier<Duration>` consumed by `_RecordingBar` only (no more
+  200 ms full-screen setState). Window-slide fix: ids that fall out of
+  the newest-50 stream window are pushed into `_olderMessages` so seen
+  messages never vanish. `addAutomaticKeepAlives: false` on the list.
+  `_PendingImage` gained `id = 'pi_...'` passed as voiceId. Composer
+  block banner stream cached per other-user id (`_blockedStreams`).
+- `lib/screens/home/home_screen.dart` — four Firestore streams hoisted
+  to State fields (`_unreadNotificationsStream`, `_unreadChatsStream`,
+  `_donationsStream`, `_donationCountStream`). The provider-watching
+  sections were extracted into private consumer widgets that each
+  `context.watch<BloodDataProvider>()` locally: `_StatsRowSection`,
+  `_BloodSupplySection`, `_RecentlyViewedSection`,
+  `_ContributionSection`, `_RecentPostsSection`, `_AllCaughtUpNote`.
+  Home's build() no longer watches BloodDataProvider — static sections
+  (promo/SOS/saved-searches/guide) rebuild only on their own deps.
+- `lib/screens/post_details_screen.dart` — `_pledgesStreamFor(id)`
+  per-request-id stream cache; `_DonatePledgeButton` converted to
+  StatefulWidget with a stable `myPledgeStream`; the pledges dialog
+  hoists `ThankYouService.forRequestStream` +
+  `RatingService.myRatingsStream` OUT of the nested StreamBuilders
+  (inner stream used to be recreated on every outer emission).
+- Stream-hoist sweep (T14): `late final` stream fields added in
+  search_screen, search_results_screen, blood_donor,
+  blood_request_screen, donor_search_results_screen, recent_posts_screen,
+  tag_detail_screen (all `unreadCountStream`), leaderboard_screen
+  (`monthlyStream`), watchlist_screen (`myWatchesStream`),
+  inbox_screen (`conversationsStream`), notification_screen
+  (`notificationsStream`), announcements_screen (`AnnouncementService.
+  stream()`), campaigns_screen `_CampaignDetailScreenState`
+  (`myPledgeStream`/`pledgesStream` keyed by request id),
+  blood_banks_screen `_BankCard` (StatelessWidget->StatefulWidget,
+  `myBookingStream`), bank_booking_sheet (`dayCountStream` cached per
+  picked day), badge_chip `DonorBadgesRow` (StatelessWidget->
+  StatefulWidget, lazy `donationsStream` only when isSelf).
+  StatelessWidget screens converted to StatefulWidget for stable
+  streams: my_donations_screen (+ `_DonationCard` for its
+  `HealthLogService.forDonationStream`), blocked_users_screen,
+  thankyou_wall_screen, work_as_volunteer_screen.

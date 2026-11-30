@@ -36,6 +36,8 @@ class BloodDonorScreen extends StatefulWidget {
 }
 
 class _BloodDonorScreenState extends State<BloodDonorScreen> {
+  /// Stable stream (perf round).
+  late final _unreadCountStream = NotificationService.unreadCountStream();
   String _bloodGroup = 'B+';
   late String _city;
   bool _favouritesOnly = false;
@@ -128,7 +130,7 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             StreamBuilder<int>(
-              stream: NotificationService.unreadCountStream(),
+              stream: _unreadCountStream,
               initialData: 0,
               builder: (context, snapshot) => BlDirectoryHeader(
                 title: t(context, 'Donors'),

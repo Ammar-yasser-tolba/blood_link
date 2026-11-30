@@ -11,19 +11,25 @@ service firebase.storage {
           && request.auth.uid == uid;
     }
 
-    // Chat images live under conversations/{conversationId}/. Storage rules
-    // cannot cheaply verify the two participants, so any signed-in user may
-    // read/write here; Firestore rules still gate who can see the message.
+    // Chat images: currently UNUSED by the app — chat images are base64 in
+    // Firestore message docs. This path exists only for legacy data, kept
+    // create-only so nothing can be overwritten or deleted.
     match /conversations/{conversationId}/{allPaths=**} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
     }
 
     // Request report photos live under request_reports/{requestId}/. The
-    // owner uploads them right after creating the request; Storage cannot
-    // cheaply verify ownership, so any signed-in user may read/write here
-    // (Firestore rules still gate who can see the request).
+    // owner uploads them once right after creating the request; paths are
+    // timestamped per upload so existing objects are never reused. Storage
+    // cannot cheaply verify ownership, so any signed-in user may create
+    // here — but create-only means a medical report can never be
+    // overwritten or deleted by another client.
     match /request_reports/{requestId}/{allPaths=**} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
     }
 
     // Default deny for anything else.

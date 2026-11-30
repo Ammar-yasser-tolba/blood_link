@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
@@ -11,12 +12,15 @@ import '../models/user_model.dart';
 import '../navigation/app_navigator.dart';
 import '../providers/user_provider.dart';
 import '../screens/chat_screen.dart';
+import '../services/chat_service.dart';
 import '../services/user_service.dart';
 import '../widgets/bl/bl_button.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
+import '../widgets/bl/bl_dialogs.dart';
 import '../widgets/bl/bl_directory.dart';
 import '../widgets/bl/bl_top_bar.dart';
+import '../widgets/user_report_dialog.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/user_avatar.dart';
@@ -114,6 +118,81 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
 
   String _otherName() =>
       widget.subject?.ownerName ?? widget.subject?.title ?? '';
+
+  /// T9: overflow menu on another user's profile — report or block.
+  /// Only for linked real accounts: never org_ owners, never unlinked
+  /// donors, never your own profile.
+  Future<void> _showUserMenu() async {
+    final String? id = _otherUid;
+    if (id == null || id.startsWith('org_')) return;
+    final String? choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (BuildContext sheetContext) {
+        final BlColors c = sheetContext.bl;
+        final TextTheme tt = Theme.of(sheetContext).textTheme;
+        Widget tile(IconData icon, String label, String value) =>
+            ListTile(
+              leading: Icon(icon, color: c.inkMuted),
+              title: Text(
+                label,
+                style: tt.bodyMedium?.copyWith(color: c.ink),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop(value),
+            );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              tile(Icons.flag_outlined, t(context, 'Report user'), 'report'),
+              tile(Icons.block_outlined, t(context, 'Block user'), 'block'),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'report') {
+      final bool? sent = await UserReportDialog.show(
+        context,
+        reportedId: id,
+        reportedName: _otherName(),
+      );
+      if (!mounted || sent != true) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context, 'Report submitted. Thank you.')),
+      ));
+    } else {
+      final bool ok = await showBlConfirmDialog(
+        context,
+        title: t(context, 'Block user'),
+        message: t(context,
+            'Block this user? They will not be able to start a new conversation with you.'),
+        confirmLabel: t(context, 'Block'),
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+      final bool done = await ChatService.blockUser(
+        otherUserId: id,
+        otherName: _otherName(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            done ? 'User blocked' : 'Something went wrong. Try again.')),
+      ));
+    }
+  }
+
+  /// T11: share the invite code through the system share sheet.
+  void _shareInviteCode(BuildContext context, String code) {
+    SharePlus.instance.share(
+      ShareParams(
+        text:
+            '${t(context, 'Join me on Blood Link')} 🩸\n${t(context, 'My invite code')}: $code',
+      ),
+    );
+  }
 
   /// Value shown in a detail row, with a safe empty-profile fallback.
   String _value(String? value) {
@@ -286,6 +365,15 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
           children: <Widget>[
             BlTopBar(
               title: viewingOther ? _otherName() : t(context, 'Profile Details'),
+              actions: _canFavourite
+                  ? <Widget>[
+                      IconButton(
+                        icon: const Icon(Icons.more_vert),
+                        tooltip: t(context, 'More options'),
+                        onPressed: _showUserMenu,
+                      ),
+                    ]
+                  : null,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -418,6 +506,13 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
                               ),
                             );
                           },
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.share_outlined,
+                              size: 18, color: c.hint),
+                          tooltip: t(context, 'Share invite code'),
+                          onPressed: () =>
+                              _shareInviteCode(context, user.inviteCode!),
                         ),
                       ],
                     ),

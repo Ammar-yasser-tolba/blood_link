@@ -27,6 +27,8 @@ class InboxScreen extends StatefulWidget {
 }
 
 class _InboxScreenState extends State<InboxScreen> {
+  /// Stable stream (perf round).
+  late final _conversationsStream = ChatService.conversationsStream();
   String _query = '';
   final Debouncer _debouncer = Debouncer();
 
@@ -103,7 +105,7 @@ class _InboxScreenState extends State<InboxScreen> {
                   );
                 },
                 child: StreamBuilder<List<ChatConversation>>(
-                  stream: ChatService.conversationsStream(),
+                  stream: _conversationsStream,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return ListStatusView(

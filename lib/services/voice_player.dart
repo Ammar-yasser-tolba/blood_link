@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
@@ -9,9 +11,35 @@ import 'package:flutter/foundation.dart';
 /// bytes via [BytesSource] — no temp files, no Storage.
 class VoicePlayerService {
   VoicePlayerService._() {
+    // Request transient audio focus (Android) / duck-others (iOS) so a
+    // phone call or another app taking audio focus pauses playback
+    // instead of leaving the bubble stuck in "playing". Best-effort.
+    unawaited(_player
+        .setAudioContext(
+          AudioContext(
+            android: const AudioContextAndroid(
+              audioFocus: AndroidAudioFocus.gainTransient,
+            ),
+            iOS: AudioContextIOS(
+              options: const {
+                AVAudioSessionOptions.duckOthers,
+              },
+            ),
+          ),
+        )
+        .catchError((Object e) {
+      debugPrint('voice player audio context failed: $e');
+    }));
     _player.onPlayerStateChanged.listen((PlayerState s) {
       isPlaying.value = s == PlayerState.playing;
       if (s == PlayerState.completed) {
+        activeId.value = null;
+        position.value = Duration.zero;
+      } else if ((s == PlayerState.paused || s == PlayerState.stopped) &&
+          activeId.value != null &&
+          !_pausedByUser) {
+        // Interrupted by the system (call, focus loss): return the
+        // bubble to the idle play icon instead of a stuck pause state.
         activeId.value = null;
         position.value = Duration.zero;
       }
@@ -26,6 +54,10 @@ class VoicePlayerService {
   static final VoicePlayerService instance = VoicePlayerService._();
 
   final AudioPlayer _player = AudioPlayer();
+
+  /// True only while the USER paused playback — a pause/stop state
+  /// change without this flag is a system interruption.
+  bool _pausedByUser = false;
 
   /// Id of the message currently loaded in the player (null = idle).
   final ValueNotifier<String?> activeId = ValueNotifier<String?>(null);
@@ -43,12 +75,15 @@ class VoicePlayerService {
   Future<void> toggle(String messageId, Uint8List bytes) async {
     if (activeId.value == messageId) {
       if (isPlaying.value) {
+        _pausedByUser = true;
         await _player.pause();
       } else {
+        _pausedByUser = false;
         await _player.resume();
       }
       return;
     }
+    _pausedByUser = false;
     await _player.stop();
     position.value = Duration.zero;
     activeId.value = messageId;
@@ -60,6 +95,7 @@ class VoicePlayerService {
 
   /// Stops playback and clears the active message.
   Future<void> stop() async {
+    _pausedByUser = false;
     await _player.stop();
     activeId.value = null;
     isPlaying.value = false;

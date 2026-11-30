@@ -66,6 +66,7 @@ class UserService {
             : '';
       }
       await _col.doc(id).set(data);
+      _forgetUserDoc(id);
     } catch (e) {
       debugPrint('createUserDoc failed: $e');
     }
@@ -103,6 +104,8 @@ class UserService {
         'invitedCount': FieldValue.increment(1),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      _forgetUserDoc(myUid);
+      _forgetUserDoc(referrerUid);
       provider.updateProfileField('referredByUid', referrerUid);
       await AppPrefs.setProfileCache(provider.profileCacheMap());
     } catch (e) {
@@ -162,23 +165,36 @@ class UserService {
         field: value,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      // T1.4: a governorate change must reach the donors collection so
-      // supply counts and filtered results stay consistent.
-      if (field == 'city') {
-        unawaited(syncDonorCity(value as String?));
+      _forgetUserDoc(id);
+      // T1: profile card fields must reach the donors doc(s) so donor
+      // entries, cards and search results never show stale values.
+      if (_donorSyncFields.contains(field)) {
+        unawaited(syncDonorProfile(provider.user));
       }
     } catch (e) {
       debugPrint('updateField($field) failed: $e');
     }
   }
 
-  /// Copies the owner's governorate onto their donors doc(s) so donor
-  /// entries always match the user document (T1 data consistency).
-  /// Best-effort; safe to call after every profile write that may change
-  /// the city.
-  static Future<void> syncDonorCity(String? city) async {
+  /// User fields mirrored onto `donors` docs (name/phone/bloodGroup/city).
+  static const Set<String> _donorSyncFields = <String>{
+    'name',
+    'mobile',
+    'bloodGroup',
+    'city',
+  };
+
+  /// Copies the owner's profile card fields onto every donors doc they
+  /// own so donor entries always match the user document. Best-effort;
+  /// docs already in sync are skipped. Safe to call after every profile
+  /// write that may change any of the four fields.
+  static Future<void> syncDonorProfile(UserModel user) async {
     final String? id = uid;
     if (id == null) return;
+    final String name = user.name.trim();
+    final String phone = user.mobile.trim();
+    final String? bloodGroup = user.bloodGroup;
+    final String? city = user.city;
     try {
       final QuerySnapshot<Map<String, dynamic>> snap = await _db
           .collection('donors')
@@ -186,16 +202,22 @@ class UserService {
           .get();
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in snap.docs) {
-        final String? current = doc.data()['city'] as String?;
-        if ((current ?? '').trim() != (city ?? '').trim()) {
-          await doc.reference.set(<String, dynamic>{
-            'city': city,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        }
+        final Map<String, dynamic> d = doc.data();
+        final bool dirty = (d['name'] as String? ?? '') != name ||
+            (d['phone'] as String? ?? '') != phone ||
+            (d['bloodGroup'] as String? ?? '') != (bloodGroup ?? '') ||
+            (d['city'] as String? ?? '') != (city ?? '');
+        if (!dirty) continue;
+        await doc.reference.set(<String, dynamic>{
+          'name': name,
+          'phone': phone,
+          'bloodGroup': bloodGroup,
+          'city': city,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
     } catch (e) {
-      debugPrint('syncDonorCity failed: $e');
+      debugPrint('syncDonorProfile failed: $e');
     }
   }
 
@@ -213,8 +235,9 @@ class UserService {
         ...fields,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (fields.containsKey('city')) {
-        unawaited(syncDonorCity(fields['city'] as String?));
+      _forgetUserDoc(id);
+      if (_donorSyncFields.any(fields.containsKey)) {
+        unawaited(syncDonorProfile(provider.user));
       }
     } catch (e) {
       debugPrint('updateFields failed: $e');
@@ -233,8 +256,9 @@ class UserService {
         ...map,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      // persistAll always carries city — keep the donors doc aligned.
-      unawaited(syncDonorCity(map['city'] as String?));
+      _forgetUserDoc(id);
+      // persistAll always carries the full card — keep donors aligned.
+      unawaited(syncDonorProfile(provider.user));
     } catch (e) {
       debugPrint('persistAll failed: $e');
     }
@@ -250,6 +274,7 @@ class UserService {
         ...fields,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      _forgetUserDoc(id);
     } catch (e) {
       debugPrint('updateRaw failed: $e');
     }
@@ -274,6 +299,7 @@ class UserService {
             : FieldValue.arrayRemove(<String>[uid]),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      _forgetUserDoc(id);
     } catch (e) {
       debugPrint('toggleFavourite failed: $e');
     }
@@ -335,27 +361,72 @@ class UserService {
     }
   }
 
+  /// Session-scoped existence cache. The inbox checks every counterpart
+  /// on EVERY conversations snapshot (N+1 gets); caching collapses that
+  /// to one get per user per app session. A user deleted-then-restored
+  /// within the same session may stay stale — acceptable.
+  static final Map<String, bool> _existsCache = <String, bool>{};
+
   /// True when the `users` document for [userId] still exists — used to
   /// render "Deleted user" instead of stale denormalized names/avatars
   /// left behind in conversations and pledges.
   static Future<bool> userExists(String? userId) async {
     if (userId == null || userId.isEmpty) return false;
+    final bool? cached = _existsCache[userId];
+    if (cached != null) return cached;
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc =
           await _col.doc(userId).get();
-      return doc.exists;
+      return _existsCache[userId] = doc.exists;
     } catch (e) {
       debugPrint('userExists failed: $e');
       return true; // on error assume alive — never mislabel a live user
     }
   }
 
+  /// Session-scoped document cache for [getUser] — avatar/profile lookups
+  /// fired per row per rebuild used to re-get the same `users` doc every
+  /// time (and blanked the avatar mid-resolve). Capped at 100 entries,
+  /// oldest evicted; in-flight calls are deduped into one get.
+  static final Map<String, Map<String, dynamic>?> _userDocs =
+      <String, Map<String, dynamic>?>{};
+  static final Map<String, Future<Map<String, dynamic>?>> _userDocInflight =
+      <String, Future<Map<String, dynamic>?>>{};
+
+  static void _rememberUserDoc(String userId, Map<String, dynamic>? data) {
+    if (_userDocs.length >= 100 && !_userDocs.containsKey(userId)) {
+      _userDocs.remove(_userDocs.keys.first);
+    }
+    _userDocs[userId] = data;
+  }
+
+  /// Drops a cached doc after a write so the next [getUser] refetches.
+  static void _forgetUserDoc(String? userId) {
+    if (userId != null) _userDocs.remove(userId);
+  }
+
   /// Fetches any user document (for viewing other profiles).
-  static Future<Map<String, dynamic>?> getUser(String userId) async {
+  static Future<Map<String, dynamic>?> getUser(String userId) {
+    if (_userDocs.containsKey(userId)) {
+      return Future<Map<String, dynamic>?>.value(_userDocs[userId]);
+    }
+    final Future<Map<String, dynamic>?>? pending =
+        _userDocInflight[userId];
+    if (pending != null) return pending;
+    final Future<Map<String, dynamic>?> future = _fetchUserDoc(userId);
+    _userDocInflight[userId] = future;
+    return future.whenComplete(() => _userDocInflight.remove(userId));
+  }
+
+  static Future<Map<String, dynamic>?> _fetchUserDoc(String userId) async {
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc =
           await _col.doc(userId).get();
-      return doc.data();
+      final Map<String, dynamic>? data = doc.data();
+      // Cache hits AND confirmed-missing docs; transient errors below are
+      // NOT cached so the next call retries.
+      _rememberUserDoc(userId, data);
+      return data;
     } catch (e) {
       debugPrint('getUser failed: $e');
       return null;
@@ -368,6 +439,7 @@ class UserService {
     if (id == null) return;
     try {
       await _col.doc(id).delete();
+      _forgetUserDoc(id);
     } catch (e) {
       debugPrint('deleteUserDoc failed: $e');
     }

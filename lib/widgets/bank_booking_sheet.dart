@@ -37,6 +37,11 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
   String? _slot;
   bool _booking = false;
 
+  /// Stable per-day stream (perf round): rebuilt only when the picked
+  /// date actually changes, not on every sheet rebuild.
+  Stream<int>? _dayCountStream;
+  String? _dayCountKey;
+
   List<String> get _slots => BookingService.slotsFor(widget.item);
 
   Future<void> _pickDate() async {
@@ -83,6 +88,11 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
     final user = context.watch<UserProvider>().user;
     final String bankId = BookingService.bankIdFor(widget.item);
     final String dayKey = BookingService.dateKey(_date);
+    if (_dayCountKey != dayKey) {
+      _dayCountKey = dayKey;
+      _dayCountStream =
+          BookingService.dayCountStream(bankId, dayKey);
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -144,7 +154,7 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
             const SizedBox(height: 8),
             // Live bookings count for the chosen day.
             StreamBuilder<int>(
-              stream: BookingService.dayCountStream(bankId, dayKey),
+              stream: _dayCountStream,
               builder: (context, snap) => Text(
                 '${t(context, 'Bookings this day')}: ${snap.data ?? 0}',
                 style: tt.bodySmall?.copyWith(color: c.hint),

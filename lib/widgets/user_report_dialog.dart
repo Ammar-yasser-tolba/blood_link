@@ -15,17 +15,23 @@ class UserReportDialog extends StatefulWidget {
     required this.reportedId,
     this.reportedName,
     this.conversationId,
+    this.requestId,
   });
 
   final String reportedId;
   final String? reportedName;
   final String? conversationId;
 
+  /// When set the report targets a request (Post Details) instead of a
+  /// user conversation; stored on the reports doc for moderation.
+  final String? requestId;
+
   static Future<bool?> show(
     BuildContext context, {
     required String reportedId,
     String? reportedName,
     String? conversationId,
+    String? requestId,
   }) {
     return showDialog<bool>(
       context: context,
@@ -33,6 +39,7 @@ class UserReportDialog extends StatefulWidget {
         reportedId: reportedId,
         reportedName: reportedName,
         conversationId: conversationId,
+        requestId: requestId,
       ),
     );
   }
@@ -71,6 +78,7 @@ class _UserReportDialogState extends State<UserReportDialog> {
       conversationId: widget.conversationId,
       reason: _reason,
       details: _details.text.trim().isEmpty ? null : _details.text.trim(),
+      requestId: widget.requestId,
     );
     if (!mounted) return;
     if (ok) {
@@ -99,7 +107,8 @@ class _UserReportDialogState extends State<UserReportDialog> {
         borderRadius: BorderRadius.circular(BlTheme.radiusCard),
       ),
       title: Text(
-        t(context, 'Report user'),
+        t(context,
+            widget.requestId != null ? 'Report this request' : 'Report user'),
         style: tt.titleMedium?.copyWith(
           color: c.ink,
           fontWeight: FontWeight.w800,

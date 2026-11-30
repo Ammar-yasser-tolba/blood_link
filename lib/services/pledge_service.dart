@@ -23,6 +23,41 @@ class PledgeService {
   static CollectionReference<Map<String, dynamic>> _col(String requestId) =>
       _db.collection('requests').doc(requestId).collection('pledges');
 
+  /// "My pledges" index stream: equality-only query on `pledge_index`
+  /// (index-free — `where(userId) + orderBy(createdAt)` would need a
+  /// composite index), sorted client-side newest-first and capped at
+  /// [limit].
+  static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      myPledgesIndexStream({int limit = 100}) {
+    final String? uid = _myUid;
+    if (uid == null) {
+      return Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>.value(
+          const <QueryDocumentSnapshot<Map<String, dynamic>>>[]);
+    }
+    return _db
+        .collection('pledge_index')
+        .where('userId', isEqualTo: uid)
+        .limit(limit)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) {
+      final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs =
+          snap.docs.toList(growable: true);
+      docs.sort((a, b) {
+        final DateTime? x = a.data()['createdAt'] is Timestamp
+            ? (a.data()['createdAt'] as Timestamp).toDate()
+            : null;
+        final DateTime? y = b.data()['createdAt'] is Timestamp
+            ? (b.data()['createdAt'] as Timestamp).toDate()
+            : null;
+        if (x == null && y == null) return 0;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return y.compareTo(x);
+      });
+      return docs;
+    });
+  }
+
   /// Live pledge list for one request, newest first.
   static Stream<List<PledgeModel>> pledgesStream(String requestId) {
     return _col(requestId)
@@ -83,10 +118,10 @@ class PledgeService {
         'name': name,
         'avatarUrl': avatarUrl,
         'status': 'pending',
-        // T3: readiness-quiz result stored with the pledge for the owner.
+        // T3: only the pass/fail result is stored — the raw quiz answers
+        // (health details) must never be persisted on a pledge doc.
         if (quizAnswers != null) ...<String, dynamic>{
           'quizPassed': DonationQuizDialog.isPassed(quizAnswers),
-          'quiz': quizAnswers,
           'quizAt': FieldValue.serverTimestamp(),
         },
         'createdAt': FieldValue.serverTimestamp(),

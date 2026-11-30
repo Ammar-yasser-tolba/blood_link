@@ -27,6 +27,10 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
+  /// Stable stream (perf round).
+  late final _notificationsStream =
+      NotificationService.notificationsStream();
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +48,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             BlTopBar(title: t(context, 'Notification')),
             Expanded(
               child: StreamBuilder<List<AppNotification>>(
-                stream: NotificationService.notificationsStream(),
+                stream: _notificationsStream,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return ListStatusView(

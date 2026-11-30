@@ -11,8 +11,16 @@ import '../widgets/list_status_view.dart';
 
 /// Thank-you Wall: recent notes left by request owners for their
 /// pledgers. Read-only, live from the `thank_yous` collection.
-class ThankYouWallScreen extends StatelessWidget {
+class ThankYouWallScreen extends StatefulWidget {
   const ThankYouWallScreen({super.key});
+
+  @override
+  State<ThankYouWallScreen> createState() => _ThankYouWallScreenState();
+}
+
+class _ThankYouWallScreenState extends State<ThankYouWallScreen> {
+  /// Stable stream (perf round).
+  late final _wallStream = ThankYouService.wallStream();
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +36,7 @@ class ThankYouWallScreen extends StatelessWidget {
             BlTopBar(title: t(context, 'Thank-you Wall')),
             Expanded(
               child: StreamBuilder<List<ThankYou>>(
-                stream: ThankYouService.wallStream(),
+                stream: _wallStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(

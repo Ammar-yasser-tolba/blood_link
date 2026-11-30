@@ -12,6 +12,8 @@ class BlNoticeBanner extends StatelessWidget {
     this.icon = Icons.notifications_active_outlined,
     this.actionLabel,
     this.onAction,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
     this.onClose,
   });
 
@@ -19,6 +21,11 @@ class BlNoticeBanner extends StatelessWidget {
   final IconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Optional second action rendered next to [actionLabel] (e.g. a
+  /// "Check again" next to "Resend").
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
   final VoidCallback? onClose;
 
   @override
@@ -53,6 +60,16 @@ class BlNoticeBanner extends StatelessWidget {
                 onPressed: onAction,
                 child: Text(
                   actionLabel!,
+                  style: tt.labelMedium?.copyWith(color: c.crimson),
+                ),
+              ),
+            ],
+            if (secondaryActionLabel != null &&
+                onSecondaryAction != null) ...<Widget>[
+              TextButton(
+                onPressed: onSecondaryAction,
+                child: Text(
+                  secondaryActionLabel!,
                   style: tt.labelMedium?.copyWith(color: c.crimson),
                 ),
               ),

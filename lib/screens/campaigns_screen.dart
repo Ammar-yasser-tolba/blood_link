@@ -199,6 +199,15 @@ class CampaignDetailScreen extends StatefulWidget {
 class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
   bool _busy = false;
 
+  /// Stable streams (perf round): created once per request id so rebuilds
+  /// never resubscribe. Null when the request has no Firestore id.
+  late final String? _requestId = widget.request.id;
+  late final Stream<PledgeModel?>? _myPledgeStream = _requestId == null
+      ? null
+      : PledgeService.myPledgeStream(_requestId);
+  late final Stream<List<PledgeModel>>? _pledgesStream =
+      _requestId == null ? null : PledgeService.pledgesStream(_requestId);
+
   Future<void> _togglePledge(bool pledged) async {
     setState(() => _busy = true);
     final String? requestId = widget.request.id;
@@ -268,8 +277,8 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (requestId != null && r.status == 'open')
-                    StreamBuilder<dynamic>(
-                      stream: PledgeService.myPledgeStream(requestId),
+                    StreamBuilder<PledgeModel?>(
+                      stream: _myPledgeStream,
                       builder: (context, snap) {
                         final bool pledged = snap.data != null;
                         return BlButton(
@@ -298,7 +307,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                     EmptyStateView(message: t(context, 'Nothing here yet'))
                   else
                     StreamBuilder<List<PledgeModel>>(
-                      stream: PledgeService.pledgesStream(requestId),
+                      stream: _pledgesStream,
                       builder: (context, snap) {
                         final List<PledgeModel> pledges =
                             snap.data ?? const <PledgeModel>[];

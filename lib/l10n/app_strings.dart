@@ -346,7 +346,7 @@ class AppStrings {
     'Join Now': 'انضم الآن',
     'Rate Us': 'قيّمنا',
     'Share App': 'مشاركة التطبيق',
-    'Are you sure willing donet blood with below information.':
+    'Are you willing to donate blood with the information below?':
         'هل أنت مستعد للتبرع بالدم بالمعلومات التالية؟',
     '(The below information is based on your profile)':
         '(المعلومات التالية مبنية على ملفك الشخصي)',
@@ -354,7 +354,6 @@ class AppStrings {
     'Social Media': 'وسائل التواصل',
     'Create Donor Blood': 'إنشاء متبرع بالدم',
     'Blood Donation Organization': 'منظمات التبرع بالدم',
-    'Create Donot Blood': 'إنشاء متبرع بالدم',
     'Blood Donat Organization': 'منظمات التبرع بالدم',
 
     // --- Auth extras ---
@@ -460,6 +459,10 @@ class AppStrings {
         'يرجى التحقق من بريدك الوارد ومجلد الرسائل غير المرغوبة، ثم اضغط على الرابط لتأكيد بريدك الإلكتروني.',
     'Open mail app': 'فتح تطبيق البريد',
     'Resend email': 'إعادة إرسال البريد',
+    'Please verify your email to unlock everything':
+        'يرجى تأكيد بريدك الإلكتروني لفتح جميع الميزات',
+    'Check again': 'تحقق مرة أخرى',
+    'Load earlier messages': 'تحميل الرسائل السابقة',
     'I have verified': 'لقد قمت بالتحقق',
     'Email not verified yet. Please open the link we sent you, then try again.':
         'لم يتم تأكيد البريد الإلكتروني بعد. يرجى فتح الرابط الذي أرسلناه ثم حاول مرة أخرى.',
@@ -747,6 +750,16 @@ class AppStrings {
     'Report submitted. Thank you.': 'تم إرسال البلاغ. شكرًا لك.',
     'Could not send the report. Try again.':
         'تعذر إرسال البلاغ. حاول مرة أخرى.',
+    'Report this request': 'الإبلاغ عن هذا الطلب',
+    'Report': 'إبلاغ',
+    'Notify me about': 'نبهني عند',
+    'requests': 'طلبات',
+    'Watch added': 'تمت إضافة التنبيه',
+    'Share as image': 'مشاركة كصورة',
+    'Join me on Blood Link': 'انضم إليّ على Blood Link',
+    'My invite code': 'رمز دعوتي',
+    'Share invite code': 'مشاركة رمز الدعوة',
+    'More options': 'خيارات إضافية',
     'Saved searches': 'عمليات البحث المحفوظة',
     'New saved search': 'بحث محفوظ جديد',
     'Any': 'الكل',

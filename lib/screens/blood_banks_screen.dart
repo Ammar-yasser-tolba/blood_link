@@ -77,10 +77,22 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
   }
 }
 
-class _BankCard extends StatelessWidget {
+class _BankCard extends StatefulWidget {
   const _BankCard({required this.item});
 
   final DirectoryListingModel item;
+
+  @override
+  State<_BankCard> createState() => _BankCardState();
+}
+
+class _BankCardState extends State<_BankCard> {
+  /// Stable stream (perf round): the card rebuilds with the list, so a
+  /// per-build stream used to resubscribe on every parent emission.
+  late final _bookingStream =
+      BookingService.myBookingStream(BookingService.bankIdFor(widget.item));
+
+  DirectoryListingModel get item => widget.item;
 
   @override
   Widget build(BuildContext context) {
@@ -158,8 +170,7 @@ class _BankCard extends StatelessWidget {
           // T4: appointment booking — "Your booking" with cancel, or the
           // booking action opening the date/slot sheet.
           StreamBuilder<BankBooking?>(
-            stream: BookingService.myBookingStream(
-                BookingService.bankIdFor(item)),
+            stream: _bookingStream,
             builder: (context, snap) {
               final BankBooking? booking = snap.data;
               if (booking != null) {

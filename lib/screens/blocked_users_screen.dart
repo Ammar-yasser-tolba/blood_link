@@ -10,8 +10,16 @@ import '../widgets/user_avatar.dart';
 
 /// Settings → Blocked users (evolution T7): live list of everyone the
 /// current user has blocked, each with an Unblock action.
-class BlockedUsersScreen extends StatelessWidget {
+class BlockedUsersScreen extends StatefulWidget {
   const BlockedUsersScreen({super.key});
+
+  @override
+  State<BlockedUsersScreen> createState() => _BlockedUsersScreenState();
+}
+
+class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
+  /// Stable stream (perf round).
+  late final _blockedUsersStream = ChatService.blockedUsersStream();
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +33,7 @@ class BlockedUsersScreen extends StatelessWidget {
             BlTopBar(title: t(context, 'Blocked users')),
             Expanded(
               child: StreamBuilder<List<BlockedUser>>(
-                stream: ChatService.blockedUsersStream(),
+                stream: _blockedUsersStream,
                 builder: (BuildContext context,
                     AsyncSnapshot<List<BlockedUser>> snap) {
                   if (snap.hasError) {

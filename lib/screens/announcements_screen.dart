@@ -68,6 +68,9 @@ class AnnouncementsScreen extends StatefulWidget {
 class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   static const String _readKey = 'announcements_read';
 
+  /// Stable stream (perf round).
+  late final _announcementsStream = AnnouncementService.stream();
+
   Set<String> _read = <String>{};
 
   @override
@@ -154,7 +157,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             BlTopBar(title: t(context, 'Announcements')),
             Expanded(
               child: StreamBuilder<List<Announcement>>(
-                stream: AnnouncementService.stream(),
+                stream: _announcementsStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(

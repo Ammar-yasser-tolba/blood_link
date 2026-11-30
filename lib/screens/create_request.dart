@@ -235,10 +235,14 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   Future<List<String>> _uploadReportPhotos(String requestId) async {
     if (_reportPhotos.isEmpty) return const <String>[];
     final List<String> urls = <String>[];
+    // Timestamped names: report paths are create-only in Storage rules,
+    // so an edit must never reuse an existing object's path.
+    final String stamp =
+        DateTime.now().millisecondsSinceEpoch.toString();
     for (int i = 0; i < _reportPhotos.length; i++) {
       try {
         final Reference ref = FirebaseStorage.instance
-            .ref('request_reports/$requestId/$i.jpg');
+            .ref('request_reports/$requestId/${stamp}_$i.jpg');
         await ref.putFile(File(_reportPhotos[i].path));
         urls.add(await ref.getDownloadURL());
       } catch (e) {
@@ -680,7 +684,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     ),
                   BlButton(
                     label: _busy
-                        ? '...'
+                        ? t(context, 'Saving…')
                         : (_isEdit
                             ? t(context, 'Save changes')
                             : t(context, 'Get Started')),

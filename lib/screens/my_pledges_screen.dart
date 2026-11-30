@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +7,7 @@ import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../services/blood_data_provider.dart';
+import '../services/pledge_service.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_top_bar.dart';
@@ -30,36 +30,10 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
   /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
   int _retryKey = 0;
 
-  /// `where(userId) + orderBy(createdAt)` needs a composite index; query
-  /// by userId only and sort client-side so the screen works with or
-  /// without the index deployed.
+  /// Bounded index stream from PledgeService (index-free query, client
+  /// sort, limit 100).
   static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-      _indexStream() {
-    final String? uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      return Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>.value(
-          const []);
-    }
-    return FirebaseFirestore.instance
-        .collection('pledge_index')
-        .where('userId', isEqualTo: uid)
-        .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) {
-      final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs =
-          snap.docs.toList(growable: true);
-      docs.sort((a, b) {
-        final DateTime? x = _ts(a.data()['createdAt']);
-        final DateTime? y = _ts(b.data()['createdAt']);
-        if (x == null && y == null) return 0;
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return y.compareTo(x);
-      });
-      return docs;
-    });
-  }
-
-  static DateTime? _ts(Object? v) => v is Timestamp ? v.toDate() : null;
+      _indexStream() => PledgeService.myPledgesIndexStream();
 
   @override
   Widget build(BuildContext context) {

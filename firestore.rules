@@ -177,9 +177,23 @@ service cloud.firestore {
         allow read: if signedIn()
             && (!exists(/databases/$(database)/documents/conversations/$(conversationId))
                 || request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds);
+        // Payload caps: .get() patterns let messages without a field pass;
+        // any present text/image/audio payload is bounded so a modified
+        // client cannot write near-1 MiB strings per message.
         allow create: if signedIn()
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
-            && request.resource.data.senderId == request.auth.uid;
+            && request.resource.data.senderId == request.auth.uid
+            && (!('text' in request.resource.data)
+                || (request.resource.data.text is string
+                    && request.resource.data.text.size() <= 4000))
+            && (!('imageBase64' in request.resource.data)
+                || request.resource.data.imageBase64.size() <= 400000)
+            && (!('audioBase64' in request.resource.data)
+                || request.resource.data.audioBase64.size() <= 950000)
+            && (!('durationMs' in request.resource.data)
+                || (request.resource.data.durationMs is int
+                    && request.resource.data.durationMs > 0
+                    && request.resource.data.durationMs <= 60000));
         // Messages are append-only except the U3 "delete for me" marker:
         // participants may only add keys under `deletedFor`.
         allow update: if signedIn()
@@ -221,7 +235,13 @@ service cloud.firestore {
           && request.resource.data.stars <= 5
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
-      allow update, delete: if false;
+      // Account deletion: the rated donor may rewrite ONLY their display
+      // name to 'Deleted user' — every other field stays immutable.
+      allow update: if signedIn()
+          && resource.data.donorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['donorName']);
+      allow delete: if false;
     }
 
     // ---- blood bank bookings (T4) ----------------------------------------
@@ -302,10 +322,19 @@ service cloud.firestore {
     // donor actually pledged — verified via the pledges subcollection.
     match /leaderboard/{entryId} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow create: if signedIn()
           && request.resource.data.markedByUid == request.auth.uid
           && request.resource.data.uid is string
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.uid));
+      allow update: if signedIn() && (
+          (request.resource.data.markedByUid == request.auth.uid
+              && request.resource.data.uid is string
+              && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.uid)))
+          // Account deletion: the donor may rewrite ONLY their display
+          // name to 'Deleted user'.
+          || (resource.data.uid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['name'])));
       allow delete: if false;
     }
 
@@ -319,7 +348,14 @@ service cloud.firestore {
           && request.resource.data.ownerId == request.auth.uid
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
-      allow update, delete: if false;
+      // Account deletion: the thanked donor may rewrite ONLY their display
+      // name to 'Deleted user' — message and every other field stay
+      // immutable.
+      allow update: if signedIn()
+          && resource.data.donorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['donorName']);
+      allow delete: if false;
     }
 
     // ---- announcements + health tips (read-only content) ------------------

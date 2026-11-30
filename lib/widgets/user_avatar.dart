@@ -122,23 +122,44 @@ class _UserAvatarState extends State<UserAvatar> {
 /// Avatar for ANOTHER user: loads their `avatarUrl` from the `users`
 /// collection, then renders through [UserAvatar] (network -> local ->
 /// default). Used by inbox rows and chat bubbles.
-class RemoteUserAvatar extends StatelessWidget {
+///
+/// Stateful so the [UserService.getUser] future is created ONCE per
+/// avatar instance — a StatelessWidget rebuild used to hand
+/// FutureBuilder a new future every time, re-firing the lookup and
+/// flashing the fallback avatar mid-resolve.
+class RemoteUserAvatar extends StatefulWidget {
   const RemoteUserAvatar({super.key, required this.userId, this.size = 76});
 
   final String? userId;
   final double size;
 
   @override
+  State<RemoteUserAvatar> createState() => _RemoteUserAvatarState();
+}
+
+class _RemoteUserAvatarState extends State<RemoteUserAvatar> {
+  Future<Map<String, dynamic>?>? _future;
+  String? _futureFor;
+
+  Future<Map<String, dynamic>?> _futureForId(String id) {
+    if (_futureFor != id) {
+      _futureFor = id;
+      _future = UserService.getUser(id);
+    }
+    return _future!;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final String? id = userId;
+    final String? id = widget.userId;
     if (id == null || id.isEmpty) {
-      return UserAvatar(size: size);
+      return UserAvatar(size: widget.size);
     }
     return FutureBuilder<Map<String, dynamic>?>(
-      future: UserService.getUser(id),
+      future: _futureForId(id),
       builder: (context, snapshot) {
         final String? url = snapshot.data?['avatarUrl'] as String?;
-        return UserAvatar(size: size, avatarUrl: url);
+        return UserAvatar(size: widget.size, avatarUrl: url);
       },
     );
   }

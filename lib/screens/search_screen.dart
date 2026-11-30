@@ -41,6 +41,9 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  /// Stable stream (perf round): created once so rebuilds never
+  /// resubscribe the badge listener.
+  late final _unreadCountStream = NotificationService.unreadCountStream();
   late final TextEditingController _controller;
 
   /// U2 combined filter bar: blood group + governorate + urgent + tag,
@@ -127,7 +130,7 @@ class _SearchScreenState extends State<SearchScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             StreamBuilder<int>(
-              stream: NotificationService.unreadCountStream(),
+              stream: _unreadCountStream,
               initialData: 0,
               builder: (context, snapshot) => BlDirectoryHeader(
                 title: t(context, 'Search'),
@@ -364,7 +367,7 @@ class _FilterBar extends StatelessWidget {
             tooltip: t(context, 'Clear'),
             padding: EdgeInsets.zero,
             constraints:
-                const BoxConstraints(minWidth: 32, minHeight: 32),
+                const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
       ],
     );
