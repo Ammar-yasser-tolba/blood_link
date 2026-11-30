@@ -127,6 +127,11 @@ class AssistantService {
         case 503:
           throw const AssistantNotConfiguredException();
         case 429:
+          // The server distinguishes its own per-IP rate limit
+          // ('rate_limited') from exhausted upstream quota ('quota').
+          if (json['error'] == 'rate_limited') {
+            throw const AssistantRateLimitedException();
+          }
           throw const AssistantQuotaException();
         case 504:
           throw const AssistantOfflineException();

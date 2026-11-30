@@ -46,6 +46,10 @@ class _AiChatScreenState extends State<AiChatScreen>
   bool _autoRead = false;
   bool _speechReady = false;
 
+  /// Field content captured when dictation starts — speech results are
+  /// APPENDED to it so typed text is never clobbered.
+  String _beforeListenText = '';
+
   /// Drives the three-dot typing indicator.
   late final AnimationController _dots = AnimationController(
     vsync: this,
@@ -103,18 +107,20 @@ class _AiChatScreenState extends State<AiChatScreen>
       _showError(t(context, 'Please wait a few seconds before sending again.'));
       return;
     }
+    // Build history BEFORE adding the new user bubble — otherwise the
+    // question reaches the server twice (once in `message`, once as the
+    // last history turn).
+    final List<AssistantTurn> history = <AssistantTurn>[
+      for (final _ChatMsg m in _messages)
+        if (!m.failed)
+          AssistantTurn(isUser: m.isUser, text: m.text),
+    ];
     setState(() {
       _sending = true;
       _messages.add(_ChatMsg.user(text));
     });
     _controller.clear();
     _scrollToEnd();
-
-    final List<AssistantTurn> history = <AssistantTurn>[
-      for (final _ChatMsg m in _messages)
-        if (!m.failed)
-          AssistantTurn(isUser: m.isUser, text: m.text),
-    ];
 
     try {
       final String reply = await AssistantService.chat(
@@ -129,7 +135,8 @@ class _AiChatScreenState extends State<AiChatScreen>
       _scrollToEnd();
       if (_autoRead) _speak(reply);
     } on AssistantRateLimitedException {
-      _failSend(t(context, 'Please wait a few seconds before sending again.'));
+      _failSend(t(context,
+          'Too many requests — please try again in a moment.'));
     } on AssistantNotConfiguredException {
       _failSend(t(context, 'The assistant is not configured on the server yet.'));
     } on AssistantQuotaException {
@@ -240,17 +247,24 @@ class _AiChatScreenState extends State<AiChatScreen>
       }
       return;
     }
+    _beforeListenText = _controller.text;
     final bool ok = await _speech.listen(
       onResult: (SpeechRecognitionResult r) {
+        // Dictation mode: recognizedWords is cumulative for this listen
+        // session, so rewriting base+words each partial result is
+        // idempotent — typed text stays, speech appends after one space.
         if (r.recognizedWords.isNotEmpty) {
-          _controller.text = r.recognizedWords;
+          final String base = _beforeListenText.trimRight();
+          _controller.text = base.isEmpty
+              ? r.recognizedWords
+              : '$base ${r.recognizedWords}';
           _controller.selection = TextSelection.collapsed(
               offset: _controller.text.length);
         }
       },
       listenOptions: SpeechListenOptions(
         localeId: 'ar_EG',
-        listenMode: ListenMode.confirmation,
+        listenMode: ListenMode.dictation,
         cancelOnError: true,
         partialResults: true,
       ),

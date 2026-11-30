@@ -949,6 +949,8 @@ class AppStrings {
         'لأغراض التوعية فقط — ليست نصيحة طبية. في الطوارئ اتصل بـ 123.',
     'Please wait a few seconds before sending again.':
         'يرجى الانتظار بضع ثوانٍ قبل الإرسال مرة أخرى.',
+    'Too many requests — please try again in a moment.':
+        'طلبات كثيرة جدًا — يرجى المحاولة مرة أخرى بعد قليل.',
     'The assistant is not configured on the server yet.':
         'المساعد غير مهيأ على الخادم بعد.',
     'Assistant limit reached — please try again later.':
