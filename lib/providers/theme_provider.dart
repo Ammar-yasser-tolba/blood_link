@@ -54,6 +54,11 @@ class ThemeProvider extends ChangeNotifier {
   ThemeMode get mode =>
       _autoDark && _inNightWindow ? ThemeMode.dark : _selected;
 
+  /// The user's explicitly chosen mode BEFORE the auto-dark override —
+  /// pickers must highlight this, not the effective [mode] (which can
+  /// read "dark" purely because the night window is active).
+  ThemeMode get selectedMode => _selected;
+
   void setMode(ThemeMode mode) {
     if (mode == _mode) return;
     _mode = mode;

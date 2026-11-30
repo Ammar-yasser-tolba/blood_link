@@ -61,8 +61,10 @@ class DonationInfoCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 _ContactRow(
                   icon: Icons.alternate_email,
-                  label: 'Info@mail.com',
-                  semanticsLabel: 'Email Info at mail dot com',
+                  // Displayed address MUST match the mailto target in
+                  // donate_us_screen.dart ('info@bloodlink.app').
+                  label: 'info@bloodlink.app',
+                  semanticsLabel: 'Email info at bloodlink dot app',
                   onTap: onEmailTap,
                 ),
                 const SizedBox(height: 6),

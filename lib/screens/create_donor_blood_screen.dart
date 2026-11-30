@@ -54,9 +54,11 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
 
   void _ensureScheduleLoaded(BuildContext context) {
     if (_scheduleLoaded) return;
-    _scheduleLoaded = true;
     final DonorModel? d = _ownDonor(context);
+    // Do NOT latch on an empty donors list — the stream may still be
+    // loading, and the schedule must hydrate once it arrives.
     if (d == null) return;
+    _scheduleLoaded = true;
     _days.addAll(d.availableDays);
     _from = _parseTod(d.availableFrom);
     _to = _parseTod(d.availableTo);
@@ -145,8 +147,20 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
     ];
   }
 
+  /// Minutes-of-day comparison for the from/to validation.
+  static int _todMin(TimeOfDay t) => t.hour * 60 + t.minute;
+
   Future<void> _submit() async {
     if (_busy) return;
+    // Schedule sanity: when both bounds are set, from must be before to
+    // (overnight windows are not supported by the availability filter).
+    if (_from != null &&
+        _to != null &&
+        _todMin(_from!) >= _todMin(_to!)) {
+      setState(() =>
+          _error = t(context, 'Start time must be before end time.'));
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;

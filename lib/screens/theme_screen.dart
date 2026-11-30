@@ -31,8 +31,10 @@ class ThemeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Highlight the SELECTED mode — `mode` may read dark purely because
+    // the auto-dark window is active, which would mis-select the picker.
     final ThemeMode current =
-        context.watch<ThemeProvider>().mode;
+        context.watch<ThemeProvider>().selectedMode;
     final List<String> options = _options(context);
     return OptionPickerScreen(
       title: t(context, 'Theme'),

@@ -91,7 +91,11 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     final Uri uri = Uri.parse(
       'https://wa.me/?text=${Uri.encodeComponent(_shareMessage(location))}',
     );
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        if (mounted) _showLinkError();
+      }
+    } catch (_) {
       if (mounted) _showLinkError();
     }
   }
@@ -99,10 +103,17 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   Future<void> _shareViaSms() async {
     final String location = await _locationText();
     if (!mounted) return;
-    final Uri uri = Uri.parse(
-      'sms:?body=${Uri.encodeComponent(_shareMessage(location))}',
+    final Uri uri = Uri(
+      scheme: 'sms',
+      queryParameters: <String, String>{
+        'body': _shareMessage(location),
+      },
     );
-    if (!await launchUrl(uri)) {
+    try {
+      if (!await launchUrl(uri)) {
+        if (mounted) _showLinkError();
+      }
+    } catch (_) {
       if (mounted) _showLinkError();
     }
   }

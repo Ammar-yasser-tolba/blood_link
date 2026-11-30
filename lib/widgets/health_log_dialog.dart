@@ -55,7 +55,8 @@ class _HealthLogDialogState extends State<HealthLogDialog> {
     if ((hb == null && sysD == null && diaD == null) ||
         (hb != null && (hb < 5 || hb > 25)) ||
         (sysD != null && (sysD < 50 || sysD > 260)) ||
-        (diaD != null && (diaD < 30 || diaD > 160))) {
+        (diaD != null && (diaD < 30 || diaD > 160)) ||
+        (sysD != null && diaD != null && diaD >= sysD)) {
       setState(() => _error = t(context, 'Enter a valid value'));
       return;
     }

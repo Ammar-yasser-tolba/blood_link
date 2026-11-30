@@ -17,6 +17,25 @@ class DonateUsScreen extends StatelessWidget {
 
   final VoidCallback? onBack;
 
+  static const String _email = 'info@bloodlink.app';
+
+  Future<void> _openEmail(BuildContext context) async {
+    final Uri uri = Uri(scheme: 'mailto', path: _email);
+    try {
+      if (!await launchUrl(uri)) {
+        if (context.mounted) _showLinkError(context);
+      }
+    } catch (_) {
+      if (context.mounted) _showLinkError(context);
+    }
+  }
+
+  static void _showLinkError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(t(context, 'Could not open the app.'))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -49,9 +68,7 @@ class DonateUsScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
                   child: DonationInfoCard(
-                    onEmailTap: () => launchUrl(
-                      Uri(scheme: 'mailto', path: 'info@bloodlink.app'),
-                    ),
+                    onEmailTap: () => _openEmail(context),
                     onPhoneTap: () =>
                         launchPhoneDialer(context, '+2010012345678'),
                   ),

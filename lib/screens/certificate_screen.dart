@@ -59,13 +59,14 @@ class _CertificateScreenState extends State<CertificateScreen> {
     if (_sharing) return;
     setState(() => _sharing = true);
     try {
-      final RenderRepaintBoundary boundary = _cardKey.currentContext!
-          .findRenderObject()! as RenderRepaintBoundary;
+      final RenderRepaintBoundary? boundary = _cardKey.currentContext
+          ?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
       final ui.Image image = await boundary.toImage(pixelRatio: 3);
       final ByteData? bytes =
           await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
-      if (bytes == null) return;
+      if (bytes == null || !mounted) return;
       await SharePlus.instance.share(
         ShareParams(
           files: <XFile>[
@@ -77,6 +78,14 @@ class _CertificateScreenState extends State<CertificateScreen> {
           ],
         ),
       );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content:
+                  Text(t(context, 'Could not share the certificate.'))),
+        );
+      }
     } finally {
       if (mounted) setState(() => _sharing = false);
     }

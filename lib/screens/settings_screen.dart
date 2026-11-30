@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -39,8 +41,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notificationsEnabled;
   late bool _leaderboardOptIn;
-  late bool _assistantEnabled;
-  late bool _assistantAutoRead;
   late bool _vibrateOnNotifications;
 
   /// T12: fresh email-verification state, reloaded on open so a user who
@@ -66,8 +66,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _notificationsEnabled = AppPrefs.notificationsEnabled;
     _leaderboardOptIn = AppPrefs.leaderboardOptIn;
-    _assistantEnabled = AppPrefs.assistantEnabled;
-    _assistantAutoRead = AppPrefs.assistantAutoRead;
     _vibrateOnNotifications = AppPrefs.vibrateOnNotifications;
     _loadNotifyPrefs();
     _loadVerification();
@@ -146,13 +144,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+    final String contactName = nameCtrl.text.trim();
+    final String contactPhone = phoneCtrl.text.trim();
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
     if (saved != true || !mounted) return;
     final UserProvider users = context.read<UserProvider>();
     await UserService.updateFields(
       users,
       <String, Object?>{
-        'emergencyContactName': nameCtrl.text.trim(),
-        'emergencyPhone': phoneCtrl.text.trim(),
+        'emergencyContactName': contactName,
+        'emergencyPhone': contactPhone,
       },
     );
     if (!mounted) return;
@@ -172,11 +174,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
+  /// Persists a settings flag to Firestore; on failure the optimistic
+  /// local state is rolled back and the user sees an error snackbar.
+  Future<void> _persistToggle({
+    required Map<String, Object?> fields,
+    required void Function() applyLocal,
+    required void Function() rollbackLocal,
+  }) async {
+    applyLocal();
+    final bool ok = await UserService.updateRaw(fields);
+    if (ok || !mounted) return;
+    rollbackLocal();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t(context, 'Something went wrong. Try again.')),
+    ));
+  }
+
   void _setNotifyPref(String category, bool value) {
     setState(() => _notifyPrefs[category] = value);
     AppPrefs.setNotificationAllowed(category, value);
-    UserService.updateRaw(
-        <String, Object?>{_notifyFields[category]!: value});
+    unawaited(_persistToggle(
+      fields: <String, Object?>{_notifyFields[category]!: value},
+      applyLocal: () {},
+      rollbackLocal: () {
+        setState(() => _notifyPrefs[category] = !value);
+        AppPrefs.setNotificationAllowed(category, !value);
+      },
+    ));
   }
 
   String _notifyLabel(BuildContext context, String category) =>
@@ -191,22 +215,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _setLeaderboardOptIn(bool value) {
     setState(() => _leaderboardOptIn = value);
     AppPrefs.setLeaderboardOptIn(value);
-    UserService.updateRaw(<String, Object?>{'leaderboardOptIn': value});
+    unawaited(_persistToggle(
+      fields: <String, Object?>{'leaderboardOptIn': value},
+      applyLocal: () {},
+      rollbackLocal: () {
+        setState(() => _leaderboardOptIn = !value);
+        AppPrefs.setLeaderboardOptIn(!value);
+      },
+    ));
   }
 
   void _setNotifications(bool value) {
     setState(() => _notificationsEnabled = value);
     AppPrefs.setNotificationsEnabled(value);
-    UserService.updateRaw(<String, Object?>{'notificationsEnabled': value});
+    unawaited(_persistToggle(
+      fields: <String, Object?>{'notificationsEnabled': value},
+      applyLocal: () {},
+      rollbackLocal: () {
+        setState(() => _notificationsEnabled = !value);
+        AppPrefs.setNotificationsEnabled(!value);
+      },
+    ));
   }
 
   void _setAssistantEnabled(bool value) {
-    setState(() => _assistantEnabled = value);
     AppPrefs.setAssistantEnabled(value);
   }
 
   void _setAssistantAutoRead(bool value) {
-    setState(() => _assistantAutoRead = value);
     AppPrefs.setAssistantAutoRead(value);
   }
 
@@ -228,10 +264,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (picked == null || !mounted) return;
-    tp.setAutoDarkHours(
-      isStart ? picked.hour : tp.autoDarkStart,
-      isStart ? tp.autoDarkEnd : picked.hour,
-    );
+    final int newStart =
+        isStart ? picked.hour : tp.autoDarkStart;
+    final int newEnd = isStart ? tp.autoDarkEnd : picked.hour;
+    // Identical hours make the window empty (auto-dark would never
+    // activate) — reject with a localized message instead.
+    if (newStart == newEnd) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            'Start and end time must be different for auto dark mode.')),
+      ));
+      return;
+    }
+    tp.setAutoDarkHours(newStart, newEnd);
   }
 
   void _shareApp() {
@@ -398,17 +443,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
             _SectionLabel(t(context, 'Accessibility').toUpperCase()),
-            _SettingsRow(
-              label: t(context, 'Floating assistant'),
-              icon: Icons.accessibility_new,
-              switchValue: _assistantEnabled,
-              onSwitchChanged: _setAssistantEnabled,
+            // Live notifiers: these rows must reflect changes made
+            // elsewhere (e.g. the chat screen's auto-read toggle).
+            ValueListenableBuilder<bool>(
+              valueListenable: AppPrefs.assistantEnabledListenable,
+              builder: (context, enabled, _) => _SettingsRow(
+                label: t(context, 'Floating assistant'),
+                icon: Icons.accessibility_new,
+                switchValue: enabled,
+                onSwitchChanged: _setAssistantEnabled,
+              ),
             ),
-            _SettingsRow(
-              label: t(context, 'Auto-read assistant replies'),
-              icon: Icons.record_voice_over_outlined,
-              switchValue: _assistantAutoRead,
-              onSwitchChanged: _setAssistantAutoRead,
+            ValueListenableBuilder<bool>(
+              valueListenable: AppPrefs.assistantAutoReadListenable,
+              builder: (context, autoRead, _) => _SettingsRow(
+                label: t(context, 'Auto-read assistant replies'),
+                icon: Icons.record_voice_over_outlined,
+                switchValue: autoRead,
+                onSwitchChanged: _setAssistantAutoRead,
+              ),
             ),
             _SettingsRow(
               label: t(context, 'Vibrate on notifications'),

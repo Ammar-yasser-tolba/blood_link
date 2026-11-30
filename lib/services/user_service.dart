@@ -271,18 +271,21 @@ class UserService {
   }
 
   /// Firestore-only merge write for fields not held by UserProvider
-  /// (e.g. settings toggles).
-  static Future<void> updateRaw(Map<String, Object?> fields) async {
+  /// (e.g. settings toggles). Returns false when the write fails so
+  /// callers can surface the error instead of silently diverging.
+  static Future<bool> updateRaw(Map<String, Object?> fields) async {
     final String? id = uid;
-    if (id == null) return;
+    if (id == null) return false;
     try {
       await _col.doc(id).set(<String, dynamic>{
         ...fields,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       _forgetUserDoc(id);
+      return true;
     } catch (e) {
       debugPrint('updateRaw failed: $e');
+      return false;
     }
   }
 
