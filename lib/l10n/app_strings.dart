@@ -786,6 +786,15 @@ class AppStrings {
     'Announcements': 'الإعلانات',
     'No announcements yet. Official news will appear here.':
         'لا توجد إعلانات بعد. ستظهر الأخبار الرسمية هنا.',
+    'New announcement': 'إعلان جديد',
+    'Title (English)': 'العنوان (بالإنجليزية)',
+    'Title (Arabic)': 'العنوان (بالعربية)',
+    'Body (English)': 'النص (بالإنجليزية)',
+    'Body (Arabic)': 'النص (بالعربية)',
+    'Post': 'نشر',
+    'Announcement posted': 'تم نشر الإعلان',
+    'Could not post the announcement. Try again.':
+        'تعذر نشر الإعلان. حاول مرة أخرى.',
     'Health Tips': 'نصائح صحية',
     'Search health tips': 'ابحث في النصائح الصحية',
     'No health tips yet. Articles will appear here.':
@@ -1069,6 +1078,19 @@ class AppStrings {
         'افتح شاشة إنشاء طلب، واملأ مجموعة دم المريض والكمية المطلوبة '
         'والمستشفى وبيانات التواصل، ثم اضغط ابدأ. يظهر طلبك في قائمة طلبات '
         'الدم فورًا.',
+
+    // --- Screen reader (spoken content) ---
+    'Speaking…': 'أتحدث…',
+    'Stop': 'إيقاف',
+    'more items': 'عناصر أخرى',
+    'scroll for more': 'مرّر للأسفل لعرض المزيد',
+    'Blood banks': 'بنوك الدم',
+    'Profile': 'الملف الشخصي',
+    'Emergency': 'الطوارئ',
+    'Leaderboard': 'المتصدرون',
+    'Watchlist': 'قائمة المفضلة',
+    'For example: home, search, requests, inbox, settings.':
+        'على سبيل المثال: الرئيسية، بحث، طلبات، البريد، الإعدادات.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

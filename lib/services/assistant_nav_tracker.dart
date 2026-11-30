@@ -18,7 +18,12 @@ class AssistantNavTracker {
   static final ValueNotifier<String?> currentScreenName =
       ValueNotifier<String?>(null);
 
-  static final List<String> _stack = <String>[];
+  /// Stack entries pair the screen name with the Route instance that
+  /// produced it, so legitimate pushes of the SAME screen type (e.g. two
+  /// different chats or profiles) are tracked as separate entries —
+  /// name-only dedupe used to drop them and left a wrong "underlying"
+  /// screen after the pop.
+  static final List<_NavEntry> _stack = <_NavEntry>[];
 
   /// The whole stack was replaced by one screen (login reset, etc.).
   /// Called directly by `AppNavigator.resetTo` because the
@@ -26,47 +31,89 @@ class AssistantNavTracker {
   static void reset(String name) {
     _stack
       ..clear()
-      ..add(name);
+      ..add(_NavEntry(name));
     currentScreenName.value = name;
   }
 
-  /// A named page route was pushed. A repeat of the current top name is
-  /// treated as a replace (dedupes the reset()+didPush pair).
-  static void pushedName(String name) {
-    if (_stack.isEmpty || _stack.last != name) _stack.add(name);
+  /// A named page route was pushed. Always recorded — same-type pushes
+  /// with different arguments are distinct screens. A route-less entry
+  /// left by [reset] adopts the incoming route instead of duplicating.
+  static void pushedName(String name, [Route<dynamic>? route]) {
+    final _NavEntry? last = _stack.isEmpty ? null : _stack.last;
+    if (last != null && last.name == name && last.route == null) {
+      last.route = route;
+    } else {
+      _stack.add(_NavEntry(name, route));
+    }
     currentScreenName.value = name;
   }
 
   /// Top screen was replaced in place (pushReplacement / didReplace).
-  static void replacedName(String name) {
-    if (_stack.isEmpty) {
-      _stack.add(name);
+  static void replacedName(
+      String name, Route<dynamic>? oldRoute, Route<dynamic>? newRoute) {
+    final int idx = _indexOfRoute(oldRoute);
+    if (idx >= 0) {
+      _stack[idx] = _NavEntry(name, newRoute);
+    } else if (_stack.isEmpty) {
+      _stack.add(_NavEntry(name, newRoute));
     } else {
-      _stack[_stack.length - 1] = name;
+      _stack[_stack.length - 1] = _NavEntry(name, newRoute);
     }
     currentScreenName.value = name;
   }
 
-  /// Top PAGE route was popped. Only pops when the name matches the top
-  /// entry — out-of-order unnamed routes are ignored by the observer.
-  static void poppedName(String name) {
-    if (_stack.isNotEmpty && _stack.last == name) _stack.removeLast();
+  /// A named route was popped. Removes the entry for THAT route instance
+  /// (falling back to a top-name match) so out-of-order pops unwind the
+  /// correct screen.
+  static void poppedName(String name, [Route<dynamic>? route]) {
+    final int idx = _indexOfRoute(route);
+    if (idx >= 0) {
+      _stack.removeAt(idx);
+    } else if (_stack.isNotEmpty && _stack.last.name == name) {
+      _stack.removeLast();
+    }
     currentScreenName.value =
-        _stack.isEmpty ? null : _stack.last;
+        _stack.isEmpty ? null : _stack.last.name;
   }
 
   /// A named route was removed without a pop (pushAndRemoveUntil, etc.).
-  /// Removes the LAST matching entry so duplicates unwind correctly.
-  static void removedName(String name) {
-    for (int i = _stack.length - 1; i >= 0; i--) {
-      if (_stack[i] == name) {
-        _stack.removeAt(i);
-        break;
+  /// Removes the entry bound to THAT route instance. The name fallback
+  /// only applies when no route was supplied — a provided route that is
+  /// not tracked (e.g. already cleared by [reset]) must not remove a
+  /// same-named NEW entry.
+  static void removedName(String name, [Route<dynamic>? route]) {
+    int idx = _indexOfRoute(route);
+    if (idx < 0 && route == null) {
+      for (int i = _stack.length - 1; i >= 0; i--) {
+        if (_stack[i].name == name) {
+          idx = i;
+          break;
+        }
       }
     }
+    if (idx >= 0) _stack.removeAt(idx);
     currentScreenName.value =
-        _stack.isEmpty ? null : _stack.last;
+        _stack.isEmpty ? null : _stack.last.name;
   }
+
+  /// Index of the entry bound to [route], or -1. Entries created by
+  /// [reset] have no route and never match.
+  static int _indexOfRoute(Route<dynamic>? route) {
+    if (route == null) return -1;
+    for (int i = _stack.length - 1; i >= 0; i--) {
+      if (identical(_stack[i].route, route)) return i;
+    }
+    return -1;
+  }
+}
+
+/// One tracked screen: its route-settings name plus the Route instance
+/// that pushed it (null for the synthetic entry created by [reset]).
+class _NavEntry {
+  _NavEntry(this.name, [this.route]);
+
+  final String name;
+  Route<dynamic>? route;
 }
 
 /// NavigatorObserver that feeds [AssistantNavTracker] and counts
@@ -99,7 +146,7 @@ class AssistantRouteObserver extends NavigatorObserver {
       return;
     }
     final String? name = _pageName(route);
-    if (name != null) AssistantNavTracker.pushedName(name);
+    if (name != null) AssistantNavTracker.pushedName(name, route);
   }
 
   @override
@@ -109,7 +156,7 @@ class AssistantRouteObserver extends NavigatorObserver {
       return;
     }
     final String? name = _pageName(route);
-    if (name != null) AssistantNavTracker.poppedName(name);
+    if (name != null) AssistantNavTracker.poppedName(name, route);
   }
 
   @override
@@ -121,7 +168,9 @@ class AssistantRouteObserver extends NavigatorObserver {
       return;
     }
     final String? name = _pageName(newRoute);
-    if (name != null) AssistantNavTracker.replacedName(name);
+    if (name != null) {
+      AssistantNavTracker.replacedName(name, oldRoute, newRoute);
+    }
   }
 
   @override
@@ -131,6 +180,6 @@ class AssistantRouteObserver extends NavigatorObserver {
       return;
     }
     final String? name = _pageName(route);
-    if (name != null) AssistantNavTracker.removedName(name);
+    if (name != null) AssistantNavTracker.removedName(name, route);
   }
 }

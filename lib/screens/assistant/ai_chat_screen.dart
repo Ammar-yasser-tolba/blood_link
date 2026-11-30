@@ -97,7 +97,16 @@ class _AiChatScreenState extends State<AiChatScreen>
 
   Future<void> _initSpeech() async {
     try {
-      _speechReady = await _speech.initialize(
+      _speechReady = await _initSpeechEngine();
+    } catch (_) {
+      _speechReady = false;
+    }
+  }
+
+  /// Single initialize path — the status/error callbacks must be passed
+  /// EVERY time (including the lazy re-init in [_toggleListen]) or the
+  /// listening flag gets stuck true and the mic stays disabled.
+  Future<bool> _initSpeechEngine() => _speech.initialize(
         onError: (_) {},
         onStatus: (String status) {
           if (status == 'done' || status == 'notListening') {
@@ -105,10 +114,6 @@ class _AiChatScreenState extends State<AiChatScreen>
           }
         },
       );
-    } catch (_) {
-      _speechReady = false;
-    }
-  }
 
   Future<void> _initTts() async {
     try {
@@ -326,7 +331,11 @@ class _AiChatScreenState extends State<AiChatScreen>
       return;
     }
     if (!_speechReady) {
-      _speechReady = await _speech.initialize();
+      try {
+        _speechReady = await _initSpeechEngine();
+      } catch (_) {
+        _speechReady = false;
+      }
       if (!mounted) return;
       if (!_speechReady) {
         _showError(t(context, 'Speech recognition is not available on this device.'));
@@ -343,28 +352,35 @@ class _AiChatScreenState extends State<AiChatScreen>
       return;
     }
     _beforeListenText = _controller.text;
-    final bool ok = await _speech.listen(
-      onResult: (SpeechRecognitionResult r) {
-        // Dictation mode: recognizedWords is cumulative for this listen
-        // session, so rewriting base+words each partial result is
-        // idempotent — typed text stays, speech appends after one space.
-        if (r.recognizedWords.isNotEmpty) {
-          final String base = _beforeListenText.trimRight();
-          _controller.text = base.isEmpty
-              ? r.recognizedWords
-              : '$base ${r.recognizedWords}';
-          _controller.selection = TextSelection.collapsed(
-              offset: _controller.text.length);
-        }
-      },
-      listenOptions: SpeechListenOptions(
-        localeId: (AppPrefs.language ?? 'en') == 'ar' ? 'ar_EG' : 'en_US',
-        listenMode: ListenMode.dictation,
-        cancelOnError: true,
-        partialResults: true,
-      ),
-    );
-    if (mounted) setState(() => _listening = ok);
+    // listen() returns Future<dynamic> resolving to nothing — its result
+    // is NOT a bool; check isListening after awaiting instead.
+    try {
+      await _speech.listen(
+        onResult: (SpeechRecognitionResult r) {
+          // Dictation mode: recognizedWords is cumulative for this listen
+          // session, so rewriting base+words each partial result is
+          // idempotent — typed text stays, speech appends after one space.
+          if (!mounted) return;
+          if (r.recognizedWords.isNotEmpty) {
+            final String base = _beforeListenText.trimRight();
+            _controller.text = base.isEmpty
+                ? r.recognizedWords
+                : '$base ${r.recognizedWords}';
+            _controller.selection = TextSelection.collapsed(
+                offset: _controller.text.length);
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          localeId: (AppPrefs.language ?? 'en') == 'ar' ? 'ar_EG' : 'en_US',
+          listenMode: ListenMode.dictation,
+          cancelOnError: true,
+          partialResults: true,
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 4),
+        ),
+      );
+    } catch (_) {}
+    if (mounted) setState(() => _listening = _speech.isListening);
   }
 
   // ---------- Build ----------

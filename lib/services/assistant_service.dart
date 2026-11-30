@@ -176,57 +176,25 @@ class AssistantService {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
-      final HttpClientRequest req = await client.postUrl(uri);
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode(<String, dynamic>{
-        'message': text,
-        'language': language == 'ar' ? 'ar' : 'en',
-        'history': history
-            .map((AssistantTurn t) => <String, String>{
-                  'role': t.isUser ? 'user' : 'assistant',
-                  'content': t.text,
-                })
-            .toList(growable: false),
-        if (personal != null && personal.isNotEmpty) 'personal': personal,
-      }));
+      // Caller-supplied history is capped too — the 12-turn limit must
+      // hold for the request payload, not just the internal session list.
+      final List<AssistantTurn> cappedHistory = history.length > _historyCap
+          ? history.sublist(history.length - _historyCap)
+          : history;
       // Server budget: 20 s upstream (x2 only on a model-name fallback)
-      // + overhead. 45 s keeps the client strictly above the server.
-      final HttpClientResponse res = await req.close().timeout(
-            const Duration(seconds: 45),
-            onTimeout: () => throw const AssistantOfflineException(),
-          );
-      final String body = await utf8.decodeStream(res);
-      final Map<String, dynamic> json =
-          body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map<String, dynamic>;
-
-      switch (res.statusCode) {
-        case 200:
-          final String? reply = json['reply'] as String?;
-          if (reply == null || reply.trim().isEmpty) {
-            throw const AssistantUpstreamException();
-          }
-          _lastSendAt = DateTime.now();
-          _remember(AssistantTurn(isUser: true, text: text));
-          _remember(AssistantTurn(isUser: false, text: reply.trim()));
-          return AssistantReply(
-            text: reply.trim(),
-            source: json['source'] == 'kb' ? 'kb' : 'ai',
-            topic: json['topic'] as String?,
-          );
-        case 503:
-          throw const AssistantNotConfiguredException();
-        case 429:
-          // The server distinguishes its own per-IP rate limit
-          // ('rate_limited') from exhausted upstream quota ('quota').
-          if (json['error'] == 'rate_limited') {
-            throw const AssistantRateLimitedException();
-          }
-          throw const AssistantQuotaException();
-        case 504:
-          throw const AssistantTimeoutException();
-        default:
-          throw const AssistantUpstreamException();
-      }
+      // + overhead. 45 s covers request, response headers AND body
+      // decode — a stalled body must not hang the UI forever.
+      return await _sendAndDecode(
+        client,
+        uri,
+        text,
+        language,
+        cappedHistory,
+        personal,
+      ).timeout(
+        const Duration(seconds: 45),
+        onTimeout: () => throw const AssistantOfflineException(),
+      );
     } on SocketException {
       throw const AssistantOfflineException();
     } on HttpException {
@@ -241,6 +209,67 @@ class AssistantService {
       throw const AssistantUpstreamException();
     } finally {
       client.close();
+    }
+  }
+
+  /// Performs the HTTP round-trip (request + headers + full body decode)
+  /// and maps the response. Called inside [chat]'s single 45 s timeout.
+  static Future<AssistantReply> _sendAndDecode(
+    HttpClient client,
+    Uri uri,
+    String text,
+    String language,
+    List<AssistantTurn> history,
+    Map<String, Object?>? personal,
+  ) async {
+    final HttpClientRequest req = await client.postUrl(uri);
+    req.headers.contentType = ContentType.json;
+    if (assistantApiKey.isNotEmpty) {
+      req.headers.set('x-assistant-key', assistantApiKey);
+    }
+    req.write(jsonEncode(<String, dynamic>{
+      'message': text,
+      'language': language == 'ar' ? 'ar' : 'en',
+      'history': history
+          .map((AssistantTurn t) => <String, String>{
+                'role': t.isUser ? 'user' : 'assistant',
+                'content': t.text,
+              })
+          .toList(growable: false),
+      if (personal != null && personal.isNotEmpty) 'personal': personal,
+    }));
+    final HttpClientResponse res = await req.close();
+    final String body = await utf8.decodeStream(res);
+    final Map<String, dynamic> json =
+        body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map<String, dynamic>;
+
+    switch (res.statusCode) {
+      case 200:
+        final String? reply = json['reply'] as String?;
+        if (reply == null || reply.trim().isEmpty) {
+          throw const AssistantUpstreamException();
+        }
+        _lastSendAt = DateTime.now();
+        _remember(AssistantTurn(isUser: true, text: text));
+        _remember(AssistantTurn(isUser: false, text: reply.trim()));
+        return AssistantReply(
+          text: reply.trim(),
+          source: json['source'] == 'kb' ? 'kb' : 'ai',
+          topic: json['topic'] as String?,
+        );
+      case 503:
+        throw const AssistantNotConfiguredException();
+      case 429:
+        // The server distinguishes its own per-IP rate limit
+        // ('rate_limited') from exhausted upstream quota ('quota').
+        if (json['error'] == 'rate_limited') {
+          throw const AssistantRateLimitedException();
+        }
+        throw const AssistantQuotaException();
+      case 504:
+        throw const AssistantTimeoutException();
+      default:
+        throw const AssistantUpstreamException();
     }
   }
 

@@ -4,8 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:speech_to_text/speech_to_text.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
@@ -13,16 +14,13 @@ import '../core/utils/phone_launcher.dart';
 import '../l10n/app_strings.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/assistant/ai_chat_screen.dart';
-import '../screens/blood_donor.dart';
-import '../screens/blood_request_screen.dart';
-import '../screens/inbox_screen.dart';
-import '../screens/more_screen.dart';
-import '../screens/settings_screen.dart';
 import '../services/app_prefs.dart';
 import '../services/assistant_nav_tracker.dart';
 import '../services/auth_service.dart';
 import '../services/in_app_banner.dart';
+import '../services/screen_content_registry.dart';
 import '../services/screen_reader_registry.dart';
+import 'assistant_commands.dart';
 import 'bl/bl_card.dart';
 
 /// Screens where the floating assistant must stay hidden (pre-auth /
@@ -195,6 +193,11 @@ class _AssistantSheetState extends State<_AssistantSheet> {
   Future<void> _initSpeech() async {
     try {
       _speechReady = await _speech.initialize(
+        onError: (SpeechRecognitionError _) {
+          // STT failures (no match, service died, permission revoked)
+          // must never leave the mic button stuck in "Listening…".
+          if (mounted && _listening) setState(() => _listening = false);
+        },
         onStatus: (String status) {
           if ((status == 'done' || status == 'notListening') &&
               mounted) {
@@ -209,6 +212,10 @@ class _AssistantSheetState extends State<_AssistantSheet> {
 
   Future<void> _initTts() async {
     try {
+      // Set the engine language from the APP locale up-front so Arabic UI
+      // text is not misdetected as English by the per-string heuristic.
+      await _tts.setLanguage(
+          (AppPrefs.language ?? 'en') == 'ar' ? 'ar-EG' : 'en-US');
       await _tts.setSpeechRate(0.45);
       await _tts.awaitSpeakCompletion(false);
     } catch (_) {}
@@ -251,19 +258,79 @@ class _AssistantSheetState extends State<_AssistantSheet> {
   }
 
   void _readScreen() {
-    final String key = ScreenReaderRegistry.summaryKeyFor(
-        AssistantNavTracker.currentScreenName.value);
-    final String text = _speakKeyNow(key);
+    final String? screenName =
+        AssistantNavTracker.currentScreenName.value;
+    final BuildContext? root = _rootNavContext();
+    // Capture localized strings BEFORE the sheet pops — the State (and
+    // its `context`) is disposed by pop().
+    final String fallback = _speakKeyNow(
+        ScreenReaderRegistry.summaryKeyFor(screenName));
+    final String speakingLabel = _speakKeyNow('Speaking…');
+    final String stopLabel = _speakKeyNow('Stop');
     Navigator.of(context).pop();
     // Small delay so the sheet finishes dismissing before speech starts.
-    Future<void>.delayed(const Duration(milliseconds: 250), () {
-      _speakText(text);
+    Future<void>.delayed(const Duration(milliseconds: 300), () async {
+      String text = fallback;
+      if (root != null && root.mounted) {
+        try {
+          final String? described =
+              await ScreenContentRegistry.describe(root, screenName);
+          if (described != null) text = described;
+        } catch (_) {}
+      }
+      ScaffoldMessengerState? messenger;
+      try {
+        messenger = (root != null && root.mounted)
+            ? ScaffoldMessenger.of(root)
+            : null;
+      } catch (_) {}
+      // "Speaking… / tap to stop" affordance — a snackbar with a Stop
+      // action while the utterance runs.
+      messenger?.showSnackBar(SnackBar(
+        content: Text(speakingLabel),
+        duration: const Duration(minutes: 5),
+        action: SnackBarAction(
+          label: stopLabel,
+          onPressed: () {
+            try {
+              _tts.stop();
+            } catch (_) {}
+            messenger?.hideCurrentSnackBar();
+          },
+        ),
+      ));
+      try {
+        _tts.setCompletionHandler(() {
+          try {
+            messenger?.hideCurrentSnackBar();
+          } catch (_) {}
+        });
+      } catch (_) {}
+      await _speakText(text);
     });
   }
 
   Future<void> _voiceCommand() async {
     if (!_speechReady) {
-      _speechReady = await _speech.initialize();
+      // Re-init WITH the same callbacks as _initSpeech — dropping them
+      // here used to leave _listening stuck and errors silent.
+      try {
+        _speechReady = await _speech.initialize(
+          onError: (SpeechRecognitionError _) {
+            if (mounted && _listening) {
+              setState(() => _listening = false);
+            }
+          },
+          onStatus: (String status) {
+            if ((status == 'done' || status == 'notListening') &&
+                mounted) {
+              setState(() => _listening = false);
+            }
+          },
+        );
+      } catch (_) {
+        _speechReady = false;
+      }
       if (!mounted) return;
       if (!_speechReady) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -283,47 +350,66 @@ class _AssistantSheetState extends State<_AssistantSheet> {
       ));
       return;
     }
-    final bool ok = await _speech.listen(
-      onResult: (SpeechRecognitionResult r) {
-        if (r.finalResult && r.recognizedWords.isNotEmpty) {
-          _handleCommand(r.recognizedWords);
-        }
-      },
-      listenOptions: SpeechListenOptions(
-        localeId: (AppPrefs.language ?? 'en') == 'ar' ? 'ar_EG' : 'en_US',
-        listenMode: ListenMode.confirmation,
-        cancelOnError: true,
-        partialResults: false,
-      ),
-    );
-    if (mounted) setState(() => _listening = ok);
+    // listen() returns Future<dynamic> resolving to NOTHING — treating
+    // its result as bool used to throw a TypeError that looked exactly
+    // like "the mic button does nothing". Check isListening instead.
+    try {
+      await _speech.listen(
+        onResult: (SpeechRecognitionResult r) {
+          if (r.finalResult && r.recognizedWords.isNotEmpty) {
+            _handleCommand(r.recognizedWords);
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          localeId:
+              (AppPrefs.language ?? 'en') == 'ar' ? 'ar_EG' : 'en_US',
+          listenMode: ListenMode.confirmation,
+          cancelOnError: true,
+          partialResults: false,
+          // Auto-stop so the mic never listens forever.
+          listenFor: const Duration(seconds: 8),
+          pauseFor: const Duration(seconds: 3),
+        ),
+      );
+    } catch (_) {}
+    if (!mounted) return;
+    if (!_speech.isListening) {
+      // listen() returned false or threw — STT gave no feedback at all
+      // before, which looked like "the button does nothing".
+      setState(() => _listening = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            'Speech recognition is not available on this device.')),
+      ));
+      return;
+    }
+    setState(() => _listening = true);
   }
 
   void _handleCommand(String raw) {
+    // A late finalResult can arrive after the sheet was dismissed —
+    // every context use below would throw on the dead State.
+    if (!mounted) return;
     final String cmd = raw.trim().toLowerCase();
     // Resolve everything BEFORE popping — the sheet State dies on pop.
     Widget? target;
     bool dialAmbulance = false;
-    if (cmd.contains('الطلبات') || cmd.contains('طلب') ||
-        cmd.contains('requests') || cmd.contains('request')) {
-      target = const BloodRequestScreen();
-    } else if (cmd.contains('المتبرعين') || cmd.contains('متبرع') ||
-        cmd.contains('donors') || cmd.contains('donor')) {
-      target = const BloodDonorScreen();
-    } else if (cmd.contains('المزيد') || cmd.contains('more')) {
-      target = const MoreScreen();
-    } else if (cmd.contains('الرسائل') || cmd.contains('رسالة') ||
-        cmd.contains('inbox') || cmd.contains('chat')) {
-      target = const InboxScreen();
-    } else if (cmd.contains('الإعدادات') ||
-        cmd.contains('اعدادات') || cmd.contains('settings')) {
-      target = const SettingsScreen();
-    } else if (cmd.contains('الإسعاف') ||
-        cmd.contains('اسعاف') || cmd.contains('ambulance') ||
-        cmd.contains('123')) {
+    // Ambulance first — '123' and the Arabic terms are unambiguous.
+    if (cmd.contains('اسعاف') || cmd.contains('إسعاف') ||
+        cmd.contains('ambulance') || cmd.contains('123')) {
       dialAmbulance = true;
+    } else {
+      // Ordered phrase map — first match wins (specific before generic).
+      for (final AssistantCommand c in assistantCommands) {
+        if (c.phrases.any((String p) => cmd.contains(p))) {
+          target = c.screen;
+          break;
+        }
+      }
     }
     final String notRecognized = t(context, 'Command not recognized');
+    final String examples =
+        t(context, 'For example: home, search, requests, inbox, settings.');
     final BuildContext? root = _rootNavContext();
     Navigator.of(context).pop();
     if (root == null) return;
@@ -336,9 +422,9 @@ class _AssistantSheetState extends State<_AssistantSheet> {
       AppNavigator.push(root, target);
       return;
     }
-    // Unmatched: speak the message and reopen the sheet.
-    _speakText(notRecognized);
-    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+    // Unmatched: speak the message + a few examples, reopen the sheet.
+    _speakText('$notRecognized $examples');
+    Future<void>.delayed(const Duration(milliseconds: 3500), () {
       _openSheetFromRoot();
     });
   }
