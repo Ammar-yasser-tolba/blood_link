@@ -8,6 +8,13 @@ import 'content_service.dart';
 class VolunteerService {
   VolunteerService._();
 
+  static CollectionReference<Map<String, dynamic>> get _col =>
+      FirebaseFirestore.instance.collection('volunteers');
+
+  /// Signs up: the PUBLIC doc carries only display fields (name, role
+  /// hints, city...) — `mobile` is written to the owner-only
+  /// `private/contact` subcollection so the public list never exposes
+  /// phone numbers.
   static Future<bool> signUp({
     required String name,
     required String mobile,
@@ -17,19 +24,25 @@ class VolunteerService {
     String? bloodGroup,
     String? notes,
   }) async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
     try {
-      await FirebaseFirestore.instance.collection('volunteers').add(
-          <String, dynamic>{
-            'name': name,
-            'mobile': mobile,
-            'email': email,
-            'city': city,
-            'country': country,
-            'bloodGroup': bloodGroup,
-            'notes': notes,
-            'ownerId': FirebaseAuth.instance.currentUser?.uid,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+      final DocumentReference<Map<String, dynamic>> ref =
+          await _col.add(<String, dynamic>{
+        'name': name,
+        'email': email,
+        'city': city,
+        'country': country,
+        'bloodGroup': bloodGroup,
+        'notes': notes,
+        'ownerId': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      // Private contact doc — readable only by the owner per rules.
+      await ref.collection('private').doc('contact').set(<String, dynamic>{
+        'mobile': mobile,
+        'ownerId': uid,
+      });
       return true;
     } catch (e) {
       debugPrint('volunteer signUp failed: $e');
@@ -40,9 +53,9 @@ class VolunteerService {
   /// Live list of volunteers, newest first — the same collection [signUp]
   /// writes to, so new sign-ups appear for everyone immediately.
   static Stream<List<Volunteer>> volunteersStream() {
-    return FirebaseFirestore.instance
-        .collection('volunteers')
+    return _col
         .orderBy('createdAt', descending: true)
+        .limit(50)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
