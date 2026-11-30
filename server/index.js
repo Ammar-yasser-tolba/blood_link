@@ -36,6 +36,9 @@ const SYSTEM_PROMPT = [
 ].join('\n');
 
 const app = express();
+// Render sits behind a proxy — trust the first hop so req.ip is the real
+// client IP for the per-IP rate limit.
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '256kb' }));
 
 // --- Per-IP rate limit: 20 req/min -------------------------------------
@@ -86,7 +89,11 @@ app.post('/assistant/chat', async (req, res) => {
   const language = body.language === 'ar' ? 'ar' : 'en';
 
   const contents = [
-    ...history.map((h) => ({ role: h.role, parts: [{ text: h.content }] })),
+    // Gemini requires 'model' (not 'assistant') for prior assistant turns.
+    ...history.map((h) => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: h.content }],
+    })),
     { role: 'user', parts: [{ text: message }] },
   ];
 
@@ -104,7 +111,7 @@ app.post('/assistant/chat', async (req, res) => {
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents,
           generationConfig: {
-            maxOutputTokens: 400,
+            maxOutputTokens: 700,
             temperature: 0.4,
           },
         }),

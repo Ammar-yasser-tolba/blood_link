@@ -45,7 +45,7 @@ Browser: http://localhost:3000/health → `{"ok":true,"model":"gemini-2.5-flash"
 POST example (PowerShell):
 
 ```powershell
-curl -X POST http://localhost:3000/assistant/chat `
+curl.exe -X POST http://localhost:3000/assistant/chat `
   -H "Content-Type: application/json" `
   -d '{\"message\":\"When can I donate blood?\",\"language\":\"en\"}'
 ```
