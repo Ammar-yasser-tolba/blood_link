@@ -152,6 +152,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   void _closeOrReopen(BloodRequestModel item) {
+    // Reopen is only valid from 'closed' — a fulfilled request must
+    // never go back to open.
+    if (!item.isOpen && item.status != 'closed') return;
     final bool closing = item.isOpen;
     _confirmAndRun(
       title: closing ? 'Close request' : 'Reopen request',
@@ -307,7 +310,18 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       confirmLabel: 'Mark fulfilled',
       action: () => context
           .read<BloodDataProvider>()
-          .markRequestFulfilled(item),
+          .markRequestFulfilled(
+            item,
+            onPartialFailure: (List<String> names) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(
+                  '${t(context, 'Fulfilled, but records failed for:')} '
+                  '${names.join(', ')}',
+                ),
+              ));
+            },
+          ),
       // T3: right after fulfilment, prompt a rating for every pledger
       // who has not been rated yet on this request.
       onSuccess: () => _promptRatingsAfterFulfil(item),
@@ -1004,16 +1018,20 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Expanded(
-                          child: BlButton(
-                            label: item.isOpen
-                                ? t(context, 'Close')
-                                : t(context, 'Reopen'),
-                            variant: BlButtonVariant.secondary,
-                            onPressed: () => _closeOrReopen(item),
+                        // Reopen only exists for 'closed' — fulfilled
+                        // requests keep their final state.
+                        if (item.isOpen || item.status == 'closed') ...<Widget>[
+                          Expanded(
+                            child: BlButton(
+                              label: item.isOpen
+                                  ? t(context, 'Close')
+                                  : t(context, 'Reopen'),
+                              variant: BlButtonVariant.secondary,
+                              onPressed: () => _closeOrReopen(item),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(
                           child: BlButton(
                             label: t(context, 'Delete'),

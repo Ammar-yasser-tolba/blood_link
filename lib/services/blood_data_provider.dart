@@ -584,7 +584,15 @@ class BloodDataProvider extends ChangeNotifier {
   /// `lastDonationAt` on their donor entry, and sends each pledger a
   /// thank-you notification. The status write happens FIRST because the
   /// donation rules require the request to already be 'fulfilled'.
-  Future<bool> markRequestFulfilled(BloodRequestModel request) async {
+  ///
+  /// Returns false when the status write or the pledge listing fails.
+  /// Per-pledger write failures are collected and reported through
+  /// [onPartialFailure] (names of the pledgers whose records failed) —
+  /// fulfilment itself already happened, so the result stays true.
+  Future<bool> markRequestFulfilled(
+    BloodRequestModel request, {
+    void Function(List<String> failedPledgerNames)? onPartialFailure,
+  }) async {
     final String? requestId = request.id;
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
     if (requestId == null || requestId.isEmpty || myUid == null) {
@@ -592,10 +600,12 @@ class BloodDataProvider extends ChangeNotifier {
     }
     if (!await setRequestStatus(requestId, 'fulfilled')) return false;
     try {
+      // strict: a read failure must NOT look like "zero pledges".
       final List<PledgeModel> pledges =
-          await PledgeService.listPledges(requestId);
+          await PledgeService.listPledges(requestId, strict: true);
+      final List<String> failed = <String>[];
       for (final PledgeModel pledge in pledges) {
-        unawaited(DonationService.recordDonation(
+        bool pledgeOk = await DonationService.recordDonation(
           donorUid: pledge.uid,
           markedByUid: myUid,
           requestId: requestId,
@@ -604,14 +614,22 @@ class BloodDataProvider extends ChangeNotifier {
           bloodType: request.bloodType,
           amount: request.amount,
           city: request.city,
-        ));
-        unawaited(DonationService.stampLastDonation(pledge.uid));
-        unawaited(LeaderboardService.recordDonation(
-          donorUid: pledge.uid,
-          donorName: pledge.name,
-          requestId: requestId,
-          markedByUid: myUid,
-        ));
+        );
+        pledgeOk = await DonationService.stampLastDonation(
+                pledge.uid, requestId) &&
+            pledgeOk;
+        pledgeOk = await LeaderboardService.recordDonation(
+              donorUid: pledge.uid,
+              donorName: pledge.name,
+              requestId: requestId,
+              markedByUid: myUid,
+            ) &&
+            pledgeOk;
+        if (!pledgeOk) {
+          failed.add(pledge.name.isEmpty ? pledge.uid : pledge.name);
+        }
+        // Notifications + auto thank-you are best-effort and never
+        // fail the fulfilment.
         unawaited(NotificationService.notify(
           userId: pledge.uid,
           type: 'fulfilled',
@@ -623,6 +641,7 @@ class BloodDataProvider extends ChangeNotifier {
         ));
         unawaited(_postAutoThanks(request, pledge));
       }
+      if (failed.isNotEmpty) onPartialFailure?.call(failed);
       return true;
     } catch (e) {
       debugPrint('markRequestFulfilled failed: $e');

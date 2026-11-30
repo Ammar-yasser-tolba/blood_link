@@ -896,7 +896,9 @@ class AppStrings {
     'Close this request? It will be hidden from other users.':
         'إغلاق هذا الطلب؟ سيُخفى عن باقي المستخدمين.',
     'Reopen this request? It will be visible to everyone again.':
-        'إعادة فتح هذا الطلب؟ سيظهر للجميع مرة أخرى.',
+        'إعادة فتح هذا الطلب؟ سيصبح مرئيًا للجميع مرة أخرى.',
+    'Fulfilled, but records failed for:':
+        'تم الإنجاز، لكن فشل تسجيل بعض السجلات لـ:',
     'Delete this request permanently? This cannot be undone.':
         'حذف هذا الطلب نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.',
     'No requests yet': 'لا توجد طلبات بعد',

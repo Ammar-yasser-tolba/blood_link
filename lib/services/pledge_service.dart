@@ -83,13 +83,18 @@ class PledgeService {
   }
 
   /// One-shot fetch (fulfilment flow reads the full list anyway).
-  static Future<List<PledgeModel>> listPledges(String requestId) async {
+  /// [strict] rethrows read failures instead of returning an empty list —
+  /// fulfilment must not mistake "could not read pledges" for "no
+  /// pledges" and report success.
+  static Future<List<PledgeModel>> listPledges(String requestId,
+      {bool strict = false}) async {
     try {
       final QuerySnapshot<Map<String, dynamic>> snap =
           await _col(requestId).get();
       return snap.docs.map(PledgeModel.fromDoc).toList(growable: false);
     } catch (e) {
       debugPrint('listPledges failed: $e');
+      if (strict) rethrow;
       return const <PledgeModel>[];
     }
   }

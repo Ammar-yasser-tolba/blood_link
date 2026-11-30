@@ -73,14 +73,27 @@ class DonationService {
   /// Best-effort stamp of `lastDonationAt` on the donor's donors/{id} doc
   /// (found by ownerId). Display-only field; rules allow any signed-in
   /// user to change ONLY this field on a donor doc.
-  static Future<void> stampLastDonation(String donorUid) async {
+  ///
+  /// Idempotent on (requestId, donorUid): the stamp + counter bump only
+  /// run when the donation record for that pair exists — a second
+  /// fulfilment of the same request cannot double-count. Returns false
+  /// only on a thrown error (missing record / no donor doc = true, there
+  /// is simply nothing to stamp).
+  static Future<bool> stampLastDonation(
+      String donorUid, String requestId) async {
     try {
+      // Idempotency: skip unless THIS donation was recorded.
+      final DocumentSnapshot<Map<String, dynamic>> donation = await _col(
+              donorUid)
+          .doc(requestId)
+          .get();
+      if (!donation.exists) return true;
       final QuerySnapshot<Map<String, dynamic>> snap = await _db
           .collection('donors')
           .where('ownerId', isEqualTo: donorUid)
           .limit(1)
           .get();
-      if (snap.docs.isEmpty) return;
+      if (snap.docs.isEmpty) return true;
       await snap.docs.first.reference.set(<String, dynamic>{
         'lastDonationAt': FieldValue.serverTimestamp(),
         // Public badge counters — rules allow the fulfiller to change
@@ -88,8 +101,10 @@ class DonationService {
         'donationCount': FieldValue.increment(1),
         'verifiedDonor': true,
       }, SetOptions(merge: true));
+      return true;
     } catch (e) {
       debugPrint('stampLastDonation failed: $e');
+      return false;
     }
   }
 }

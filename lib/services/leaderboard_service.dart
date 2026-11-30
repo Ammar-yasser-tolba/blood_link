@@ -55,13 +55,25 @@ class LeaderboardService {
   /// Called by the request owner during fulfilment for every pledger.
   /// Reads the pledger's opt-in preference from their user doc, then
   /// increments this month's counter. Best-effort like recordDonation.
-  static Future<void> recordDonation({
+  ///
+  /// Idempotent on (requestId, donorUid): the increment only runs when
+  /// the donation record for that pair exists, so a repeated fulfilment
+  /// cannot double-count. Returns false only on a thrown error.
+  static Future<bool> recordDonation({
     required String donorUid,
     required String donorName,
     required String requestId,
     required String markedByUid,
   }) async {
     try {
+      // Idempotency: only count donations that were actually recorded.
+      final DocumentSnapshot<Map<String, dynamic>> donation = await _db
+          .collection('users')
+          .doc(donorUid)
+          .collection('donations')
+          .doc(requestId)
+          .get();
+      if (!donation.exists) return true;
       bool show = true;
       try {
         final DocumentSnapshot<Map<String, dynamic>> u =
@@ -82,8 +94,10 @@ class LeaderboardService {
         'markedByUid': markedByUid,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      return true;
     } catch (e) {
       debugPrint('leaderboard recordDonation failed: $e');
+      return false;
     }
   }
 

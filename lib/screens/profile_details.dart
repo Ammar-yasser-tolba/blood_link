@@ -709,6 +709,8 @@ class _MyRequestsTab extends StatelessWidget {
   }
 
   void _toggleStatus(BuildContext context, BloodRequestModel r) {
+    // Reopen is only valid from 'closed' — never from 'fulfilled'.
+    if (!r.isOpen && r.status != 'closed') return;
     final bool closing = r.isOpen;
     _confirm(
       context,
@@ -807,13 +809,17 @@ class _MyRequestsTab extends StatelessWidget {
                             : BlStatus.closed,
                       ),
                     const SizedBox(width: 8),
-                    _MiniAction(
-                      label: r.isOpen
-                          ? t(context, 'Close request')
-                          : t(context, 'Reopen'),
-                      onTap: () => _toggleStatus(context, r),
-                    ),
-                    const SizedBox(width: 4),
+                    // Reopen only exists for 'closed' — fulfilled
+                    // requests keep their final state.
+                    if (r.isOpen || r.status == 'closed') ...<Widget>[
+                      _MiniAction(
+                        label: r.isOpen
+                            ? t(context, 'Close request')
+                            : t(context, 'Reopen'),
+                        onTap: () => _toggleStatus(context, r),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     _MiniAction(
                       label: t(context, 'Delete request'),
                       color: c.danger,
