@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import 'push_service.dart';
 
 /// One notification row on the Notification screen (20/21).
 class AppNotification {
@@ -161,7 +165,8 @@ class NotificationService {
                 .get();
         if (blockDoc.exists) return;
       }
-      await _db.collection('notifications').add(<String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> docRef =
+          await _db.collection('notifications').add(<String, dynamic>{
         'userId': userId,
         'type': type,
         'title': title,
@@ -174,6 +179,20 @@ class NotificationService {
         'createdAt': FieldValue.serverTimestamp(),
         'read': false,
       });
+      // FCM push (issues 12+13): reached ONLY after every in-app rule
+      // above passed — same prefs/blocks/active-chat suppression apply.
+      // Fire-and-forget; failures never affect the in-app notification.
+      unawaited(PushService.sendPush(
+        userId: userId,
+        type: type,
+        title: title,
+        body: body,
+        notificationId: docRef.id,
+        senderId: senderId,
+        senderName: senderName,
+        conversationId: conversationId,
+        requestId: requestId,
+      ));
     } catch (e) {
       debugPrint('notify failed: $e');
     }
@@ -210,12 +229,18 @@ class NotificationService {
           .where('read', isEqualTo: false)
           .get();
       if (snap.docs.isEmpty) return;
-      final WriteBatch batch = _db.batch();
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in snap.docs) {
-        batch.update(doc.reference, <String, dynamic>{'read': true});
+      // WriteBatch caps at 500 writes — chunk so a large unread backlog
+      // cannot fail the whole commit.
+      for (int i = 0; i < snap.docs.length; i += 400) {
+        final WriteBatch batch = _db.batch();
+        final int end =
+            (i + 400) < snap.docs.length ? i + 400 : snap.docs.length;
+        for (int j = i; j < end; j++) {
+          batch.update(snap.docs[j].reference,
+              <String, dynamic>{'read': true});
+        }
+        await batch.commit();
       }
-      await batch.commit();
     } catch (e) {
       debugPrint('markAllRead failed: $e');
     }
@@ -242,6 +267,10 @@ class NotificationService {
           await _db.collection('users').get();
       WriteBatch batch = _db.batch();
       int pending = 0;
+      // Push fan-out mirrors the in-app writes below — same recipients,
+      // same title/body. Collected here, fired after the batch commits.
+      final List<({String uid, String docId})> pushed =
+          <({String uid, String docId})>[];
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in users.docs) {
         if (doc.id == excludeUid) continue;
@@ -250,7 +279,9 @@ class NotificationService {
         if (userCity != gov) continue;
         // F22: skip recipients who muted this notification category.
         if (!_docAllows(doc.data(), type)) continue;
-        batch.set(_db.collection('notifications').doc(), <String, dynamic>{
+        final DocumentReference<Map<String, dynamic>> notifRef =
+            _db.collection('notifications').doc();
+        batch.set(notifRef, <String, dynamic>{
           'userId': doc.id,
           'type': type,
           'title': type == 'campaign' ? 'New Campaign' : 'New Blood Request',
@@ -262,6 +293,7 @@ class NotificationService {
           'createdAt': FieldValue.serverTimestamp(),
           'read': false,
         });
+        pushed.add((uid: doc.id, docId: notifRef.id));
         if (++pending == 400) {
           await batch.commit();
           batch = _db.batch();
@@ -269,6 +301,22 @@ class NotificationService {
         }
       }
       if (pending > 0) await batch.commit();
+      final String pushTitle =
+          type == 'campaign' ? 'New Campaign' : 'New Blood Request';
+      final String pushBody = requesterName != null &&
+              requesterName.isNotEmpty
+          ? '$requesterName posted: "$title"'
+          : 'New request: "$title"';
+      for (final ({String uid, String docId}) p in pushed) {
+        unawaited(PushService.sendPush(
+          userId: p.uid,
+          type: type,
+          title: pushTitle,
+          body: pushBody,
+          notificationId: p.docId,
+          requestId: requestId,
+        ));
+      }
     } catch (e) {
       debugPrint('notifyNewRequestToAll failed: $e');
     }

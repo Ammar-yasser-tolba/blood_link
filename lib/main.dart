@@ -19,6 +19,7 @@ import 'services/app_prefs.dart';
 import 'services/assistant_nav_tracker.dart';
 import 'services/auth_service.dart';
 import 'services/blood_data_provider.dart';
+import 'services/push_service.dart';
 import 'services/user_service.dart';
 import 'services/weekly_digest_service.dart';
 import 'widgets/assistant_floating_button.dart';
@@ -30,9 +31,25 @@ Future<void> main() async {
   );
   await AppPrefs.init();
   // Safety: never start "logged in" without a real Firebase user.
+  // Firebase restores the persisted session asynchronously, so a bare
+  // `currentUser == null` check here can wipe a LEGIT session's cache —
+  // wait for the first auth-state emission (bounded) before deciding.
   if (AppPrefs.loggedIn && !AuthService.isSignedIn) {
-    await AppPrefs.setLoggedIn(false);
-    await AppPrefs.clearProfileCache();
+    User? restored;
+    try {
+      restored = await FirebaseAuth.instance
+          .authStateChanges()
+          .first
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      restored = FirebaseAuth.instance.currentUser;
+    }
+    if (AppPrefs.loggedIn &&
+        restored == null &&
+        FirebaseAuth.instance.currentUser == null) {
+      await AppPrefs.setLoggedIn(false);
+      await AppPrefs.clearProfileCache();
+    }
   }
   runApp(const BloodLink());
 }
@@ -176,6 +193,9 @@ class _NotifierStarterState extends State<_NotifierStarter> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       InAppNotifier.start(context);
+      // FCM: permission prompt + token upload + message listeners.
+      // Fire-and-forget — push is best-effort and must never block UI.
+      unawaited(PushService.init());
       // T8: weekly digest — delayed so the profile finishes loading and
       // it never races the splash/onboarding flow.
       Future<void>.delayed(const Duration(seconds: 5), () {

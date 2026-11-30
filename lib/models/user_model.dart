@@ -24,6 +24,7 @@ class UserModel {
     this.referredByUid,
     this.invitedCount = 0,
     this.supplyScopeAll = false,
+    this.isAdmin = false,
   });
 
   static const String defaultAvatarAsset = 'assets/images/avatar.png';
@@ -64,6 +65,11 @@ class UserModel {
   final String? inviteCode;
   final String? referredByUid;
   final int invitedCount;
+
+  /// Set ONLY via the Firebase console (`users/{uid}.isAdmin = true`) —
+  /// Firestore rules forbid clients from writing this field. Gates the
+  /// admin-only announcement composer.
+  final bool isAdmin;
 
   /// Blood Supply card scope (T1): true = "All Egypt", false = "My
   /// governorate". Stored on the user document so every device shows the
@@ -178,6 +184,7 @@ class UserModel {
     String? referredByUid,
     int? invitedCount,
     bool? supplyScopeAll,
+    bool? isAdmin,
   }) {
     return UserModel(
       name: name ?? this.name,
@@ -201,6 +208,7 @@ class UserModel {
       referredByUid: referredByUid ?? this.referredByUid,
       invitedCount: invitedCount ?? this.invitedCount,
       supplyScopeAll: supplyScopeAll ?? this.supplyScopeAll,
+      isAdmin: isAdmin ?? this.isAdmin,
     );
   }
 }

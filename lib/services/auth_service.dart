@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'app_prefs.dart';
 import 'assistant_service.dart';
+import 'push_service.dart';
 import 'user_service.dart';
 
 /// Firebase Auth wrapper. Accounts use REAL emails + password; the mobile
@@ -35,10 +36,22 @@ class AuthService {
     try {
       final UserCredential cred = await _auth
           .createUserWithEmailAndPassword(email: email, password: password);
-      if (name.trim().isNotEmpty) {
-        await cred.user?.updateDisplayName(name.trim());
+      // The account now EXISTS — display-name and verification-email
+      // failures must not surface as sign-up errors (a retry would hit
+      // email-already-in-use on a half-created account). Log and move on;
+      // the name is re-applied from the profile setup screen anyway.
+      try {
+        if (name.trim().isNotEmpty) {
+          await cred.user?.updateDisplayName(name.trim());
+        }
+      } catch (e) {
+        debugPrint('signUp displayName failed: $e');
       }
-      await sendVerificationEmail();
+      try {
+        await sendVerificationEmail();
+      } catch (e) {
+        debugPrint('signUp verification email failed: $e');
+      }
       return null;
     } on FirebaseAuthException catch (e) {
       return e.code;
@@ -393,14 +406,44 @@ class AuthService {
             .collection(collection)
             .where('ownerId', isEqualTo: uid)
             .get();
+        // Deleting a parent doc does NOT remove its subcollections —
+        // requests/{id}/pledges would orphan. Clear them first.
+        if (collection == 'requests') {
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+              in snap.docs) {
+            try {
+              final QuerySnapshot<Map<String, dynamic>> pledges = await doc
+                  .reference
+                  .collection('pledges')
+                  .get();
+              await _deleteDocs(
+                  db, pledges.docs.map((d) => d.reference).toList());
+            } catch (e) {
+              debugPrint('cleanup request pledges failed: $e');
+            }
+          }
+        }
         await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
       } catch (e) {
         debugPrint('cleanup $collection failed: $e');
       }
     }
+    // The user's own chat messages (conversations/{id}/messages) —
+    // collectionGroup finds them across every conversation. The shared
+    // conversation doc stays so the other participant keeps their side.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await db
+          .collectionGroup('messages')
+          .where('senderId', isEqualTo: uid)
+          .get();
+      await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
+    } catch (e) {
+      debugPrint('cleanup messages failed: $e');
+    }
     // Collections keyed by a plain userId/blockerId field.
     for (final MapEntry<String, String> entry in <MapEntry<String, String>>[
       const MapEntry<String, String>('pledge_index', 'userId'),
+      const MapEntry<String, String>('pledge_cancels', 'userId'),
       const MapEntry<String, String>('watches', 'userId'),
       const MapEntry<String, String>('bookings', 'userId'),
       const MapEntry<String, String>('health_logs', 'userId'),
@@ -419,44 +462,60 @@ class AuthService {
     }
     // Pledges live in requests/{id}/pledges — a collectionGroup query
     // finds every pledge the user ever made (doc id = pledger uid, and
-    // the `uid` field mirrors it). TWO PASSES are required: the rules
-    // only allow a -1 `pledgedUnits` write while the pledge doc does NOT
-    // exist, and within one batch the pre-commit state is what rules
-    // evaluate — so deletes must COMMIT before the decrements run.
+    // the `uid` field mirrors it). The pledgedUnits -1 rule now requires
+    // a single-use `pledge_cancels` tombstone, so per pledge the order
+    // is: create tombstone (pledge must still exist) -> delete pledge ->
+    // batch[tombstone delete + counter decrement].
     try {
       final QuerySnapshot<Map<String, dynamic>> snap = await db
           .collectionGroup('pledges')
           .where('uid', isEqualTo: uid)
           .get();
-      // Pass 1: delete every pledge doc first.
-      await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
-      // Pass 2: group by parent request (path requests/{rid}/pledges/{pid})
-      // and decrement pledgedUnits once per deleted pledge. A user can
-      // pledge a request at most once (doc id = uid), but count anyway.
-      final Map<String, int> perRequest = <String, int>{};
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in snap.docs) {
         final List<String> segs = doc.reference.path.split('/');
-        if (segs.length >= 4 &&
-            segs[0] == 'requests' &&
-            segs[2] == 'pledges') {
-          perRequest[segs[1]] = (perRequest[segs[1]] ?? 0) + 1;
+        if (segs.length < 4 ||
+            segs[0] != 'requests' ||
+            segs[2] != 'pledges') {
+          continue;
         }
-      }
-      for (final MapEntry<String, int> entry in perRequest.entries) {
+        final String requestId = segs[1];
+        final DocumentReference<Map<String, dynamic>> tombRef = db
+            .collection('pledge_cancels')
+            .doc('${requestId}_$uid');
         try {
-          await db.collection('requests').doc(entry.key).set(
+          await tombRef.set(<String, dynamic>{
+            'userId': uid,
+            'requestId': requestId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          await doc.reference.delete();
+          final WriteBatch batch = db.batch();
+          batch.delete(tombRef);
+          batch.set(
+              db.collection('requests').doc(requestId),
               <String, dynamic>{
-                'pledgedUnits': FieldValue.increment(-entry.value),
+                'pledgedUnits': FieldValue.increment(-1),
               },
               SetOptions(merge: true));
+          await batch.commit();
         } catch (e) {
-          debugPrint(
-              'pledgedUnits decrement ${entry.key} failed: $e');
+          debugPrint('pledge cleanup ${doc.reference.path} failed: $e');
         }
       }
     } catch (e) {
       debugPrint('cleanup pledges failed: $e');
+    }
+    // The donor's own donation history subcollection.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await db
+          .collection('users')
+          .doc(uid)
+          .collection('donations')
+          .get();
+      await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
+    } catch (e) {
+      debugPrint('cleanup donations failed: $e');
     }
     // Immutable-by-design docs keep their rows but lose the real name.
     await _anonymizeName(db, 'ratings', 'donorUid', 'donorName', uid);
@@ -511,6 +570,9 @@ class AuthService {
   }
 
   static Future<void> signOut() async {
+    // Drop this device's FCM token BEFORE losing the uid — pushes must
+    // stop reaching a signed-out device.
+    await PushService.unregister();
     await _auth.signOut();
     await AppPrefs.setLoggedIn(false);
     await AppPrefs.clearProfileCache();

@@ -1,0 +1,230 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../core/constants/assistant_config.dart';
+import '../screens/notification_screen.dart';
+import 'in_app_banner.dart';
+import 'notification_service.dart';
+
+/// FCM push notifications (issues 12+13).
+///
+/// The app backend (`server/index.js`, same host as the assistant) owns
+/// delivery: [sendPush] is called from [NotificationService.notify] AFTER
+/// every in-app rule (category prefs, master switch, blocks, active-chat
+/// suppression) has already passed, so pushes obey exactly the same
+/// rules as the in-app notifications. This class only handles the device
+/// side: token lifecycle, foreground display and tap routing.
+///
+/// Token storage: `users/{uid}.fcmTokens` is a map `{token: platform}`
+/// ('android' | 'ios' | ...). The server prunes tokens FCM reports as
+/// unregistered.
+class PushService {
+  PushService._();
+
+  static FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+
+  static const String tokenField = 'fcmTokens';
+
+  static bool _started = false;
+
+  /// Call once after Firebase init (app start). Safe to call again.
+  static Future<void> init() async {
+    if (_started) return;
+    _started = true;
+    try {
+      // Listeners live for the app lifetime — the streams retain them,
+      // so no subscription handles need to be stored.
+      // ignore: deprecated_member_use
+      _messaging.onTokenRefresh.listen((String t) => _saveToken(t));
+      FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+      FirebaseMessaging.onMessageOpenedApp
+          .listen((RemoteMessage m) => PushRouter.open(m.data));
+      // Re-save the token whenever a session appears — init can run
+      // before Firebase Auth finishes restoring the persisted user.
+      FirebaseAuth.instance.authStateChanges().listen((User? u) {
+        if (u != null) _saveCurrentToken();
+      });
+      final RemoteMessage? initial =
+          await _messaging.getInitialMessage();
+      if (initial != null) {
+        // Defer one frame so the navigator/providers are mounted.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          PushRouter.open(initial.data);
+        });
+      }
+      final NotificationSettings settings =
+          await _messaging.requestPermission();
+      if (settings.authorizationStatus ==
+          AuthorizationStatus.authorized) {
+        await _saveCurrentToken();
+      }
+    } catch (e) {
+      debugPrint('PushService.init failed: $e');
+    }
+  }
+
+  static String get _platform {
+    if (kIsWeb) return 'web';
+    return Platform.operatingSystem;
+  }
+
+  static Future<void> _saveCurrentToken() async {
+    try {
+      // ignore: deprecated_member_use
+      final String? token = await _messaging.getToken();
+      if (token != null && token.isNotEmpty) await _saveToken(token);
+    } catch (e) {
+      debugPrint('push token fetch failed: $e');
+    }
+  }
+
+  /// Merges {token: platform} into users/{uid}.fcmTokens (deep merge —
+  /// other devices' tokens are preserved).
+  static Future<void> _saveToken(String token) async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || token.isEmpty) return;
+    try {
+      await _db.collection('users').doc(uid).set(
+        <String, dynamic>{
+          tokenField: <String, String>{token: _platform},
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('push token save failed: $e');
+    }
+  }
+
+  /// Removes THIS device's token from the user doc. Called on sign-out
+  /// (and account deletion, which routes through signOut) so pushes stop
+  /// reaching a signed-out device.
+  static Future<void> unregister() async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      // ignore: deprecated_member_use
+      final String? token = await _messaging.getToken();
+      if (token == null || token.isEmpty) return;
+      final DocumentSnapshot<Map<String, dynamic>> snap =
+          await _db.collection('users').doc(uid).get();
+      final Object? raw = snap.data()?[tokenField];
+      if (raw is! Map) return;
+      final Map<String, dynamic> tokens =
+          Map<String, dynamic>.from(raw);
+      if (!tokens.containsKey(token)) return;
+      tokens.remove(token);
+      await _db.collection('users').doc(uid).set(
+        <String, dynamic>{tokenField: tokens},
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('push unregister failed: $e');
+    }
+  }
+
+  /// Foreground display: show the SAME in-app banner the Firestore
+  /// notification would have produced — never a duplicate system tray
+  /// notification while the app is open.
+  static void _onForegroundMessage(RemoteMessage message) {
+    final Map<String, dynamic> data = message.data;
+    final String title =
+        message.notification?.title ?? (data['title'] as String? ?? '');
+    final String body =
+        message.notification?.body ?? (data['body'] as String? ?? '');
+    final BuildContext? ctx = InAppBanner.navigatorKey?.currentContext;
+    if (ctx == null) return;
+    final String text = title.isEmpty
+        ? body
+        : body.isEmpty
+            ? title
+            : '$title — $body';
+    if (text.isEmpty) return;
+    InAppBanner.show(
+      ctx,
+      message: text,
+      onTap: () => PushRouter.open(data),
+    );
+  }
+
+  /// Server trigger — POST /push on the app backend. Called only from
+  /// NotificationService AFTER all in-app rules passed. Fire-and-forget:
+  /// every failure is swallowed, pushes are best-effort.
+  static Future<void> sendPush({
+    required String userId,
+    required String type,
+    required String title,
+    required String body,
+    String? notificationId,
+    String? senderId,
+    String? senderName,
+    String? conversationId,
+    String? requestId,
+  }) async {
+    try {
+      final Map<String, String> data = <String, String>{
+        'type': type,
+        'notificationId': ?notificationId,
+        'senderId': ?senderId,
+        'senderName': ?senderName,
+        'conversationId': ?conversationId,
+        'requestId': ?requestId,
+      };
+      final HttpClient client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
+      try {
+        final HttpClientRequest req =
+            await client.postUrl(Uri.parse('$assistantBaseUrl/push'));
+        req.headers.contentType = ContentType.json;
+        if (appApiKey.isNotEmpty) {
+          req.headers.set('X-App-Key', appApiKey);
+        }
+        req.write(jsonEncode(<String, dynamic>{
+          'userId': userId,
+          'type': type,
+          'title': title,
+          'body': body,
+          'data': data,
+        }));
+        await req.close().timeout(const Duration(seconds: 10));
+      } finally {
+        client.close();
+      }
+    } catch (e) {
+      debugPrint('sendPush failed: $e');
+    }
+  }
+}
+
+/// Maps an FCM `data` payload to the same target the in-app banner
+/// uses (openNotificationTarget) — one routing table for both paths.
+class PushRouter {
+  PushRouter._();
+
+  static void open(Map<String, dynamic> data) {
+    final BuildContext? ctx = InAppBanner.navigatorKey?.currentContext;
+    if (ctx == null) return;
+    final AppNotification n = AppNotification(
+      id: (data['notificationId'] as String?) ?? '',
+      type: (data['type'] as String?) ?? 'info',
+      title: (data['title'] as String?) ?? '',
+      subtitle: (data['body'] as String?) ?? '',
+      time: '',
+      senderId: data['senderId'] as String?,
+      senderName: data['senderName'] as String?,
+      conversationId: data['conversationId'] as String?,
+      requestId: data['requestId'] as String?,
+    );
+    openNotificationTarget(
+      ctx,
+      n,
+      navigator: InAppBanner.navigatorKey?.currentState,
+    );
+  }
+}

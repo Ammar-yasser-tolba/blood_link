@@ -11,6 +11,13 @@ import '../services/app_prefs.dart';
 class UserProvider extends ChangeNotifier {
   UserModel _user = const UserModel(name: '');
 
+  /// True once real profile data (AppPrefs cache or Firestore doc) has
+  /// been applied. [UserService.persistAll] refuses to write before this
+  /// — persisting default field values over a live profile would wipe
+  /// inviteCode/favourites/invitedCount/supplyScopeAll.
+  bool _profileLoaded = false;
+  bool get profileLoaded => _profileLoaded;
+
   UserModel get user => _user;
 
   void updateProfile({
@@ -34,6 +41,7 @@ class UserProvider extends ChangeNotifier {
     String? referredByUid,
     int? invitedCount,
     bool? supplyScopeAll,
+    bool? isAdmin,
   }) {
     _user = _user.copyWith(
       name: name,
@@ -56,43 +64,63 @@ class UserProvider extends ChangeNotifier {
       referredByUid: referredByUid,
       invitedCount: invitedCount,
       supplyScopeAll: supplyScopeAll,
+      isAdmin: isAdmin,
     );
     notifyListeners();
   }
 
   /// Generic single-field update used by [UserService.updateField].
+  /// Mismatched runtime types are ignored (treated as "keep current")
+  /// instead of throwing on the `as` cast.
   void updateProfileField(String field, Object? value) {
+    // Safe casts: `is T?` accepts both T and null; anything else keeps
+    // the current value (copyWith treats null as "unchanged").
     updateProfile(
-      name: field == 'name' ? value as String? : null,
-      email: field == 'email' ? value as String? : null,
-      mobile: field == 'mobile' ? value as String? : null,
-      donateBloodEnabled:
-          field == 'donateBloodEnabled' ? value as bool? : null,
-      bloodGroup: field == 'bloodGroup' ? value as String? : null,
-      country: field == 'country' ? value as String? : null,
-      city: field == 'city' ? value as String? : null,
-      dateOfBirth:
-          field == 'dateOfBirth' ? value as DateTime? : null,
-      gender: field == 'gender' ? value as String? : null,
-      about: field == 'about' ? value as String? : null,
-      emergencyPhone:
-          field == 'emergencyPhone' ? value as String? : null,
+      name: field == 'name' ? (value is String? ? value : null) : null,
+      email: field == 'email' ? (value is String? ? value : null) : null,
+      mobile: field == 'mobile' ? (value is String? ? value : null) : null,
+      donateBloodEnabled: field == 'donateBloodEnabled'
+          ? (value is bool? ? value : null)
+          : null,
+      bloodGroup:
+          field == 'bloodGroup' ? (value is String? ? value : null) : null,
+      country: field == 'country' ? (value is String? ? value : null) : null,
+      city: field == 'city' ? (value is String? ? value : null) : null,
+      dateOfBirth: field == 'dateOfBirth'
+          ? (value is DateTime? ? value : null)
+          : null,
+      gender: field == 'gender' ? (value is String? ? value : null) : null,
+      about: field == 'about' ? (value is String? ? value : null) : null,
+      emergencyPhone: field == 'emergencyPhone'
+          ? (value is String? ? value : null)
+          : null,
       emergencyContactName: field == 'emergencyContactName'
-          ? value as String?
+          ? (value is String? ? value : null)
           : null,
-      avatarAsset: field == 'avatarAsset' ? value as String? : null,
-      avatarUrl: field == 'avatarUrl' ? value as String? : null,
-      avatarPath: field == 'avatarPath' ? value as String? : null,
+      avatarAsset: field == 'avatarAsset'
+          ? (value is String? ? value : null)
+          : null,
+      avatarUrl: field == 'avatarUrl'
+          ? (value is String? ? value : null)
+          : null,
+      avatarPath: field == 'avatarPath'
+          ? (value is String? ? value : null)
+          : null,
       favourites: field == 'favourites'
-          ? (value as List?)?.whereType<String>().toList()
+          ? (value is List ? value.whereType<String>().toList() : null)
           : null,
-      inviteCode: field == 'inviteCode' ? value as String? : null,
-      referredByUid:
-          field == 'referredByUid' ? value as String? : null,
-      invitedCount:
-          field == 'invitedCount' ? value as int? : null,
-      supplyScopeAll:
-          field == 'supplyScopeAll' ? value as bool? : null,
+      inviteCode:
+          field == 'inviteCode' ? (value is String? ? value : null) : null,
+      referredByUid: field == 'referredByUid'
+          ? (value is String? ? value : null)
+          : null,
+      invitedCount: field == 'invitedCount'
+          ? (value is int? ? value : null)
+          : null,
+      supplyScopeAll: field == 'supplyScopeAll'
+          ? (value is bool? ? value : null)
+          : null,
+      isAdmin: field == 'isAdmin' ? (value is bool? ? value : null) : null,
     );
   }
 
@@ -105,6 +133,7 @@ class UserProvider extends ChangeNotifier {
 
   /// Applies the AppPrefs profile cache for instant start.
   void applyProfileCache(Map<String, dynamic> cache) {
+    _profileLoaded = true;
     updateProfileFields(<String, Object?>{
       'name': cache['name'] as String?,
       'email': cache['email'] as String?,
@@ -129,6 +158,10 @@ class UserProvider extends ChangeNotifier {
       'referredByUid': cache['referredByUid'] as String?,
       'invitedCount': cache['invitedCount'] as int?,
       'supplyScopeAll': cache['supplyScopeAll'] as bool?,
+      // Only override when the doc actually carries the flag — the
+      // SharedPreferences cache never stores it, so a missing key must
+      // not reset a loaded admin session back to false.
+      'isAdmin': cache['isAdmin'] is bool ? cache['isAdmin'] : null,
       if (cache['dateOfBirth'] is String)
         'dateOfBirth': DateTime.tryParse(cache['dateOfBirth'] as String),
     });

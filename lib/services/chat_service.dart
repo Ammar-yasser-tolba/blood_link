@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import 'active_chat_tracker.dart';
 import 'notification_service.dart';
 import 'user_service.dart';
 
@@ -545,7 +546,11 @@ class ChatService {
       // Notification for the recipient — routed through
       // NotificationService.notify so the Settings → Chat mute is
       // respected. Best-effort and unawaited: notify() never throws.
-      if (otherUserId.isNotEmpty) {
+      // Skipped entirely when the recipient is inside this conversation
+      // (ActiveChatTracker) — the banner/push would cover the chat they
+      // are already reading.
+      if (otherUserId.isNotEmpty &&
+          !ActiveChatTracker.isViewing(otherUserId, conversationId)) {
         unawaited(NotificationService.notify(
           userId: otherUserId,
           type: 'message',
@@ -607,7 +612,8 @@ class ChatService {
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       await batch.commit();
-      if (otherUserId.isNotEmpty) {
+      if (otherUserId.isNotEmpty &&
+          !ActiveChatTracker.isViewing(otherUserId, conversationId)) {
         unawaited(NotificationService.notify(
           userId: otherUserId,
           type: 'message',
@@ -672,7 +678,8 @@ class ChatService {
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       await batch.commit();
-      if (otherUserId.isNotEmpty) {
+      if (otherUserId.isNotEmpty &&
+          !ActiveChatTracker.isViewing(otherUserId, conversationId)) {
         unawaited(NotificationService.notify(
           userId: otherUserId,
           type: 'message',
@@ -745,7 +752,13 @@ class ChatService {
       return false;
     }
     try {
-      await _blocks.doc(_blockDocId(my, otherUserId)).set(
+      final String convId = conversationId(my, otherUserId);
+      final DocumentReference<Map<String, dynamic>> convRef =
+          _conversations.doc(convId);
+      // Block doc + conversation stamp commit in ONE batch — a partial
+      // failure can no longer leave the pair blocked in one place only.
+      final WriteBatch batch = _db.batch();
+      batch.set(_blocks.doc(_blockDocId(my, otherUserId)),
           <String, dynamic>{
             'blockerId': my,
             'blockedId': otherUserId,
@@ -753,14 +766,12 @@ class ChatService {
             'createdAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true));
-      final String convId = conversationId(my, otherUserId);
-      final DocumentReference<Map<String, dynamic>> convRef =
-          _conversations.doc(convId);
       if ((await convRef.get()).exists) {
-        await convRef.update(<String, dynamic>{
+        batch.update(convRef, <String, dynamic>{
           'blockedBy.$my': true,
         });
       }
+      await batch.commit();
       return true;
     } catch (e) {
       debugPrint('blockUser failed: ${_errorCode(e)} ($e)');
@@ -773,15 +784,19 @@ class ChatService {
     final String? my = _myUid;
     if (my == null || otherUserId.isEmpty) return false;
     try {
-      await _blocks.doc(_blockDocId(my, otherUserId)).delete();
       final String convId = conversationId(my, otherUserId);
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(convId);
+      // Same atomicity as blockUser: block doc + conversation stamp in
+      // one batch.
+      final WriteBatch batch = _db.batch();
+      batch.delete(_blocks.doc(_blockDocId(my, otherUserId)));
       if ((await convRef.get()).exists) {
-        await convRef.update(<String, dynamic>{
+        batch.update(convRef, <String, dynamic>{
           'blockedBy.$my': FieldValue.delete(),
         });
       }
+      await batch.commit();
       return true;
     } catch (e) {
       debugPrint('unblockUser failed: ${_errorCode(e)} ($e)');
