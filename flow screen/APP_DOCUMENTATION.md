@@ -854,3 +854,28 @@ Deployed to blood-link-5535e.
   the owner exactly those two fields on pledges.
 - Passed donation-quiz answers cached in AppPrefs per
   (uid, requestId) as JSON; reused instead of re-asking.
+
+## Assistant round (assistant branch)
+
+- **server/**: standalone Node.js proxy (express only, no DB) bridging the
+  app to Gemini `generateContent`; bilingual system prompt, per-IP rate
+  limit, typed error mapping, `/health`. Run locally (`node index.js`,
+  env `GEMINI_API_KEY`, `PORT`) or deploy on Render. See
+  `server/README-server.md`.
+- **New screen**: `lib/screens/assistant/ai_chat_screen.dart` — AI health
+  Q&A chat (bubbles, typing dots, error+retry, STT mic, per-bubble TTS,
+  auto-read toggle, 5 s cooldown).
+- **New services**: `assistant_service.dart` (HTTP client + typed errors +
+  12-turn history), `assistant_nav_tracker.dart` (current screen
+  ValueNotifier), `screen_reader_registry.dart` (screen→summary map for
+  TTS), `assistant_floating_button.dart` widget (draggable button +
+  bottom sheet: Ask / Read screen / Voice command; inserted only in
+  main.dart's builder Stack; hidden on auth screens and when signed out
+  or disabled).
+- **New plugins**: `speech_to_text`, `flutter_tts`, `permission_handler`.
+- **New prefs**: `assistant_enabled` (true), `assistant_auto_read`
+  (false), `settings_vibrate` (true → `HapticFeedback.mediumImpact()` in
+  `InAppBanner.show`).
+- **Settings**: new Accessibility section with 3 switches.
+- **Manifest**: `usesCleartextTraffic="true"` for the plain-HTTP local
+  assistant server.

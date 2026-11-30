@@ -523,3 +523,35 @@ Reusable code that already exists in the project. Check this file before creatin
   streams: my_donations_screen (+ `_DonationCard` for its
   `HealthLogService.forDonationStream`), blocked_users_screen,
   thankyou_wall_screen, work_as_volunteer_screen.
+
+## Assistant round (branch `assistant`)
+
+- `server/` — standalone Node.js proxy (express only, no DB) bridging the
+  app to the Gemini `generateContent` REST API; system prompt, rate limit,
+  error mapping, `/health`. See `server/README-server.md`.
+- `lib/core/constants/assistant_config.dart` — `assistantBaseUrl`
+  (`http://10.0.2.2:3000` emulator default; LAN IP / https for device+deploy).
+- `lib/services/assistant_service.dart` — `chat(message, {history})`,
+  typed errors (notConfigured/quota/rateLimited/offline/upstream),
+  12-turn in-memory history.
+- `lib/services/assistant_nav_tracker.dart` — `currentScreenType`
+  ValueNotifier fed by `AppNavigator` push/replace/reset +
+  `AssistantRouteObserver` pops.
+- `lib/services/screen_reader_registry.dart` — screen runtimeType →
+  localized-summary key for TTS screen reading (10 screens + generic).
+- `lib/screens/assistant/ai_chat_screen.dart` — full chat UI: bubbles,
+  typing dots, error+retry card, STT mic, per-bubble TTS, auto-read
+  toggle, 5 s send cooldown.
+- `lib/widgets/assistant_floating_button.dart` — draggable 44 px button
+  (main.dart builder Stack only), bottom sheet with Ask / Read screen /
+  Voice command actions; `AssistantRouteObserver` + global
+  `assistantRouteObserver`.
+- `lib/services/app_prefs.dart` — new keys: `assistant_enabled` (true),
+  `assistant_auto_read` (false), `settings_vibrate` (true) +
+  ValueListenable mirrors for the first two.
+- `lib/services/in_app_banner.dart` — `HapticFeedback.mediumImpact()`
+  when `AppPrefs.vibrateOnNotifications`.
+- `lib/screens/settings_screen.dart` — Accessibility section (3 switches).
+- `android/app/src/main/AndroidManifest.xml` —
+  `usesCleartextTraffic="true"` for the plain-HTTP local assistant.
+- Plugins added: `speech_to_text`, `flutter_tts`, `permission_handler`.

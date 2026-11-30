@@ -95,3 +95,11 @@ round. No compile errors; only Gradle/Java native-access warnings
 
 Success, one round. Only Gradle/Java native-access warnings (toolchain
 noise). Built: build/app/outputs/flutter-apk/app-debug.apk.
+
+## 2026-11-30 Assistant round — round 1
+
+`flutter build apk --debug`: first Gradle run failed downloading
+`kotlin-gradle-plugin-idea-proto-2.2.20.jar` — TLS handshake terminated
+by repo.maven.apache.org (transient network error, not a code error).
+Gradle's own retry (#1) re-ran `assembleDebug` and succeeded:
+`build/app/outputs/flutter-apk/app-debug.apk`. No fix batch needed.

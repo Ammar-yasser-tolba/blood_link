@@ -824,3 +824,15 @@ Two parallel "universes" were merged:
   `flutter build apk --debug` OK first try (no build_errors.md needed).
   Device check skipped — no Android device connected this session
   (Windows/Chrome/Edge only); widget regression test covers bug 1.
+
+## Assistant round (assistant branch)
+
+- `flutter analyze` clean after every phase; `flutter build apk --debug`
+  passed on Gradle retry #1 — first attempt hit a transient TLS failure
+  downloading `kotlin-gradle-plugin-idea-proto` (network, not code);
+  retry built `app-debug.apk` with no source changes.
+- Voice-message feature (send/play/60 s cap/inbox label) audited on this
+  branch — fully wired, no fixes needed.
+- Device check pending human-run `node server/index.js` with
+  `GEMINI_API_KEY` set; physical device SM A245F connected, LAN IP
+  192.168.1.59 (no emulator installed).
