@@ -129,12 +129,16 @@ setInterval(() => {
   }
 }, RATE_WINDOW_MS).unref();
 
-app.get('/health', (req, res) => {
+// On Vercel the app is exported as a serverless function and every
+// route lives under /api; locally (node index.js) routes stay at root.
+const BASE = process.env.VERCEL ? '/api' : '';
+
+app.get(BASE + '/health', (req, res) => {
   res.json({ ok: true, model: GEMINI_MODEL });
 });
 
 // Public KB topic list — lets clients/tests verify the knowledge layer.
-app.get('/assistant/topics', (req, res) => {
+app.get(BASE + '/assistant/topics', (req, res) => {
   res.json({ topics: TOPIC_LIST });
 });
 
@@ -172,7 +176,7 @@ function personalPromptBlock(personal) {
   );
 }
 
-app.post('/assistant/chat', async (req, res) => {
+app.post(BASE + '/assistant/chat', async (req, res) => {
   if (ASSISTANT_API_KEY &&
       req.get('x-assistant-key') !== ASSISTANT_API_KEY) {
     return res.status(401).json({ error: 'unauthorized' });
@@ -314,7 +318,7 @@ app.post('/assistant/chat', async (req, res) => {
 // server does NOT re-check preferences — it only relays to FCM.
 // Auth: `X-App-Key` header must equal APP_API_KEY. Endpoint is disabled
 // (503) until APP_API_KEY is configured.
-app.post('/push', async (req, res) => {
+app.post(BASE + '/push', async (req, res) => {
   if (!APP_API_KEY) {
     return res.status(503).json({ error: 'push_not_configured' });
   }
@@ -405,6 +409,11 @@ app.post('/push', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`assistant server on :${PORT} model=${GEMINI_MODEL}`);
-});
+// Exported for Vercel serverless (api/index.js requires this file);
+// locally we still bind a port when run directly with `node index.js`.
+module.exports = app;
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`assistant server on :${PORT} model=${GEMINI_MODEL}`);
+  });
+}
