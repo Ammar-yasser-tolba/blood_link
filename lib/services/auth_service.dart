@@ -197,8 +197,16 @@ class AuthService {
   /// owned requests/donors, then the auth account itself.
   static Future<String?> _deleteAccount(User user) async {
     final String uid = user.uid;
+    // Force a fresh token BEFORE any destructive cleanup — a stale
+    // session must abort here, not halfway through data deletion.
+    try {
+      await user.getIdToken(true);
+    } catch (e) {
+      debugPrint('token refresh before delete failed: $e');
+      return 'delete-failed';
+    }
     await _deleteAvatar(uid);
-    await UserService.deleteUserDoc();
+    if (!await UserService.deleteUserDoc()) return 'delete-failed';
     await _deleteOwnedContent(uid);
     try {
       await user.delete();
@@ -268,9 +276,18 @@ class AuthService {
 
     final String uid = user.uid;
 
+    // Force a fresh token BEFORE any destructive cleanup — a stale
+    // session must abort here, not halfway through data deletion.
+    try {
+      await user.getIdToken(true);
+    } catch (e) {
+      debugPrint('token refresh before delete failed: $e');
+      return 'delete-failed';
+    }
+
     // 2. Firestore + Storage cleanup (best effort).
     await _deleteAvatar(uid);
-    await UserService.deleteUserDoc();
+    if (!await UserService.deleteUserDoc()) return 'delete-failed';
     await _deleteOwnedContent(uid);
 
     // 3. Auth account deletion with one requires-recent-login retry.

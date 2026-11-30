@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../services/app_prefs.dart';
+import '../services/auth_service.dart';
 import 'home/home_screen.dart';
 import '../navigation/app_navigator.dart';
 import 'login_screen.dart';
@@ -49,8 +50,11 @@ class _SplashScreenState extends State<SplashScreen> {
           await FirebaseAuth.instance.currentUser
               ?.getIdToken(true);
         } catch (_) {
+          // AuthService.signOut also clears the persisted logged-in flag
+          // and profile cache — a bare Firebase signOut leaves zombie
+          // prefs behind.
           try {
-            await FirebaseAuth.instance.signOut();
+            await AuthService.signOut();
           } catch (_) {}
           if (!mounted) return;
           AppNavigator.pushReplacement(context, const LoginScreen());

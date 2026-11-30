@@ -65,7 +65,9 @@ class UserService {
             ? mail.replaceAll('@bloodlink.app', '')
             : '';
       }
-      await _col.doc(id).set(data);
+      // Merge (not overwrite): a concurrent write between the existence
+      // check and this create must not be wiped.
+      await _col.doc(id).set(data, SetOptions(merge: true));
       _forgetUserDoc(id);
     } catch (e) {
       debugPrint('createUserDoc failed: $e');
@@ -343,8 +345,17 @@ class UserService {
           : provider.user.name,
       email: (u.email?.isNotEmpty ?? false) ? u.email : provider.user.email,
     );
-    final Map<String, dynamic>? existing = await getUser(u.uid);
-    if (existing == null) {
+    // Read the doc directly: getUser() returns null for BOTH "missing"
+    // and "read error" — treating an error as missing would recreate
+    // (and overwrite) a real profile on a transient failure.
+    final DocumentSnapshot<Map<String, dynamic>> existing;
+    try {
+      existing = await _col.doc(u.uid).get();
+    } catch (e) {
+      debugPrint('ensureProfileForSocialSignIn read failed: $e');
+      return;
+    }
+    if (!existing.exists) {
       await createUserDoc(provider.user);
     }
     await AppPrefs.setProfileCache(provider.profileCacheMap());
@@ -434,14 +445,18 @@ class UserService {
   }
 
   /// Best-effort delete of the user document (Delete Account flow).
-  static Future<void> deleteUserDoc() async {
+  /// Returns false on failure so the caller can abort the account
+  /// deletion instead of silently leaving orphaned data.
+  static Future<bool> deleteUserDoc() async {
     final String? id = uid;
-    if (id == null) return;
+    if (id == null) return false;
     try {
       await _col.doc(id).delete();
       _forgetUserDoc(id);
+      return true;
     } catch (e) {
       debugPrint('deleteUserDoc failed: $e');
+      return false;
     }
   }
 }
