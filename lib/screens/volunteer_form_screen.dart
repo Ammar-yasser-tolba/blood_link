@@ -51,7 +51,8 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
   Future<void> _submit() async {
     if (_nameController.text.trim().isEmpty ||
         _mobileController.text.trim().isEmpty) {
-      setState(() => _error = 'Please fill the required fields.');
+      setState(() =>
+          _error = t(context, 'Please fill the required fields.'));
       return;
     }
     setState(() {
@@ -71,7 +72,8 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) {
-      setState(() => _error = 'Could not submit. Please try again.');
+      setState(() => _error =
+          t(context, 'Could not submit. Please try again.'));
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(

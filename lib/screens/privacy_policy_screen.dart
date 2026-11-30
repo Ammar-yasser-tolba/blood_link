@@ -49,10 +49,46 @@ class PrivacyPolicyScreen extends StatelessWidget {
       'If you have questions about this policy or your data, contact us '
       'through the support channels inside the app.';
 
+  /// Arabic mirror of [_policy]; kept as a parallel const (not a giant
+  /// l10n key) so the selectable text stays readable in source.
+  static const String _policyAr =
+      'سياسة الخصوصية\n\n'
+      'آخر تحديث: إصدار تجريبي\n\n'
+      'يساعد Blood Link ("التطبيق") المتبرعين بالدم والأشخاص المحتاجين على '
+      'التواصل بسرعة وأمان. توضح هذه الصفحة المعلومات التي يجمعها التطبيق '
+      'وكيفية استخدامها والخيارات المتاحة لك.\n\n'
+      '1. المعلومات التي نجمعها\n'
+      'عند إنشاء حساب نجمع اسمك ورقم هاتفك ومجموعة دمك ومدينتك وبلدك، '
+      'وتفاصيل الملف التي تختار إضافتها مثل تاريخ الميلاد والجنس والصورة '
+      'ووصف قصير. إذا نشرت طلب دم أو عرضت التبرع، نخزن تفاصيل ذلك المنشور.\n\n'
+      '2. كيف نستخدمها\n'
+      'تُستخدم معلوماتك لعرض ملفك للمستخدمين الآخرين، ومطابقة طلبات الدم '
+      'مع المتبرعين القريبين، وإرسال إشعارات الطلبات والرسائل إليك، '
+      'ولإبقاء الخدمة تعمل بأمان. لا نبيع معلوماتك الشخصية.\n\n'
+      '3. المشاركة\n'
+      'يمكن للمستخدمين الآخرين رؤية معلومات الملف وتفاصيل التواصل التي '
+      'تختار نشرها، مثل اسمك ومجموعة دمك ومدينتك ورقم التواصل في منشوراتك. '
+      'قد نشارك البيانات مع مقدمي خدمات يساعدوننا في تشغيل التطبيق '
+      '(مثل خدمات المراسلة والإشعارات).\n\n'
+      '4. خياراتك\n'
+      'يمكنك تحديث ملفك في أي وقت من التطبيق، ويمكنك حذف حسابك من '
+      'الإعدادات > حذف الحساب. يحذف حذف الحساب ملفك ومنشوراتك من الخدمة.\n\n'
+      '5. الأمان\n'
+      'نستخدم إجراءات تقنية وتنظيمية معقولة لحماية بياناتك. لا توجد طريقة '
+      'لنقل البيانات عبر الإنترنت آمنة تمامًا، لذا لا يمكننا ضمان أمان مطلق.\n\n'
+      '6. التغييرات\n'
+      'قد نحدّث هذه السياسة من وقت لآخر. استمرارك في استخدام التطبيق بعد '
+      'التغييرات يعني موافقتك على السياسة المحدثة.\n\n'
+      '7. التواصل\n'
+      'إذا كانت لديك أسئلة حول هذه السياسة أو بياناتك، تواصل معنا عبر '
+      'قنوات الدعم داخل التطبيق.';
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
+    final bool isAr =
+        Localizations.localeOf(context).languageCode == 'ar';
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
@@ -66,7 +102,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 16, bottom: 32),
                   child: SelectableText(
-                    _policy,
+                    isAr ? _policyAr : _policy,
                     style: tt.bodyMedium?.copyWith(
                       color: c.ink,
                       height: 1.6,

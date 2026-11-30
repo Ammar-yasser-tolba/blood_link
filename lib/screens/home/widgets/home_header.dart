@@ -137,7 +137,7 @@ class HomeHeader extends StatelessWidget {
               const SizedBox(width: 10),
               Semantics(
                 button: true,
-                label: 'Edit profile',
+                label: t(context, 'Edit profile'),
                 child: GestureDetector(
                   key: const Key('home_profile_avatar'),
                   behavior: HitTestBehavior.opaque,

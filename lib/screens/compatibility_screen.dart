@@ -215,7 +215,7 @@ class _RecipientCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Recipient $recipient',
+                  '${t(context, 'Recipient')} $recipient',
                   style: tt.titleSmall?.copyWith(
                     color: c.ink,
                     fontWeight: FontWeight.w700,

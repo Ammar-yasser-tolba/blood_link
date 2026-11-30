@@ -62,7 +62,7 @@ class _FaqEntry extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            item.question,
+            t(context, item.question),
             style: tt.titleSmall?.copyWith(
               color: c.ink,
               fontWeight: FontWeight.w700,
@@ -70,7 +70,7 @@ class _FaqEntry extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            item.answer,
+            t(context, item.answer),
             style: tt.bodyMedium?.copyWith(color: c.inkMuted, height: 1.5),
           ),
         ],

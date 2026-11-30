@@ -1006,6 +1006,64 @@ class AppStrings {
     'Floating assistant': 'المساعد العائم',
     'Auto-read assistant replies': 'القراءة التلقائية لردود المساعد',
     'Vibrate on notifications': 'الاهتزاز عند الإشعارات',
+
+    // --- Audit round: notification rows & stored bodies ---
+    'Sent a photo': 'أرسل صورة',
+    'Sent a voice message': 'أرسل رسالة صوتية',
+    'New favourite': 'مفضل جديد',
+    'New Campaign': 'حملة جديدة',
+    'Earlier': 'سابقًا',
+    'click here': 'اضغط هنا',
+    'Message': 'رسالة',
+    'Donation': 'تبرع',
+    'Campaign': 'حملة',
+    'Saved search': 'بحث محفوظ',
+    'Recipient': 'المستقبل',
+    'Me': 'أنا',
+    'Someone': 'شخص ما',
+    'donors': 'متبرع',
+
+    // --- Audit round: dialogs & forms ---
+    'Could not share the certificate.': 'تعذر مشاركة الشهادة.',
+    'Start and end time must be different for auto dark mode.':
+        'يجب أن يختلف وقت البدء عن وقت الانتهاء في الوضع الليلي التلقائي.',
+    'Start time must be before end time.':
+        'يجب أن يكون وقت البدء قبل وقت الانتهاء.',
+    'Block this user? They will not be able to start a new conversation with you.':
+        'هل تريد حظر هذا المستخدم؟ لن يتمكن من بدء محادثة جديدة معك.',
+
+    // --- FAQ (5 pairs) ---
+    'Who can donate blood?': 'من يمكنه التبرع بالدم؟',
+    'Anyone in good health between 18 and 65 years old, weighing at least '
+        '50 kg, can usually donate. You should wait at least 3 months '
+        'between donations.':
+        'يمكن لأي شخص بصحة جيدة بين 18 و65 عامًا، ويزن 50 كجم على الأقل، '
+        'التبرع عادةً. يجب الانتظار 3 أشهر على الأقل بين كل تبرعين.',
+    'Is blood donation safe?': 'هل التبرع بالدم آمن؟',
+    'Yes. Every donation uses sterile, single-use equipment, so there is no '
+        'risk of infection. The whole process takes about 10 minutes and '
+        'most people feel completely fine afterwards.':
+        'نعم. كل عملية تبرع تستخدم أدوات معقمة تُستخدم مرة واحدة، فلا يوجد '
+        'خطر العدوى. تستغرق العملية كلها حوالي 10 دقائق ويشعر معظم '
+        'الأشخاص بتحسن تام بعدها.',
+    'How long does it take to recover?': 'كم يستغرق التعافي؟',
+    'Your body replaces the plasma within 24 hours and the red blood cells '
+        'within a few weeks. Drink plenty of water and avoid heavy exercise '
+        'for the rest of the day.':
+        'يستعيد جسمك البلازما خلال 24 ساعة وخلايا الدم الحمراء خلال بضعة '
+        'أسابيع. اشرب الكثير من الماء وتجنب التمارين الشاقة لبقية اليوم.',
+    'What should I eat before donating?': 'ماذا يجب أن آكل قبل التبرع؟',
+    'Have a healthy meal and drink water before you go. Avoid alcohol and '
+        'fatty foods on the day of donation.':
+        'تناول وجبة صحية واشرب الماء قبل الذهاب. تجنب الكحول والأطعمة '
+        'الدهنية في يوم التبرع.',
+    'How do I create a blood request?': 'كيف أنشئ طلب دم؟',
+    'Open the Create Request screen, fill in the patient\'s blood group, '
+        'amount needed, hospital and contact details, then tap Get Started. '
+        'Your request appears on the Blood Request list immediately.':
+        'افتح شاشة إنشاء طلب، واملأ مجموعة دم المريض والكمية المطلوبة '
+        'والمستشفى وبيانات التواصل، ثم اضغط ابدأ. يظهر طلبك في قائمة طلبات '
+        'الدم فورًا.',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

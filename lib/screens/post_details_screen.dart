@@ -280,7 +280,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       context,
       ChatScreen(
         otherUserId: ownerId,
-        otherName: item.contactName ?? item.ownerName ?? 'User',
+        otherName:
+            item.contactName ?? item.ownerName ?? t(context, 'User'),
       ),
     );
   }
@@ -939,7 +940,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                                           otherUserId: item.ownerId,
                                           otherName: item.contactName ??
                                               item.ownerName ??
-                                              'User',
+                                              t(context, 'User'),
                                         ),
                                       )
                                   : null,

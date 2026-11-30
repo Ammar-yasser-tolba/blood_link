@@ -46,7 +46,7 @@ class NotificationSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      label,
+      t(context, label),
       style: Theme.of(context)
           .textTheme
           .titleSmall
@@ -107,7 +107,7 @@ class NotificationRow extends StatelessWidget {
                   NotificationBadge(
                     icon: icon,
                     color: badgeColor,
-                    semanticLabel: badgeLabel,
+                    semanticLabel: t(context, badgeLabel),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -126,7 +126,10 @@ class NotificationRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          subtitle,
+                          // Notification bodies are stored in English at
+                          // write time; known bodies map to translations
+                          // here, the rest fall back to the stored text.
+                          t(context, subtitle),
                           style: tt.bodySmall?.copyWith(color: c.inkMuted),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
@@ -134,7 +137,7 @@ class NotificationRow extends StatelessWidget {
                         if (linkLabel != null && onLinkTap != null) ...<Widget>[
                           const SizedBox(height: 6),
                           _InlineLink(
-                            label: linkLabel!,
+                            label: t(context, linkLabel!),
                             onTap: onLinkTap!,
                           ),
                         ],
@@ -172,14 +175,14 @@ class _InlineLink extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     return Semantics(
       button: true,
-      label: label,
+      label: t(context, label),
       child: InkWell(
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 96),
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            label,
+            t(context, label),
             style: tt.labelMedium?.copyWith(
               color: c.crimson,
               fontWeight: FontWeight.w700,

@@ -1407,7 +1407,7 @@ class _SupplyCapsule extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '$group, $count donors',
+      label: '$group, $count ${t(context, 'donors')}',
       excludeSemantics: true,
       child: InkWell(
         onTap: () => AppNavigator.push(

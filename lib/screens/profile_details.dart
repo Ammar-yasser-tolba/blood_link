@@ -799,8 +799,9 @@ class _MyRequestsTab extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: <Widget>[
                     if (r.isExpired) ...<Widget>[
-                      const BlBadge(kind: BlBadgeKind.neutral,
-                          label: 'Expired'),
+                      BlBadge(
+                          kind: BlBadgeKind.neutral,
+                          label: t(context, 'Expired')),
                       const SizedBox(width: 8),
                     ] else if (!r.isOpen)
                       BlStatusChip(

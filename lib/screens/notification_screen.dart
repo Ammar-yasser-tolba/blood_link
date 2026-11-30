@@ -171,7 +171,7 @@ void openNotificationTarget(
       ChatScreen(
         conversationId: n.conversationId,
         otherUserId: n.senderId,
-        otherName: n.senderName ?? 'User',
+        otherName: n.senderName ?? t(context, 'User'),
       ),
     );
     return;
