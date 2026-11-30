@@ -1,0 +1,16 @@
+{
+  "name": "blood-link-assistant-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local AI proxy for the Blood Link health assistant (no database).",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
