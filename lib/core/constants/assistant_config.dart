@@ -11,7 +11,7 @@
 /// `http://` LAN or emulator address will fail to connect. Use `https://`
 /// for anything deployed.
 // Non-const so tests can point the client at a local HttpServer fake.
-String assistantBaseUrl = 'http://192.168.1.59:3000';
+String assistantBaseUrl = 'https://blood-link-assistant.vercel.app/api';
 
 /// Shared secret sent as `x-assistant-key` when the server sets
 /// `ASSISTANT_API_KEY`. Empty = header omitted (open dev server).
@@ -23,4 +23,4 @@ const String assistantApiKey = '';
 /// same backend). Must match the server's `APP_API_KEY` env var —
 /// generate a random value, put it in BOTH places. Empty = header
 /// omitted (the server rejects /push unless its own key is unset too).
-const String appApiKey = '';
+const String appApiKey = 'c1de3087ae1c5a61a77b5138728a80713c1956987e419b11';
