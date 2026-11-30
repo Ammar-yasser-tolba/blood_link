@@ -125,6 +125,17 @@ class _ChatScreenState extends State<ChatScreen> {
   /// (scroll only when a NEW id arrived AND the viewport is near bottom).
   final Set<String> _seenMessageIds = <String>{};
 
+  /// Message ids the user deleted "for me" this session. They must never
+  /// be rescued into [_olderMessages] (a departed deleted id used to
+  /// resurrect through the history pager) and are pruned from it.
+  final Set<String> _deletedForMeIds = <String>{};
+
+  /// True once [ChatService.markConversationRead] ran for the current
+  /// conversation — the markers listener marks read exactly once when
+  /// the doc first exists (covers the "Chat Now" path).
+  bool _didInitialReadMark = false;
+  StreamSubscription<ConversationMarkers>? _markersSub;
+
   /// Base64 decode cache (perf round): keyed per message, capped at 40
   /// entries (oldest evicted). Returning the SAME Uint8List across
   /// rebuilds keeps Image.memory / audio provider identity, so images no
@@ -176,15 +187,30 @@ class _ChatScreenState extends State<ChatScreen> {
   void _openStreams() {
     _messagesSub?.cancel();
     _messagesSub = null;
+    _markersSub?.cancel();
+    _markersSub = null;
     final String? convId = _conversationId;
     if (convId == null) {
       _markersStream = null;
       _messagesStream = null;
       return;
     }
-    _markersStream = ChatService.readMarkersStream(convId);
+    _markersSub?.cancel();
+    _markersSub = null;
+    _didInitialReadMark = false;
     // Broadcast so the bookkeeping listener and the StreamBuilder share
     // ONE underlying Firestore subscription instead of two.
+    _markersStream =
+        ChatService.readMarkersStream(convId).asBroadcastStream();
+    _markersSub = _markersStream!.listen((ConversationMarkers markers) {
+      // The conversation doc is created lazily on first send — mark read
+      // once it actually exists (the "Chat Now" path never got the
+      // initState mark because widget.conversationId was null).
+      if (markers.exists && !_didInitialReadMark) {
+        _didInitialReadMark = true;
+        ChatService.markConversationRead(convId);
+      }
+    });
     final Stream<List<ChatMessage>> messages =
         ChatService.messagesStream(convId).asBroadcastStream();
     _messagesStream = messages;
@@ -204,17 +230,47 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onStreamMessages(List<ChatMessage> window) {
     final Set<String> windowIds =
         window.map((ChatMessage m) => m.id).toSet();
+    // Oldest timestamp still inside the stream window — only messages
+    // older than this may be rescued into history paging.
+    int? oldestKey;
+    for (final ChatMessage m in window) {
+      final int? k = m.createdAt?.millisecondsSinceEpoch;
+      if (k != null && (oldestKey == null || k < oldestKey)) oldestKey = k;
+    }
     for (final ChatMessage old in _streamMessages) {
       if (windowIds.contains(old.id)) continue;
+      if (_deletedForMeIds.contains(old.id)) continue;
       if (_olderMessages.any((ChatMessage m) => m.id == old.id)) {
+        continue;
+      }
+      // Rescue ONLY genuine window slides: the departed message must be
+      // older than everything still in the window. Anything else leaving
+      // the window was removed for a reason (delete-for-me, block) and
+      // must not resurrect through the history pager.
+      final int? oldKey = old.createdAt?.millisecondsSinceEpoch;
+      if (oldKey == null || oldestKey == null || oldKey >= oldestKey) {
         continue;
       }
       _insertOlder(old);
     }
+    // A delete-for-me can also live in _olderMessages — drop it there.
+    if (_deletedForMeIds.isNotEmpty) {
+      _olderMessages.removeWhere(
+          (ChatMessage m) => _deletedForMeIds.contains(m.id));
+    }
     _streamMessages = window;
     bool hasNew = false;
+    bool hasNewIncoming = false;
     for (final ChatMessage m in window) {
-      if (_seenMessageIds.add(m.id)) hasNew = true;
+      if (_seenMessageIds.add(m.id)) {
+        hasNew = true;
+        if (!m.outgoing) hasNewIncoming = true;
+      }
+    }
+    // Read receipt: a new incoming message while the chat is open marks
+    // the conversation read for me.
+    if (hasNewIncoming && _conversationId != null) {
+      ChatService.markConversationRead(_conversationId!);
     }
     if (hasNew) _scrollToEndIfNearBottom();
   }
@@ -264,7 +320,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     if (oldest == null) return;
     setState(() => _loadingEarlier = true);
-    final List<ChatMessage> page =
+    final ({List<ChatMessage> messages, int rawCount}) page =
         await ChatService.olderMessages(convId, oldest);
     if (!mounted) return;
     // T8: capture the viewport before prepending — after the insert the
@@ -278,13 +334,16 @@ class _ChatScreenState extends State<ChatScreen> {
         : 0;
     setState(() {
       _loadingEarlier = false;
-      if (page.length < 50) _hasEarlier = false;
+      // hasMore is decided on the RAW doc count — delete-for-me / block
+      // filtering can shrink the visible page below 50 while older
+      // messages still exist.
+      if (page.rawCount < 50) _hasEarlier = false;
       // Prepend keeping oldest-first order; dedupe against itself.
       final Set<String> known =
           _olderMessages.map((ChatMessage m) => m.id).toSet();
       _olderMessages.insertAll(
         0,
-        page.where((ChatMessage m) => !known.contains(m.id)),
+        page.messages.where((ChatMessage m) => !known.contains(m.id)),
       );
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -339,6 +398,8 @@ class _ChatScreenState extends State<ChatScreen> {
               : null);
       // Bookkeeping belongs to the OLD conversation — reset it.
       _seenMessageIds.clear();
+      _deletedForMeIds.clear();
+      _didInitialReadMark = false;
       _streamMessages = const <ChatMessage>[];
       _olderMessages.clear();
       _hasEarlier = true;
@@ -783,6 +844,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _messagesSub?.cancel();
+    _markersSub?.cancel();
     _recordElapsed.dispose();
     _recordTicker?.cancel();
     _recorder.dispose();
@@ -819,6 +881,14 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     if (ok == true) {
       await ChatService.deleteMessageForMe(convId, messageId);
+      if (!mounted) return;
+      // Drop it everywhere it could still render: the id is barred from
+      // window-rescue, and a copy may already sit in _olderMessages
+      // (outside the stream window, so no emission would prune it).
+      setState(() {
+        _deletedForMeIds.add(messageId);
+        _olderMessages.removeWhere((ChatMessage m) => m.id == messageId);
+      });
     }
   }
 
@@ -877,6 +947,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 (
                                   lastReadBy: const <String, dynamic>{},
                                   blockedBy: const <String, dynamic>{},
+                                  exists: false,
                                 );
                         final Map<String, dynamic> readBy =
                             markers.lastReadBy;

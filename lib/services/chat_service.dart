@@ -14,6 +14,11 @@ import 'user_service.dart';
 typedef ConversationMarkers = ({
   Map<String, dynamic> lastReadBy,
   Map<String, dynamic> blockedBy,
+
+  /// False while the conversation doc does not exist yet (lazy create on
+  /// first send) — the screen uses it to mark read only once the doc is
+  /// real, covering the "Chat Now" path.
+  bool exists,
 });
 
 /// One row in the Inbox conversation list (22/34/35).
@@ -336,8 +341,11 @@ class ChatService {
 
   /// One-shot page of messages OLDER than [before] (exclusive) for the
   /// "Load earlier messages" button — same filters as [messagesStream],
-  /// returned oldest-first.
-  static Future<List<ChatMessage>> olderMessages(
+  /// returned oldest-first. [rawCount] is the UNFILTERED doc count so the
+  /// caller can decide "has more" correctly even when delete-for-me or
+  /// block filtering shrank the visible page.
+  static Future<({List<ChatMessage> messages, int rawCount})>
+      olderMessages(
     String conversationId,
     DateTime before,
   ) async {
@@ -351,10 +359,13 @@ class ChatService {
           .get();
       final Map<String, dynamic> blockedBy =
           await _blockedByMap(conversationId);
-      return _mapMessageDocs(snap.docs.reversed, blockedBy);
+      return (
+        messages: _mapMessageDocs(snap.docs.reversed, blockedBy),
+        rawCount: snap.docs.length,
+      );
     } catch (e) {
       debugPrint('olderMessages failed: ${_errorCode(e)} ($e)');
-      return const <ChatMessage>[];
+      return (messages: const <ChatMessage>[], rawCount: 0);
     }
   }
 
@@ -440,6 +451,7 @@ class ChatService {
                 (snap.data()?['blockedBy'] as Map?)
                     ?.cast<String, dynamic>() ??
                     const <String, dynamic>{},
+            exists: snap.exists,
           ),
         );
   }
