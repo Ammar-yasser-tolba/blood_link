@@ -103,3 +103,9 @@ noise). Built: build/app/outputs/flutter-apk/app-debug.apk.
 by repo.maven.apache.org (transient network error, not a code error).
 Gradle's own retry (#1) re-ran `assembleDebug` and succeeded:
 `build/app/outputs/flutter-apk/app-debug.apk`. No fix batch needed.
+
+## Full-project fix round — round 1
+
+`flutter build apk --debug`: PASSED first try, no errors. Only toolchain
+warnings (Gradle/Kotlin native-access noise + flutter_tts KGP notice).
+Built: build/app/outputs/flutter-apk/app-debug.apk.
