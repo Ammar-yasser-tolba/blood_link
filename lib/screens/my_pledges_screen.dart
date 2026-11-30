@@ -27,13 +27,9 @@ class MyPledgesScreen extends StatefulWidget {
 }
 
 class _MyPledgesScreenState extends State<MyPledgesScreen> {
-  /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
-  int _retryKey = 0;
-
-  /// Bounded index stream from PledgeService (index-free query, client
-  /// sort, limit 100).
-  static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-      _indexStream() => PledgeService.myPledgesIndexStream();
+  /// Recreated on retry — a fresh stream resubscribes to Firestore.
+  late Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      _indexStream = PledgeService.myPledgesIndexStream();
 
   @override
   Widget build(BuildContext context) {
@@ -58,14 +54,13 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
             Expanded(
               child: StreamBuilder<
                   List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
-                key: ValueKey<int>(_retryKey),
-                stream: _indexStream(),
+                stream: _indexStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () =>
-                          setState(() => _retryKey++),
+                      onRetry: () => setState(() => _indexStream =
+                          PledgeService.myPledgesIndexStream()),
                       child: const SizedBox(height: 120),
                     );
                   }

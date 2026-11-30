@@ -22,11 +22,10 @@ class LeaderboardScreen extends StatefulWidget {
 }
 
 class _LeaderboardScreenState extends State<LeaderboardScreen> {
-  /// Bumped on retry — a new key makes the StreamBuilder resubscribe.
-  int _retryKey = 0;
-
-  /// Stable stream (perf round).
-  late final _leaderboardStream = LeaderboardService.monthlyStream();
+  /// Recreated on retry — a fresh stream makes the StreamBuilder
+  /// resubscribe to Firestore (a key bump alone reused the dead stream).
+  late Stream<List<LeaderboardEntry>> _leaderboardStream =
+      LeaderboardService.monthlyStream();
 
   @override
   Widget build(BuildContext context) {
@@ -43,14 +42,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             BlTopBar(title: t(context, 'Monthly Leaderboard')),
             Expanded(
               child: StreamBuilder<List<LeaderboardEntry>>(
-                key: ValueKey<int>(_retryKey),
                 stream: _leaderboardStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () =>
-                          setState(() => _retryKey++),
+                      onRetry: () => setState(() =>
+                          _leaderboardStream =
+                              LeaderboardService.monthlyStream()),
                       child: const SizedBox(height: 120),
                     );
                   }
@@ -105,7 +104,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         for (int i = 0; i < board.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(height: 8),
                           _RankRow(
-                            rank: i + 1,
+                            // Rank reflects the FULL list (opted-out
+                            // donors still occupy positions), not the
+                            // filtered public board.
+                            rank: all.indexOf(board[i]) + 1,
                             entry: board[i],
                             highlighted: board[i].uid == myUid,
                           ),

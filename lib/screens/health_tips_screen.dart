@@ -61,6 +61,18 @@ class _HealthTipsScreenState extends State<HealthTipsScreen> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
+  /// Recreated on retry — a fresh stream resubscribes to Firestore.
+  late Stream<List<HealthTip>> _tipsStream = _buildTipsStream();
+
+  static Stream<List<HealthTip>> _buildTipsStream() =>
+      FirebaseFirestore.instance
+          .collection('health_tips')
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots()
+          .map((QuerySnapshot<Map<String, dynamic>> snap) =>
+              snap.docs.map(HealthTip.fromDoc).toList(growable: false));
+
   @override
   void dispose() {
     _search.dispose();
@@ -101,20 +113,13 @@ class _HealthTipsScreenState extends State<HealthTipsScreen> {
             const SizedBox(height: 8),
             Expanded(
               child: StreamBuilder<List<HealthTip>>(
-                stream: FirebaseFirestore.instance
-                    .collection('health_tips')
-                    .orderBy('createdAt', descending: true)
-                    .limit(100)
-                    .snapshots()
-                    .map((QuerySnapshot<Map<String, dynamic>> snap) =>
-                        snap.docs
-                            .map(HealthTip.fromDoc)
-                            .toList(growable: false)),
+                stream: _tipsStream,
                 builder: (context, snap) {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () => setState(
+                          () => _tipsStream = _buildTipsStream()),
                       child: const SizedBox(height: 120),
                     );
                   }

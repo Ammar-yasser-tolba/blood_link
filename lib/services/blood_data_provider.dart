@@ -342,10 +342,11 @@ class BloodDataProvider extends ChangeNotifier {
         governorate: governorate,
       );
 
-  /// Real per-tag request counts.
+  /// Real per-tag request counts — over [visibleRequests] so hidden
+  /// (blocked/expired-tail) requests never inflate a tag's count.
   Map<String, int> get _tagCounts {
     final Map<String, int> counts = <String, int>{};
-    for (final BloodRequestModel r in requests) {
+    for (final BloodRequestModel r in visibleRequests) {
       for (final String tag in r.tags) {
         counts[tag] = (counts[tag] ?? 0) + 1;
       }

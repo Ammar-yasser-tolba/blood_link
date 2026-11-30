@@ -61,15 +61,24 @@ class InAppBanner {
       return;
     }
     late OverlayEntry entry;
+    // Idempotent: onDismissed also fires from the overlay's dispose(),
+    // so the queue must never stall when the entry is torn down early.
+    bool notified = false;
+    void notifyDismissed() {
+      if (notified) return;
+      notified = true;
+      try {
+        entry.remove();
+      } catch (_) {}
+      _current = null;
+      _pump();
+    }
+
     entry = OverlayEntry(
       builder: (BuildContext context) => _BannerOverlay(
         message: req.message,
         onTap: req.onTap,
-        onDismissed: () {
-          entry.remove();
-          _current = null;
-          _pump();
-        },
+        onDismissed: notifyDismissed,
       ),
     );
     overlay.insert(entry);
@@ -126,7 +135,7 @@ class _BannerOverlayState extends State<_BannerOverlay>
     _closing = true;
     _timer?.cancel();
     _ctrl.reverse().then((_) {
-      if (mounted) widget.onDismissed();
+      widget.onDismissed();
     });
   }
 
@@ -139,6 +148,10 @@ class _BannerOverlayState extends State<_BannerOverlay>
   void dispose() {
     _timer?.cancel();
     _ctrl.dispose();
+    // Always notify: the callback is idempotent, and this covers BOTH
+    // early teardown and disposal mid-reverse (whose future never
+    // completes once the controller is disposed).
+    widget.onDismissed();
     super.dispose();
   }
 

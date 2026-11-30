@@ -27,8 +27,8 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
-  /// Stable stream (perf round).
-  late final _notificationsStream =
+  /// Recreated on retry — a fresh stream resubscribes to Firestore.
+  late Stream<List<AppNotification>> _notificationsStream =
       NotificationService.notificationsStream();
 
   @override
@@ -53,7 +53,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   if (snapshot.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () => setState(() {}),
+                      onRetry: () => setState(() =>
+                          _notificationsStream =
+                              NotificationService.notificationsStream()),
                       child: const SizedBox.shrink(),
                     );
                   }

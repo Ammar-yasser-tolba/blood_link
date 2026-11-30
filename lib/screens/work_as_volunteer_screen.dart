@@ -5,6 +5,7 @@ import '../navigation/app_navigator.dart';
 import '../services/content_service.dart';
 import '../services/volunteer_service.dart';
 import '../widgets/bl/bl_top_bar.dart';
+import '../widgets/list_status_view.dart';
 import '../widgets/volunteer_hero_card.dart';
 import '../widgets/volunteer_tile.dart';
 import 'volunteer_form_screen.dart';
@@ -22,8 +23,9 @@ class WorkAsVolunteerScreen extends StatefulWidget {
 }
 
 class _WorkAsVolunteerScreenState extends State<WorkAsVolunteerScreen> {
-  /// Stable stream (perf round).
-  late final _volunteersStream = VolunteerService.volunteersStream();
+  /// Recreated on retry — a fresh stream resubscribes to Firestore.
+  late Stream<List<Volunteer>> _volunteersStream =
+      VolunteerService.volunteersStream();
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +64,14 @@ class _WorkAsVolunteerScreenState extends State<WorkAsVolunteerScreen> {
               stream: _volunteersStream,
               builder: (BuildContext context,
                   AsyncSnapshot<List<Volunteer>> snap) {
+                if (snap.hasError) {
+                  return ListStatusView(
+                    error: true,
+                    onRetry: () => setState(() => _volunteersStream =
+                        VolunteerService.volunteersStream()),
+                    child: const SizedBox(height: 120),
+                  );
+                }
                 if (!snap.hasData) {
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),

@@ -60,8 +60,9 @@ class MyDonationsScreen extends StatefulWidget {
 }
 
 class _MyDonationsScreenState extends State<MyDonationsScreen> {
-  /// Stable stream (perf round).
-  late final _donationsStream = DonationService.donationsStream();
+  /// Recreated on retry — a fresh stream resubscribes to Firestore.
+  late Stream<List<DonationRecord>> _donationsStream =
+      DonationService.donationsStream();
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +84,8 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                   if (snap.hasError) {
                     return ListStatusView(
                       error: true,
-                      onRetry: () {},
+                      onRetry: () => setState(() => _donationsStream =
+                          DonationService.donationsStream()),
                       child: const SizedBox(height: 120),
                     );
                   }
@@ -134,6 +136,8 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                         for (int i = 0; i < donations.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(height: 12),
                           _DonationCard(
+                            key: ValueKey<String>(
+                                donations[i].requestId),
                             record: donations[i],
                             languageCode: languageCode,
                           ),
@@ -204,7 +208,8 @@ class _EligibilityCard extends StatelessWidget {
 
 /// One past donation: blood drop, request title, hospital · group · date.
 class _DonationCard extends StatefulWidget {
-  const _DonationCard({required this.record, required this.languageCode});
+  const _DonationCard(
+      {super.key, required this.record, required this.languageCode});
 
   final DonationRecord record;
   final String languageCode;

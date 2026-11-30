@@ -27,8 +27,9 @@ class InboxScreen extends StatefulWidget {
 }
 
 class _InboxScreenState extends State<InboxScreen> {
-  /// Stable stream (perf round).
-  late final _conversationsStream = ChatService.conversationsStream();
+  /// Recreated on retry/refresh — a fresh stream resubscribes.
+  late Stream<List<ChatConversation>> _conversationsStream =
+      ChatService.conversationsStream();
   String _query = '';
   final Debouncer _debouncer = Debouncer();
 
@@ -98,8 +99,9 @@ class _InboxScreenState extends State<InboxScreen> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () async {
-                  // Streams are recreated on rebuild -> live reload.
-                  setState(() {});
+                  // Recreate the stream -> live reload.
+                  setState(() => _conversationsStream =
+                      ChatService.conversationsStream());
                   await Future<void>.delayed(
                     const Duration(milliseconds: 300),
                   );
@@ -110,7 +112,9 @@ class _InboxScreenState extends State<InboxScreen> {
                     if (snapshot.hasError) {
                       return ListStatusView(
                         error: true,
-                        onRetry: () => setState(() {}),
+                        onRetry: () => setState(() =>
+                            _conversationsStream =
+                                ChatService.conversationsStream()),
                         child: const SizedBox.shrink(),
                       );
                     }
