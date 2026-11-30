@@ -26,6 +26,7 @@ class AppPrefs {
   static const _kGuideSeen = 'guide_seen';
   static const _kAssistantAutoRead = 'assistant_auto_read';
   static const _kAssistantEnabled = 'assistant_enabled';
+  static const _kVibrate = 'settings_vibrate';
 
   static SharedPreferences? _prefs;
 
@@ -225,4 +226,10 @@ class AppPrefs {
     assistantEnabledListenable.value = value;
     return _prefs?.setBool(_kAssistantEnabled, value) ?? Future.value();
   }
+
+  // ---- Notification vibration (default ON) ----
+  static bool get vibrateOnNotifications =>
+      _prefs?.getBool(_kVibrate) ?? true;
+  static Future<void> setVibrateOnNotifications(bool value) =>
+      _prefs?.setBool(_kVibrate, value) ?? Future.value();
 }

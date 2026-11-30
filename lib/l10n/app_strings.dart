@@ -994,6 +994,12 @@ class AppStrings {
         'تفاصيل الملف: ملف متبرع مع الأوسمة وخيارات التواصل.',
     'Donors list: browse available blood donors.':
         'قائمة المتبرعين: تصفح المتبرعين المتاحين.',
+
+    // --- Accessibility settings ---
+    'Accessibility': 'إمكانية الوصول',
+    'Floating assistant': 'المساعد العائم',
+    'Auto-read assistant replies': 'القراءة التلقائية لردود المساعد',
+    'Vibrate on notifications': 'الاهتزاز عند الإشعارات',
   };
 
   /// Returns the Arabic translation for [text] when the locale is Arabic,

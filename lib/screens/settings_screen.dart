@@ -39,6 +39,9 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notificationsEnabled;
   late bool _leaderboardOptIn;
+  late bool _assistantEnabled;
+  late bool _assistantAutoRead;
+  late bool _vibrateOnNotifications;
 
   /// T12: fresh email-verification state, reloaded on open so a user who
   /// just clicked the link sees Verified without restarting.
@@ -63,6 +66,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _notificationsEnabled = AppPrefs.notificationsEnabled;
     _leaderboardOptIn = AppPrefs.leaderboardOptIn;
+    _assistantEnabled = AppPrefs.assistantEnabled;
+    _assistantAutoRead = AppPrefs.assistantAutoRead;
+    _vibrateOnNotifications = AppPrefs.vibrateOnNotifications;
     _loadNotifyPrefs();
     _loadVerification();
   }
@@ -192,6 +198,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _notificationsEnabled = value);
     AppPrefs.setNotificationsEnabled(value);
     UserService.updateRaw(<String, Object?>{'notificationsEnabled': value});
+  }
+
+  void _setAssistantEnabled(bool value) {
+    setState(() => _assistantEnabled = value);
+    AppPrefs.setAssistantEnabled(value);
+  }
+
+  void _setAssistantAutoRead(bool value) {
+    setState(() => _assistantAutoRead = value);
+    AppPrefs.setAssistantAutoRead(value);
+  }
+
+  void _setVibrateOnNotifications(bool value) {
+    setState(() => _vibrateOnNotifications = value);
+    AppPrefs.setVibrateOnNotifications(value);
   }
 
   String _hourLabel(int hour) =>
@@ -376,6 +397,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => _pickDarkHour(false),
               ),
             ],
+            _SectionLabel(t(context, 'Accessibility').toUpperCase()),
+            _SettingsRow(
+              label: t(context, 'Floating assistant'),
+              icon: Icons.accessibility_new,
+              switchValue: _assistantEnabled,
+              onSwitchChanged: _setAssistantEnabled,
+            ),
+            _SettingsRow(
+              label: t(context, 'Auto-read assistant replies'),
+              icon: Icons.record_voice_over_outlined,
+              switchValue: _assistantAutoRead,
+              onSwitchChanged: _setAssistantAutoRead,
+            ),
+            _SettingsRow(
+              label: t(context, 'Vibrate on notifications'),
+              icon: Icons.vibration,
+              switchValue: _vibrateOnNotifications,
+              onSwitchChanged: _setVibrateOnNotifications,
+            ),
             _SectionLabel(t(context, 'About').toUpperCase()),
             _SettingsRow(
               label: t(context, 'Privacy Policy'),

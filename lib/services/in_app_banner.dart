@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
 import '../l10n/app_strings.dart';
 import '../widgets/bl/bl_banner.dart';
+import 'app_prefs.dart';
 
 /// Global in-app notification banner (T5).
 ///
@@ -42,6 +44,9 @@ class InAppBanner {
     if (overlay == null) return;
     _overlay = overlay;
     _queue.add(_BannerRequest(message: message, onTap: onTap));
+    if (AppPrefs.vibrateOnNotifications) {
+      HapticFeedback.mediumImpact();
+    }
     _pump();
   }
 
