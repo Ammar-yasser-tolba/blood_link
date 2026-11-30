@@ -1023,6 +1023,11 @@ class AppStrings {
     'Someone': 'شخص ما',
     'donors': 'متبرع',
 
+    // --- App-grounded assistant ---
+    'From the app': 'من التطبيق',
+    'The assistant is taking too long. Please try again.':
+        'المساعد يستغرق وقتًا طويلًا. حاول مرة أخرى.',
+
     // --- Audit round: dialogs & forms ---
     'Could not share the certificate.': 'تعذر مشاركة الشهادة.',
     'Start and end time must be different for auto dark mode.':

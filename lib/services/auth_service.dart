@@ -4,6 +4,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import 'app_prefs.dart';
+import 'assistant_service.dart';
 import 'user_service.dart';
 
 /// Firebase Auth wrapper. Accounts use REAL emails + password; the mobile
@@ -513,5 +514,8 @@ class AuthService {
     await _auth.signOut();
     await AppPrefs.setLoggedIn(false);
     await AppPrefs.clearProfileCache();
+    // Assistant session state is per-account — never leak history or
+    // cooldown into the next sign-in.
+    AssistantService.reset();
   }
 }

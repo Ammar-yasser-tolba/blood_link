@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/constants/assistant_config.dart';
+import '../models/user_model.dart';
 
 /// Shared base for the typed assistant exceptions (lets callers catch
 /// them all with one type when they only need "it failed").
@@ -35,6 +36,74 @@ class AssistantUpstreamException extends AssistantException {
   const AssistantUpstreamException();
 }
 
+/// Thrown on HTTP 504 — the upstream model took too long.
+class AssistantTimeoutException extends AssistantException {
+  const AssistantTimeoutException();
+}
+
+/// One assistant reply plus where it came from ('kb' instant answer or
+/// 'ai' Gemini) so the UI can show the "From the app" chip.
+class AssistantReply {
+  const AssistantReply({
+    required this.text,
+    required this.source,
+    this.topic,
+  });
+
+  final String text;
+
+  /// 'kb' (knowledge-base instant answer) or 'ai' (Gemini).
+  final String source;
+  final String? topic;
+
+  bool get fromKnowledgeBase => source == 'kb';
+}
+
+/// The signed-in user's OWN data sent with each question so the server
+/// can personalize answers ("when can I donate again?"). Built ONLY from
+/// the current user's record — never other users' data — and the server
+/// forwards it for the single request without logging or storing it.
+class AssistantPersonalContext {
+  const AssistantPersonalContext({
+    this.bloodGroup,
+    this.lastDonation,
+    this.openPledges = 0,
+    this.language,
+  });
+
+  final String? bloodGroup;
+  final DateTime? lastDonation;
+  final int openPledges;
+  final String? language;
+
+  /// Builds the context from the CURRENT user's own [user] record plus
+  /// their own pledge/donation aggregates. Every field comes from the
+  /// signed-in user — no other user's data can enter here.
+  factory AssistantPersonalContext.fromUser(
+    UserModel user, {
+    DateTime? lastDonation,
+    int openPledges = 0,
+    String? language,
+  }) {
+    return AssistantPersonalContext(
+      bloodGroup: user.bloodGroup,
+      lastDonation: lastDonation,
+      openPledges: openPledges,
+      language: language,
+    );
+  }
+
+  /// Wire format for `personal` in the chat request. Empty fields are
+  /// omitted so the server only sees real values.
+  Map<String, Object?> toJson() => <String, Object?>{
+        if ((bloodGroup ?? '').trim().isNotEmpty) 'bloodGroup': bloodGroup,
+        if (lastDonation != null)
+          'lastDonation': lastDonation!.toIso8601String(),
+        if (openPledges > 0) 'openPledges': openPledges,
+        if ((language ?? '').trim().isNotEmpty) 'language': language,
+      };
+}
+
 /// One chat turn kept in memory for context (role + text only).
 class AssistantTurn {
   const AssistantTurn({required this.isUser, required this.text});
@@ -61,6 +130,13 @@ class AssistantService {
   static List<AssistantTurn> get history =>
       List<AssistantTurn>.unmodifiable(_history);
 
+  /// Clears the in-memory session history and cooldown — called on
+  /// sign-out so the next account never inherits this session.
+  static void reset() {
+    _history.clear();
+    _lastSendAt = null;
+  }
+
   /// Clears the in-memory session history.
   static void clearHistory() => _history.clear();
 
@@ -81,10 +157,16 @@ class AssistantService {
 
   /// Sends [message] and returns the assistant reply. Throws one of the
   /// typed exceptions above on failure; [message] is NOT recorded on
-  /// failure so the user can retry cleanly.
-  static Future<String> chat(
+  /// failure so the user can retry cleanly and failed turns never pollute
+  /// the history payload.
+  ///
+  /// [language] is the real app locale ('ar'/'en'); [personal] carries
+  /// the signed-in user's own data (see [AssistantPersonalContext]).
+  static Future<AssistantReply> chat(
     String message, {
     required List<AssistantTurn> history,
+    String language = 'en',
+    Map<String, Object?>? personal,
   }) async {
     if (coolingDown) throw const AssistantRateLimitedException();
     final String text = message.trim();
@@ -98,16 +180,19 @@ class AssistantService {
       req.headers.contentType = ContentType.json;
       req.write(jsonEncode(<String, dynamic>{
         'message': text,
-        'language': 'auto',
+        'language': language == 'ar' ? 'ar' : 'en',
         'history': history
             .map((AssistantTurn t) => <String, String>{
                   'role': t.isUser ? 'user' : 'assistant',
                   'content': t.text,
                 })
             .toList(growable: false),
+        if (personal != null && personal.isNotEmpty) 'personal': personal,
       }));
+      // Server budget: 20 s upstream (x2 only on a model-name fallback)
+      // + overhead. 45 s keeps the client strictly above the server.
       final HttpClientResponse res = await req.close().timeout(
-            const Duration(seconds: 25),
+            const Duration(seconds: 45),
             onTimeout: () => throw const AssistantOfflineException(),
           );
       final String body = await utf8.decodeStream(res);
@@ -123,7 +208,11 @@ class AssistantService {
           _lastSendAt = DateTime.now();
           _remember(AssistantTurn(isUser: true, text: text));
           _remember(AssistantTurn(isUser: false, text: reply.trim()));
-          return reply.trim();
+          return AssistantReply(
+            text: reply.trim(),
+            source: json['source'] == 'kb' ? 'kb' : 'ai',
+            topic: json['topic'] as String?,
+          );
         case 503:
           throw const AssistantNotConfiguredException();
         case 429:
@@ -134,7 +223,7 @@ class AssistantService {
           }
           throw const AssistantQuotaException();
         case 504:
-          throw const AssistantOfflineException();
+          throw const AssistantTimeoutException();
         default:
           throw const AssistantUpstreamException();
       }

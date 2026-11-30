@@ -12,6 +12,12 @@ try {
 } catch (_) { /* no .env file — fine */ }
 
 const express = require('express');
+const {
+  TOPIC_LIST,
+  KB_PROMPT_TEXT,
+  matchTopic,
+  replyFor,
+} = require('./knowledge');
 
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
@@ -37,8 +43,12 @@ const SYSTEM_PROMPT = [
 
 const app = express();
 // Render sits behind a proxy — trust the first hop so req.ip is the real
-// client IP for the per-IP rate limit.
-app.set('trust proxy', 1);
+// client IP for the per-IP rate limit. ONLY in production (or when
+// explicitly opted in); locally there is no proxy and trusting one
+// would let clients spoof req.ip to bypass the rate limit.
+if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 1);
+}
 app.use(express.json({ limit: '256kb' }));
 
 // --- Per-IP rate limit: 20 req/min -------------------------------------
@@ -67,13 +77,49 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, model: GEMINI_MODEL });
 });
 
+// Public KB topic list — lets clients/tests verify the knowledge layer.
+app.get('/assistant/topics', (req, res) => {
+  res.json({ topics: TOPIC_LIST });
+});
+
+// --- Personal context (layer 3) ------------------------------------------
+// The app may send the SIGNED-IN user's own data so answers like "when can
+// I donate again?" are computed from THIS user. Server rules: only the
+// allow-listed keys below are forwarded, values are length-capped, the
+// block is never logged and never stored — it lives only inside the
+// single Gemini request it is attached to.
+const PERSONAL_KEYS = ['bloodGroup', 'lastDonation', 'openPledges', 'language'];
+const PERSONAL_MAX_LEN = 120;
+
+function sanitizePersonal(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const key of PERSONAL_KEYS) {
+    const v = raw[key];
+    if (v == null) continue;
+    const s = String(v).slice(0, PERSONAL_MAX_LEN).trim();
+    if (s) out[key] = s;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function personalPromptBlock(personal) {
+  if (!personal) return '';
+  const lines = Object.entries(personal)
+    .map(([k, v]) => `  ${k}: ${v}`)
+    .join('\n');
+  return (
+    '\n\nCURRENT USER (the person asking — their own data only):\n' +
+    lines +
+    '\nUse this to personalize the answer (e.g. donation timing). ' +
+    'Never mention or invent other users\' data.'
+  );
+}
+
 app.post('/assistant/chat', async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   if (rateLimited(ip)) {
     return res.status(429).json({ error: 'rate_limited' });
-  }
-  if (!GEMINI_API_KEY) {
-    return res.status(503).json({ error: 'server_not_configured' });
   }
 
   const body = req.body || {};
@@ -87,6 +133,29 @@ app.post('/assistant/chat', async (req, res) => {
       typeof h.content === 'string')
     .map((h) => ({ role: h.role, content: h.content.slice(0, 4000) }));
   const language = body.language === 'ar' ? 'ar' : 'en';
+
+  // Layer 1 — knowledge-base instant answers (no Gemini call, still
+  // rate-limited). Works even when GEMINI_API_KEY is not configured.
+  const topic = matchTopic(message);
+  if (topic) {
+    return res.json({
+      reply: replyFor(topic, language),
+      topic: topic.id,
+      source: 'kb',
+    });
+  }
+
+  if (!GEMINI_API_KEY) {
+    return res.status(503).json({ error: 'server_not_configured' });
+  }
+
+  // Layer 2 — Gemini grounded with the FULL knowledge base + the user's
+  // own personal block (sanitized above; never logged/stored).
+  const systemPrompt =
+    SYSTEM_PROMPT +
+    '\n\nAPP KNOWLEDGE (answer using this when relevant):\n' +
+    KB_PROMPT_TEXT +
+    personalPromptBlock(sanitizePersonal(body.personal));
 
   const contents = [
     // Gemini requires 'model' (not 'assistant') for prior assistant turns.
@@ -108,7 +177,7 @@ app.post('/assistant/chat', async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           generationConfig: {
             maxOutputTokens: 700,
@@ -125,8 +194,10 @@ app.post('/assistant/chat', async (req, res) => {
 
   try {
     let upstream = await callModel(GEMINI_MODEL);
-    // One-shot fallback to the previous flash model on a model-name error.
-    if (upstream.status === 404 || upstream.status === 400) {
+    // One-shot fallback to the previous flash model — ONLY on a concrete
+    // model-not-found (404 + model error body). Other errors must not
+    // trigger a second paid call.
+    if (upstream.status === 404) {
       const peek = await upstream.clone().text().catch(() => '');
       if (/model|not found|is not found/i.test(peek)) {
         upstream = await callModel(GEMINI_MODEL_FALLBACK);
@@ -147,7 +218,7 @@ app.post('/assistant/chat', async (req, res) => {
     if (!text) {
       return res.status(502).json({ error: 'upstream' });
     }
-    return res.json({ reply: text, language });
+    return res.json({ reply: text, source: 'ai' });
   } catch (e) {
     if (e && e.name === 'AbortError') {
       return res.status(504).json({ error: 'timeout' });

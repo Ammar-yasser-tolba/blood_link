@@ -1,25 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/theme/bl_colors.dart';
 import '../../core/theme/bl_theme.dart';
 import '../../l10n/app_strings.dart';
+import '../../models/user_model.dart';
+import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
 import '../../services/assistant_service.dart';
+import '../../services/donation_service.dart';
+import '../../services/pledge_service.dart';
 import '../../widgets/bl/bl_card.dart';
 import '../../widgets/bl/bl_top_bar.dart';
 
 /// One rendered chat bubble (user or assistant, or a send-error card).
 class _ChatMsg {
-  _ChatMsg.user(this.text) : isUser = true, failed = false;
-  _ChatMsg.assistant(this.text) : isUser = false, failed = false;
-  _ChatMsg.failure(this.text) : isUser = false, failed = true;
+  _ChatMsg.user(this.text)
+      : isUser = true,
+        failed = false,
+        fromKb = false;
+  _ChatMsg.assistant(this.text, {this.fromKb = false})
+      : isUser = false,
+        failed = false;
+  _ChatMsg.failure(this.text)
+      : isUser = false,
+        failed = true,
+        fromKb = false;
 
   final bool isUser;
   final bool failed;
+
+  /// True when the server answered from its knowledge base instantly —
+  /// the bubble shows the "From the app" chip.
+  final bool fromKb;
+
+  /// Set when this user turn's send failed — excluded from the history
+  /// payload so failed questions never reach the model as context.
+  bool sendFailed = false;
+
   String text;
 }
 
@@ -46,6 +68,13 @@ class _AiChatScreenState extends State<AiChatScreen>
   bool _autoRead = false;
   bool _speechReady = false;
 
+  /// Keeps the auto-read switch live when Settings changes it while
+  /// this screen is open.
+  void _onAutoReadPrefChanged() {
+    final bool v = AppPrefs.assistantAutoReadListenable.value;
+    if (v != _autoRead && mounted) setState(() => _autoRead = v);
+  }
+
   /// Field content captured when dictation starts — speech results are
   /// APPENDED to it so typed text is never clobbered.
   String _beforeListenText = '';
@@ -60,6 +89,8 @@ class _AiChatScreenState extends State<AiChatScreen>
   void initState() {
     super.initState();
     _autoRead = AppPrefs.assistantAutoReadListenable.value;
+    AppPrefs.assistantAutoReadListenable
+        .addListener(_onAutoReadPrefChanged);
     _initSpeech();
     _initTts();
   }
@@ -89,6 +120,8 @@ class _AiChatScreenState extends State<AiChatScreen>
 
   @override
   void dispose() {
+    AppPrefs.assistantAutoReadListenable
+        .removeListener(_onAutoReadPrefChanged);
     _dots.dispose();
     _controller.dispose();
     _scroll.dispose();
@@ -110,10 +143,11 @@ class _AiChatScreenState extends State<AiChatScreen>
     }
     // Build history BEFORE adding the new user bubble — otherwise the
     // question reaches the server twice (once in `message`, once as the
-    // last history turn).
+    // last history turn). Failed sends are excluded so they never pollute
+    // the context the model sees.
     final List<AssistantTurn> history = <AssistantTurn>[
       for (final _ChatMsg m in _messages)
-        if (!m.failed)
+        if (!m.failed && !m.sendFailed)
           AssistantTurn(isUser: m.isUser, text: m.text),
     ];
     setState(() {
@@ -122,19 +156,25 @@ class _AiChatScreenState extends State<AiChatScreen>
     });
     _controller.clear();
     _scrollToEnd();
+    // Capture before any await — context must not be used across gaps.
+    final String language = AppPrefs.language ??
+        Localizations.localeOf(context).languageCode;
 
     try {
-      final String reply = await AssistantService.chat(
+      final AssistantReply reply = await AssistantService.chat(
         text,
         history: history,
+        language: language,
+        personal: await _personalContext(language),
       );
       if (!mounted) return;
       setState(() {
-        _messages.add(_ChatMsg.assistant(reply));
+        _messages.add(_ChatMsg.assistant(reply.text,
+            fromKb: reply.fromKnowledgeBase));
         _sending = false;
       });
       _scrollToEnd();
-      if (_autoRead) _speak(reply);
+      if (_autoRead) _speak(reply.text);
     } on AssistantRateLimitedException {
       _failSend(t(context,
           'Too many requests — please try again in a moment.'));
@@ -142,6 +182,9 @@ class _AiChatScreenState extends State<AiChatScreen>
       _failSend(t(context, 'The assistant is not configured on the server yet.'));
     } on AssistantQuotaException {
       _failSend(t(context, 'Assistant limit reached — please try again later.'));
+    } on AssistantTimeoutException {
+      _failSend(t(context,
+          'The assistant is taking too long. Please try again.'));
     } on AssistantOfflineException {
       _failSend(t(context, 'No connection to the assistant server.'));
     } catch (_) {
@@ -149,10 +192,61 @@ class _AiChatScreenState extends State<AiChatScreen>
     }
   }
 
+  /// Gathers the signed-in user's OWN data for the personal layer:
+  /// blood group (profile), last donation date, open pledge count and
+  /// language. Every field comes from the current user — never another
+  /// user's data — and the server never stores it.
+  Future<Map<String, Object?>> _personalContext(String language) async {
+    try {
+      final UserModel user = context.read<UserProvider>().user;
+      int openPledges = 0;
+      DateTime? lastDonation;
+      try {
+        final docs = await PledgeService
+            .myPledgesIndexStream()
+            .first
+            .timeout(const Duration(seconds: 4));
+        openPledges = docs
+            .where((d) =>
+                (d.data()['status'] as String? ?? 'pending') == 'pending')
+            .length;
+      } catch (_) {}
+      try {
+        final donations = await DonationService
+            .donationsStream()
+            .first
+            .timeout(const Duration(seconds: 4));
+        for (final d in donations) {
+          final DateTime? at = d.createdAt;
+          if (at != null) {
+            lastDonation = at;
+            break; // stream is newest-first
+          }
+        }
+      } catch (_) {}
+      return AssistantPersonalContext.fromUser(
+        user,
+        lastDonation: lastDonation,
+        openPledges: openPledges,
+        language: language,
+      ).toJson();
+    } catch (_) {
+      return const <String, Object?>{};
+    }
+  }
+
   void _failSend(String reason) {
     if (!mounted) return;
     setState(() {
       _sending = false;
+      // Mark the user turn that just failed so the next history payload
+      // excludes it — failed questions must not become model context.
+      for (int i = _messages.length - 1; i >= 0; i--) {
+        if (_messages[i].isUser) {
+          _messages[i].sendFailed = true;
+          break;
+        }
+      }
       _messages.add(_ChatMsg.failure(reason));
     });
     _scrollToEnd();
@@ -394,6 +488,25 @@ class _Bubble extends StatelessWidget {
               height: 1.35,
             ),
           ),
+          if (msg.fromKb)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.primarySoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  t(context, 'From the app'),
+                  style: tt.labelSmall?.copyWith(
+                    color: c.crimson,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
           if (onSpeak != null)
             Align(
               alignment: AlignmentDirectional.centerEnd,
