@@ -72,25 +72,46 @@ class VoicePlayerService {
 
   /// Plays [bytes] for [messageId], or toggles pause/resume when the
   /// same message is already loaded. Any other message is stopped first.
+  /// Player calls are wrapped: a failure resets the UI state instead of
+  /// leaving a bubble stuck in "playing".
   Future<void> toggle(String messageId, Uint8List bytes) async {
     if (activeId.value == messageId) {
-      if (isPlaying.value) {
-        _pausedByUser = true;
-        await _player.pause();
-      } else {
-        _pausedByUser = false;
-        await _player.resume();
+      try {
+        if (isPlaying.value) {
+          _pausedByUser = true;
+          await _player.pause();
+        } else {
+          _pausedByUser = false;
+          await _player.resume();
+        }
+        return;
+      } catch (e) {
+        debugPrint('voice toggle failed: $e');
+        // Fall through: reset and play fresh — resume() on a player
+        // with nothing loaded used to be a silent no-op.
       }
-      return;
     }
+    await _play(messageId, bytes);
+  }
+
+  Future<void> _play(String messageId, Uint8List bytes) async {
     _pausedByUser = false;
-    await _player.stop();
-    position.value = Duration.zero;
-    activeId.value = messageId;
-    isPlaying.value = false;
-    await _player.play(
-      BytesSource(bytes, mimeType: 'audio/mp4'),
-    );
+    try {
+      await _player.stop();
+      position.value = Duration.zero;
+      activeId.value = messageId;
+      isPlaying.value = false;
+      await _player.play(
+        BytesSource(bytes, mimeType: 'audio/mp4'),
+      );
+    } catch (e) {
+      debugPrint('voice play failed: $e');
+      // Nothing is loaded — return every notifier to idle so the next
+      // tap takes the fresh-play path again.
+      activeId.value = null;
+      isPlaying.value = false;
+      position.value = Duration.zero;
+    }
   }
 
   /// Stops playback and clears the active message.

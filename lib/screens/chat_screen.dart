@@ -79,6 +79,10 @@ class _ChatScreenState extends State<ChatScreen> {
   final AudioRecorder _recorder = AudioRecorder();
   bool _recording = false;
 
+  /// True during the async permission/start gap of [_startRecording] —
+  /// blocks a second tap before [_recording] flips true.
+  bool _recordStarting = false;
+
   /// T4: the 200 ms ticker only notifies this — the screen-level setState
   /// used to rebuild the whole message list (and re-resolve every cached
   /// image) five times a second while recording.
@@ -137,48 +141,75 @@ class _ChatScreenState extends State<ChatScreen> {
   StreamSubscription<ConversationMarkers>? _markersSub;
 
   /// Base64 decode cache (perf round): keyed per message, capped at 40
-  /// entries (oldest evicted). Returning the SAME Uint8List across
-  /// rebuilds keeps Image.memory / audio provider identity, so images no
-  /// longer flash blank and ~300 KB payloads are not re-decoded per
-  /// visible row per rebuild.
+  /// entries (oldest evicted). Decoding itself runs OFF the main isolate
+  /// via [compute] — [_prefetchDecode] fills this cache and the rows just
+  /// look entries up, so rebuilds never re-decode ~300 KB payloads.
   final Map<String, Uint8List> _decodedMedia = <String, Uint8List>{};
   static const int _decodedMediaCap = 40;
 
-  /// Decodes [encoded] once per [key]; null/undecodable payloads are not
-  /// cached (they stay cheap failures). LRU refresh on hit.
-  Uint8List? _cachedDecode(
-    String key,
-    String? encoded,
-    Uint8List? Function(String?) decode,
-  ) {
+  /// Keys currently being decoded on a worker isolate — prevents
+  /// duplicate decode jobs while a payload is in flight.
+  final Set<String> _decodingMedia = <String>{};
+
+  /// Cache LOOKUP only (LRU refresh on hit). Misses return null — the
+  /// row renders its placeholder until [_prefetchDecode] lands.
+  Uint8List? _cachedDecode(String key, String? encoded) {
     if (encoded == null || encoded.isEmpty) return null;
-    final Uint8List? hit = _decodedMedia[key];
-    if (hit != null) {
-      _decodedMedia.remove(key);
-      _decodedMedia[key] = hit;
-      return hit;
-    }
-    final Uint8List? bytes = decode(encoded);
-    if (bytes == null) return null;
-    if (_decodedMedia.length >= _decodedMediaCap) {
-      _decodedMedia.remove(_decodedMedia.keys.first);
-    }
-    return _decodedMedia[key] = bytes;
+    final Uint8List? hit = _decodedMedia.remove(key);
+    if (hit == null) return null;
+    _decodedMedia[key] = hit;
+    return hit;
   }
 
-  Uint8List? _imageBytes(ChatMessage m) => _cachedDecode(
-        'img_${m.id}',
-        m.imageBase64,
-        ImagePipeline.decodeBytes,
-      );
+  /// Kicks a one-shot off-isolate decode for [encoded] into the cache.
+  /// Called from [_onStreamMessages] / history paging — NOT from build —
+  /// so each payload is decoded exactly once per session.
+  void _prefetchDecode(
+    String key,
+    String? encoded,
+    bool isAudio,
+  ) {
+    if (encoded == null ||
+        encoded.isEmpty ||
+        _decodedMedia.containsKey(key) ||
+        _decodingMedia.contains(key)) {
+      return;
+    }
+    _decodingMedia.add(key);
+    final Future<Uint8List?> job = isAudio
+        ? compute(_decodeAudioPayloadIsolate, encoded)
+        : compute(_decodeImagePayloadIsolate, encoded);
+    unawaited(job.then((Uint8List? bytes) {
+      _decodingMedia.remove(key);
+      if (bytes == null || bytes.isEmpty || !mounted) return;
+      if (_decodedMedia.length >= _decodedMediaCap) {
+        _decodedMedia.remove(_decodedMedia.keys.first);
+      }
+      _decodedMedia[key] = bytes;
+      // Rows rebuild to pick the decoded bytes up.
+      setState(() {});
+    }));
+  }
+
+  Uint8List? _imageBytes(ChatMessage m) =>
+      _cachedDecode('img_${m.id}', m.imageBase64);
 
   /// Voice notes share the same cache (key prefix 'voice_') so bubbles
   /// scrolled back into view do not re-decode (T13).
-  Uint8List? _voiceBytes(ChatMessage m) => _cachedDecode(
-        'voice_${m.id}',
-        m.audioBase64,
-        AudioPipeline.decodeBytes,
-      );
+  Uint8List? _voiceBytes(ChatMessage m) =>
+      _cachedDecode('voice_${m.id}', m.audioBase64);
+
+  /// Warms the decode cache for every media message in [messages].
+  void _prefetchMedia(List<ChatMessage> messages) {
+    for (final ChatMessage m in messages) {
+      if (m.imageBase64 != null) {
+        _prefetchDecode('img_${m.id}', m.imageBase64, false);
+      }
+      if (m.audioBase64 != null) {
+        _prefetchDecode('voice_${m.id}', m.audioBase64, true);
+      }
+    }
+  }
 
   /// (Re)creates the stable streams for [_conversationId] plus the
   /// bookkeeping listener. Called from initState and didUpdateWidget —
@@ -259,6 +290,18 @@ class _ChatScreenState extends State<ChatScreen> {
           (ChatMessage m) => _deletedForMeIds.contains(m.id));
     }
     _streamMessages = window;
+    _prefetchMedia(window);
+    // Sent-but-unconfirmed pending bubbles: drop each one as soon as the
+    // real message lands in the stream window — never after notify,
+    // which used to leave a visible double render.
+    if (_pendingImages.isNotEmpty || _pendingVoices.isNotEmpty) {
+      _pendingImages.removeWhere((p) =>
+          p.base64 != null &&
+          window.any((ChatMessage m) => m.imageBase64 == p.base64));
+      _pendingVoices.removeWhere((p) =>
+          p.base64 != null &&
+          window.any((ChatMessage m) => m.audioBase64 == p.base64));
+    }
     bool hasNew = false;
     bool hasNewIncoming = false;
     for (final ChatMessage m in window) {
@@ -345,6 +388,7 @@ class _ChatScreenState extends State<ChatScreen> {
         0,
         page.messages.where((ChatMessage m) => !known.contains(m.id)),
       );
+      _prefetchMedia(page.messages);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
@@ -588,7 +632,10 @@ class _ChatScreenState extends State<ChatScreen> {
       pending.progress = 0;
     });
     try {
-      pending.bytes ??= ImagePipeline.compress(
+      // Compress on a worker isolate — decode+resize of a multi-MB photo
+      // must not jank the UI thread.
+      pending.bytes ??= await compute(
+        ImagePipeline.compress,
         await pending.file.readAsBytes(),
       );
       pending.base64 ??= ImagePipeline.toBase64(pending.bytes!);
@@ -632,7 +679,10 @@ class _ChatScreenState extends State<ChatScreen> {
       _showSendError(onRetry: () => _uploadAndSendImage(pending));
       return;
     }
-    setState(() => _pendingImages.remove(pending));
+    // Keep the pending bubble until the real message lands in the
+    // stream window ([_onStreamMessages] removes it) — removing it here
+    // raced the stream and flashed a double render.
+    setState(() => pending.sending = false);
     _scrollToEnd();
   }
 
@@ -640,12 +690,16 @@ class _ChatScreenState extends State<ChatScreen> {
   /// temp file. The composer swaps to the recording bar (live timer,
   /// cancel, send). Auto-stops at 60 s via [_recordTicker].
   Future<void> _startRecording() async {
+    // Re-entrancy guard: the async permission/start gap lets a second
+    // tap slip in and start a second recorder.
+    if (_recording || _recordStarting) return;
     final String? convId = _conversationId;
     if (!mounted) return;
     if (convId == null) {
       _showSendError();
       return;
     }
+    _recordStarting = true;
     // Runtime permission BEFORE the first recording (Android
     // RECORD_AUDIO / iOS microphone usage description).
     PermissionStatus status;
@@ -655,8 +709,12 @@ class _ChatScreenState extends State<ChatScreen> {
       debugPrint('mic permission request failed: $e');
       status = PermissionStatus.denied;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      _recordStarting = false;
+      return;
+    }
     if (!status.isGranted) {
+      _recordStarting = false;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(t(context,
             'Microphone permission is needed to record voice messages.')),
@@ -666,6 +724,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final bool hasPerm = await _recorder.hasPermission();
       if (!hasPerm) {
+        _recordStarting = false;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(t(context,
@@ -692,13 +751,16 @@ class _ChatScreenState extends State<ChatScreen> {
       );
     } catch (e) {
       debugPrint('recorder start failed: $e');
+      _recordStarting = false;
       if (mounted) _showSendError();
       return;
     }
     if (!mounted) {
+      _recordStarting = false;
       await _recorder.stop();
       return;
     }
+    _recordStarting = false;
     _recordStartedAt = DateTime.now();
     _recordElapsed.value = Duration.zero;
     _recordTicker = Timer.periodic(const Duration(milliseconds: 200), (_) {
@@ -812,7 +874,8 @@ class _ChatScreenState extends State<ChatScreen> {
       _showSendError(onRetry: () => _sendPendingVoice(pending));
       return;
     }
-    setState(() => _pendingVoices.remove(pending));
+    // Same pending-bubble rule as images: the stream removes it.
+    setState(() => pending.sending = false);
     _scrollToEnd();
   }
 
@@ -847,6 +910,9 @@ class _ChatScreenState extends State<ChatScreen> {
     _markersSub?.cancel();
     _recordElapsed.dispose();
     _recordTicker?.cancel();
+    // Stop any in-progress recording BEFORE disposing the recorder so
+    // the native session closes cleanly (no orphaned mic capture).
+    unawaited(_recorder.stop());
     _recorder.dispose();
     // Navigating away stops any in-progress voice playback.
     unawaited(VoicePlayerService.instance.stop());
@@ -1290,6 +1356,14 @@ class _ChatHeader extends StatelessWidget {
   }
 }
 
+/// Isolate entry points for [compute] — must be top-level so they can
+/// run on a worker isolate.
+Uint8List? _decodeImagePayloadIsolate(String encoded) =>
+    ImagePipeline.decodeBytes(encoded);
+
+Uint8List? _decodeAudioPayloadIsolate(String encoded) =>
+    AudioPipeline.decodeBytes(encoded);
+
 class _PendingImage {
   _PendingImage(this.file);
 
@@ -1491,6 +1565,8 @@ class _ComposerBar extends StatelessWidget {
               child: TextField(
                 controller: controller,
                 focusNode: focusNode,
+                // Matches the messages rules text cap (4000 chars).
+                maxLength: 4000,
                 textInputAction: TextInputAction.send,
                 keyboardType: TextInputType.text,
                 decoration: InputDecoration(
@@ -1501,6 +1577,8 @@ class _ComposerBar extends StatelessWidget {
                   focusedBorder: InputBorder.none,
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  // maxLength enforcement stays, but no visible counter.
+                  counterText: '',
                 ),
                 style: tt.bodyMedium?.copyWith(color: c.ink),
                 onSubmitted: (_) => onSend(),

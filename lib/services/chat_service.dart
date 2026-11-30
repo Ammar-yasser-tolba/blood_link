@@ -527,22 +527,26 @@ class ChatService {
       );
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
-      await convRef.collection('messages').add(<String, dynamic>{
+      // Message doc + conversation metadata commit in ONE batch — the
+      // inbox row and the message can never diverge.
+      final WriteBatch batch = _db.batch();
+      batch.set(convRef.collection('messages').doc(), <String, dynamic>{
         'text': trimmed,
         'senderId': myUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      await convRef.set(<String, dynamic>{
+      batch.set(convRef, <String, dynamic>{
         'lastMessage': trimmed,
         'lastMessageType': 'text',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      await batch.commit();
       // Notification for the recipient — routed through
       // NotificationService.notify so the Settings → Chat mute is
-      // respected. Best-effort: notify() never throws.
+      // respected. Best-effort and unawaited: notify() never throws.
       if (otherUserId.isNotEmpty) {
-        await NotificationService.notify(
+        unawaited(NotificationService.notify(
           userId: otherUserId,
           type: 'message',
           title: 'New message',
@@ -550,7 +554,7 @@ class ChatService {
           senderId: myUid,
           senderName: myName.isEmpty ? 'Someone' : myName,
           conversationId: conversationId,
-        );
+        ));
       }
       return true;
     } catch (e) {
@@ -589,20 +593,22 @@ class ChatService {
       );
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
-      await convRef.collection('messages').add(<String, dynamic>{
+      final WriteBatch batch = _db.batch();
+      batch.set(convRef.collection('messages').doc(), <String, dynamic>{
         'type': 'image',
         'imageBase64': imageData,
         'senderId': myUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      await convRef.set(<String, dynamic>{
+      batch.set(convRef, <String, dynamic>{
         'lastMessage': 'Photo',
         'lastMessageType': 'image',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      await batch.commit();
       if (otherUserId.isNotEmpty) {
-        await NotificationService.notify(
+        unawaited(NotificationService.notify(
           userId: otherUserId,
           type: 'message',
           title: 'New message',
@@ -610,7 +616,7 @@ class ChatService {
           senderId: myUid,
           senderName: myName.isEmpty ? 'Someone' : myName,
           conversationId: conversationId,
-        );
+        ));
       }
       return true;
     } catch (e) {
@@ -651,21 +657,23 @@ class ChatService {
       );
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
-      await convRef.collection('messages').add(<String, dynamic>{
+      final WriteBatch batch = _db.batch();
+      batch.set(convRef.collection('messages').doc(), <String, dynamic>{
         'type': 'voice',
         'audioBase64': audioData,
         'durationMs': durationMs,
         'senderId': myUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      await convRef.set(<String, dynamic>{
+      batch.set(convRef, <String, dynamic>{
         'lastMessage': 'Voice message',
         'lastMessageType': 'voice',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      await batch.commit();
       if (otherUserId.isNotEmpty) {
-        await NotificationService.notify(
+        unawaited(NotificationService.notify(
           userId: otherUserId,
           type: 'message',
           title: 'New message',
@@ -673,7 +681,7 @@ class ChatService {
           senderId: myUid,
           senderName: myName.isEmpty ? 'Someone' : myName,
           conversationId: conversationId,
-        );
+        ));
       }
       return true;
     } catch (e) {
