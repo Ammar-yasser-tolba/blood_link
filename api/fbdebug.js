@@ -17,17 +17,11 @@ module.exports = async (req, res) => {
     }
   }
   try {
-    const admin = require('firebase-admin');
-    out.adminLoaded = true;
-    out.adminKeys = Object.keys(admin).slice(0, 40);
-    out.adminType = typeof admin;
-    out.hasCredential = typeof admin.credential;
-    out.pkgVersion = (() => { try { return require('firebase-admin/package.json').version; } catch (e) { return 'n/a'; } })();
-    const app = admin.initializeApp({
-      credential: admin.credential.cert(JSON.parse(sa)),
-    });
+    const { initializeApp, cert } = require('firebase-admin/app');
+    const { getFirestore } = require('firebase-admin/firestore');
+    const app = initializeApp({ credential: cert(JSON.parse(sa)) });
     out.appInit = true;
-    const db = app.firestore();
+    const db = getFirestore(app);
     const snap = await db.collection('users').doc('cred-test-nonexistent').get();
     out.firestoreOk = true;
     out.userExists = snap.exists;

@@ -52,16 +52,16 @@ const APP_API_KEY = process.env.APP_API_KEY || '';
 let _adminApp = null;
 function adminApp() {
   if (_adminApp) return _adminApp;
-  const admin = require('firebase-admin');
+  // Modular entry points: `require('firebase-admin')` resolves to the
+  // app-only export under Vercel's bundler, so import subpaths directly.
+  const { initializeApp, cert, applicationDefault } =
+    require('firebase-admin/app');
   if (FIREBASE_SERVICE_ACCOUNT) {
-    _adminApp = admin.initializeApp({
-      credential: admin.credential.cert(
-        JSON.parse(FIREBASE_SERVICE_ACCOUNT)),
+    _adminApp = initializeApp({
+      credential: cert(JSON.parse(FIREBASE_SERVICE_ACCOUNT)),
     });
   } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    _adminApp = admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
-    });
+    _adminApp = initializeApp({ credential: applicationDefault() });
   } else {
     throw new Error('no firebase credentials configured');
   }
@@ -346,7 +346,8 @@ app.post(BASE + '/push', async (req, res) => {
   data.type = type.slice(0, 50);
   try {
     const admin = adminApp();
-    const db = admin.firestore();
+    const { getFirestore } = require('firebase-admin/firestore');
+    const db = getFirestore(admin);
     const userSnap = await db.collection('users').doc(userId).get();
     if (!userSnap.exists) {
       return res.json({ ok: true, sent: 0 });
@@ -360,7 +361,8 @@ app.post(BASE + '/push', async (req, res) => {
       return res.json({ ok: true, sent: 0 });
     }
     const targets = tokens.slice(0, 20);
-    const response = await admin.messaging().sendEachForMulticast({
+    const { getMessaging } = require('firebase-admin/messaging');
+    const response = await getMessaging(admin).sendEachForMulticast({
       tokens: targets,
       notification: { title, body: text },
       data,
