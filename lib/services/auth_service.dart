@@ -612,6 +612,14 @@ class AuthService {
         final String rid =
             (t.data()['requestId'] as String?) ?? '';
         if (rid.isEmpty) continue;
+        // counted:false tombstones mark pledges whose +1 never
+        // committed — no decrement is owed; just drop the marker.
+        if (t.data()['counted'] == false) {
+          try {
+            await t.reference.delete();
+          } catch (_) {}
+          continue;
+        }
         try {
           final bool pledgeExists = await db
               .collection('requests')

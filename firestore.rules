@@ -154,6 +154,11 @@ service cloud.firestore {
             // +1 (legacy drift, double-cancel) is rejected outright.
             && request.resource.data.get('pledgedUnits', 0) >= 0
             && !exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))
+            // counted:false tombstones mark pledges cancelled before
+            // their +1 committed — decrementing for them would drive
+            // the counter below the true pledge count. Legacy
+            // tombstones (no field) default to counted.
+            && get(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid)).data.get('counted', true) != false
             && exists(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid))));
     }
 
@@ -1306,7 +1311,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
               'userId', 'type', 'title', 'body', 'subtitle',
               'senderId', 'senderName', 'conversationId', 'requestId',
-              'requestOwnerId', 'watchId', 'createdAt', 'read'])
+              'requestOwnerId', 'watchId', 'messageId', 'createdAt',
+              'read'])
           // createdAt drives inbox ordering — bound it near now so a
           // year-3000 stamp cannot pin a notification to the top (or a
           // 1970 stamp bury it).
@@ -1351,6 +1357,10 @@ service cloud.firestore {
               || request.resource.data.watchId == null
               || (request.resource.data.watchId is string
                   && request.resource.data.watchId.size() <= 200))
+          && (!('messageId' in request.resource.data)
+              || request.resource.data.messageId == null
+              || (request.resource.data.messageId is string
+                  && request.resource.data.messageId.size() <= 200))
           // Accountability: senderId==auth alone used to let anyone
           // notify ANY user (spam/phishing). Each cross-user type now
           // requires a verifiable relation:
@@ -1381,13 +1391,19 @@ service cloud.firestore {
                   && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participantIds
                   && request.resource.data.userId in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participantIds
                   // The sender must be the writer, and the doc id is
-                  // bound to one live 'new message' notice per
-                  // (conversation, sender) — unlimited fake message
-                  // pushes are impossible.
+                  // bound to ONE REAL message — the cited message doc
+                  // must exist in the conversation and be authored by
+                  // the caller. Every message gets its own inbox entry;
+                  // fake message notifications are impossible.
                   && request.resource.data.senderId == request.auth.uid
+                  && request.resource.data.messageId is string
                   && notificationId == 'message_'
                       + request.resource.data.conversationId + '_'
-                      + request.auth.uid)
+                      + request.auth.uid + '_'
+                      + request.resource.data.messageId
+                  && exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)/messages/$(request.resource.data.messageId))
+                  && get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)/messages/$(request.resource.data.messageId)).data.senderId
+                      == request.auth.uid)
               || (request.resource.data.type == 'donate-offer'
                   && request.resource.data.requestId is string
                   // Doc id is bound to the deterministic dedupe pattern

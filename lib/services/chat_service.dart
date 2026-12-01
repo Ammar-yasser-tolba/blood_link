@@ -566,7 +566,9 @@ class ChatService {
       // Message doc + conversation metadata commit in ONE batch — the
       // inbox row and the message can never diverge.
       final WriteBatch batch = _db.batch();
-      batch.set(convRef.collection('messages').doc(), <String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> msgRef =
+          convRef.collection('messages').doc();
+      batch.set(msgRef, <String, dynamic>{
         'text': trimmed,
         'senderId': myUid,
         'createdAt': FieldValue.serverTimestamp(),
@@ -601,6 +603,7 @@ class ChatService {
           senderId: myUid,
           senderName: myName.isEmpty ? 'Someone' : myName,
           conversationId: conversationId,
+          messageId: msgRef.id,
         ));
       }
       return true;
@@ -643,7 +646,9 @@ class ChatService {
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
       final WriteBatch batch = _db.batch();
-      batch.set(convRef.collection('messages').doc(), <String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> msgRef =
+          convRef.collection('messages').doc();
+      batch.set(msgRef, <String, dynamic>{
         'type': 'image',
         'imageBase64': imageData,
         'senderId': myUid,
@@ -673,6 +678,7 @@ class ChatService {
           senderId: myUid,
           senderName: myName.isEmpty ? 'Someone' : myName,
           conversationId: conversationId,
+          messageId: msgRef.id,
         ));
       }
       return true;
@@ -719,7 +725,9 @@ class ChatService {
       final DocumentReference<Map<String, dynamic>> convRef =
           _conversations.doc(conversationId);
       final WriteBatch batch = _db.batch();
-      batch.set(convRef.collection('messages').doc(), <String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> msgRef =
+          convRef.collection('messages').doc();
+      batch.set(msgRef, <String, dynamic>{
         'type': 'voice',
         'audioBase64': audioData,
         'durationMs': durationMs,
@@ -750,6 +758,7 @@ class ChatService {
           senderId: myUid,
           senderName: myName.isEmpty ? 'Someone' : myName,
           conversationId: conversationId,
+          messageId: msgRef.id,
         ));
       }
       return true;

@@ -674,6 +674,14 @@ app.post(BASE + '/account/delete', async (req, res) => {
           ? t.data().requestId
           : '';
         if (!rid) continue;
+        // counted:false tombstones mark pledges whose +1 never
+        // committed — no decrement is owed; just drop the marker.
+        if (t.data()?.counted === false) {
+          try {
+            await t.ref.delete();
+          } catch (_) {}
+          continue;
+        }
         try {
           const pledgeSnap = await db
             .collection('requests')

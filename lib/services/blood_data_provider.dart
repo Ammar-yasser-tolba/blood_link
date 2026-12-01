@@ -749,11 +749,15 @@ class BloodDataProvider extends ChangeNotifier {
           // per request, so re-running it is safe; the leaderboard
           // counter is NOT safely retryable and is left as-is.
           unawaited(DonationService.stampLastDonation(
-              pledge.uid, requestId));
+              pledge.uid, requestId,
+              donorName: pledge.name));
         }
         if (!pledgeOk) {
           failed.add(pledge.name.isEmpty ? pledge.uid : pledge.name);
-        } else {
+        } else if (rec != DonationRecordResult.alreadyRecorded) {
+          // alreadyRecorded means a previous fulfil already notified +
+          // thanked this pledger — re-sending would push them again on
+          // every re-fulfil (the in-app doc dedupes; the push does not).
           // Only confirm to the pledger when their donation record +
           // aggregates actually persisted — a failed write must not tell
           // them "thank you, completed" for a donation that wasn't saved.
@@ -1003,6 +1007,7 @@ class BloodDataProvider extends ChangeNotifier {
     int? campaignGoal,
     List<String>? reportImageUrls,
     String? requestType,
+    String? ownerName,
   }) async {
     try {
       await _db.collection('requests').doc(requestId).set(
@@ -1043,6 +1048,9 @@ class BloodDataProvider extends ChangeNotifier {
                 'campaignGoal': campaignGoal,
             },
             'reportImageUrls': ?reportImageUrls,
+            // Refresh the public owner label on edit — a rename used to
+            // leave every open request showing the stale name forever.
+            'ownerName': ?ownerName,
             'updatedAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true));

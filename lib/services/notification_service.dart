@@ -150,6 +150,7 @@ class NotificationService {
     String? requestId,
     String? requestOwnerId,
     String? watchId,
+    String? messageId,
   }) async {
     try {
       // F22: respect the recipient's per-type preference (read from
@@ -195,7 +196,11 @@ class NotificationService {
       final String? dedupeId = switch (type) {
         'favourite' || 'donate-offer' =>
           '${type}_${senderId ?? ''}_${userId}_${requestId ?? ''}',
-        'message' => 'message_${conversationId ?? ''}_${senderId ?? ''}',
+        // Per-MESSAGE id bound to the real message doc — every message
+        // gets its own inbox entry (the earlier per-conversation id
+        // collapsed messages 2+ into push-only, invisible without FCM).
+        'message' =>
+          'message_${conversationId ?? ''}_${senderId ?? ''}_${messageId ?? ''}',
         'fulfilled' || 'request-closed' || 'request' || 'campaign' =>
           '${type}_${requestId ?? ''}_$userId',
         'watch' => 'watch_${watchId ?? ''}_${requestId ?? ''}',
@@ -223,6 +228,7 @@ class NotificationService {
           'requestId': requestId,
           'requestOwnerId': requestOwnerId,
           'watchId': watchId,
+          'messageId': messageId,
           'createdAt': FieldValue.serverTimestamp(),
           'read': false,
         });
@@ -497,8 +503,8 @@ class NotificationService {
         // `cityKey` field (normalized at write/backfill time), not a
         // live recomputation — a stale/missing key means the rules
         // deny the write, so the client must skip the same recipients.
-        final String userCity =
-            (doc.data()['cityKey'] as String?) ?? '';
+        final Object? ck = doc.data()['cityKey'];
+        final String userCity = ck is String ? ck : '';
         if (userCity != gov) continue;
         // F22: skip recipients who muted this notification category.
         if (!_docAllows(doc.data(), type)) continue;

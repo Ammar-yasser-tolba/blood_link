@@ -66,7 +66,13 @@ class DonorModel {
     // only the schedule used to treat a donor who switched availability
     // off as bookable.
     if (!available) return false;
-    if (availableDays.isNotEmpty && !availableDays.contains(at.weekday)) {
+    // Normalize like the availability label: only weekdays 1..7 count,
+    // and an all-invalid list means "every day" on BOTH surfaces (the
+    // card would otherwise say Every day while this never matched).
+    final List<int> validDays = availableDays
+        .where((int d) => d >= 1 && d <= 7)
+        .toList(growable: false);
+    if (validDays.isNotEmpty && !validDays.contains(at.weekday)) {
       return false;
     }
     final String? from = availableFrom;

@@ -83,7 +83,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     return 'Blood Link emergency — $name'
         '${blood.isEmpty ? '' : ' ($blood)'} needs help. '
         'My location: $location '
-        '(https://maps.google.com/?q=$location)';
+        '(https://maps.google.com/?q=${Uri.encodeComponent(location)})';
   }
 
   Future<void> _shareViaWhatsApp() async {

@@ -202,32 +202,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  /// Persists a settings flag to Firestore; on failure the optimistic
-  /// local state is rolled back and the user sees an error snackbar.
+  /// Serializes writes per field and rolls back to the last value known
+  /// to be persisted — rapid toggles used to interleave and a stale
+  /// `!value` rollback could leave local state opposite Firestore.
+  final Map<String, Future<void>> _persistChains =
+      <String, Future<void>>{};
+  final Map<String, int> _persistSeq = <String, int>{};
+  final Map<String, Object?> _persistedGood = <String, Object?>{};
+
   Future<void> _persistToggle({
+    required String key,
     required Map<String, Object?> fields,
-    required void Function() applyLocal,
-    required void Function() rollbackLocal,
-  }) async {
-    applyLocal();
-    final bool ok = await UserService.updateRaw(fields);
-    if (ok || !mounted) return;
-    rollbackLocal();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(t(context, 'Something went wrong. Try again.')),
-    ));
+    required Object? previous,
+    required void Function(Object? value) rollback,
+  }) {
+    _persistedGood.putIfAbsent(key, () => previous);
+    final int seq = (_persistSeq[key] = (_persistSeq[key] ?? 0) + 1);
+    final Future<void> prev =
+        _persistChains[key] ?? Future<void>.value();
+    final Future<void> next = prev.then((_) async {
+      bool ok = false;
+      try {
+        ok = await UserService.updateRaw(fields);
+      } catch (_) {}
+      if (ok) {
+        _persistedGood[key] = fields.values.first;
+        return;
+      }
+      if (!mounted) return;
+      // A newer write for this field owns the rollback — skipping keeps
+      // its optimistic value instead of clobbering it with stale state.
+      if (_persistSeq[key] != seq) return;
+      rollback(_persistedGood[key]);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context, 'Something went wrong. Try again.')),
+      ));
+    });
+    _persistChains[key] = next;
+    return next;
   }
 
   void _setNotifyPref(String category, bool value) {
     _notifyDirty.add(category);
+    final String field = _notifyFields[category]!;
+    final bool previous = _notifyPrefs[category] ?? true;
     setState(() => _notifyPrefs[category] = value);
     AppPrefs.setNotificationAllowed(category, value);
     unawaited(_persistToggle(
-      fields: <String, Object?>{_notifyFields[category]!: value},
-      applyLocal: () {},
-      rollbackLocal: () {
-        setState(() => _notifyPrefs[category] = !value);
-        AppPrefs.setNotificationAllowed(category, !value);
+      key: field,
+      fields: <String, Object?>{field: value},
+      previous: previous,
+      rollback: (Object? v) {
+        final bool rv = v as bool;
+        setState(() => _notifyPrefs[category] = rv);
+        AppPrefs.setNotificationAllowed(category, rv);
       },
     ));
   }
@@ -242,27 +270,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
       };
 
   void _setLeaderboardOptIn(bool value) {
+    final bool previous = _leaderboardOptIn;
     setState(() => _leaderboardOptIn = value);
     AppPrefs.setLeaderboardOptIn(value);
     unawaited(_persistToggle(
+      key: 'leaderboardOptIn',
       fields: <String, Object?>{'leaderboardOptIn': value},
-      applyLocal: () {},
-      rollbackLocal: () {
-        setState(() => _leaderboardOptIn = !value);
-        AppPrefs.setLeaderboardOptIn(!value);
+      previous: previous,
+      rollback: (Object? v) {
+        final bool rv = v as bool;
+        setState(() => _leaderboardOptIn = rv);
+        AppPrefs.setLeaderboardOptIn(rv);
       },
     ));
   }
 
   void _setNotifications(bool value) {
+    final bool previous = _notificationsEnabled;
     setState(() => _notificationsEnabled = value);
     AppPrefs.setNotificationsEnabled(value);
     unawaited(_persistToggle(
+      key: 'notificationsEnabled',
       fields: <String, Object?>{'notificationsEnabled': value},
-      applyLocal: () {},
-      rollbackLocal: () {
-        setState(() => _notificationsEnabled = !value);
-        AppPrefs.setNotificationsEnabled(!value);
+      previous: previous,
+      rollback: (Object? v) {
+        final bool rv = v as bool;
+        setState(() => _notificationsEnabled = rv);
+        AppPrefs.setNotificationsEnabled(rv);
       },
     ));
   }

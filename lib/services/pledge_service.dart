@@ -300,6 +300,14 @@ class PledgeService {
           final bool pledgeExists =
               (await _col(rid).doc(uid).get()).exists;
           if (pledgeExists) continue; // cancel still in flight — skip
+          // counted:false tombstones mark pledges whose +1 never
+          // committed — no decrement is owed for them.
+          if (doc.data()['counted'] == false) {
+            try {
+              await doc.reference.delete();
+            } catch (_) {}
+            continue;
+          }
           // Pre-check the request: if it's gone OR pledgedUnits is
           // already 0 the -1 write is rules-denied — the batch would
           // fail forever and the tombstone would retry on EVERY app
@@ -437,9 +445,23 @@ class PledgeService {
           .doc(requestId)
           .get();
       if (!req.exists || req.data()?['status'] != 'open') return false;
-      final bool pledgeExists = (await pledgeRef.get()).exists;
-      final bool tombExists = (await tombRef.get()).exists;
+      final DocumentSnapshot<Map<String, dynamic>> pledgeSnap =
+          await pledgeRef.get();
+      final bool pledgeExists = pledgeSnap.exists;
+      final DocumentSnapshot<Map<String, dynamic>> tombSnap =
+          await tombRef.get();
+      final bool tombExists = tombSnap.exists;
       if (!pledgeExists) {
+        // A tombstone stamped counted:false marks a pledge whose +1
+        // never committed (cancel raced the counted batch) — there is
+        // no decrement owed; consume the marker without touching
+        // pledgedUnits.
+        if (tombExists && tombSnap.data()?['counted'] == false) {
+          try {
+            await tombRef.delete();
+          } catch (_) {}
+          return true;
+        }
         // Pledge already gone. If the tombstone is STILL there, the
         // pledgedUnits -1 never committed (the old code deleted the
         // tombstone on failure and this path returned early — the
@@ -481,9 +503,20 @@ class PledgeService {
           await tombRef.delete();
         } catch (_) {}
       }
+      // Fresh countedAt read IMMEDIATELY before the tombstone write —
+      // the +1 batch may have committed since the existence check
+      // above; stamping counted:false then would orphan a real +1.
+      // (Residual window: tombstone set -> pledge delete, ~one write.)
+      final DocumentSnapshot<Map<String, dynamic>> countedSnap =
+          await pledgeRef.get();
       await tombRef.set(<String, dynamic>{
         'userId': uid,
         'requestId': requestId,
+        // countedAt is stamped atomically with the +1 — a cancel that
+        // races the counted batch sees it absent, and the rules then
+        // refuse the -1 (no phantom decrement for a pledge that was
+        // never counted).
+        'counted': countedSnap.data()?['countedAt'] != null,
         'createdAt': FieldValue.serverTimestamp(),
       });
       await pledgeRef.delete();

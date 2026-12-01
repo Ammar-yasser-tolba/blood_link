@@ -331,6 +331,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             reportImageUrls: allUrls,
             requestType:
                 _requestType == 'Hospital' ? 'hospital' : 'public',
+            ownerName: context.read<UserProvider>().user.name,
           );
       if (!mounted) return;
       setState(() => _busy = false);

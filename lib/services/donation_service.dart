@@ -216,7 +216,10 @@ class DonationService {
   /// only on a thrown error (missing record / no donor doc = true, there
   /// is simply nothing to stamp).
   static Future<bool> stampLastDonation(
-      String donorUid, String requestId) async {
+    String donorUid,
+    String requestId, {
+    String? donorName,
+  }) async {
     try {
       // Idempotency: skip unless THIS donation was recorded.
       final DocumentSnapshot<Map<String, dynamic>> donation = await _col(
@@ -229,11 +232,12 @@ class DonationService {
       // would double-count (and the rules now deny it anyway).
       if (donation.data()?['aggregateCounted'] == true) return true;
       // Prefer the deterministic donors/{uid} doc; fall back to a legacy
-      // random-id doc for pre-migration entries.
-      DocumentReference<Map<String, dynamic>>? ref =
+      // random-id doc for pre-migration entries. A missing donor doc
+      // only skips the donor stamp — the leaderboard count must still
+      // land before the flag flips or it is lost forever.
+      DocumentReference<Map<String, dynamic>> ref =
           _db.collection('donors').doc(donorUid);
-      DocumentSnapshot<Map<String, dynamic>> donorSnap =
-          await ref.get();
+      DocumentSnapshot<Map<String, dynamic>> donorSnap = await ref.get();
       if (!donorSnap.exists) {
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
@@ -241,32 +245,72 @@ class DonationService {
             .limit(1)
             .orderBy(FieldPath.documentId)
             .get();
-        if (snap.docs.isEmpty) return true;
-        ref = snap.docs.first.reference;
-        donorSnap = await ref.get();
+        if (snap.docs.isNotEmpty) {
+          ref = snap.docs.first.reference;
+          donorSnap = await ref.get();
+        }
       }
-      // Idempotent per (donor, request): a re-stamp for the SAME request
-      // must not bump donationCount again.
-      if (donorSnap.data()?['lastDonationRequestId'] == requestId) {
-        return true;
-      }
-      // Flip aggregateCounted in the SAME batch as the donor stamp —
+      final bool donorStampNeeded =
+          donorSnap.exists &&
+          donorSnap.data()?['lastDonationRequestId'] != requestId;
+      // Leaderboard inputs — same shape Tx2 writes, guarded by the
+      // board doc's own requestId so a counted board is never re-bumped.
+      final String month = LeaderboardService.currentMonthKey();
+      final DocumentReference<Map<String, dynamic>> boardRef = _db
+          .collection('leaderboard')
+          .doc(LeaderboardService.entryId(donorUid, month));
+      final String? markedBy = _myUid;
+      final List<dynamic> extra = await Future.wait(<Future<dynamic>>[
+        _db.collection('users').doc(donorUid).get(),
+        boardRef.get(),
+      ]);
+      final DocumentSnapshot<Map<String, dynamic>> userSnap =
+          extra[0] as DocumentSnapshot<Map<String, dynamic>>;
+      final DocumentSnapshot<Map<String, dynamic>> boardSnap =
+          extra[1] as DocumentSnapshot<Map<String, dynamic>>;
+      final bool boardNeeded = markedBy != null &&
+          boardSnap.data()?['requestId'] != requestId;
+      final Object? userName = userSnap.data()?['name'];
+      final Object? donorDocName = donorSnap.data()?['name'];
+      // Flip aggregateCounted in the SAME batch as every aggregate —
       // the rules verify the flag is still unset (committed state), so
-      // this batch can only ever count the donation once.
+      // this batch can only ever count the donation once, and no
+      // aggregate can be skipped without the flag staying unset for a
+      // later repair.
       final WriteBatch batch = _db.batch();
       batch.update(donation.reference, <String, dynamic>{
         'aggregateCounted': true,
       });
-      batch.set(ref, <String, dynamic>{
-        'lastDonationAt': FieldValue.serverTimestamp(),
-        // The rules bind this stamp to a specific fulfilled request —
-        // they verify the donation record for it exists.
-        'lastDonationRequestId': requestId,
-        // Public badge counters — rules allow the fulfiller to change
-        // exactly these display fields on a donor doc.
-        'donationCount': FieldValue.increment(1),
-        'verifiedDonor': true,
-      }, SetOptions(merge: true));
+      if (donorStampNeeded) {
+        batch.set(ref, <String, dynamic>{
+          'lastDonationAt': FieldValue.serverTimestamp(),
+          // The rules bind this stamp to a specific fulfilled request —
+          // they verify the donation record for it exists.
+          'lastDonationRequestId': requestId,
+          // Public badge counters — rules allow the fulfiller to change
+          // exactly these display fields on a donor doc.
+          'donationCount': FieldValue.increment(1),
+          'verifiedDonor': true,
+        }, SetOptions(merge: true));
+      }
+      if (boardNeeded) {
+        batch.set(boardRef, <String, dynamic>{
+          'uid': donorUid,
+          'name': donorName ??
+              (userName is String && userName.isNotEmpty
+                  ? userName
+                  : (donorDocName is String && donorDocName.isNotEmpty
+                      ? donorDocName
+                      : 'Donor')),
+          'month': month,
+          'count': FieldValue.increment(1),
+          'showOnLeaderboard':
+              userSnap.data()?['leaderboardOptIn'] as bool? ?? true,
+          'requestId': requestId,
+          'markedByUid': markedBy,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
       await batch.commit();
       return true;
     } catch (e) {

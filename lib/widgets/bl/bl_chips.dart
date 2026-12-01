@@ -231,8 +231,10 @@ class _UrgentCountdownChipState extends State<UrgentCountdownChip> {
       label = '${t(context, 'Expires in')} ${left.inDays} ${t(context, left.inDays == 1 ? 'day' : 'days')}';
     } else if (left.inHours >= 1) {
       label = '${t(context, 'Expires in')} ${left.inHours} ${t(context, left.inHours == 1 ? 'hour' : 'hours')}';
+    } else if (left < const Duration(minutes: 1)) {
+      label = t(context, 'Expires soon');
     } else {
-      label = '${t(context, 'Expires in')} ${left.inMinutes.clamp(1, 59)} ${t(context, 'minutes')}';
+      label = '${t(context, 'Expires in')} ${left.inMinutes} ${t(context, left.inMinutes == 1 ? 'minute' : 'minutes')}';
     }
 
     final Color bg = critical ? c.badgeUrgentBg : c.badgeInfoBg;

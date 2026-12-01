@@ -8,6 +8,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../core/theme/bl_colors.dart';
 import '../../core/theme/bl_theme.dart';
+import '../../core/utils/date_formatter.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/user_model.dart';
 import '../../providers/user_provider.dart';
@@ -140,8 +141,8 @@ class _AiChatScreenState extends State<AiChatScreen>
 
   // ---------- Send ----------
 
-  Future<void> _send() async {
-    final String text = _controller.text.trim();
+  Future<void> _send([String? textOverride]) async {
+    final String text = (textOverride ?? _controller.text).trim();
     if (text.isEmpty || _sending) return;
     if (AssistantService.coolingDown) {
       _showError(t(context, 'Please wait a few seconds before sending again.'));
@@ -160,7 +161,9 @@ class _AiChatScreenState extends State<AiChatScreen>
       _sending = true;
       _messages.add(_ChatMsg.user(text));
     });
-    _controller.clear();
+    // Retry bypasses the composer — a draft the user typed after the
+    // failure must not be clobbered (or sent) by the retry.
+    if (textOverride == null) _controller.clear();
     _scrollToEnd();
     // Capture before any await — context must not be used across gaps.
     final String language = AppPrefs.language ??
@@ -229,9 +232,18 @@ class _AiChatScreenState extends State<AiChatScreen>
                   .toList(growable: false);
           final List<DocumentSnapshot<Map<String, dynamic>>> snaps =
               await Future.wait(gets);
-          openPledges += snaps
-              .where((s) => s.data()?['status'] == 'open')
-              .length;
+          openPledges += snaps.where((s) {
+            final Map<String, dynamic>? m = s.data();
+            if (m?['status'] != 'open') return false;
+            // Same end-of-day + 7-day grace as BloodRequestModel
+            // .isExpired — an expired-but-open request must not count.
+            final DateTime? by = parseStoredDate(m?['neededBy']);
+            if (by == null) return true;
+            final DateTime endOfNeededDay =
+                DateTime(by.year, by.month, by.day + 1);
+            return !endOfNeededDay
+                .isBefore(DateTime.now().subtract(const Duration(days: 7)));
+          }).length;
         }
       } catch (_) {}
       try {
@@ -339,8 +351,13 @@ class _AiChatScreenState extends State<AiChatScreen>
       _messages.removeAt(failIndex); // error card first (higher index)
       _messages.removeAt(userIndex);
     });
-    _controller.text = text;
-    await _send();
+    if (_controller.text.trim().isEmpty) {
+      _controller.text = text;
+      await _send();
+    } else {
+      // Keep the user's unsent draft — resend the failed text directly.
+      await _send(text);
+    }
   }
 
   // ---------- TTS ----------

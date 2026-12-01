@@ -28,6 +28,20 @@ class MyDonationsScreen extends StatefulWidget {
   @override
   State<MyDonationsScreen> createState() => _MyDonationsScreenState();
 
+  /// Latest non-null donation timestamp — records with a missing or
+  /// malformed createdAt must not masquerade as "just donated" (0 days
+  /// left) while an older in-window record still applies.
+  static DateTime? _latestDonationDate(List<DonationRecord> donations) {
+    DateTime? latest;
+    for (final DonationRecord d in donations) {
+      final DateTime? c = d.createdAt;
+      if (c != null && (latest == null || c.isAfter(latest))) {
+        latest = c;
+      }
+    }
+    return latest;
+  }
+
   /// Days until the donor may give again (90-day rule). 0 = eligible now.
   static int daysUntilEligible(DateTime? lastDonation) {
     if (lastDonation == null) return 0;
@@ -133,9 +147,8 @@ class _MyDonationsScreenState extends State<MyDonationsScreen>
                       _EligibilityCard(
                         donations: donations,
                         daysLeft: MyDonationsScreen.daysUntilEligible(
-                            donations.isEmpty
-                                ? null
-                                : donations.first.createdAt),
+                            MyDonationsScreen._latestDonationDate(
+                                donations)),
                       ),
                       const SizedBox(height: 16),
                       if (donations.isEmpty)
