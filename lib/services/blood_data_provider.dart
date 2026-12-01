@@ -943,13 +943,24 @@ class BloodDataProvider extends ChangeNotifier {
           }
         }
       }
-      // 3. Ratings + thank-yous authored on this request.
+      // 3. Ratings + thank-yous authored on this request. The ratings
+      // read rule requires requestOwnerId == auth — an unconstrained
+      // requestId query is unprovable and the whole .get() is denied,
+      // orphaning every rating. Every rating on this request has
+      // requestOwnerId == owner by the create rule, so the constraint
+      // loses nothing. thank_yous reads are signedIn()-wide.
       for (final String col in <String>['ratings', 'thank_yous']) {
         try {
-          final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          Query<Map<String, dynamic>> q = _db
               .collection(col)
-              .where('requestId', isEqualTo: id)
-              .get();
+              .where('requestId', isEqualTo: id);
+          if (col == 'ratings') {
+            final String? myUid =
+                FirebaseAuth.instance.currentUser?.uid;
+            if (myUid == null) continue;
+            q = q.where('requestOwnerId', isEqualTo: myUid);
+          }
+          final QuerySnapshot<Map<String, dynamic>> snap = await q.get();
           for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
               in snap.docs) {
             try {

@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../core/utils/server_api.dart';
 import '../models/donation_record.dart';
 import 'leaderboard_service.dart';
 
@@ -59,20 +58,13 @@ class DonationService {
 
   /// Fulfilment write in TWO steps — the donation record is a client
   /// transaction (rules verify the pledge + fulfilled request), then
-  /// the donor/leaderboard aggregates go through `POST
-  /// /donor-aggregate` which performs proof-check + aggregate writes +
-  /// `aggregateCounted` flip in ONE server transaction.
+  /// the donor/leaderboard aggregates are stamped client-side: the
+  /// rules verify the donation's `aggregateCounted` flag is unset and
+  /// the same batch flips it, making the stamp exactly-once.
   ///
-  /// The aggregates used to be a client batch gated by rules checking
-  /// the flag was unset — but rules can't verify the same batch flipped
-  /// it, so a modified client could replay the +1 forever. Server-side
-  /// enforcement closes that; rules now deny client writes to those
-  /// fields entirely.
-  ///
-  /// A stamp failure returns `failed` — the donation record persists,
-  /// so a retry reports alreadyRecorded and the caller's
-  /// stampLastDonation repair re-calls the endpoint (which is
-  /// idempotent via the flag).
+  /// A stamp failure returns `stampFailed` — the donation record
+  /// persists (safe to notify/thank), and stampLastDonation /
+  /// sweepUncountedAggregates retry the aggregates later.
   ///
   /// [donorName] is the leaderboard display name snapshot.
   static Future<DonationRecordResult> recordFulfillment({
@@ -114,11 +106,13 @@ class DonationService {
       });
       if (created != DonationRecordResult.created) return created;
 
-      // ---- Aggregates via the server (proof + writes + flag flip ----
-      // in ONE transaction — see _stampDonationAggregate).
-      final bool stamped = await _stampDonationAggregate(
+      // ---- Aggregates — client batch, exactly-once via the ---------
+      // donation doc's aggregateCounted flag (see
+      // _applyDonationAggregates).
+      final bool stamped = await _applyDonationAggregates(
         donorUid: donorUid,
         requestId: requestId,
+        donorName: donorName,
       );
       if (!stamped) {
         debugPrint('recordFulfillment aggregates failed');
@@ -135,35 +129,110 @@ class DonationService {
   }
 
   /// Stamps the donor doc + monthly leaderboard for a recorded donation
-  /// via `POST /donor-aggregate {op:'donation'}`. The server verifies
-  /// the donation doc (markedByUid == caller, request fulfilled +
-  /// owned, aggregateCounted unset) and writes everything atomically —
-  /// exactly once per donation. Returns false on transport/server
-  /// failure so callers can retry via stampLastDonation.
-  static Future<bool> _stampDonationAggregate({
+  /// in ONE batch together with the `aggregateCounted` flip — the rules
+  /// verify the flag is still unset (committed state), so the batch can
+  /// only ever count the donation once. Idempotent: skips when the
+  /// donation doc is missing or already counted. Returns false only on
+  /// a thrown error / commit failure.
+  static Future<bool> _applyDonationAggregates({
     required String donorUid,
     required String requestId,
+    String? donorName,
   }) async {
-    final Map<String, dynamic>? res = await postAssistantApi(
-      '/donor-aggregate',
-      <String, Object?>{
-        'op': 'donation',
-        'donorUid': donorUid,
-        'requestId': requestId,
-        // Device-local month — monthlyStream queries by the same key,
-        // so the server must file the entry under THIS bucket (server
-        // UTC month would hide boundary donations).
-        'month': LeaderboardService.currentMonthKey(),
-      },
-    );
-    return res != null && res['ok'] == true;
+    try {
+      final DocumentReference<Map<String, dynamic>> donationRef =
+          _col(donorUid).doc(requestId);
+      final DocumentSnapshot<Map<String, dynamic>> donationSnap =
+          await donationRef.get();
+      if (!donationSnap.exists) return true; // nothing recorded
+      if (donationSnap.data()?['aggregateCounted'] == true) {
+        return true; // already counted — safe no-op
+      }
+      // Prefer the deterministic donors/{uid} doc; fall back to a legacy
+      // random-id doc for pre-migration entries. A missing donor doc
+      // only skips the donor stamp — the leaderboard count must still
+      // land before the flag flips or it is lost forever.
+      DocumentReference<Map<String, dynamic>> donorRef =
+          _db.collection('donors').doc(donorUid);
+      DocumentSnapshot<Map<String, dynamic>> donorSnap =
+          await donorRef.get();
+      if (!donorSnap.exists) {
+        // No orderBy(documentId): Firestore can't composite-index
+        // __name__, so that query could FAILED_PRECONDITION. Legacy
+        // dupes are rare — pick the smallest id client-side instead.
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
+            .collection('donors')
+            .where('ownerId', isEqualTo: donorUid)
+            .get();
+        if (snap.docs.isNotEmpty) {
+          donorRef = snap.docs
+              .reduce((a, b) => a.id.compareTo(b.id) <= 0 ? a : b)
+              .reference;
+          donorSnap = await donorRef.get();
+        }
+      }
+      final String month = LeaderboardService.currentMonthKey();
+      final DocumentReference<Map<String, dynamic>> boardRef = _db
+          .collection('leaderboard')
+          .doc(LeaderboardService.entryId(donorUid, month));
+      final DocumentSnapshot<Map<String, dynamic>> userSnap =
+          await _db.collection('users').doc(donorUid).get();
+      final DocumentSnapshot<Map<String, dynamic>> boardSnap =
+          await boardRef.get();
+      final bool donorStampNeeded =
+          donorSnap.exists &&
+          donorSnap.data()?['lastDonationRequestId'] != requestId;
+      final bool boardNeeded =
+          _myUid != null && boardSnap.data()?['requestId'] != requestId;
+      final Object? userName = userSnap.data()?['name'];
+      final Object? donorDocName = donorSnap.data()?['name'];
+      final WriteBatch batch = _db.batch();
+      batch.update(donationRef, <String, dynamic>{
+        'aggregateCounted': true,
+      });
+      if (donorStampNeeded) {
+        batch.set(donorRef, <String, dynamic>{
+          'lastDonationAt': FieldValue.serverTimestamp(),
+          // The rules bind this stamp to a specific fulfilled request —
+          // they verify the donation record for it exists.
+          'lastDonationRequestId': requestId,
+          // Public badge counters — rules allow the fulfiller to change
+          // exactly these display fields on a donor doc.
+          'donationCount': FieldValue.increment(1),
+          'verifiedDonor': true,
+        }, SetOptions(merge: true));
+      }
+      if (boardNeeded) {
+        batch.set(boardRef, <String, dynamic>{
+          'uid': donorUid,
+          'name': donorName ??
+              (userName is String && userName.isNotEmpty
+                  ? userName
+                  : (donorDocName is String && donorDocName.isNotEmpty
+                      ? donorDocName
+                      : 'Donor')),
+          'month': month,
+          'count': FieldValue.increment(1),
+          'showOnLeaderboard':
+              userSnap.data()?['leaderboardOptIn'] as bool? ?? true,
+          'requestId': requestId,
+          'markedByUid': _myUid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      await batch.commit();
+      return true;
+    } catch (e) {
+      debugPrint('donation aggregate stamp failed: $e');
+      return false;
+    }
   }
 
-  /// Repairs donations whose server-side aggregate stamp never landed
-  /// (`aggregateCounted` unset — transport failure, `no_donor`, or a
-  /// `stampFailed` result the caller didn't retry). Scoped to donations
-  /// THIS user marked as fulfiller — the read rule exposes exactly
-  /// those. Best-effort, capped, never throws.
+  /// Repairs donations whose aggregate stamp never landed
+  /// (`aggregateCounted` unset — a `stampFailed` result the caller
+  /// didn't retry, or a legacy donation predating the flag). Scoped to
+  /// donations THIS user marked as fulfiller — the read rule exposes
+  /// exactly those. Best-effort, capped, never throws.
   static Future<void> sweepUncountedAggregates() async {
     final String? uid = _myUid;
     if (uid == null) return;
@@ -183,7 +252,7 @@ class DonationService {
               segs[2] != 'donations') {
             continue;
           }
-          await _stampDonationAggregate(
+          await _applyDonationAggregates(
             donorUid: segs[1],
             requestId: doc.id,
           );
@@ -197,36 +266,22 @@ class DonationService {
   }
 
   /// Repair stamp for a recorded donation whose aggregate write died
-  /// mid-flight (recordFulfillment returned `failed` after Tx1, or a
-  /// legacy donation predates the flag). Delegates to the same
-  /// `/donor-aggregate` endpoint — the server re-verifies the donation
-  /// doc and flips `aggregateCounted` atomically, so this is a safe
-  /// no-op once counted.
+  /// mid-flight (recordFulfillment returned `stampFailed`, or a legacy
+  /// donation predates the flag). Delegates to the same
+  /// [_applyDonationAggregates] batch — a safe no-op once counted.
   ///
   /// Idempotent on (requestId, donorUid): skips unless THIS donation
   /// was recorded and not yet counted. Returns false only on a thrown
-  /// error / endpoint failure (missing record = true, nothing to do).
+  /// error (missing record = true, nothing to do).
   static Future<bool> stampLastDonation(
     String donorUid,
     String requestId, {
     String? donorName,
   }) async {
-    try {
-      // Idempotency: skip unless THIS donation was recorded and its
-      // aggregate flip hasn't committed yet.
-      final DocumentSnapshot<Map<String, dynamic>> donation = await _col(
-              donorUid)
-          .doc(requestId)
-          .get();
-      if (!donation.exists) return true;
-      if (donation.data()?['aggregateCounted'] == true) return true;
-      return await _stampDonationAggregate(
-        donorUid: donorUid,
-        requestId: requestId,
-      );
-    } catch (e) {
-      debugPrint('stampLastDonation failed: $e');
-      return false;
-    }
+    return _applyDonationAggregates(
+      donorUid: donorUid,
+      requestId: requestId,
+      donorName: donorName,
+    );
   }
 }

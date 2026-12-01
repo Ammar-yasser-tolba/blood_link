@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../core/utils/server_api.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
 
@@ -48,7 +47,7 @@ class RatingService {
 
   /// Submits a rating for [pledge] on [request] — CREATE-ONLY (rules
   /// deny owner updates; the same doc id makes re-submits no-ops).
-  /// Stamps the donor's aggregate counters best-effort via the server.
+  /// Stamps the donor's aggregate counters best-effort client-side.
   static Future<bool> submitRating({
     required BloodRequestModel request,
     required PledgeModel pledge,
@@ -72,9 +71,10 @@ class RatingService {
       // count the aggregate for ONE rating. A direct set is atomic
       // — the loser gets permission-denied (create rules reject writes
       // to an existing doc) and falls into the exists check below.
-      // The server reads the STORED stars from the rating doc when it
-      // stamps the aggregate, so a repair pass can't substitute a
-      // different value than what was actually saved.
+      // The stars that count toward the aggregate are the ones STORED
+      // on the rating doc — a repair pass after a failed bump must not
+      // use a different value the user typed on retry.
+      int countedStars = stars;
       try {
         await ref.set(<String, dynamic>{
           'requestId': requestId,
@@ -102,21 +102,21 @@ class RatingService {
           debugPrint('submitRating write failed');
           return false;
         }
+        countedStars = existing.data()?['stars'] as int? ?? stars;
       }
-      // Aggregate via `POST /donor-aggregate {op:'rating'}`: the server
-      // verifies the rating doc (requestOwnerId == caller, request
-      // fulfilled + owned, aggregateCounted unset, donor doc exists)
-      // and writes ratingSum/ratingCount + flips the flag in ONE
-      // transaction — exactly once, and a modified client can no
-      // longer replay the bump by skipping the flag flip (rules deny
-      // client writes to those fields entirely). Best-effort: the
-      // rating doc is the source of truth; a failed stamp is retried
-      // the next time the same rating is submitted (the endpoint is
-      // idempotent via the flag).
-      await _stampRatingAggregate(
+      // Aggregate exactly-once via a single-use rating_marks doc: its
+      // CREATE is atomic, so of N concurrent callers exactly one wins
+      // the duty to bump ratingSum/ratingCount. If the bump then fails
+      // the marker is deleted so a later submit/sweep retries it.
+      final bool bumped = await _stampRatingAggregate(
+        ownerId: ownerId,
         donorUid: pledge.uid,
         requestId: requestId,
+        stars: countedStars,
       );
+      if (!bumped) {
+        debugPrint('rating aggregate stamp failed (will retry)');
+      }
       return true;
     } catch (e) {
       debugPrint('submitRating failed: $e');
@@ -124,10 +124,10 @@ class RatingService {
     }
   }
 
-  /// Repairs ratings whose server-side aggregate stamp never landed
-  /// (`aggregateCounted` unset — transport failure or `no_donor`).
-  /// Scoped to ratings THIS user owns as request owner. Best-effort,
-  /// capped, never throws.
+  /// Repairs ratings whose aggregate stamp never landed
+  /// (`aggregateCounted` unset — a failed bump released its marker, or
+  /// a legacy rating predates the flag). Scoped to ratings THIS user
+  /// owns as request owner. Best-effort, capped, never throws.
   static Future<void> sweepUncountedAggregates() async {
     final String? uid = _myUid;
     if (uid == null) return;
@@ -139,14 +139,22 @@ class RatingService {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in snap.docs) {
         try {
-          if (doc.data()['aggregateCounted'] == true) continue;
-          final Object? rid = doc.data()['requestId'];
-          final Object? did = doc.data()['donorUid'];
+          final Map<String, dynamic> m = doc.data();
+          if (m['aggregateCounted'] == true) continue;
+          final Object? rid = m['requestId'];
+          final Object? did = m['donorUid'];
+          final Object? st = m['stars'];
           if (rid is! String || rid.isEmpty ||
-              did is! String || did.isEmpty) {
+              did is! String || did.isEmpty ||
+              st is! int || st < 1 || st > 5) {
             continue;
           }
-          await _stampRatingAggregate(donorUid: did, requestId: rid);
+          await _stampRatingAggregate(
+            ownerId: uid,
+            donorUid: did,
+            requestId: rid,
+            stars: st,
+          );
         } catch (e) {
           debugPrint('rating aggregate repair failed: $e');
         }
@@ -156,19 +164,102 @@ class RatingService {
     }
   }
 
-  /// Stamps ratingSum/ratingCount on the donor's donors doc via
-  /// `POST /donor-aggregate {op:'rating'}`. The server reads the STORED
-  /// stars from the rating doc (so a retry can't substitute a different
-  /// value) and flips `aggregateCounted` atomically. Best-effort —
-  /// returns void; failures are logged inside postAssistantApi.
-  static Future<void> _stampRatingAggregate({
+  /// Stamps ratingSum/ratingCount on the donor's donors doc, exactly
+  /// once per rating via the rating_marks single-use marker + the
+  /// rating doc's aggregateCounted flip (both verified by rules).
+  /// Best-effort — returns false when the bump could not commit so the
+  /// caller/sweep can retry (the marker is released on failure).
+  static Future<bool> _stampRatingAggregate({
+    required String ownerId,
     required String donorUid,
     required String requestId,
+    required int stars,
   }) async {
-    await postAssistantApi('/donor-aggregate', <String, Object?>{
-      'op': 'rating',
-      'donorUid': donorUid,
-      'requestId': requestId,
-    });
+    final DocumentReference<Map<String, dynamic>> markRef = _db
+        .collection('rating_marks')
+        .doc(_docId(requestId, donorUid));
+    bool acquired = false;
+    try {
+      await markRef.set(<String, dynamic>{
+        'ownerId': ownerId,
+        'requestId': requestId,
+        'donorUid': donorUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      acquired = true;
+    } catch (_) {
+      acquired = false; // marker exists — aggregate already counted
+    }
+    if (!acquired) return true;
+    final bool bumped = await _bumpDonorAggregate(
+      donorUid: donorUid,
+      requestId: requestId,
+      deltaSum: stars,
+      deltaCount: 1,
+    );
+    if (!bumped) {
+      // Release the marker so a later submit/sweep retries the bump.
+      try {
+        await markRef.delete();
+      } catch (_) {}
+      return false;
+    }
+    return true;
+  }
+
+  /// Increments ratingSum/ratingCount on the donor's donors doc
+  /// (found by ownerId) and flips the rating doc's aggregateCounted in
+  /// the SAME batch — the rules verify the flag is unset, so the bump
+  /// can only ever count once. Best-effort.
+  static Future<bool> _bumpDonorAggregate({
+    required String donorUid,
+    required String requestId,
+    required int deltaSum,
+    required int deltaCount,
+  }) async {
+    if (deltaSum == 0 && deltaCount == 0) return true;
+    try {
+      // Prefer the deterministic donors/{uid} doc; fall back to a legacy
+      // random-id doc for pre-migration entries.
+      DocumentReference<Map<String, dynamic>> ref =
+          _db.collection('donors').doc(donorUid);
+      if (!(await ref.get()).exists) {
+        // No orderBy(documentId) — __name__ can't be composite-indexed;
+        // pick the smallest legacy id client-side instead.
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
+            .collection('donors')
+            .where('ownerId', isEqualTo: donorUid)
+            .get();
+        // No donor doc yet — report failure so the marker is RELEASED.
+        // Keeping it would freeze the aggregate forever: a donor who
+        // creates their entry later would never get this rating counted.
+        if (snap.docs.isEmpty) return false;
+        ref = snap.docs
+            .reduce((a, b) => a.id.compareTo(b.id) <= 0 ? a : b)
+            .reference;
+      }
+      final DocumentReference<Map<String, dynamic>> ratingRef =
+          _col.doc(_docId(requestId, donorUid));
+      final DocumentSnapshot<Map<String, dynamic>> ratingSnap =
+          await ratingRef.get();
+      if (ratingSnap.data()?['aggregateCounted'] == true) return true;
+      final WriteBatch batch = _db.batch();
+      batch.update(ratingRef, <String, dynamic>{
+        'aggregateCounted': true,
+      });
+      batch.set(ref, <String, dynamic>{
+        'ratingSum': FieldValue.increment(deltaSum),
+        'ratingCount': FieldValue.increment(deltaCount),
+        'updatedAt': FieldValue.serverTimestamp(),
+        // The rules bind this aggregate bump to a real rating doc on a
+        // fulfilled request the caller owns.
+        'lastRatingRequestId': requestId,
+      }, SetOptions(merge: true));
+      await batch.commit();
+      return true;
+    } catch (e) {
+      debugPrint('rating aggregate failed: $e');
+      return false;
+    }
   }
 }

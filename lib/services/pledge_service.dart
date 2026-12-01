@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../core/utils/server_api.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
 import '../widgets/donation_quiz_dialog.dart';
@@ -137,16 +136,14 @@ class PledgeService {
         });
         return true;
       });
-      // pledgedUnits +1 goes through the /pledge-count endpoint: rules
-      // cannot verify that a client batch consumed the single-use
-      // marker atomically, so the count is done server-side in one
-      // transaction (countedAt is the exactly-once token). Best-effort
-      // here — sweepUncountedPledges repairs a failed call on next
-      // provider init. Attempted on BOTH the created and already-exists
-      // paths: the endpoint is idempotent (countedAt already set =
-      // no-op) and also repairs a pledge whose earlier count died.
+      // Denormalized counter — exactly +1 via countedAt + the
+      // pledge_counts marker (see _commitPledgeCountWithMarker).
+      // Attempted on BOTH the created and already-exists paths — the
+      // transaction skips when countedAt is already set, so re-runs are
+      // safe no-ops and also repair a pledge whose earlier counter
+      // write died mid-flight.
       try {
-        await _countPledge(requestId);
+        await _commitPledgeCountWithMarker(requestId);
       } catch (e) {
         debugPrint('pledgedUnits increment failed: $e');
       }
@@ -370,9 +367,9 @@ class PledgeService {
             continue;
           }
           final String requestId = segs[1];
-          // +1 is counted server-side (exactly-once via countedAt in
-          // one transaction) — see _countPledge.
-          await _countPledge(requestId);
+          // +1 is counted client-side (exactly-once via countedAt +
+          // the pledge_counts marker) — see _commitPledgeCount.
+          await _commitPledgeCountWithMarker(requestId);
         } catch (e) {
           debugPrint('uncounted pledge repair failed: $e');
         }
@@ -382,22 +379,55 @@ class PledgeService {
     }
   }
 
-  /// Counts `pledgedUnits +1` server-side via `POST /api/pledge-count`.
-  ///
-  /// The server runs ONE transaction that verifies the pledge doc
-  /// exists, is fresh (< 1h — mirroring the old rules bound), belongs
-  /// to the authenticated uid, is on an OPEN request, and has no
-  /// `countedAt` stamp yet; it then stamps `countedAt` and increments
-  /// `pledgedUnits` atomically. Rules deny client writes to
-  /// `pledgedUnits`, so this endpoint is the only counter path —
-  /// replaying it is a no-op once `countedAt` is set.
-  ///
-  /// Best-effort: failures are swallowed by callers and repaired by
-  /// [sweepUncountedPledges] on the next provider init.
-  static Future<void> _countPledge(String requestId) async {
-    if (requestId.isEmpty) return;
-    await postAssistantApi('/pledge-count', <String, Object?>{
-      'requestId': requestId,
+  /// Writes the single-use `pledge_counts` marker then commits the
+  /// `pledgedUnits` +1 — shared by [pledge] and the repair sweep.
+  static Future<void> _commitPledgeCountWithMarker(String requestId) async {
+    final String? uid = _myUid;
+    if (uid == null || requestId.isEmpty) return;
+    try {
+      await _db.collection('pledge_counts').doc('${requestId}_$uid').set(
+          <String, dynamic>{
+            'requestId': requestId,
+            'userId': uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    } catch (_) {}
+    await _commitPledgeCount(
+        pledgeRef: _col(requestId).doc(uid),
+        requestId: requestId,
+        uid: uid);
+  }
+
+  /// Commits the `pledgedUnits` +1 exactly once, as a TRANSACTION on
+  /// the pledge doc. cancelPledge's tombstone write is a transaction on
+  /// the same doc, so optimistic concurrency serializes the pair:
+  /// whichever commits second re-reads `countedAt`/`counted` and the
+  /// outcome stays consistent (a +1 can never land after a
+  /// counted:false tombstone — the rules' `counted != false` check
+  /// would deny it at commit anyway). Skips silently when the pledge
+  /// is gone or already counted.
+  static Future<void> _commitPledgeCount({
+    required DocumentReference<Map<String, dynamic>> pledgeRef,
+    required String requestId,
+    required String uid,
+  }) async {
+    await _db.runTransaction((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> pledgeSnap =
+          await tx.get(pledgeRef);
+      if (!pledgeSnap.exists ||
+          pledgeSnap.data()?['countedAt'] != null) {
+        return;
+      }
+      tx.set(pledgeRef, <String, dynamic>{
+        'countedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      tx.set(_db.collection('requests').doc(requestId),
+          <String, dynamic>{
+            'pledgedUnits': FieldValue.increment(1),
+          }, SetOptions(merge: true));
+      tx.delete(_db
+          .collection('pledge_counts')
+          .doc('${requestId}_$uid'));
     });
   }
 

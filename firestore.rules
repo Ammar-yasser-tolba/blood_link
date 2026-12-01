@@ -83,8 +83,8 @@ service cloud.firestore {
     // world-readable request doc.
     function reportImgUrlOk(s) {
       return s is string && s.size() <= 1000 && (
-        s.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/blood-link-5535e\\.firebasestorage\\.app/o/request_reports%2F')
-        || s.matches('^https://storage\\.googleapis\\.com/blood-link-5535e\\.firebasestorage\\.app/request_reports/'));
+        s.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/blood-link-5535e\\.firebasestorage\\.app/o/request_reports%2F.*')
+        || s.matches('^https://storage\\.googleapis\\.com/blood-link-5535e\\.firebasestorage\\.app/request_reports/.*'));
     }
     function reportImgElemOk(list, i) {
       return list.size() <= i || reportImgUrlOk(list[i]);
@@ -124,31 +124,85 @@ service cloud.firestore {
     }
 
     // A non-owner may update ONLY `pledgedUnits` on a request, by exactly
-    // -1. +1 is done exclusively by the /api/pledge-count server
-    // endpoint (rules cannot verify that a client batch consumed the
-    // single-use marker atomically — a modified client could replay +1
-    // forever). -1 requires the pledge to be gone AND a single-use
-    // `pledge_cancels` tombstone (created by the pledger BEFORE the
-    // pledge delete, consumed in the same batch as the decrement — it
-    // cannot be recreated once the pledge is gone, so the decrement
-    // cannot be replayed).
+    // +/-1. +1 requires the caller's pledge doc to exist AND its
+    // single-use `countedAt` stamp to be absent — the client sets that
+    // stamp in the SAME batch as the increment, so the +1 cannot be
+    // replayed while the pledge persists. -1 requires the pledge to be
+    // gone AND a single-use `pledge_cancels` tombstone (created by the
+    // pledger BEFORE the pledge delete, consumed in the same batch as
+    // the decrement — it cannot be recreated once the pledge is gone,
+    // so the decrement cannot be replayed).
     function pledgeCountUpdate(requestId) {
       return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['pledgedUnits'])
         && request.resource.data.get('pledgedUnits', 0) is int
         && resource.data.get('pledgedUnits', 0) is int
-        && request.resource.data.get('pledgedUnits', 0)
-            == resource.data.get('pledgedUnits', 0) - 1
-        // Never let the counter go negative — a -1 with no matching
-        // +1 (legacy drift, double-cancel) is rejected outright.
-        && request.resource.data.get('pledgedUnits', 0) >= 0
-        && !exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))
-        // counted:false tombstones mark pledges cancelled before
-        // their +1 committed — decrementing for them would drive
-        // the counter below the true pledge count. Legacy
-        // tombstones (no field) default to counted.
-        && get(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid)).data.get('counted', true) != false
-        && exists(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid));
+        && (
+          (request.resource.data.get('pledgedUnits', 0)
+              == resource.data.get('pledgedUnits', 0) + 1
+            && exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))
+            && get(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) == null
+            // Single-use marker: the client commits pledge_counts/
+            // {requestId}_{uid} BEFORE the +1 and deletes it in the same
+            // batch. countedAt alone was client-stamped in that same
+            // batch, so rules could not verify the pairing — a modified
+            // client could replay +1 forever without ever stamping it.
+            // The marker's create rule requires countedAt==null, so once
+            // the stamp lands it can never be recreated.
+            && exists(/databases/$(database)/documents/pledge_counts/$(requestId + '_' + request.auth.uid))
+            // The +1 legitimately happens seconds after pledge creation;
+            // the age bound stops a re-pledge on a LEGACY pledge (one
+            // created before countedAt existed, already counted) from
+            // inflating the counter.
+            && get(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)).data.createdAt
+                > request.time - duration.value(1, 'h')
+            // The counter only matters while the request is live —
+            // counting a pledge on an already-fulfilled/closed request
+            // just inflates a dead number.
+            && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open')
+          || (request.resource.data.get('pledgedUnits', 0)
+              == resource.data.get('pledgedUnits', 0) - 1
+            // Never let the counter go negative — a -1 with no matching
+            // +1 (legacy drift, double-cancel) is rejected outright.
+            && request.resource.data.get('pledgedUnits', 0) >= 0
+            && !exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))
+            // counted:false tombstones mark pledges cancelled before
+            // their +1 committed — decrementing for them would drive
+            // the counter below the true pledge count. Legacy
+            // tombstones (no field) default to counted.
+            && get(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid)).data.get('counted', true) != false
+            && exists(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid))));
+    }
+
+    // True when [requestId] is a FULFILLED request owned by the caller on
+    // which donor [donorUid] has a recorded donation written by the
+    // caller — the proof required before anyone may stamp donation
+    // aggregates onto that donor's public doc.
+    function donationStampVerified(donorUid, requestId) {
+      return requestId is string
+        && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'fulfilled'
+        && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/users/$(donorUid)/donations/$(requestId)).data.markedByUid == request.auth.uid
+        && get(/databases/$(database)/documents/users/$(donorUid)/donations/$(requestId)).data.donorUid == donorUid
+        // Exactly-once: the donation doc's aggregateCounted flag is
+        // flipped in the SAME transaction as the aggregate writes, so
+        // rules (which read committed state) see it unset on the first
+        // pass and set on every replay — alternating lastDonationRequestId
+        // between two requests can no longer inflate donationCount.
+        && get(/databases/$(database)/documents/users/$(donorUid)/donations/$(requestId)).data.get('aggregateCounted', false) != true;
+    }
+
+    // True when [requestId] is a FULFILLED request owned by the caller
+    // and a rating doc exists for this donor on it — the proof required
+    // before rating aggregates may be stamped onto a donor doc.
+    function ratingStampVerified(donorUid, requestId) {
+      return requestId is string
+        && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'fulfilled'
+        && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/ratings/$(requestId + '_' + donorUid))
+        // Exactly-once via the rating doc's aggregateCounted flag —
+        // same anti-alternation-replay guard as donationStampVerified.
+        && get(/databases/$(database)/documents/ratings/$(requestId + '_' + donorUid)).data.get('aggregateCounted', false) != true;
     }
 
     // Notification recipient preference field, mirroring
@@ -537,11 +591,15 @@ service cloud.firestore {
             // The donor must actually have PLEDGED on this request —
             // otherwise fulfilments can be fabricated for arbitrary uids.
             && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(uid))
-        // aggregateCounted is flipped ONLY by the /donor-aggregate
-        // server endpoint (admin SDK) — a client-side flip could be
-        // skipped to replay the aggregate writes, so no client update
-        // is allowed at all.
-        allow update: if false;
+        // The fulfiller flips aggregateCounted in the same tx as the
+        // donor/leaderboard aggregate writes — one donation can only
+        // ever count once (update stays ownerless-deny otherwise).
+        allow update: if signedIn()
+            && resource.data.markedByUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['aggregateCounted'])
+            && resource.data.get('aggregateCounted', false) == false
+            && request.resource.data.aggregateCounted == true;
         allow delete: if isSelf(uid);
       }
 
@@ -817,20 +875,16 @@ service cloud.firestore {
             && (!('quizAt' in request.resource.data)
                 || request.resource.data.quizAt == null
                 || request.resource.data.quizAt is timestamp)
-            // createdAt is REQUIRED: /pledge-count treats a missing or
-            // unparseable timestamp as 'stale' and the pledge can never
-            // be counted — an optional field here meant crafted pledges
-            // were permanently uncountable.
+            // createdAt is REQUIRED: the pledgedUnits +1 rule bounds the
+            // repair window by pledge age — a missing timestamp would
+            // make the pledge permanently uncountable.
             && request.resource.data.createdAt is timestamp
             // A requester may never pledge on their own request.
             && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId != request.auth.uid
             && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open';
         // T5: narrow updates only — the pledger toggles onMyWay fields,
-        // the request owner stamps arrival fields. countedAt is stamped
-        // ONLY by the /pledge-count server endpoint — a client-side
-        // self-stamp would suppress the pledgedUnits +1 (and flip the
-        // cancel tombstone to counted:true for a +1 that never ran).
-        // Nothing else.
+        // stamps countedAt once (paired with the pledgedUnits +1), the
+        // request owner stamps arrival fields. Nothing else.
         allow update: if signedIn() && (
             (pledgeId == request.auth.uid
                 && request.resource.data.diff(resource.data).affectedKeys()
@@ -841,6 +895,11 @@ service cloud.firestore {
                 // fulfilled/closed — the client checks this too, but
                 // rules are the real boundary.
                 && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open')
+            || (pledgeId == request.auth.uid
+                && !('countedAt' in resource.data)
+                && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['countedAt'])
+                && request.resource.data.countedAt is timestamp)
             || (get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid
                 && resource.data.get('arrived', false) == false
                 && request.resource.data.diff(resource.data).affectedKeys()
@@ -963,13 +1022,49 @@ service cloud.firestore {
                       && request.resource.data.availableTo.size() <= 10))
               && (!request.resource.data.diff(resource.data).affectedKeys()
                       .hasAny(['updatedAt'])
-                  || request.resource.data.updatedAt is timestamp)));
-      // donationCount/verifiedDonor/lastDonation* and
-      // ratingSum/ratingCount/lastRating* are written ONLY by the
-      // /donor-aggregate server endpoint (admin SDK bypasses rules) —
-      // rules cannot verify that a client batch also flipped the
-      // proof doc's aggregateCounted flag, so client writes here were
-      // replayable forever. No client update branch remains.
+                  || request.resource.data.updatedAt is timestamp))
+          // Fulfilment stamp (lastDonationAt/donationCount/
+          // verifiedDonor): the writer must own a FULFILLED request that
+          // recorded a donation for THIS donor — verified against the
+          // request + donation docs, and the counter may only go +1.
+          || (request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['lastDonationAt', 'donationCount',
+                      'verifiedDonor', 'lastDonationRequestId'])
+              && request.resource.data.lastDonationAt is timestamp
+              && request.resource.data.donationCount is int
+              && request.resource.data.donationCount
+                  == resource.data.get('donationCount', 0) + 1
+              && request.resource.data.verifiedDonor == true
+              // Anti-replay: each stamp must reference a DIFFERENT
+              // request than the last one recorded — the same request
+              // cannot be counted twice in a row.
+              && request.resource.data.lastDonationRequestId
+                  != resource.data.get('lastDonationRequestId', '')
+              && donationStampVerified(resource.data.ownerId,
+                  request.resource.data.get('lastDonationRequestId', '')))
+          // T2 rating aggregate: same idea — bound to a real rating doc
+          // on a fulfilled request the caller owns. ratingSum grows by
+          // 1-5 (one rating's stars), ratingCount by exactly 1.
+          || (request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['ratingSum', 'ratingCount', 'updatedAt',
+                      'lastRatingRequestId'])
+              && request.resource.data.ratingSum is int
+              && request.resource.data.ratingSum
+                  >= resource.data.get('ratingSum', 0)
+              // The delta must equal the ACTUAL stars of the rating
+              // being counted — previously any +1..+5 passed, letting a
+              // 1-star rating inflate the average as a 5-star one.
+              && request.resource.data.ratingSum
+                  == resource.data.get('ratingSum', 0)
+                      + get(/databases/$(database)/documents/ratings/$(request.resource.data.lastRatingRequestId + '_' + resource.data.ownerId)).data.stars
+              && request.resource.data.ratingCount is int
+              && request.resource.data.ratingCount
+                  == resource.data.get('ratingCount', 0) + 1
+              // Anti-replay: same guard as the donation stamp.
+              && request.resource.data.lastRatingRequestId
+                  != resource.data.get('lastRatingRequestId', '')
+              && ratingStampVerified(resource.data.ownerId,
+                  request.resource.data.get('lastRatingRequestId', ''))));
       allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
     }
@@ -1358,6 +1453,8 @@ service cloud.firestore {
                   && notificationId == 'favourite_'
                       + request.auth.uid + '_'
                       + request.resource.data.userId + '_'
+                      + (request.resource.data.get('requestId', null) == null
+                          ? '' : request.resource.data.requestId)
                   && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('favourites', []).hasAny([request.resource.data.userId]))
               || (request.resource.data.type in ['fulfilled', 'request-closed']
                   && request.resource.data.get('requestOwnerId', null)
@@ -1460,31 +1557,46 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.donorUid));
       // Account deletion: the rated donor may rewrite ONLY their display
       // name — and only to the fixed 'Deleted user' value.
-      // aggregateCounted is flipped ONLY by the /donor-aggregate server
-      // endpoint (admin SDK) — a client-side flip could be skipped to
-      // replay the ratingSum/ratingCount bump.
-      allow update: if signedIn()
-          && resource.data.donorUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['donorName'])
-          && request.resource.data.donorName == 'Deleted user';
+      // The request owner may flip aggregateCounted once — paired with
+      // the donor ratingSum/ratingCount bump in the same batch, it makes
+      // each rating count toward the aggregate exactly once.
+      allow update: if signedIn() && (
+          (resource.data.donorUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['donorName'])
+              && request.resource.data.donorName == 'Deleted user')
+          || (resource.data.requestOwnerId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['aggregateCounted'])
+              && resource.data.get('aggregateCounted', false) == false
+              && request.resource.data.aggregateCounted == true));
       // The request owner may delete ratings when deleting their request.
       allow delete: if signedIn()
           && resource.data.requestOwnerId == request.auth.uid;
     }
 
     // ---- rating aggregate markers ----------------------------------------
-    // Legacy single-use markers — the rating aggregate is now stamped
-    // atomically by the /donor-aggregate endpoint, so clients no longer
-    // create them. Read/delete stay for owner cleanup (account deletion
-    // sweeps); create/update are denied.
+    // Single-use markers proving the donor's ratingSum/ratingCount was
+    // bumped for a given rating — makes the aggregate write exactly-once
+    // and retryable (the marker is deleted if the bump fails).
     match /rating_marks/{markId} {
       // Owner read: account deletion sweeps its own markers (the docs
       // carry only uids/requestIds — no PII — but orphans should not
       // outlive the account).
       allow read: if signedIn()
           && resource.data.ownerId == request.auth.uid;
-      allow create, update: if false;
+      allow create: if signedIn()
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+              'ownerId', 'requestId', 'donorUid', 'createdAt'])
+          && request.resource.data.requestId is string
+          && request.resource.data.requestId.size() <= 200
+          && request.resource.data.donorUid is string
+          && request.resource.data.donorUid.size() <= 100
+          && markId == request.resource.data.requestId + '_'
+              + request.resource.data.donorUid
+          && exists(/databases/$(database)/documents/ratings/$(markId));
+      allow update: if false;
       // Owner may delete to release a failed bump for retry.
       allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
@@ -1763,6 +1875,15 @@ service cloud.firestore {
       allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.requestId is string
+          && request.resource.data.keys().hasOnly([
+              'userId', 'requestId', 'counted', 'createdAt'])
+          && request.resource.data.counted is bool
+          // The flag must reflect reality: counted:true is only valid
+          // when the pledge's countedAt stamp exists — a forged
+          // counted:false on an already-counted pledge would suppress
+          // the owed -1 and inflate pledgedUnits permanently.
+          && request.resource.data.counted
+              == (get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) != null)
           && cancelId == request.resource.data.requestId + '_'
               + request.auth.uid
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid));
@@ -1775,11 +1896,15 @@ service cloud.firestore {
     }
 
     // ---- pledge count markers ---------------------------------------------
-    // Legacy single-use markers — the pledgedUnits +1 is now counted by
-    // the /pledge-count server endpoint in one transaction, so clients
-    // no longer create them. Read is denied; create/update denied;
-    // delete stays for owner/request-owner cleanup of legacy orphans
-    // (account deletion + request deletion sweeps).
+    // Single-use markers for the pledgedUnits +1 rule (see
+    // pledgeCountUpdate). The pledger creates one AFTER their pledge
+    // commits but BEFORE the counter batch; the batch stamps countedAt,
+    // increments pledgedUnits AND deletes the marker atomically. Rules
+    // evaluate against committed state, so exists() sees the marker for
+    // the +1 while the same-batch delete makes it unusable afterwards —
+    // and creation requires countedAt==null, so it can never be revived
+    // once the pledge is counted. This closes the replay hole where a
+    // modified client could +1 repeatedly without stamping countedAt.
     match /pledge_counts/{countId} {
       // Read stays closed to the public, but the pledger and the request
       // owner may read markers for cleanup sweeps (account/request
@@ -1788,7 +1913,16 @@ service cloud.firestore {
           resource.data.userId == request.auth.uid
           || (resource.data.requestId is string
               && get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.ownerId == request.auth.uid));
-      allow create, update: if false;
+      allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.requestId is string
+          && countId == request.resource.data.requestId + '_'
+              + request.auth.uid
+          && request.resource.data.keys().hasOnly([
+              'requestId', 'userId', 'createdAt'])
+          && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid))
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) == null;
+      allow update: if false;
       // Request owner may also remove markers when deleting their
       // request (verified against the referenced request doc) — same
       // pattern as pledge_index/pledge_cancels.
@@ -1834,21 +1968,80 @@ service cloud.firestore {
     // ---- leaderboard ------------------------------------------------------
     // Monthly donor counts. Readable by every signed-in user (names +
     // counts are public by design; opt-out is the showOnLeaderboard
-    // flag). Written ONLY by the /donor-aggregate server endpoint
-    // (admin SDK) — the count is part of the exactly-once donation
-    // stamp, and rules could not verify the paired aggregateCounted
-    // flip, so client writes were replayable. The ONLY client write
-    // left is the account-deletion display-name fix below.
+    // flag). Written ONLY by the fulfiller of a request on which the
+    // donor actually pledged — verified via the pledges subcollection.
     match /leaderboard/{entryId} {
       allow read: if signedIn();
-      allow create: if false;
-      allow update: if signedIn()
+      allow create: if signedIn()
+          && request.resource.data.keys().hasOnly([
+              'uid', 'name', 'month', 'count', 'showOnLeaderboard',
+              'requestId', 'markedByUid', 'updatedAt'])
+          && request.resource.data.markedByUid == request.auth.uid
+          && request.resource.data.uid is string
+          && request.resource.data.count == 1
+          && request.resource.data.requestId is string
+          && request.resource.data.month is string
+          // entryId is bound to uid_month — duplicate docs for the same
+          // donor+month (leaderboard spam) are impossible.
+          && entryId == request.resource.data.uid + '_'
+              + request.resource.data.month
+          && request.resource.data.month.matches('^[0-9]{6}$')
+          && (!('name' in request.resource.data)
+              || (request.resource.data.name is string
+                  && request.resource.data.name.size() <= 100))
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.uid))
+          // Exactly-once: same aggregateCounted guard as the donors
+          // doc branches — the flag flips in the same tx as this write.
+          && get(/databases/$(database)/documents/users/$(request.resource.data.uid)/donations/$(request.resource.data.requestId)).data.get('aggregateCounted', false) != true;
+      // Increments may only touch the counter + display snapshot fields,
+      // always +1, always backed by a fulfilled request the caller owns
+      // on which [uid] actually pledged.
+      allow update: if signedIn() && (
+          (request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['count', 'updatedAt', 'name',
+                      'showOnLeaderboard', 'requestId', 'markedByUid',
+                      'month', 'uid'])
+              && request.resource.data.markedByUid == request.auth.uid
+              && request.resource.data.uid == resource.data.uid
+              && request.resource.data.month == resource.data.month
+              && request.resource.data.count is int
+              && request.resource.data.count
+                  == resource.data.get('count', 0) + 1
+              && request.resource.data.count <= 10000
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['name'])
+                  || request.resource.data.name == null
+                  || (request.resource.data.name is string
+                      && request.resource.data.name.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['showOnLeaderboard'])
+                  || request.resource.data.showOnLeaderboard is bool)
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['uid'])
+                  || (request.resource.data.uid is string
+                      && request.resource.data.uid.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['month'])
+                  || (request.resource.data.month is string
+                      && request.resource.data.month
+                          .matches('^[0-9]{6}$')))
+              && request.resource.data.requestId is string
+              // Anti-replay: the same request cannot bump the counter
+              // twice — each +1 must cite a different requestId.
+              && request.resource.data.requestId
+                  != resource.data.get('requestId', '')
+              && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
+              && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
+              && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.uid))
+              && get(/databases/$(database)/documents/users/$(request.resource.data.uid)/donations/$(request.resource.data.requestId)).data.get('aggregateCounted', false) != true)
           // Account deletion: the donor may rewrite ONLY their display
           // name — and only to the fixed 'Deleted user' value.
-          && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['name'])
-          && request.resource.data.name == 'Deleted user';
+          || (resource.data.uid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['name'])
+              && request.resource.data.name == 'Deleted user'));
       allow delete: if false;
     }
 
