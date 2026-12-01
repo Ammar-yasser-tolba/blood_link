@@ -78,7 +78,7 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
           .add(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 30)),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
         _date = picked;
         _slot = null; // picked day may not offer the old slot

@@ -565,6 +565,29 @@ app.post(BASE + '/account/delete', async (req, res) => {
     const delWhere = (col, field) =>
       delQuery(db.collection(col).where(field, '==', uid));
 
+    // Storage objects FIRST (request ids are needed before the owned
+    // docs below are deleted): avatars under users/{uid}/ are
+    // world-readable to signed-in users and request_reports/{id}/ holds
+    // MEDICAL photos — neither is touched by Firestore/Auth cleanup.
+    // Best-effort: a Storage failure must not block account deletion.
+    try {
+      const bucket = admin.storage().bucket();
+      await bucket.deleteFiles({ prefix: 'users/' + uid + '/' });
+      const ownedReqSnap = await db
+        .collection('requests')
+        .where('ownerId', '==', uid)
+        .get();
+      for (const d of ownedReqSnap.docs) {
+        try {
+          await bucket.deleteFiles({
+            prefix: 'request_reports/' + d.id + '/',
+          });
+        } catch (_) {}
+      }
+    } catch (e) {
+      console.error('storage cleanup failed:', e && e.message ? e.message : e);
+    }
+
     // Owned top-level docs — recursiveDelete clears subcollections too
     // (requests/{id}/pledges, users/{uid}/donations,
     // volunteers/{id}/private).
@@ -855,14 +878,10 @@ app.post(BASE + '/referral', async (req, res) => {
       if (inviterUid === uid) {
         return res.json({ ok: true, applied: false });
       }
-      // referredByUid is set-once — first referrer wins.
-      await meRef.set(
-        {
-          referredByUid: inviterUid,
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true },
-      );
+      // referredByUid is NO LONGER written here — the bind and the
+      // inviter credit commit in ONE transaction below. The old
+      // non-transactional set let two concurrent calls with different
+      // codes both bind (last write wins) and credit BOTH inviters.
     } else if (code && /^BL-[A-Z0-9]{6}$/.test(code)) {
       // A DIFFERENT valid code must not steal an existing referral —
       // but a matching/empty code is fine (resume path).
@@ -877,37 +896,59 @@ app.post(BASE + '/referral', async (req, res) => {
       }
     }
 
-    // Exactly-once increment: transaction on the INVITER doc keyed by
-    // referralProofs[uid] — concurrent calls serialize and the second
-    // sees the proof already present.
+    // Bind + credit in ONE transaction spanning BOTH docs: re-read the
+    // referred user's doc inside the tx so a concurrent call with a
+    // different code sees referredByUid already set and backs out —
+    // the loser's inviter is never credited. The inviter-side proof
+    // (referralProofs[uid]) makes the +1 exactly-once per pair.
     const inviterRef = db.collection('users').doc(inviterUid);
+    let applied = false;
+    let boundInviter = inviterUid;
     await db.runTransaction(async (tx) => {
-      const invSnap = await tx.get(inviterRef);
-      if (!invSnap.exists) return;
-      const invData = invSnap.data() || {};
+      const meT = await tx.get(meRef);
+      const meTData = meT.data() || {};
+      if (meTData.referralCounted === true && meTData.referredByUid) {
+        applied = true;
+        boundInviter = meTData.referredByUid;
+        return; // already fully applied — idempotent
+      }
+      const bound = typeof meTData.referredByUid === 'string'
+        ? meTData.referredByUid
+        : '';
+      if (bound && bound !== inviterUid) {
+        return; // lost the race — first referrer wins, no credit
+      }
+      const invT = await tx.get(inviterRef);
+      if (!invT.exists) return;
+      const invData = invT.data() || {};
       const proofs =
         invData.referralProofs && typeof invData.referralProofs === 'object'
           ? invData.referralProofs
           : {};
-      if (proofs[uid] === true) return; // already counted
-      tx.set(
-        inviterRef,
-        {
-          invitedCount: FieldValue.increment(1),
-          ['referralProofs.' + uid]: true,
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true },
-      );
-    });
-    await meRef.set(
-      {
+      const alreadyCounted = proofs[uid] === true;
+      tx.set(meRef, {
+        referredByUid: inviterUid,
         referralCounted: true,
         updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-    return res.json({ ok: true, applied: true, referredByUid: inviterUid });
+      }, { merge: true });
+      if (!alreadyCounted) {
+        tx.set(
+          inviterRef,
+          {
+            invitedCount: FieldValue.increment(1),
+            ['referralProofs.' + uid]: true,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+      }
+      applied = true;
+      boundInviter = inviterUid;
+    });
+    if (!applied) {
+      return res.json({ ok: true, applied: false });
+    }
+    return res.json({ ok: true, applied: true, referredByUid: boundInviter });
   } catch (e) {
     const code = e && e.code ? String(e.code) : '';
     if (code.includes('id-token') || code.includes('auth/argument-error')) {

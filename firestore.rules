@@ -100,6 +100,14 @@ service cloud.firestore {
               == resource.data.get('pledgedUnits', 0) + 1
             && exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))
             && get(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) == null
+            // Single-use marker: the client commits pledge_counts/
+            // {requestId}_{uid} BEFORE the +1 and deletes it in the same
+            // batch. countedAt alone was client-stamped in that same
+            // batch, so rules could not verify the pairing — a modified
+            // client could replay +1 forever without ever stamping it.
+            // The marker's create rule requires countedAt==null, so once
+            // the stamp lands it can never be recreated.
+            && exists(/databases/$(database)/documents/pledge_counts/$(requestId + '_' + request.auth.uid))
             // The +1 legitimately happens seconds after pledge creation;
             // the age bound stops a re-pledge on a LEGACY pledge (one
             // created before countedAt existed, already counted) from
@@ -1246,6 +1254,13 @@ service cloud.firestore {
                   && request.resource.data.userId in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participantIds)
               || (request.resource.data.type == 'donate-offer'
                   && request.resource.data.requestId is string
+                  // Doc id is bound to the deterministic dedupe pattern
+                  // the client uses — without it a pledger could mint
+                  // unlimited fake offer docs (in-app spam/phishing).
+                  && notificationId == 'donate-offer_'
+                      + request.auth.uid + '_'
+                      + request.resource.data.userId + '_'
+                      + request.resource.data.requestId
                   && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
                       == request.resource.data.userId
                   && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)))
@@ -1253,6 +1268,13 @@ service cloud.firestore {
                   && request.resource.data.get('senderId', null)
                       == request.auth.uid
                   && request.resource.data.userId is string
+                  // Same deterministic-id binding (requestId is unused
+                  // for favourites — normalize absent/null to '').
+                  && notificationId == 'favourite_'
+                      + request.auth.uid + '_'
+                      + request.resource.data.userId + '_'
+                      + (request.resource.data.get('requestId', null) == null
+                          ? '' : request.resource.data.requestId)
                   && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('favourites', []).hasAny([request.resource.data.userId]))
               || (request.resource.data.type in ['fulfilled', 'request-closed']
                   && request.resource.data.get('requestOwnerId', null)
@@ -1459,7 +1481,14 @@ service cloud.firestore {
               || request.resource.data.diastolic == null
               || (request.resource.data.diastolic is int
                   && request.resource.data.diastolic > 20
-                  && request.resource.data.diastolic < 200));
+                  && request.resource.data.diastolic < 200))
+          && (!('loggedAt' in request.resource.data)
+              || request.resource.data.loggedAt == null
+              || request.resource.data.loggedAt is timestamp)
+          && (!('requestId' in request.resource.data)
+              || request.resource.data.requestId == null
+              || (request.resource.data.requestId is string
+                  && request.resource.data.requestId.size() <= 100));
       // Update must keep the SAME owner — otherwise an attacker could
       // rewrite userId to themselves and then read the victim's logs.
       // Same field allowlist applies so updates can't smuggle junk keys.
@@ -1484,7 +1513,14 @@ service cloud.firestore {
               || request.resource.data.diastolic == null
               || (request.resource.data.diastolic is int
                   && request.resource.data.diastolic > 20
-                  && request.resource.data.diastolic < 200));
+                  && request.resource.data.diastolic < 200))
+          && (!('loggedAt' in request.resource.data)
+              || request.resource.data.loggedAt == null
+              || request.resource.data.loggedAt is timestamp)
+          && (!('requestId' in request.resource.data)
+              || request.resource.data.requestId == null
+              || (request.resource.data.requestId is string
+                  && request.resource.data.requestId.size() <= 100));
       allow delete: if signedIn()
           && resource.data.userId == request.auth.uid;
     }
@@ -1624,6 +1660,32 @@ service cloud.firestore {
           // Request owner cleanup when deleting their request.
           || (resource.data.requestId is string
               && get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.ownerId == request.auth.uid));
+    }
+
+    // ---- pledge count markers ---------------------------------------------
+    // Single-use markers for the pledgedUnits +1 rule (see
+    // pledgeCountUpdate). The pledger creates one AFTER their pledge
+    // commits but BEFORE the counter batch; the batch stamps countedAt,
+    // increments pledgedUnits AND deletes the marker atomically. Rules
+    // evaluate against committed state, so exists() sees the marker for
+    // the +1 while the same-batch delete makes it unusable afterwards —
+    // and creation requires countedAt==null, so it can never be revived
+    // once the pledge is counted. This closes the replay hole where a
+    // modified client could +1 repeatedly without stamping countedAt.
+    match /pledge_counts/{countId} {
+      allow read: if false;
+      allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.requestId is string
+          && countId == request.resource.data.requestId + '_'
+              + request.auth.uid
+          && request.resource.data.keys().hasOnly([
+              'requestId', 'userId', 'createdAt'])
+          && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid))
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) == null;
+      allow update: if false;
+      allow delete: if signedIn()
+          && resource.data.userId == request.auth.uid;
     }
 
     // ---- watches (saved searches) -----------------------------------------
@@ -1851,16 +1913,20 @@ service cloud.firestore {
               || (request.resource.data.notes is string
                   && request.resource.data.notes.size() <= 1000));
       match /private/{docId} {
-        allow read: if signedIn()
+        // Only the 'contact' doc exists — an arbitrary docId used to
+        // let the owner stash unbounded extra private subdocs.
+        allow read: if signedIn() && docId == 'contact'
             && get(/databases/$(database)/documents/volunteers/$(volunteerId)).data.ownerId == request.auth.uid;
-        allow create: if signedIn()
+        allow create: if signedIn() && docId == 'contact'
+            && request.resource.data.keys().hasOnly([
+                'mobile', 'email', 'ownerId'])
             && request.resource.data.ownerId == request.auth.uid
             && get(/databases/$(database)/documents/volunteers/$(volunteerId)).data.ownerId == request.auth.uid;
         // Re-signup rewrites mobile/email — an existing private doc
         // made that an UPDATE which used to be denied outright, so a
         // second sign-up always failed and contact info could never
         // change. Owner may update the same three keys with caps.
-        allow update: if signedIn()
+        allow update: if signedIn() && docId == 'contact'
             && resource.data.ownerId == request.auth.uid
             && request.resource.data.ownerId == resource.data.ownerId
             && request.resource.data.keys().hasOnly([
@@ -1875,7 +1941,7 @@ service cloud.firestore {
                     && request.resource.data.email.size() <= 200));
         // Owner may delete (account-deletion fallback path purges
         // contact PII client-side when the server endpoint is down).
-        allow delete: if signedIn()
+        allow delete: if signedIn() && docId == 'contact'
             && resource.data.ownerId == request.auth.uid;
       }
       // Re-signup uses set(merge:true) — an existing doc makes that an

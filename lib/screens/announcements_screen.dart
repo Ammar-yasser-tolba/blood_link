@@ -117,6 +117,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
   Set<String> _read = <String>{};
 
+  /// Re-entry guard for the admin composer — a fast double-tap on the
+  /// FAB used to stack two dialogs and could post duplicates.
+  bool _composing = false;
+
   @override
   void initState() {
     super.initState();
@@ -206,6 +210,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   /// Admin-only composer: title/body in English and Arabic (Arabic
   /// fields optional — the app falls back to English per item).
   Future<void> _compose() async {
+    if (_composing) return;
+    _composing = true;
+    try {
+      await _composeDialog();
+    } finally {
+      _composing = false;
+    }
+  }
+
+  Future<void> _composeDialog() async {
     final TextEditingController titleEn = TextEditingController();
     final TextEditingController titleAr = TextEditingController();
     final TextEditingController bodyEn = TextEditingController();

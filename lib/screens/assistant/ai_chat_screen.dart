@@ -303,16 +303,38 @@ class _AiChatScreenState extends State<AiChatScreen>
   /// grabbed the LATEST user message — after a later successful exchange
   /// it deleted the wrong turn and re-sent the wrong text.
   Future<void> _retry(int failIndex) async {
-    if (failIndex <= 0 || failIndex >= _messages.length) return;
+    // Re-entry guard: a retry tapped while another send is in flight
+    // used to delete the exchange's bubbles and then have _send()
+    // early-return on _sending — the question vanished with no error
+    // card and no resend.
+    if (_sending ||
+        failIndex <= 0 ||
+        failIndex >= _messages.length) {
+      return;
+    }
+    // Validate BEFORE mutating: the tapped card must be an error card
+    // (failed assistant turn) — a stale index from a double-tap must
+    // not delete an innocent exchange.
+    if (!_messages[failIndex].failed || _messages[failIndex].isUser) {
+      return;
+    }
     // The failed user turn sits immediately before its error card;
-    // fall back to the nearest sendFailed user message defensively.
+    // fall back to the nearest sendFailed user message defensively —
+    // but never one at/after the error card itself.
     int userIndex = failIndex - 1;
-    if (!_messages[userIndex].isUser) {
-      userIndex =
-          _messages.lastIndexWhere((m) => m.isUser && m.sendFailed);
-      if (userIndex < 0 || userIndex >= failIndex) return;
+    if (!_messages[userIndex].isUser ||
+        !_messages[userIndex].sendFailed) {
+      userIndex = -1;
+      for (int i = failIndex - 1; i >= 0; i--) {
+        if (_messages[i].isUser && _messages[i].sendFailed) {
+          userIndex = i;
+          break;
+        }
+      }
+      if (userIndex < 0) return;
     }
     final String text = _messages[userIndex].text;
+    if (text.isEmpty || AssistantService.coolingDown) return;
     setState(() {
       _messages.removeAt(failIndex); // error card first (higher index)
       _messages.removeAt(userIndex);

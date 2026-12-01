@@ -777,6 +777,9 @@ class _HomeScreenState extends State<HomeScreen>
       stream: _donationsStream,
       builder: (BuildContext context,
           AsyncSnapshot<List<DonationRecord>> snap) {
+        // Stream error -> hide the card (same as empty): the reminder is
+        // a nicety, not worth an error state on the home feed.
+        if (snap.hasError) return const SizedBox.shrink();
         final List<DonationRecord> donations = snap.data ??
             const <DonationRecord>[];
         if (donations.isEmpty) return const SizedBox.shrink();

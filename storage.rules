@@ -48,7 +48,13 @@ service firebase.storage {
           && request.resource.size < 10 * 1024 * 1024
           && firestore.exists(/databases/(default)/documents/requests/$(requestId))
           && firestore.get(/databases/(default)/documents/requests/$(requestId)).data.ownerId == request.auth.uid;
-      allow update, delete: if false;
+      // Update stays denied (a report can never be overwritten), but the
+      // request OWNER may delete — deleteRequest purges the photo
+      // prefix so medical images don't outlive the request.
+      allow update: if false;
+      allow delete: if request.auth != null
+          && firestore.exists(/databases/(default)/documents/requests/$(requestId))
+          && firestore.get(/databases/(default)/documents/requests/$(requestId)).data.ownerId == request.auth.uid;
     }
 
     // Default deny for anything else.

@@ -234,6 +234,17 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
   Future<void> _setDonate(BuildContext context, bool yes) async {
     if (_donateBusy) return; // rapid Yes/Not-now taps interleaved writes
     _donateBusy = true;
+    // try/finally: persistAll/context.read can throw OUTSIDE their own
+    // handlers — without this the busy flag stayed true forever and the
+    // Yes/Not-now control died until the screen was recreated.
+    try {
+      await _setDonateInner(context, yes);
+    } finally {
+      _donateBusy = false;
+    }
+  }
+
+  Future<void> _setDonateInner(BuildContext context, bool yes) async {
     final UserProvider provider = context.read<UserProvider>();
     final BloodDataProvider data = context.read<BloodDataProvider>();
     final bool? previous = provider.user.donateBloodEnabled;
@@ -256,7 +267,6 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
           SnackBar(content: Text(t(context, 'Could not save. Try again.'))),
         );
       }
-      _donateBusy = false;
       return;
     }
     final UserModel u = provider.user;
@@ -283,14 +293,12 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
           SnackBar(content: Text(t(context, 'Could not save. Try again.'))),
         );
       }
-      _donateBusy = false;
       return;
     }
     final int? age = provider.user.age;
     if (yes && age != null && age < 18 && context.mounted) {
       await showDonationAgeNotice(context);
     }
-    _donateBusy = false;
   }
 
   Future<void> _pickDate(BuildContext context) async {

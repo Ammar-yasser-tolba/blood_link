@@ -36,6 +36,7 @@ class EmergencyScreen extends StatefulWidget {
 class _EmergencyScreenState extends State<EmergencyScreen> {
   final TextEditingController _contactController = TextEditingController();
   bool _savingContact = false;
+  bool _sharing = false;
 
   @override
   void dispose() {
@@ -86,6 +87,18 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   }
 
   Future<void> _shareViaWhatsApp() async {
+    // Synchronous guard: _locationText() can take seconds (GPS fix) —
+    // a double-tap used to run it twice and stack two share intents.
+    if (_sharing) return;
+    _sharing = true;
+    try {
+      await _shareViaWhatsAppInner();
+    } finally {
+      _sharing = false;
+    }
+  }
+
+  Future<void> _shareViaWhatsAppInner() async {
     final String location = await _locationText();
     if (!mounted) return;
     final Uri uri = Uri.parse(
@@ -101,6 +114,16 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   }
 
   Future<void> _shareViaSms() async {
+    if (_sharing) return;
+    _sharing = true;
+    try {
+      await _shareViaSmsInner();
+    } finally {
+      _sharing = false;
+    }
+  }
+
+  Future<void> _shareViaSmsInner() async {
     final String location = await _locationText();
     if (!mounted) return;
     final Uri uri = Uri(
@@ -139,13 +162,22 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       return;
     }
     phone = '${hasPlus ? '+' : ''}$digits';
+    // Synchronous re-entry check — the button's disabled state only
+    // applies after the rebuild, so a same-frame double-tap fires two
+    // writes without this.
+    if (_savingContact) return;
     setState(() => _savingContact = true);
-    final UserProvider users = context.read<UserProvider>();
-    final bool ok = await UserService.updateField(
-      users,
-      field: 'emergencyPhone',
-      value: phone,
-    );
+    bool ok = false;
+    try {
+      final UserProvider users = context.read<UserProvider>();
+      ok = await UserService.updateField(
+        users,
+        field: 'emergencyPhone',
+        value: phone,
+      );
+    } catch (_) {
+      ok = false;
+    }
     if (!mounted) return;
     setState(() => _savingContact = false);
     ScaffoldMessenger.of(context).showSnackBar(

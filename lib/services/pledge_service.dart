@@ -134,14 +134,28 @@ class PledgeService {
         return true;
       });
       // Denormalized counter — rules allow exactly +1 while the pledge
-      // doc exists AND its countedAt stamp is absent. The stamp and the
-      // increment commit in ONE batch: countedAt makes the +1
+      // doc exists AND its countedAt stamp is absent AND a single-use
+      // pledge_counts marker exists. The marker and the increment commit
+      // in ONE batch: countedAt + marker deletion make the +1
       // exactly-once per pledge (previously a pledger could replay +1
       // forever while their pledge doc existed). Attempted on BOTH the
       // created and already-exists paths — the batch is denied when
       // countedAt is already set, so re-runs are safe no-ops and also
       // repair a pledge whose earlier counter write died mid-flight.
       try {
+        // Marker FIRST (separate commit — rules only see committed
+        // state): create is gated on countedAt==null, so it can never
+        // be recreated once the pledge is counted. An already-existing
+        // marker (orphan from a failed earlier attempt) is fine — the
+        // batch below deletes it.
+        try {
+          await _db.collection('pledge_counts').doc('${requestId}_$uid').set(
+              <String, dynamic>{
+                'requestId': requestId,
+                'userId': uid,
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+        } catch (_) {}
         final WriteBatch counted = _db.batch();
         counted.set(ref, <String, dynamic>{
           'countedAt': FieldValue.serverTimestamp(),
@@ -152,6 +166,8 @@ class PledgeService {
               'pledgedUnits': FieldValue.increment(1),
             },
             SetOptions(merge: true));
+        counted.delete(
+            _db.collection('pledge_counts').doc('${requestId}_$uid'));
         await counted.commit();
       } catch (e) {
         debugPrint('pledgedUnits increment failed: $e');
@@ -358,6 +374,19 @@ class PledgeService {
             continue;
           }
           final String requestId = segs[1];
+          // The +1 now also requires a single-use pledge_counts marker —
+          // commit it first (create is gated on countedAt==null; an
+          // existing orphan marker is fine, the batch deletes it).
+          try {
+            await _db
+                .collection('pledge_counts')
+                .doc('${requestId}_$uid')
+                .set(<String, dynamic>{
+              'requestId': requestId,
+              'userId': uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          } catch (_) {}
           final WriteBatch counted = _db.batch();
           counted.set(doc.reference, <String, dynamic>{
             'countedAt': FieldValue.serverTimestamp(),
@@ -368,6 +397,8 @@ class PledgeService {
                 'pledgedUnits': FieldValue.increment(1),
               },
               SetOptions(merge: true));
+          counted.delete(
+              _db.collection('pledge_counts').doc('${requestId}_$uid'));
           await counted.commit();
         } catch (e) {
           debugPrint('uncounted pledge repair failed: $e');

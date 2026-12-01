@@ -3,6 +3,7 @@ import 'dart:ui' show Locale;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/donor_model.dart';
@@ -957,7 +958,23 @@ class BloodDataProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint('notification cleanup failed: $e');
       }
-      // 5. The request doc itself.
+      // 5. Report photos in Storage — MUST run before the request doc is
+      // deleted: the storage delete rule verifies ownerId against the
+      // (still-existing) request doc. Medical images must not outlive
+      // the request.
+      try {
+        final ListResult listing = await FirebaseStorage.instance
+            .ref('request_reports/$id')
+            .listAll();
+        for (final Reference item in listing.items) {
+          try {
+            await item.delete();
+          } catch (_) {}
+        }
+      } catch (e) {
+        debugPrint('deleteRequest storage cleanup failed: $e');
+      }
+      // 6. The request doc itself.
       await ref.delete();
       await AppPrefs.removeRecentlyViewedId(id);
       return true;

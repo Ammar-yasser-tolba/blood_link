@@ -40,6 +40,7 @@ class _UserAvatarState extends State<UserAvatar> {
   ImageStream? _stream;
   ImageStreamListener? _listener;
   String? _trackedUrl;
+  String? _failedUrl;
   DateTime _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Side-effect moved OUT of build(): watching starts in initState /
@@ -52,11 +53,18 @@ class _UserAvatarState extends State<UserAvatar> {
       return;
     }
     // A transient network failure used to be PERMANENT for the widget's
-    // lifetime — allow one retry per minute per URL.
+    // lifetime — allow one retry per minute per URL. The failure is
+    // keyed to the URL that failed: a NEW avatarUrl must not inherit
+    // the old URL's retry window.
+    if (_failedUrl != null && url != _failedUrl) {
+      _failedUrl = null;
+      _networkFailed = false;
+    }
     if (_networkFailed &&
         DateTime.now().difference(_failedAt) >
             const Duration(minutes: 1)) {
       _networkFailed = false;
+      _failedUrl = null;
       _unwatch(); // force _watch to re-resolve the same URL
     }
     if (!_networkFailed) _watch(url);
@@ -87,6 +95,7 @@ class _UserAvatarState extends State<UserAvatar> {
       onError: (_, _) {
         if (mounted && _trackedUrl == url) {
           _failedAt = DateTime.now();
+          _failedUrl = url;
           setState(() => _networkFailed = true);
           _scheduleRetry();
         }
@@ -102,7 +111,14 @@ class _UserAvatarState extends State<UserAvatar> {
     // Schedule the rebuild that re-arms it.
     Future<void>.delayed(const Duration(minutes: 1) +
         const Duration(seconds: 1), () {
-      if (mounted && _networkFailed) setState(() {});
+      // setState alone only re-runs build() — _syncWatch (which clears
+      // _networkFailed and re-arms the image watch) runs exclusively
+      // from initState/didUpdateWidget, so the retry must invoke it
+      // directly or the avatar stays on the fallback forever.
+      if (mounted && _networkFailed) {
+        _syncWatch();
+        setState(() {});
+      }
     });
   }
 

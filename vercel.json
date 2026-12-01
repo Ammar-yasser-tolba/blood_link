@@ -1,7 +1,7 @@
 {
   "installCommand": "npm install",
   "rewrites": [
-    { "source": "/api/(health|assistant/.*|push)", "destination": "/api" }
+    { "source": "/api/(health|assistant/.*|push|account/delete|referral)", "destination": "/api" }
   ],
   "functions": {
     "api/index.js": {
