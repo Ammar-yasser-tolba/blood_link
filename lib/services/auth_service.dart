@@ -652,6 +652,17 @@ class AuthService {
           final DocumentSnapshot<Map<String, dynamic>> reqSnap =
               await db.collection('requests').doc(rid).get();
           if (reqSnap.exists) {
+            // Floor check like PledgeService.sweepOwedDecrements: if the
+            // counter already drifted to 0 the -1 write is rules-denied
+            // and the whole batch fails — leaving this tombstone an
+            // undeletable orphan after account deletion. Consume it
+            // without decrementing instead.
+            final int units =
+                (reqSnap.data()?['pledgedUnits'] as num?)?.toInt() ?? 0;
+            if (units <= 0) {
+              await t.reference.delete();
+              continue;
+            }
             final WriteBatch owed = db.batch();
             owed.delete(t.reference);
             owed.set(

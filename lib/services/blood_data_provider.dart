@@ -14,6 +14,7 @@ import '../models/pledge_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'donation_service.dart';
+import 'rating_service.dart';
 import 'notification_service.dart';
 import 'pledge_service.dart';
 import 'thankyou_service.dart';
@@ -33,6 +34,11 @@ class BloodDataProvider extends ChangeNotifier {
     // Repair pledges whose +1 counter write died mid-flight (the UI
     // never re-calls pledge() for an already-pledged request).
     unawaited(PledgeService.sweepUncountedPledges());
+    // Repair donation/rating aggregate stamps that died mid-flight —
+    // stampFailed results and transport failures leave aggregateCounted
+    // unset with no other retry path.
+    unawaited(DonationService.sweepUncountedAggregates());
+    unawaited(RatingService.sweepUncountedAggregates());
   }
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -92,6 +98,12 @@ class BloodDataProvider extends ChangeNotifier {
     _usersCountReady = false;
     _cityAligned = false;
     _subscribe();
+    // Re-run the repair sweeps too — a transient failure at startup is
+    // otherwise only retried on the next app launch.
+    unawaited(PledgeService.sweepOwedDecrements());
+    unawaited(PledgeService.sweepUncountedPledges());
+    unawaited(DonationService.sweepUncountedAggregates());
+    unawaited(RatingService.sweepUncountedAggregates());
     notifyListeners();
   }
 
@@ -756,6 +768,14 @@ class BloodDataProvider extends ChangeNotifier {
           city: request.city,
         );
         bool pledgeOk = rec != DonationRecordResult.failed;
+        if (rec == DonationRecordResult.stampFailed) {
+          // Donation record committed but the aggregate stamp failed —
+          // retry immediately (idempotent via aggregateCounted) instead
+          // of waiting for a re-fulfil or the init sweep.
+          unawaited(DonationService.stampLastDonation(
+              pledge.uid, requestId,
+              donorName: pledge.name));
+        }
         if (rec == DonationRecordResult.alreadyRecorded) {
           // Legacy repair: donations recorded before the atomic write
           // may lack the donor stamp. stampLastDonation is idempotent

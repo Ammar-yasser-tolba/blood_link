@@ -230,10 +230,20 @@ class PledgeService {
       // the old separate write could fail after `arrived` was stamped,
       // and every retry early-returned, permanently undercounting.
       return await _db.runTransaction<bool>((Transaction tx) async {
+        // ALL reads before ANY write — the request doc is read too so
+        // the status gate below sees committed state.
+        final DocumentSnapshot<Map<String, dynamic>> reqSnap =
+            await tx.get(requestRef);
         final DocumentSnapshot<Map<String, dynamic>> snap =
             await tx.get(ref);
         if (!snap.exists || snap.data()?['arrived'] == true) {
           return true; // already arrived (or gone)
+        }
+        // Arrival is meaningless once the request is fulfilled/closed —
+        // same gate cancelPledge/setOnMyWay apply. Skip silently.
+        if (!reqSnap.exists ||
+            reqSnap.data()?['status'] != 'open') {
+          return true;
         }
         tx.set(ref, <String, dynamic>{
           'arrived': true,

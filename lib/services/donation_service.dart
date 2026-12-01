@@ -159,6 +159,43 @@ class DonationService {
     return res != null && res['ok'] == true;
   }
 
+  /// Repairs donations whose server-side aggregate stamp never landed
+  /// (`aggregateCounted` unset — transport failure, `no_donor`, or a
+  /// `stampFailed` result the caller didn't retry). Scoped to donations
+  /// THIS user marked as fulfiller — the read rule exposes exactly
+  /// those. Best-effort, capped, never throws.
+  static Future<void> sweepUncountedAggregates() async {
+    final String? uid = _myUid;
+    if (uid == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collectionGroup('donations')
+          .where('markedByUid', isEqualTo: uid)
+          .limit(50)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        try {
+          if (doc.data()['aggregateCounted'] == true) continue;
+          final List<String> segs = doc.reference.path.split('/');
+          if (segs.length < 4 ||
+              segs[0] != 'users' ||
+              segs[2] != 'donations') {
+            continue;
+          }
+          await _stampDonationAggregate(
+            donorUid: segs[1],
+            requestId: doc.id,
+          );
+        } catch (e) {
+          debugPrint('donation aggregate repair failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('donation aggregate sweep failed: $e');
+    }
+  }
+
   /// Repair stamp for a recorded donation whose aggregate write died
   /// mid-flight (recordFulfillment returned `failed` after Tx1, or a
   /// legacy donation predates the flag). Delegates to the same

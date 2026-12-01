@@ -326,7 +326,8 @@ app.post(BASE + '/assistant/chat', async (req, res) => {
     const data = await upstream.json();
     const text =
       data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
+        ?.filter((p) => p && p.thought !== true)
+        .map((p) => p.text || '')
         .join('')
         .trim() || '';
     if (!text) {
@@ -453,6 +454,14 @@ app.post(BASE + '/push', async (req, res) => {
         if (typeof nd[key] === 'string' && nd[key]) {
           data[key] = String(nd[key]).slice(0, 500);
         }
+      }
+      // senderName is display text in the push banner — rebind it to the
+      // rules-validated doc too, or a caller holding a real
+      // notificationId could spoof the sender name (phishing aid).
+      if (typeof nd.senderName === 'string' && nd.senderName) {
+        data.senderName = String(nd.senderName).slice(0, 500);
+      } else {
+        delete data.senderName;
       }
       // The notification doc is caller-written but RULES-validated
       // (title/body caps + type bindings), so its text is the ONLY
@@ -872,6 +881,7 @@ app.post(BASE + '/account/delete', async (req, res) => {
   if (!token || token.length > 4096) {
     return res.status(401).json({ error: 'unauthorized' });
   }
+  let lockRef = null;
   try {
     const admin = adminApp();
     const { getAuth } = require('firebase-admin/auth');
@@ -881,6 +891,33 @@ app.post(BASE + '/account/delete', async (req, res) => {
     const db = getFirestore(admin);
     const decoded = await auth.verifyIdToken(token);
     const uid = decoded.uid;
+    // Rate-limit + concurrency lock: two parallel calls with the same
+    // still-valid token would both run the repair loops and
+    // double-decrement counters. The lock doc is claimed in a
+    // transaction; a fresh lock (<10min) rejects the second call, and
+    // it self-expires if the instance dies mid-run. Released in
+    // `finally` so a failed run can be retried immediately.
+    if (rateLimited('del:' + uid, 5)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    lockRef = db.collection('account_deletion_locks').doc(uid);
+    try {
+      await db.runTransaction(async (tx) => {
+        const s = await tx.get(lockRef);
+        const started = s.data()?.startedAt?.toMillis?.() || 0;
+        if (s.exists && Date.now() - started < 10 * 60 * 1000) {
+          const err = new Error('delete_in_progress');
+          err.code = 'delete_in_progress';
+          throw err;
+        }
+        tx.set(lockRef, { startedAt: FieldValue.serverTimestamp() });
+      });
+    } catch (e) {
+      if (e && e.code === 'delete_in_progress') {
+        return res.status(409).json({ error: 'delete_in_progress' });
+      }
+      throw e;
+    }
 
     const delQuery = async (query) => {
       const snap = await query.get();
@@ -951,38 +988,43 @@ app.post(BASE + '/account/delete', async (req, res) => {
     await db.recursiveDelete(db.collection('users').doc(uid));
 
     // Bookings: each live booking contributed +1 to booking_counts —
-    // repair the counters BEFORE deleting the booking docs.
+    // repair the counters BEFORE deleting the booking docs. Each
+    // decrement is batched WITH its booking delete so a mid-run death
+    // can't leave an applied decrement whose source doc still exists
+    // (the client fallback would then decrement a second time).
     try {
       const bookings = await db
         .collection('bookings')
         .where('userId', '==', uid)
         .get();
-      const owed = new Map(); // 'bankId_date' -> count
       for (const d of bookings.docs) {
         const data = d.data() || {};
         const bankId = data.bankId;
         const day = data.date;
-        if (typeof bankId !== 'string' || typeof day !== 'string' ||
-            !day) continue;
-        const key = bankId + '_' + day;
-        owed.set(key, (owed.get(key) || 0) + 1);
-      }
-      for (const [key, n] of owed) {
         try {
-          const ref = db.collection('booking_counts').doc(key);
-          const snap = await ref.get();
-          const count = Number.isInteger(snap.data()?.count)
-            ? snap.data().count
-            : 0;
-          if (snap.exists && count > 0) {
-            await ref.set(
-              {
-                count: Math.max(0, count - n),
-                updatedAt: FieldValue.serverTimestamp(),
-              },
-              { merge: true },
-            );
+          const batch = db.batch();
+          if (typeof bankId === 'string' && typeof day === 'string' &&
+              day) {
+            const countRef = db
+              .collection('booking_counts')
+              .doc(bankId + '_' + day);
+            const snap = await countRef.get();
+            const count = Number.isInteger(snap.data()?.count)
+              ? snap.data().count
+              : 0;
+            if (snap.exists && count > 0) {
+              batch.set(
+                countRef,
+                {
+                  count: count - 1,
+                  updatedAt: FieldValue.serverTimestamp(),
+                },
+                { merge: true },
+              );
+            }
           }
+          batch.delete(d.ref);
+          await batch.commit();
         } catch (_) {}
       }
       await delQuery(db.collection('bookings').where('userId', '==', uid));
@@ -1022,12 +1064,19 @@ app.post(BASE + '/account/delete', async (req, res) => {
             .get();
           if (pledgeSnap.exists) continue; // live pledge — handled below
           const reqSnap = await db.collection('requests').doc(rid).get();
+          // Decrement and tombstone delete commit in ONE batch — a
+          // mid-run death can't leave the -1 applied while the
+          // tombstone survives for the client fallback to re-apply.
+          const batch = db.batch();
           if (reqSnap.exists) {
-            await reqSnap.ref.set(
+            batch.set(
+              reqSnap.ref,
               { pledgedUnits: FieldValue.increment(-1) },
               { merge: true },
             );
           }
+          batch.delete(t.ref);
+          await batch.commit();
         } catch (e) {
           console.error('owed decrement ' + t.ref.path + ':', e);
         }
@@ -1085,7 +1134,7 @@ app.post(BASE + '/account/delete', async (req, res) => {
         .collectionGroup('pledges')
         .where('uid', '==', uid)
         .get();
-      const owedByRequest = new Map(); // requestId -> decrement count
+      const byRequest = new Map(); // requestId -> [docs]
       for (const d of pledges.docs) {
         const segs = d.ref.path.split('/');
         // requests/{requestId}/pledges/{pledgeId}
@@ -1093,16 +1142,31 @@ app.post(BASE + '/account/delete', async (req, res) => {
             segs[2] !== 'pledges') continue;
         if (d.data()?.countedAt == null) continue;
         const rid = segs[1];
-        owedByRequest.set(rid, (owedByRequest.get(rid) || 0) + 1);
+        if (!byRequest.has(rid)) byRequest.set(rid, []);
+        byRequest.get(rid).push(d);
       }
-      for (const [rid, n] of owedByRequest) {
-        try {
-          await db.collection('requests').doc(rid).set(
-            { pledgedUnits: FieldValue.increment(-n) },
-            { merge: true },
-          );
-        } catch (e) {
-          console.error('pledgedUnits repair failed for ' + rid + ':', e);
+      // Each decrement is batched WITH the pledge deletes it pays for
+      // (chunked at the 500-write batch limit): a mid-run death can't
+      // leave an applied -n while source pledges still exist for the
+      // client fallback to count a second time.
+      for (const [rid, docs] of byRequest) {
+        for (let i = 0; i < docs.length; i += 400) {
+          const chunk = docs.slice(i, i + 400);
+          try {
+            const batch = db.batch();
+            batch.set(
+              db.collection('requests').doc(rid),
+              {
+                pledgedUnits: FieldValue.increment(-chunk.length),
+              },
+              { merge: true },
+            );
+            chunk.forEach((d) => batch.delete(d.ref));
+            await batch.commit();
+          } catch (e) {
+            console.error(
+              'pledgedUnits repair failed for ' + rid + ':', e);
+          }
         }
       }
       await delQuery(
@@ -1219,6 +1283,12 @@ app.post(BASE + '/account/delete', async (req, res) => {
     }
     console.error('account/delete failed:', e && e.message ? e.message : e);
     return res.status(500).json({ error: 'delete_failed' });
+  } finally {
+    if (lockRef) {
+      try {
+        await lockRef.delete();
+      } catch (_) {}
+    }
   }
 });
 

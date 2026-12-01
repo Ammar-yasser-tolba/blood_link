@@ -46,8 +46,9 @@ class RatingService {
             .toSet());
   }
 
-  /// Submits (or overwrites — same doc id) a rating for [pledge] on
-  /// [request]. Updates the donor's aggregate counters best-effort.
+  /// Submits a rating for [pledge] on [request] — CREATE-ONLY (rules
+  /// deny owner updates; the same doc id makes re-submits no-ops).
+  /// Stamps the donor's aggregate counters best-effort via the server.
   static Future<bool> submitRating({
     required BloodRequestModel request,
     required PledgeModel pledge,
@@ -120,6 +121,38 @@ class RatingService {
     } catch (e) {
       debugPrint('submitRating failed: $e');
       return false;
+    }
+  }
+
+  /// Repairs ratings whose server-side aggregate stamp never landed
+  /// (`aggregateCounted` unset — transport failure or `no_donor`).
+  /// Scoped to ratings THIS user owns as request owner. Best-effort,
+  /// capped, never throws.
+  static Future<void> sweepUncountedAggregates() async {
+    final String? uid = _myUid;
+    if (uid == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _col
+          .where('requestOwnerId', isEqualTo: uid)
+          .limit(50)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        try {
+          if (doc.data()['aggregateCounted'] == true) continue;
+          final Object? rid = doc.data()['requestId'];
+          final Object? did = doc.data()['donorUid'];
+          if (rid is! String || rid.isEmpty ||
+              did is! String || did.isEmpty) {
+            continue;
+          }
+          await _stampRatingAggregate(donorUid: did, requestId: rid);
+        } catch (e) {
+          debugPrint('rating aggregate repair failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('rating aggregate sweep failed: $e');
     }
   }
 

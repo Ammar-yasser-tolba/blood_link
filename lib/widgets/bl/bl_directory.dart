@@ -71,7 +71,7 @@ class _AvatarBadge extends StatelessWidget {
     final BlColors c = context.bl;
     return Semantics(
       button: true,
-      label: 'Profile',
+      label: t(context, 'Profile'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

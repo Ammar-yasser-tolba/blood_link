@@ -746,6 +746,7 @@ class AppStrings {
     'All fields optional — share only what you know.':
         'كل الحقول اختيارية — شارك ما تعرفه فقط.',
     'Enter a valid value': 'أدخل قيمة صحيحة',
+    'Enter a valid phone number.': 'أدخل رقم هاتف صحيحًا.',
     'Could not save. Try again.': 'تعذر الحفظ. حاول مرة أخرى.',
     'Saving…': 'جارٍ الحفظ…',
     // --- Chat safety: block & report (T7) ---
