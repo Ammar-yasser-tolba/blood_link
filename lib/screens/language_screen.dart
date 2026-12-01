@@ -28,7 +28,12 @@ class LanguageScreen extends StatelessWidget {
       confirmLabel: t(context, 'Save'),
       initialSelection: _languageCodes.entries
           .firstWhere(
-            (entry) => entry.value == (AppPrefs.language ?? 'en'),
+            // Seed from the ACTIVE locale — AppPrefs.language is only a
+            // fallback and defaults to 'en' while a fresh install runs
+            // Arabic, which used to highlight the wrong option.
+            (entry) =>
+                entry.value ==
+                (context.read<LocaleProvider>().locale.languageCode),
             orElse: () => _languageCodes.entries.first,
           )
           .key,

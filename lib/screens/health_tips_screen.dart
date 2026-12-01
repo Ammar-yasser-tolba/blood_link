@@ -45,7 +45,7 @@ class HealthTip {
       body: (m['body'] as String?) ?? '',
       bodyAr: (m['bodyAr'] as String?) ?? '',
       category: m['category'] as String?,
-      createdAt: at is Timestamp ? at.toDate() : null,
+      createdAt: parseStoredDate(at),
     );
   }
 }

@@ -54,7 +54,7 @@ class Announcement {
       body: (m['body'] as String?) ?? '',
       titleAr: (m['titleAr'] as String?) ?? '',
       bodyAr: (m['bodyAr'] as String?) ?? '',
-      createdAt: at is Timestamp ? at.toDate() : null,
+      createdAt: parseStoredDate(at),
     );
   }
 }

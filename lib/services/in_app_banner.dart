@@ -65,7 +65,11 @@ class InAppBanner {
     if (_current != null || _queue.isEmpty) return;
     final _BannerRequest req = _queue.removeAt(0);
     _current = req;
-    final OverlayState? overlay = _overlay;
+    // Re-resolve every pump: the cached OverlayState goes defunct after a
+    // navigator reset/logout, and inserting into it throws — which used
+    // to drain the whole queue in one shot.
+    final OverlayState? overlay = navigatorKey?.currentState?.overlay ??
+        _overlay;
     if (overlay == null) {
       _current = null;
       _pump();
@@ -94,6 +98,7 @@ class InAppBanner {
     );
     try {
       overlay.insert(entry);
+      _overlay = overlay;
     } catch (_) {
       // Overlay defunct (navigator reset / logout mid-queue): drop this
       // banner and keep pumping the rest instead of stalling the queue.

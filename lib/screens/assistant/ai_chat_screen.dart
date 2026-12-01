@@ -181,19 +181,17 @@ class _AiChatScreenState extends State<AiChatScreen>
       _scrollToEnd();
       if (_autoRead) _speak(reply.text);
     } on AssistantRateLimitedException {
-      _failSend(t(context,
-          'Too many requests — please try again in a moment.'));
+      _failSend('Too many requests — please try again in a moment.');
     } on AssistantNotConfiguredException {
-      _failSend(t(context, 'The assistant is not configured on the server yet.'));
+      _failSend('The assistant is not configured on the server yet.');
     } on AssistantQuotaException {
-      _failSend(t(context, 'Assistant limit reached — please try again later.'));
+      _failSend('Assistant limit reached — please try again later.');
     } on AssistantTimeoutException {
-      _failSend(t(context,
-          'The assistant is taking too long. Please try again.'));
+      _failSend('The assistant is taking too long. Please try again.');
     } on AssistantOfflineException {
-      _failSend(t(context, 'No connection to the assistant server.'));
+      _failSend('No connection to the assistant server.');
     } catch (_) {
-      _failSend(t(context, 'Something went wrong. Please try again.'));
+      _failSend('Something went wrong. Please try again.');
     }
   }
 
@@ -240,8 +238,12 @@ class _AiChatScreenState extends State<AiChatScreen>
     }
   }
 
-  void _failSend(String reason) {
+  /// [key] is the English source string — resolved through t() only
+  /// AFTER the mounted check, so a popped screen never touches a defunct
+  /// context inside a catch block.
+  void _failSend(String key) {
     if (!mounted) return;
+    final String reason = t(context, key);
     setState(() {
       _sending = false;
       // Mark the user turn that just failed so the next history payload

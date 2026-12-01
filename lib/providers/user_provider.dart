@@ -77,7 +77,15 @@ class UserProvider extends ChangeNotifier {
   /// its own notifyListeners() and rebuilt every watcher ~20 times.
   int _notifyDepth = 0;
 
+  /// Bumped on EVERY profile mutation (edits, clears, cache/Firestore
+  /// applies). [UserService.loadCurrentUser] snapshots it around the
+  /// Firestore get() so a doc fetched before a local edit can't
+  /// overwrite the newer in-memory state when it lands.
+  int _mutationVersion = 0;
+  int get mutationVersion => _mutationVersion;
+
   void _notify() {
+    _mutationVersion++;
     if (_notifyDepth == 0) notifyListeners();
   }
 
@@ -184,6 +192,7 @@ class UserProvider extends ChangeNotifier {
         updateProfileField(e.key, e.value);
       }
       if (clearFields.isNotEmpty) {
+        _mutationVersion++;
         _user = _user.copyWith(
           clearFields: clearFields
               .where(clearableProfileFields.contains)
@@ -268,7 +277,11 @@ class UserProvider extends ChangeNotifier {
   }
 
   /// Map of the cacheable profile fields for AppPrefs.
-  Map<String, dynamic> profileCacheMap() => <String, dynamic>{
+  /// [ownerUid] tags the blob with the account it belongs to — the cache
+  /// is device-global, so [UserService.loadCurrentUser] refuses to apply
+  /// a cache written by a different account.
+  Map<String, dynamic> profileCacheMap({String? ownerUid}) => <String, dynamic>{
+        'ownerUid': ownerUid,
         'name': _user.name,
         'email': _user.email,
         'mobile': _user.mobile,
@@ -295,6 +308,7 @@ class UserProvider extends ChangeNotifier {
       return;
     }
     _user = _user.copyWith(donateBloodEnabled: value);
+    _mutationVersion++;
     notifyListeners();
   }
 
@@ -306,11 +320,13 @@ class UserProvider extends ChangeNotifier {
       favs.add(uid);
     }
     _user = _user.copyWith(favourites: favs);
+    _mutationVersion++;
     notifyListeners();
   }
 
   void setFavourites(List<String> favourites) {
     _user = _user.copyWith(favourites: List<String>.of(favourites));
+    _mutationVersion++;
     notifyListeners();
   }
 
@@ -321,6 +337,7 @@ class UserProvider extends ChangeNotifier {
   void clear() {
     _user = const UserModel(name: '');
     _profileLoaded = false;
+    _mutationVersion++;
     notifyListeners();
   }
 }

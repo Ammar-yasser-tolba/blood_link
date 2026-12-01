@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 
 /// Monthly donor leaderboard backed by the top-level `leaderboard`
 /// collection. One doc per donor per month:
@@ -51,55 +50,6 @@ class LeaderboardService {
   }
 
   static String entryId(String uid, String monthKey) => '${uid}_$monthKey';
-
-  /// Called by the request owner during fulfilment for every pledger.
-  /// Reads the pledger's opt-in preference from their user doc, then
-  /// increments this month's counter. Best-effort like recordDonation.
-  ///
-  /// Idempotent on (requestId, donorUid): the increment only runs when
-  /// the donation record for that pair exists, so a repeated fulfilment
-  /// cannot double-count. Returns false only on a thrown error.
-  static Future<bool> recordDonation({
-    required String donorUid,
-    required String donorName,
-    required String requestId,
-    required String markedByUid,
-  }) async {
-    try {
-      // Idempotency: only count donations that were actually recorded.
-      final DocumentSnapshot<Map<String, dynamic>> donation = await _db
-          .collection('users')
-          .doc(donorUid)
-          .collection('donations')
-          .doc(requestId)
-          .get();
-      if (!donation.exists) return true;
-      bool show = true;
-      try {
-        final DocumentSnapshot<Map<String, dynamic>> u =
-            await _db.collection('users').doc(donorUid).get();
-        show = u.data()?['leaderboardOptIn'] as bool? ?? true;
-      } catch (_) {}
-      final String month = currentMonthKey();
-      await _db
-          .collection('leaderboard')
-          .doc(entryId(donorUid, month))
-          .set(<String, dynamic>{
-        'uid': donorUid,
-        'name': donorName,
-        'month': month,
-        'count': FieldValue.increment(1),
-        'showOnLeaderboard': show,
-        'requestId': requestId,
-        'markedByUid': markedByUid,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      return true;
-    } catch (e) {
-      debugPrint('leaderboard recordDonation failed: $e');
-      return false;
-    }
-  }
 
   /// Live entries for the current month, highest count first.
   ///

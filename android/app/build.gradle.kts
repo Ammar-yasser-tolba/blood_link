@@ -59,14 +59,19 @@ android {
 
     buildTypes {
         release {
-            // Real upload key when key.properties exists; debug key as a
-            // fallback so `flutter run --release` still works on a fresh
-            // clone without the keystore file.
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            // A release build WITHOUT key.properties used to silently
+            // fall back to the debug key — shipping a debug-signed APK
+            // to users is a security/release mistake, so fail loudly
+            // instead. Generate the keystore per android/key.properties
+            // docs, or pass -Pandroid.injected.signing.store.file etc.
+            if (!hasReleaseKeystore) {
+                throw GradleException(
+                    "Release build requires android/key.properties " +
+                        "(upload keystore). Debug-signed release APKs are " +
+                        "not allowed — create the keystore first."
+                )
             }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

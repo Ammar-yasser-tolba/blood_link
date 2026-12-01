@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/utils/date_formatter.dart';
 import 'blood_data_service.dart';
 import 'notification_service.dart';
 
@@ -37,7 +38,7 @@ class Watch {
       bloodGroup: m['bloodGroup'] as String?,
       governorate: m['governorate'] as String?,
       urgentOnly: m['urgentOnly'] as bool? ?? false,
-      createdAt: at is Timestamp ? at.toDate() : null,
+      createdAt: parseStoredDate(at),
     );
   }
 

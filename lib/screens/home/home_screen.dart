@@ -779,8 +779,18 @@ class _HomeScreenState extends State<HomeScreen>
         final List<DonationRecord> donations = snap.data ??
             const <DonationRecord>[];
         if (donations.isEmpty) return const SizedBox.shrink();
-        final int daysLeft = MyDonationsScreen.daysUntilEligible(
-            donations.first.createdAt);
+        // "Latest donation" must not rely on stream ordering — take the
+        // max explicitly so a re-ordered stream can't compute the
+        // cooldown from the wrong record.
+        DateTime? latest;
+        for (final DonationRecord d in donations) {
+          final DateTime? at = d.createdAt;
+          if (at != null && (latest == null || at.isAfter(latest))) {
+            latest = at;
+          }
+        }
+        if (latest == null) return const SizedBox.shrink();
+        final int daysLeft = MyDonationsScreen.daysUntilEligible(latest);
         // U1: countdown widget while the donor is close to eligible
         // again (last 14 days of the 90-day window).
         if (daysLeft > 14) return const SizedBox.shrink();

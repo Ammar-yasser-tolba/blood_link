@@ -249,14 +249,20 @@ class BloodDataService {
     String? bloodGroup,
     String? governorate,
   }) {
-    final String? gov = governorate?.trim().toLowerCase();
+    // Normalize BOTH sides: stored cities may be Arabic or legacy
+    // free-text, and the governorate arg may arrive in either language.
+    final String? gov =
+        governorate == null ? null : cityKey(governorate);
     final bool scoped = gov != null && gov.isNotEmpty;
+    final String? group =
+        bloodGroup?.trim().toLowerCase();
+    final bool groupScoped = group != null && group.isNotEmpty;
     return donors
         .where((DonorModel d) =>
             d.available &&
-            (bloodGroup == null || d.bloodGroup == bloodGroup) &&
-            (!scoped ||
-                (d.city ?? '').trim().toLowerCase() == gov))
+            (!groupScoped ||
+                d.bloodGroup.trim().toLowerCase() == group) &&
+            (!scoped || cityKey(d.city) == gov))
         .map(_donorToResult)
         .toList(growable: false);
   }

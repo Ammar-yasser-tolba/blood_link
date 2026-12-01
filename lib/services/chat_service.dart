@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/utils/date_formatter.dart';
 import 'active_chat_tracker.dart';
 import 'notification_service.dart';
 import 'user_service.dart';
@@ -360,19 +361,31 @@ class ChatService {
   /// returned oldest-first. [rawCount] is the UNFILTERED doc count so the
   /// caller can decide "has more" correctly even when delete-for-me or
   /// block filtering shrank the visible page.
+  ///
+  /// [beforeId] is the document id of the boundary message: ordering by
+  /// `createdAt` alone makes the cursor exclusive on the timestamp, so
+  /// messages sharing the exact same timestamp as [before] would be
+  /// skipped forever. The composite (createdAt, documentId) cursor pages
+  /// correctly through timestamp ties.
   static Future<({List<ChatMessage> messages, int rawCount})>
       olderMessages(
     String conversationId,
-    DateTime before,
-  ) async {
+    DateTime before, {
+    String? beforeId,
+  }) async {
     try {
-      final QuerySnapshot<Map<String, dynamic>> snap = await _conversations
+      Query<Map<String, dynamic>> q = _conversations
           .doc(conversationId)
           .collection('messages')
-          .orderBy('createdAt', descending: true)
-          .startAfter(<Object>[Timestamp.fromDate(before)])
-          .limit(50)
-          .get();
+          .orderBy('createdAt', descending: true);
+      if (beforeId != null && beforeId.isNotEmpty) {
+        q = q
+            .orderBy(FieldPath.documentId, descending: true)
+            .startAfter(<Object>[Timestamp.fromDate(before), beforeId]);
+      } else {
+        q = q.startAfter(<Object>[Timestamp.fromDate(before)]);
+      }
+      final QuerySnapshot<Map<String, dynamic>> snap = await q.limit(50).get();
       final Map<String, dynamic> blockedBy =
           await _blockedByMap(conversationId);
       return (
@@ -879,7 +892,7 @@ class ChatService {
           return BlockedUser(
             id: (m['blockedId'] as String?) ?? '',
             name: (m['blockedName'] as String?) ?? '',
-            createdAt: at is Timestamp ? at.toDate() : null,
+            createdAt: parseStoredDate(at),
           );
         }).toList(growable: false));
   }

@@ -102,28 +102,42 @@ class BookingService {
       '${d.day.toString().padLeft(2, '0')}';
 
   /// The current user's active booking at [bankId], or null.
+  /// A booking whose `date` is in the past is NOT active — fetch a few
+  /// recent docs and filter client-side (a server-side date>=today range
+  /// would need another composite index).
   static Stream<BankBooking?> myBookingStream(String bankId) {
     final String? uid = _myUid;
     if (uid == null) return Stream<BankBooking?>.value(null);
+    final String today = dateKey(DateTime.now());
     return _col
         .where('bankId', isEqualTo: bankId)
         .where('userId', isEqualTo: uid)
         .orderBy('createdAt', descending: true)
-        .limit(1)
+        .limit(5)
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs.isEmpty
-            ? null
-            : BankBooking.fromDoc(snap.docs.first));
+        .map((QuerySnapshot<Map<String, dynamic>> snap) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+          in snap.docs) {
+        final BankBooking b = BankBooking.fromDoc(d);
+        // '' date = legacy doc — treat as active rather than hide it.
+        if (b.date.isEmpty || b.date.compareTo(today) >= 0) return b;
+      }
+      return null;
+    });
   }
 
   /// Live count of bookings for [bankId] on [dateKey] — shown inside the
   /// booking sheet so the user sees demand before picking a slot.
+  /// Reads the denormalized `booking_counts` doc (bookings themselves are
+  /// owner-only under the security rules, so a raw count query would be
+  /// denied for other users).
   static Stream<int> dayCountStream(String bankId, String dateKey) {
-    return _col
-        .where('bankId', isEqualTo: bankId)
-        .where('date', isEqualTo: dateKey)
+    return _db
+        .collection('booking_counts')
+        .doc('${bankId}_$dateKey')
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.size);
+        .map((DocumentSnapshot<Map<String, dynamic>> snap) =>
+            (snap.data()?['count'] as num?)?.toInt() ?? 0);
   }
 
   static Future<BookResult> book({
@@ -166,6 +180,17 @@ class BookingService {
           'slot': slot,
           'createdAt': FieldValue.serverTimestamp(),
         });
+        // Demand counter for the booking sheet — same transaction so a
+        // failed booking never inflates the count.
+        tx.set(
+            _db.collection('booking_counts').doc('${bankId}_$day'),
+            <String, dynamic>{
+              'bankId': bankId,
+              'date': day,
+              'count': FieldValue.increment(1),
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true));
         return true;
       });
       return created ? BookResult.booked : BookResult.duplicate;
@@ -186,6 +211,23 @@ class BookingService {
           await _col.doc(bookingId).get();
       if (!doc.exists || doc.data()?['userId'] != uid) return false;
       await _col.doc(bookingId).delete();
+      // Best-effort demand-counter decrement — a drifted counter only
+      // skews the "bookings this day" hint, never blocks the cancel.
+      final String? bankId = doc.data()?['bankId'] as String?;
+      final String? day = doc.data()?['date'] as String?;
+      if (bankId != null && day != null && day.isNotEmpty) {
+        try {
+          await _db
+              .collection('booking_counts')
+              .doc('${bankId}_$day')
+              .set(<String, dynamic>{
+            'count': FieldValue.increment(-1),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        } catch (e) {
+          debugPrint('booking count decrement failed: $e');
+        }
+      }
       return true;
     } catch (e) {
       debugPrint('cancel booking failed: $e');

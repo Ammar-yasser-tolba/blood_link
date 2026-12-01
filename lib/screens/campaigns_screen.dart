@@ -217,25 +217,27 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
 
   Future<void> _togglePledge(BloodRequestModel request, bool pledged) async {
     setState(() => _busy = true);
-    final String? requestId = request.id;
-    bool ok;
-    if (pledged) {
-      ok = await PledgeService.cancelPledge(requestId ?? '');
-    } else {
-      // null = quiz cancelled/not eligible — silent, no error snackbar.
-      final bool? pledgedOk = await _pledge(request);
-      if (pledgedOk == null) {
-        if (mounted) setState(() => _busy = false);
-        return;
+    try {
+      final String? requestId = request.id;
+      bool ok;
+      if (pledged) {
+        ok = await PledgeService.cancelPledge(requestId ?? '');
+      } else {
+        // null = quiz cancelled/not eligible — silent, no error snackbar.
+        final bool? pledgedOk = await _pledge(request);
+        if (pledgedOk == null) return;
+        ok = pledgedOk;
       }
-      ok = pledgedOk;
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(t(context, 'Could not save the pledge. Try again.')),
-      ));
+      if (!mounted) return;
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context, 'Could not save the pledge. Try again.')),
+        ));
+      }
+    } finally {
+      // _busy must reset on EVERY path — an unexpected throw (dialog,
+      // prefs write) used to leave the button stuck on "...".
+      if (mounted) setState(() => _busy = false);
     }
   }
 

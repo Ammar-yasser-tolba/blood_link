@@ -436,19 +436,29 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _loadEarlierMessages(String convId) async {
     if (_loadingEarlier || !_hasEarlier) return;
     DateTime? oldest;
+    String? oldestId;
     for (final ChatMessage m in <ChatMessage>[
       ..._olderMessages,
       ..._streamMessages,
     ]) {
       final DateTime? at = m.createdAt;
-      if (at != null && (oldest == null || at.isBefore(oldest))) {
+      if (at == null) continue;
+      if (oldest == null || at.isBefore(oldest)) {
         oldest = at;
+        oldestId = m.id;
+      } else if (at.isAtSameMomentAs(oldest) &&
+          oldestId != null &&
+          m.id.compareTo(oldestId) < 0) {
+        // Timestamp tie: the (createdAt desc, documentId desc) boundary
+        // is the SMALLEST doc id at the oldest timestamp.
+        oldestId = m.id;
       }
     }
     if (oldest == null) return;
     setState(() => _loadingEarlier = true);
     final ({List<ChatMessage> messages, int rawCount}) page =
-        await ChatService.olderMessages(convId, oldest);
+        await ChatService.olderMessages(convId, oldest,
+            beforeId: oldestId);
     if (!mounted) return;
     // T8: capture the viewport before prepending — after the insert the
     // ListView shifts down by the added height, so we jump by that delta
@@ -584,6 +594,18 @@ class _ChatScreenState extends State<ChatScreen> {
       _blockedStreams.clear();
       _didInitialScroll = false;
       _otherUserDeleted = false;
+      // An in-progress recording belongs to the OLD conversation — stop
+      // and discard it, or the finished voice note would be sent into
+      // the NEW chat (_sendPendingVoice reads the current conv id).
+      _recordTicker?.cancel();
+      _recordTicker = null;
+      _recordStartedAt = null;
+      _recordStarting = false;
+      _recordElapsed.value = Duration.zero;
+      if (_recording) {
+        _recording = false;
+        unawaited(_recorder.stop());
+      }
       _openStreams();
       _checkOtherUserDeleted();
       ActiveChatTracker.setActive(_conversationId);
@@ -876,6 +898,12 @@ class _ChatScreenState extends State<ChatScreen> {
         }
         return;
       }
+      // Conversation may have switched during the permission awaits —
+      // a recording started now would send into the NEW chat.
+      if (!mounted || _conversationId != convId) {
+        _recordStarting = false;
+        return;
+      }
       final String path =
           '${Directory.systemTemp.path}/bl_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
       await _recorder.start(
@@ -898,7 +926,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (mounted) _showSendError();
       return;
     }
-    if (!mounted) {
+    if (!mounted || _conversationId != convId) {
       _recordStarting = false;
       await _recorder.stop();
       return;
@@ -919,9 +947,24 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() => _recording = true);
   }
 
+  /// Re-entrancy guard: the 60 s auto-stop ticker and a user tap can both
+  /// call this — two overlapping stops can return the same file path and
+  /// produce duplicate voice bubbles.
+  bool _stoppingRecording = false;
+
   /// Stops the recorder. [send] false = discard the temp file; true =
   /// size-check, then hand the bytes to the optimistic pending bubble.
   Future<void> _stopRecording({required bool send}) async {
+    if (_stoppingRecording) return;
+    _stoppingRecording = true;
+    try {
+      await _stopRecordingInner(send: send);
+    } finally {
+      _stoppingRecording = false;
+    }
+  }
+
+  Future<void> _stopRecordingInner({required bool send}) async {
     _recordTicker?.cancel();
     _recordTicker = null;
     final DateTime? started = _recordStartedAt;
@@ -1246,9 +1289,13 @@ class _ChatScreenState extends State<ChatScreen> {
                         // The stream caps at the newest 50 — a short first
                         // page with nothing older loaded means there is no
                         // earlier history, so the button stays hidden.
+                        // Use the UNFILTERED window size: when the
+                        // counterpart is blocked, visibleMessages drops
+                        // every incoming doc and would hide the button
+                        // even though older history exists.
                         final bool showEarlier = _hasEarlier &&
                             items.isNotEmpty &&
-                            !(visibleMessages.length < 50 &&
+                            !(messages.length < 50 &&
                                 _olderMessages.isEmpty);
                         if (snapshot.hasError) {
                           return Center(

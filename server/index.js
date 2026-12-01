@@ -349,9 +349,26 @@ app.post(BASE + '/push', async (req, res) => {
     return res.status(401).json({ error: 'unauthorized' });
   }
   // The app key ships inside the APK (extractable), so it alone cannot
-  // stop abuse — cap pushes per IP as well.
+  // stop abuse — cap pushes per IP AND require a Firebase ID token so
+  // only a real signed-in user can trigger a push at all.
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   if (rateLimited(ip)) {
+    return res.status(429).json({ error: 'rate_limited' });
+  }
+  const authHeader = req.get('Authorization') || '';
+  const idToken = authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  let callerUid = '';
+  try {
+    const admin = adminApp();
+    const { getAuth } = require('firebase-admin/auth');
+    const decoded = await getAuth(admin).verifyIdToken(idToken);
+    callerUid = decoded.uid || '';
+  } catch (_) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  if (!callerUid || rateLimited('uid:' + callerUid)) {
     return res.status(429).json({ error: 'rate_limited' });
   }
   const body = req.body || {};
@@ -386,11 +403,32 @@ app.post(BASE + '/push', async (req, res) => {
     const admin = adminApp();
     const { getFirestore } = require('firebase-admin/firestore');
     const db = getFirestore(admin);
+    // 'announcement' pushes are admin-only — mirror the Firestore rule
+    // so a regular user cannot broadcast to everyone through the relay.
+    if (type === 'announcement') {
+      const callerSnap = await db.collection('users').doc(callerUid).get();
+      if (callerSnap.data()?.isAdmin !== true) {
+        return res.status(403).json({ error: 'forbidden' });
+      }
+    }
     const userSnap = await db.collection('users').doc(userId).get();
     if (!userSnap.exists) {
       return res.json({ ok: true, sent: 0 });
     }
-    const tokensMap = userSnap.data()?.fcmTokens;
+    // Tokens live in the owner-only private doc since the PII split;
+    // fall back to the public doc for accounts not yet migrated.
+    let tokensMap = userSnap.data()?.fcmTokens;
+    try {
+      const privSnap = await db
+        .collection('users')
+        .doc(userId)
+        .collection('private')
+        .doc('profile')
+        .get();
+      if (privSnap.exists && privSnap.data()?.fcmTokens) {
+        tokensMap = privSnap.data().fcmTokens;
+      }
+    } catch (_) { /* private read failed — use public fallback */ }
     const tokens =
       tokensMap && typeof tokensMap === 'object'
         ? Object.keys(tokensMap).filter((t) => typeof t === 'string')
@@ -432,16 +470,19 @@ app.post(BASE + '/push', async (req, res) => {
       }
     });
     if (dead.length) {
+      // Prune from whichever doc actually held the tokens (private doc
+      // preferred — that is where _saveToken writes them now).
+      const pruneRef = tokensMap === userSnap.data()?.fcmTokens
+        ? db.collection('users').doc(userId)
+        : db.collection('users').doc(userId)
+            .collection('private').doc('profile');
       const update = { fcmTokens: {} };
       const current =
-        userSnap.data()?.fcmTokens &&
-        typeof userSnap.data().fcmTokens === 'object'
-          ? userSnap.data().fcmTokens
-          : {};
+        tokensMap && typeof tokensMap === 'object' ? tokensMap : {};
       const kept = { ...current };
       for (const t of dead) delete kept[t];
       update.fcmTokens = kept;
-      await db.collection('users').doc(userId).set(update, { merge: true });
+      await pruneRef.set(update, { merge: true });
     }
     return res.json({ ok: true, sent: response.successCount });
   } catch (e) {

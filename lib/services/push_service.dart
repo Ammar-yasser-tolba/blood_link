@@ -112,27 +112,39 @@ class PushService {
   /// dropped by [_saveToken]) gets persisted now.
   static Future<void> refreshToken() => _saveCurrentToken();
 
-  /// Merges {token: platform} into users/{uid}.fcmTokens (deep merge —
-  /// other devices' tokens are preserved).
+  /// Merges {token: platform} into
+  /// users/{uid}/private/profile.fcmTokens — the owner-only private doc
+  /// (the public users doc is readable by every signed-in user, so push
+  /// tokens must not live there). Deep merge preserves other devices'
+  /// tokens.
   static Future<void> _saveToken(String token) async {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || token.isEmpty) return;
     try {
-      // update(), NOT set(merge): set(merge) CREATED a ghost
-      // users/{uid} doc containing only fcmTokens when the profile
-      // didn't exist yet — a public-readable stub. update() also does
-      // NOT deep-merge nested maps, so read the existing token map and
-      // merge in memory to preserve other devices' tokens.
-      final DocumentReference<Map<String, dynamic>> ref =
-          _db.collection('users').doc(uid);
-      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
-      if (!snap.exists) return; // profile not created yet — retry later
-      final Object? raw = snap.data()?[tokenField];
-      final Map<String, dynamic> tokens = raw is Map
-          ? Map<String, dynamic>.from(raw)
-          : <String, dynamic>{};
-      tokens[token] = _platform;
-      await ref.update(<String, dynamic>{tokenField: tokens});
+      // set(merge), NOT update(): set(merge) deep-merges the nested
+      // fcmTokens map (preserving other devices' tokens) AND creates the
+      // private doc when the profile predates the private-doc split —
+      // update() would fail on a missing doc and silently drop tokens
+      // for legacy accounts.
+      final DocumentReference<Map<String, dynamic>> ref = _db
+          .collection('users')
+          .doc(uid)
+          .collection('private')
+          .doc('profile');
+      await ref.set(<String, dynamic>{
+        tokenField: <String, dynamic>{token: _platform},
+      }, SetOptions(merge: true));
+      // One-time migration cleanup: accounts created before the
+      // private-doc split still carry fcmTokens on the PUBLIC users
+      // doc — remove the field so tokens stop being world-readable.
+      // Best-effort; failure just means the stale copy lingers.
+      unawaited(_db
+          .collection('users')
+          .doc(uid)
+          .update(<String, dynamic>{
+            tokenField: FieldValue.delete(),
+          })
+          .catchError((Object _) {}));
       // Remember the last-saved token locally: if FCM rotates the token
       // before sign-out, unregister() can still remove the STALE entry.
       unawaited(AppPrefs.setRawString('fcm_last_token', token));
@@ -154,8 +166,12 @@ class PushService {
       // save, getToken() returns the NEW token and the stale one would
       // keep receiving pushes on this signed-out device.
       final String? lastSaved = AppPrefs.rawString('fcm_last_token');
-      final DocumentSnapshot<Map<String, dynamic>> snap =
-          await _db.collection('users').doc(uid).get();
+      final DocumentSnapshot<Map<String, dynamic>> snap = await _db
+          .collection('users')
+          .doc(uid)
+          .collection('private')
+          .doc('profile')
+          .get();
       final Object? raw = snap.data()?[tokenField];
       if (raw is! Map) return;
       final Map<String, dynamic> tokens =
@@ -170,9 +186,12 @@ class PushService {
       // update(), NOT set(merge): set(merge) deep-merges nested maps and
       // would RESURRECT the removed token key — the doc keeps every
       // stored key not present in `tokens`, so "deletion" never happens.
-      await _db.collection('users').doc(uid).update(
-        <String, dynamic>{tokenField: tokens},
-      );
+      await _db
+          .collection('users')
+          .doc(uid)
+          .collection('private')
+          .doc('profile')
+          .update(<String, dynamic>{tokenField: tokens});
       unawaited(AppPrefs.setRawString('fcm_last_token', ''));
     } catch (e) {
       debugPrint('push unregister failed: $e');
@@ -238,6 +257,14 @@ class PushService {
         req.headers.contentType = ContentType.json;
         if (appApiKey.isNotEmpty) {
           req.headers.set('X-App-Key', appApiKey);
+        }
+        // The app key ships inside the APK, so the server ALSO requires a
+        // Firebase ID token proving the caller is a real signed-in user —
+        // anonymous internet users can no longer spam pushes.
+        final String? idToken =
+            await FirebaseAuth.instance.currentUser?.getIdToken();
+        if (idToken != null && idToken.isNotEmpty) {
+          req.headers.set('Authorization', 'Bearer $idToken');
         }
         req.write(jsonEncode(<String, dynamic>{
           'userId': userId,

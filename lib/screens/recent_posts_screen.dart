@@ -13,6 +13,7 @@ import '../widgets/bl/bl_directory.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
 import '../widgets/paged_list_view.dart';
+import '../screens/home/home_screen.dart';
 import '../screens/home/widgets/home_bottom_nav.dart';
 import '../screens/more_screen.dart';
 import '../screens/post_details_screen.dart';
@@ -130,6 +131,17 @@ class _RecentPostsScreenState extends State<RecentPostsScreen> {
         selectedIndex: 0,
         onItemSelected: (int index) {
           switch (index) {
+            case 0:
+              // Home tab: this screen is normally pushed ON TOP of Home —
+              // pop back to it instead of stacking a duplicate. Fall back
+              // to a fresh HomeScreen when opened as the root route
+              // (assistant command).
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                AppNavigator.pushReplacement(
+                    context, const HomeScreen());
+              }
             case 1:
               AppNavigator.pushReplacement(
                   context, const SearchScreen());

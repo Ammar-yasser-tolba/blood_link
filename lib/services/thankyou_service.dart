@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/utils/date_formatter.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
 
@@ -38,7 +39,7 @@ class ThankYou {
       donorUid: (m['donorUid'] as String?) ?? '',
       donorName: (m['donorName'] as String?) ?? '',
       message: (m['message'] as String?) ?? '',
-      createdAt: at is Timestamp ? at.toDate() : null,
+      createdAt: parseStoredDate(at),
     );
   }
 }
@@ -69,15 +70,18 @@ class ThankYouService {
       return false;
     }
     try {
-      // Transactional create-only: the deterministic doc id means a
-      // second call is a no-op, and the tx retries on contention so a
-      // concurrent auto-thank-you cannot overwrite a custom owner note
-      // (or vice versa) in the check-then-set gap.
+      // Transactional upsert on the deterministic doc id: a second call
+      // updates ONLY the message (rules pin every other field), so the
+      // owner's custom note replaces the auto thank-you instead of being
+      // silently discarded.
       final DocumentReference<Map<String, dynamic>> ref = _db
           .collection('thank_yous')
           .doc(docId(requestId, pledge.uid));
       await _db.runTransaction<void>((Transaction tx) async {
-        if ((await tx.get(ref)).exists) return;
+        if ((await tx.get(ref)).exists) {
+          tx.update(ref, <String, dynamic>{'message': message.trim()});
+          return;
+        }
         tx.set(ref, <String, dynamic>{
           'requestId': requestId,
           'requestTitle': request.title,

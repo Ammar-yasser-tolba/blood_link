@@ -88,7 +88,7 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
                       final BloodRequestModel? request = byId[requestId];
                       final Object? at = m['createdAt'];
                       final DateTime? pledgedAt =
-                          at is Timestamp ? at.toDate() : null;
+                          parseStoredDate(at);
                       return _PledgeRow(
                         request: request,
                         pledgedAt: pledgedAt,

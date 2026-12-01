@@ -23,4 +23,4 @@ const String assistantApiKey = '';
 /// same backend). Must match the server's `APP_API_KEY` env var —
 /// generate a random value, put it in BOTH places. Empty = header
 /// omitted (the server rejects /push unless its own key is unset too).
-const String appApiKey = 'c1de3087ae1c5a61a77b5138728a80713c1956987e419b11';
+const String appApiKey = 'd314642368ed4b6cb2a4e93637f0b385d14a33b6364fb54a';

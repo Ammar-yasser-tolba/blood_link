@@ -27,12 +27,13 @@ class VolunteerService {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return false;
     try {
-      // Dedupe: one public volunteer doc per user — a second sign-up
-      // updates the existing doc instead of creating a duplicate.
-      final QuerySnapshot<Map<String, dynamic>> existing = await _col
-          .where('ownerId', isEqualTo: uid)
-          .limit(1)
-          .get();
+      // Deterministic doc id = one volunteer doc per user, atomically.
+      // The old query-then-add flow raced: two concurrent sign-ups both
+      // saw "no doc" and created permanent duplicates.
+      final DocumentReference<Map<String, dynamic>> ref =
+          _col.doc(uid);
+      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
+      final bool isNew = !snap.exists;
       final Map<String, dynamic> publicData = <String, dynamic>{
         'name': name,
         'city': city,
@@ -42,13 +43,7 @@ class VolunteerService {
         'ownerId': uid,
         'createdAt': FieldValue.serverTimestamp(),
       };
-      final DocumentReference<Map<String, dynamic>> ref;
-      if (existing.docs.isNotEmpty) {
-        ref = existing.docs.first.reference;
-        await ref.set(publicData, SetOptions(merge: true));
-      } else {
-        ref = await _col.add(publicData);
-      }
+      await ref.set(publicData, SetOptions(merge: true));
       // Private contact doc — readable only by the owner per rules.
       // mobile AND email are PII: neither belongs on the public doc.
       // If this write fails, roll back a NEWLY created public doc so no
@@ -60,7 +55,7 @@ class VolunteerService {
           'ownerId': uid,
         });
       } catch (e) {
-        if (existing.docs.isEmpty) {
+        if (isNew) {
           try {
             await ref.delete();
           } catch (_) {}

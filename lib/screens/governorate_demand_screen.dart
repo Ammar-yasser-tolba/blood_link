@@ -9,6 +9,7 @@ import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../services/blood_data_provider.dart';
+import '../services/blood_data_service.dart';
 import '../widgets/bl/bl_card.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import 'blood_request_screen.dart';
@@ -93,8 +94,11 @@ class _GovDemand {
     List<BloodRequestModel> open,
     List<DonorModel> donors,
   ) {
+    // cityKey resolves Arabic/legacy spellings to the canonical
+    // governorate key — raw lowercase compare silently undercounted
+    // requests and donors stored under a different spelling.
     bool sameGov(String? city) =>
-        (city ?? '').trim().toLowerCase() == gov.toLowerCase();
+        BloodDataService.cityKey(city) == BloodDataService.cityKey(gov);
     final List<BloodRequestModel> local = open.where((r) => sameGov(r.city)).toList();
     final Set<String> groups = <String>{
       for (final r in local)

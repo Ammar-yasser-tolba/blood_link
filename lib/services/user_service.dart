@@ -25,18 +25,30 @@ class UserService {
 
   static String? get uid => FirebaseAuth.instance.currentUser?.uid;
 
-  static Map<String, dynamic> toMap(UserModel u) => <String, dynamic>{
+  /// PII fields that must NEVER sit on the public `users/{uid}` doc —
+  /// every signed-in user can read that collection, so phone/email/DOB/
+  /// emergency contacts/FCM tokens live in the owner-only
+  /// `users/{uid}/private/profile` subcollection instead.
+  static const Set<String> privateProfileFields = <String>{
+    'mobile',
+    'email',
+    'dateOfBirth',
+    'emergencyPhone',
+    'emergencyContactName',
+    'fcmTokens',
+  };
+
+  static DocumentReference<Map<String, dynamic>> _privateDoc(String id) =>
+      _col.doc(id).collection('private').doc('profile');
+
+  /// Public profile fields — safe for every signed-in reader.
+  static Map<String, dynamic> toPublicMap(UserModel u) => <String, dynamic>{
         'name': u.name,
-        'email': u.email,
-        'mobile': u.mobile,
         'bloodGroup': u.bloodGroup,
         'country': u.country,
         'city': u.city,
-        'dateOfBirth': u.dateOfBirth?.toIso8601String(),
         'gender': u.gender,
         'about': u.about,
-        'emergencyPhone': u.emergencyPhone,
-        'emergencyContactName': u.emergencyContactName,
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
         'notificationsEnabled': true,
@@ -47,25 +59,51 @@ class UserService {
         'createdAt': FieldValue.serverTimestamp(),
       };
 
+  /// Private profile fields — owner-only subcollection.
+  static Map<String, dynamic> toPrivateMap(UserModel u) => <String, dynamic>{
+        'mobile': u.mobile,
+        'email': u.email,
+        'dateOfBirth': u.dateOfBirth?.toIso8601String(),
+        'emergencyPhone': u.emergencyPhone,
+        'emergencyContactName': u.emergencyContactName,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+  /// Splits a flat field map into its public/private halves for the
+  /// routed writes below.
+  static Map<String, dynamic> _splitPublic(Map<String, dynamic> fields) =>
+      Map<String, dynamic>.fromEntries(fields.entries
+          .where((e) => !privateProfileFields.contains(e.key)));
+
+  static Map<String, dynamic> _splitPrivate(Map<String, dynamic> fields) =>
+      Map<String, dynamic>.fromEntries(fields.entries
+          .where((e) => privateProfileFields.contains(e.key)));
+
   /// Creates the user document after sign-up. Partial data allowed.
   static Future<void> createUserDoc(UserModel user) async {
     final String? id = uid;
     if (id == null) return;
     try {
-      final Map<String, dynamic> data = toMap(user);
+      final Map<String, dynamic> data = toPublicMap(user);
       // Referral program: every account gets a shareable invite code.
       data['inviteCode'] =
           (data['inviteCode'] as String?)?.isNotEmpty == true
               ? data['inviteCode']
               : generateInviteCode();
+      final Map<String, dynamic> privateData = toPrivateMap(user);
       final String? email = FirebaseAuth.instance.currentUser?.email;
-      if (email != null) data['email'] = email;
-      if ((data['mobile'] as String?)?.isEmpty ?? true) {
+      if (email != null) privateData['email'] = email;
+      if ((privateData['mobile'] as String?)?.isEmpty ?? true) {
         final String? mail = email;
-        data['mobile'] = (mail != null && mail.endsWith('@bloodlink.app'))
-            ? mail.replaceAll('@bloodlink.app', '')
-            : '';
+        privateData['mobile'] =
+            (mail != null && mail.endsWith('@bloodlink.app'))
+                ? mail.replaceAll('@bloodlink.app', '')
+                : '';
       }
+      // Null/empty private values are skipped so a re-create never wipes
+      // fields the provider simply doesn't hold.
+      privateData.removeWhere(
+          (String k, dynamic v) => v == null || v == '');
       // Merge (not overwrite): a concurrent write between the existence
       // check and this create must not be wiped.
       // When the doc ALREADY exists (retry / social re-link), create-only
@@ -86,6 +124,9 @@ class UserService {
         }
       }
       await _col.doc(id).set(data, SetOptions(merge: true));
+      if (privateData.isNotEmpty) {
+        await _privateDoc(id).set(privateData, SetOptions(merge: true));
+      }
       _forgetUserDoc(id);
       // The profile doc now exists — persist any FCM token that was
       // fetched before it (the pre-profile write is intentionally
@@ -166,7 +207,7 @@ class UserService {
       _forgetUserDoc(myUid);
       _forgetUserDoc(referrerUid);
       provider.updateProfileField('referredByUid', referrerUid);
-      await AppPrefs.setProfileCache(provider.profileCacheMap());
+      await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
     } catch (e) {
       debugPrint('applyReferral failed: $e');
     }
@@ -180,7 +221,18 @@ class UserService {
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc =
           await _col.doc(id).get();
-      return doc.data();
+      final Map<String, dynamic>? data = doc.data();
+      if (data == null) return null;
+      // Merge private fields too — callers may read PII keys (e.g. the
+      // settings screen's own-data snapshot).
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> priv =
+            await _privateDoc(id).get();
+        if (priv.exists && priv.data() != null) {
+          return <String, dynamic>{...data, ...priv.data()!};
+        }
+      } catch (_) {}
+      return data;
     } catch (e) {
       debugPrint('fetchOwnData failed: $e');
       return null;
@@ -197,13 +249,23 @@ class UserService {
   /// AppPrefs cache for instant start, then refreshes from Firestore.
   static Future<void> loadCurrentUser(UserProvider provider) async {
     final int generation = ++_profileLoadGeneration;
-    // Instant start from cache.
+    final String? id = uid;
+    if (id == null) {
+      provider.clear();
+      return;
+    }
+    // Instant start from cache — ONLY when the cache belongs to the
+    // signed-in uid. The prefs blob is device-global: after an account
+    // switch it still holds the PREVIOUS user's PII, and applying it
+    // (then persisting) would leak/resurrect the wrong profile.
     final Map<String, dynamic>? cache = AppPrefs.profileCache;
-    if (cache != null) {
+    if (cache != null && cache['ownerUid'] == id) {
       provider.applyProfileCache(cache);
     }
-    final String? id = uid;
-    if (id == null) return;
+    // Snapshot the mutation counter AFTER the cache apply: any local
+    // edit landing while the Firestore get() is in flight bumps it, and
+    // the stale doc must not overwrite the newer in-memory state.
+    final int editVersion = provider.mutationVersion;
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc =
           await _col.doc(id).get();
@@ -212,14 +274,51 @@ class UserService {
       // flight — applying now would resurrect the wrong user's PII.
       if (generation != _profileLoadGeneration) return;
       if (FirebaseAuth.instance.currentUser?.uid != id) return;
+      if (provider.mutationVersion != editVersion) return;
       if (doc.exists && doc.data() != null) {
-        provider.applyFirestoreProfile(doc.data()!);
-        await AppPrefs.setProfileCache(doc.data()!);
+        // Merge the owner-only private doc (mobile/email/DOB/emergency
+        // contacts) over the public profile — other users never see it.
+        Map<String, dynamic> merged = doc.data()!;
+        try {
+          final DocumentSnapshot<Map<String, dynamic>> priv =
+              await _privateDoc(id).get();
+          if (priv.exists && priv.data() != null) {
+            merged = <String, dynamic>{...merged, ...priv.data()!};
+          }
+        } catch (e) {
+          debugPrint('private profile read failed: $e');
+        }
+        provider.applyFirestoreProfile(merged);
+        await AppPrefs.setProfileCache(merged);
+        // One-time PII migration: docs written before the private-doc
+        // split still carry sensitive fields on the PUBLIC users doc
+        // (world-readable). Copy them into the private doc, then strip
+        // them from the public one. Best-effort — retried on every
+        // load until the public doc is clean.
+        final Map<String, dynamic> stale =
+            _splitPrivate(Map<String, dynamic>.from(doc.data()!));
+        if (stale.isNotEmpty) {
+          unawaited(() async {
+            try {
+              await _privateDoc(id).set(<String, dynamic>{
+                ...stale,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+              await _col.doc(id).update(<String, dynamic>{
+                for (final String k in stale.keys)
+                  k: FieldValue.delete(),
+              });
+              _forgetUserDoc(id);
+            } catch (e) {
+              debugPrint('PII migration failed: $e');
+            }
+          }());
+        }
         // Self-heal an interrupted referral: referredByUid is set but
         // the inviter's invitedCount bump never landed (referralCounted
         // stays false) — resume it with no code needed.
-        if (doc.data()!['referredByUid'] != null &&
-            doc.data()!['referralCounted'] != true) {
+        if (merged['referredByUid'] != null &&
+            merged['referralCounted'] != true) {
           unawaited(applyReferral(provider, null));
         }
       }
@@ -241,11 +340,17 @@ class UserService {
     // write back over the cleared Firestore value).
     provider.updateProfileField(field, value,
         clear: value == null);
-    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
     final String? id = uid;
     if (id == null) return false;
     try {
-      await _col.doc(id).set(<String, dynamic>{
+      // PII fields route to the owner-only private doc; everything else
+      // stays on the public users doc.
+      final DocumentReference<Map<String, dynamic>> ref =
+          privateProfileFields.contains(field)
+              ? _privateDoc(id)
+              : _col.doc(id);
+      await ref.set(<String, dynamic>{
         field: value,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -330,14 +435,28 @@ class UserService {
           if (e.value == null) e.key,
       },
     );
-    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
     final String? id = uid;
     if (id == null) return false;
     try {
-      await _col.doc(id).set(<String, dynamic>{
-        ...fields,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      // Route PII fields to the private doc, public fields to the
+      // users doc — a single mixed write would leak the private half.
+      final Map<String, dynamic> pub =
+          _splitPublic(<String, dynamic>{...fields});
+      final Map<String, dynamic> priv =
+          _splitPrivate(<String, dynamic>{...fields});
+      if (pub.isNotEmpty) {
+        await _col.doc(id).set(<String, dynamic>{
+          ...pub,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      if (priv.isNotEmpty) {
+        await _privateDoc(id).set(<String, dynamic>{
+          ...priv,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
       _forgetUserDoc(id);
       if (_donorSyncFields.any(fields.containsKey)) {
         unawaited(syncDonorProfile(provider.user));
@@ -360,17 +479,32 @@ class UserService {
   /// clients and leaks the local filesystem layout.
   static Future<bool> persistAll(UserProvider provider) async {
     if (!provider.profileLoaded) return false;
-    final Map<String, dynamic> cacheMap = provider.profileCacheMap();
+    final Map<String, dynamic> cacheMap = provider.profileCacheMap(ownerUid: uid);
     await AppPrefs.setProfileCache(cacheMap);
     final String? id = uid;
     if (id == null) return false;
     try {
       final Map<String, dynamic> map = Map<String, dynamic>.from(cacheMap)
-        ..remove('avatarPath');
-      await _col.doc(id).set(<String, dynamic>{
-        ...map,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        // ownerUid tags the device-local cache only — it is not a
+        // profile field and would be rejected by the rules allowlist.
+        ..remove('avatarPath')
+        ..remove('ownerUid');
+      // PII half goes to the owner-only private doc; the public doc
+      // only ever receives safe fields.
+      final Map<String, dynamic> pub = _splitPublic(map);
+      final Map<String, dynamic> priv = _splitPrivate(map);
+      if (pub.isNotEmpty) {
+        await _col.doc(id).set(<String, dynamic>{
+          ...pub,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      if (priv.isNotEmpty) {
+        await _privateDoc(id).set(<String, dynamic>{
+          ...priv,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
       _forgetUserDoc(id);
       // persistAll always carries the full card — keep donors aligned.
       unawaited(syncDonorProfile(provider.user));
@@ -388,10 +522,22 @@ class UserService {
     final String? id = uid;
     if (id == null) return false;
     try {
-      await _col.doc(id).set(<String, dynamic>{
-        ...fields,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final Map<String, dynamic> pub =
+          _splitPublic(<String, dynamic>{...fields});
+      final Map<String, dynamic> priv =
+          _splitPrivate(<String, dynamic>{...fields});
+      if (pub.isNotEmpty) {
+        await _col.doc(id).set(<String, dynamic>{
+          ...pub,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      if (priv.isNotEmpty) {
+        await _privateDoc(id).set(<String, dynamic>{
+          ...priv,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
       _forgetUserDoc(id);
       return true;
     } catch (e) {
@@ -411,7 +557,7 @@ class UserService {
   ) async {
     final bool add = !provider.user.favourites.contains(uid);
     provider.toggleFavourite(uid);
-    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
     final String? id = UserService.uid;
     if (id == null) {
       provider.toggleFavourite(uid);
@@ -431,7 +577,7 @@ class UserService {
       // shows a favourite that was never persisted.
       debugPrint('toggleFavourite failed: $e');
       provider.toggleFavourite(uid);
-      unawaited(AppPrefs.setProfileCache(provider.profileCacheMap()));
+      unawaited(AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid)));
       return false;
     }
   }
@@ -488,7 +634,7 @@ class UserService {
     if (!existing.exists) {
       await createUserDoc(provider.user);
     }
-    await AppPrefs.setProfileCache(provider.profileCacheMap());
+    await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
     await loadCurrentUser(provider);
     // Google accounts carry a photoURL: use it as the avatar everywhere
     // until the user uploads their own photo (avatarUrl wins once set).
@@ -497,7 +643,7 @@ class UserService {
         googlePhoto.isNotEmpty &&
         (provider.user.avatarUrl ?? '').isEmpty) {
       provider.updateProfile(avatarUrl: googlePhoto);
-      await AppPrefs.setProfileCache(provider.profileCacheMap());
+      await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
       await updateRaw(<String, Object?>{'avatarUrl': googlePhoto});
     }
   }
@@ -609,6 +755,11 @@ class UserService {
     if (id == null) return false;
     try {
       await _col.doc(id).delete();
+      // The private profile doc is NOT auto-deleted with the parent —
+      // remove it explicitly or the PII outlives the account.
+      try {
+        await _privateDoc(id).delete();
+      } catch (_) {}
       _forgetUserDoc(id);
       return true;
     } catch (e) {

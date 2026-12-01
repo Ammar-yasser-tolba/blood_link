@@ -61,6 +61,9 @@ service cloud.firestore {
                 > request.time - duration.value(1, 'h'))
           || (request.resource.data.get('pledgedUnits', 0)
               == resource.data.get('pledgedUnits', 0) - 1
+            // Never let the counter go negative — a -1 with no matching
+            // +1 (legacy drift, double-cancel) is rejected outright.
+            && request.resource.data.get('pledgedUnits', 0) >= 0
             && !exists(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid))
             && exists(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid))));
     }
@@ -106,6 +109,84 @@ service cloud.firestore {
           'referralCounted'];
     }
 
+    // Value caps for fields a SELF-EDIT actually changed. Legacy docs may
+    // hold oversized values, so only touched keys are validated — same
+    // philosophy as the key-allowlist diff check (create validates the
+    // whole doc because there is no "before" state). Optional fields
+    // accept null/absent so the PII migration can strip them from the
+    // public doc (they move to users/{uid}/private/profile).
+    function userSelfEditCapsOk() {
+      return (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['name'])
+          || (request.resource.data.name is string
+              && request.resource.data.name.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['about'])
+          || request.resource.data.get('about', null) == null
+          || (request.resource.data.about is string
+              && request.resource.data.about.size() <= 2000))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['avatarUrl'])
+          || request.resource.data.get('avatarUrl', null) == null
+          || (request.resource.data.avatarUrl is string
+              && request.resource.data.avatarUrl.size() <= 500000))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['email'])
+          || request.resource.data.get('email', null) == null
+          || (request.resource.data.email is string
+              && request.resource.data.email.size() <= 200))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['mobile'])
+          || request.resource.data.get('mobile', null) == null
+          || (request.resource.data.mobile is string
+              && request.resource.data.mobile.size() <= 30))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['emergencyPhone'])
+          || request.resource.data.get('emergencyPhone', null) == null
+          || (request.resource.data.emergencyPhone is string
+              && request.resource.data.emergencyPhone.size() <= 30))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['emergencyContactName'])
+          || request.resource.data.get('emergencyContactName', null) == null
+          || (request.resource.data.emergencyContactName is string
+              && request.resource.data.emergencyContactName.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['city'])
+          || request.resource.data.get('city', null) == null
+          || (request.resource.data.city is string
+              && request.resource.data.city.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['country'])
+          || request.resource.data.get('country', null) == null
+          || (request.resource.data.country is string
+              && request.resource.data.country.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['inviteCode'])
+          || request.resource.data.get('inviteCode', null) == null
+          || (request.resource.data.inviteCode is string
+              && request.resource.data.inviteCode.size() <= 50))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['bloodGroup'])
+          || request.resource.data.bloodGroup == null
+          || (request.resource.data.bloodGroup is string
+              && request.resource.data.bloodGroup.size() <= 10))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['gender'])
+          || request.resource.data.get('gender', null) == null
+          || (request.resource.data.gender is string
+              && request.resource.data.gender.size() <= 20))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['referredByUid'])
+          || request.resource.data.get('referredByUid', null) == null
+          || (request.resource.data.referredByUid is string
+              && request.resource.data.referredByUid.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['favourites'])
+          || request.resource.data.get('favourites', null) == null
+          || (request.resource.data.favourites is list
+              && request.resource.data.favourites.size() <= 1000));
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
       // isAdmin is console-managed only: a user may create their doc
@@ -137,12 +218,14 @@ service cloud.firestore {
           // Self-edits may touch anything EXCEPT admin flag, the
           // referral counter/proof fields (invitedCount only grows via
           // the +1 branch when someone else redeems this user's code),
-          // and only keys on the writable allowlist may CHANGE.
+          // and only keys on the writable allowlist may CHANGE — with
+          // the same value caps create enforces on touched fields.
           && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['isAdmin', 'invitedCount',
                   'referralProof', 'referralProofs'])
           && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(userWritableKeys())) || (
+              .hasOnly(userWritableKeys())
+          && userSelfEditCapsOk()) || (
           // Referral program (F16): the +1 must cite a REAL referred
           // account — `referralProof` is that user's uid and their doc
           // must carry referredByUid == this doc's uid. `referralProofs`
@@ -154,6 +237,11 @@ service cloud.firestore {
                   'referralProof', 'referralProofs'])
           && request.resource.data.invitedCount
               == resource.data.get('invitedCount', 0) + 1
+          // The +1 write is performed BY the referred account itself
+          // (applyReferral runs on the new user's device) — without
+          // this binding ANY signed-in user could rewrite ANY user's
+          // invitedCount by citing a proof uid that isn't theirs.
+          && request.auth.uid == request.resource.data.referralProof
           && request.resource.data.referralProof is string
           && request.resource.data.referralProof != uid
           && get(/databases/$(database)/documents/users/$(request.resource.data.referralProof)).data.referredByUid == uid
@@ -185,6 +273,40 @@ service cloud.firestore {
         // records (updates stay denied — records are immutable).
         allow update: if false;
         allow delete: if isSelf(uid);
+      }
+
+      // Private profile fields — mobile, email, DOB, emergency contacts,
+      // FCM tokens and referral internals. Owner-only; the public users
+      // doc above stays readable for directory/profile surfaces.
+      match /private/{docId} {
+        allow read, delete: if isSelf(uid);
+        allow create, update: if isSelf(uid)
+            && request.resource.data.keys().hasOnly([
+                'mobile', 'email', 'dateOfBirth', 'emergencyPhone',
+                'emergencyContactName', 'fcmTokens', 'updatedAt'])
+            && (!('mobile' in request.resource.data)
+                || request.resource.data.mobile == null
+                || (request.resource.data.mobile is string
+                    && request.resource.data.mobile.size() <= 30))
+            && (!('email' in request.resource.data)
+                || request.resource.data.email == null
+                || (request.resource.data.email is string
+                    && request.resource.data.email.size() <= 200))
+            && (!('dateOfBirth' in request.resource.data)
+                || request.resource.data.dateOfBirth == null
+                || (request.resource.data.dateOfBirth is string
+                    && request.resource.data.dateOfBirth.size() <= 40))
+            && (!('emergencyPhone' in request.resource.data)
+                || request.resource.data.emergencyPhone == null
+                || (request.resource.data.emergencyPhone is string
+                    && request.resource.data.emergencyPhone.size() <= 30))
+            && (!('emergencyContactName' in request.resource.data)
+                || request.resource.data.emergencyContactName == null
+                || (request.resource.data.emergencyContactName is string
+                    && request.resource.data.emergencyContactName.size() <= 100))
+            && (!('fcmTokens' in request.resource.data)
+                || request.resource.data.fcmTokens is map
+                || request.resource.data.fcmTokens == null);
       }
     }
 
@@ -279,13 +401,112 @@ service cloud.firestore {
           && (!('reportImageUrls' in request.resource.data)
               || (request.resource.data.reportImageUrls is list
                   && request.resource.data.reportImageUrls.size() <= 5));
-      // The owner may edit content/lifecycle fields but can NEVER rewrite
-      // ownership, creation time, or the pledge counter (pledgedUnits is
-      // only writable through pledgeCountUpdate by pledgers).
+      // The owner may edit ONLY the mutable content/lifecycle fields —
+      // never ownership, creation time, the pledge counter
+      // (pledgedUnits is only writable through pledgeCountUpdate by
+      // pledgers), or arbitrary new keys. changedKeys() keeps legacy
+      // docs updatable: only fields the diff actually touches are
+      // validated, mirroring the create-time caps.
       allow update: if signedIn() && (
           (resource.data.ownerId == request.auth.uid
-              && !request.resource.data.diff(resource.data).affectedKeys()
-                  .hasAny(['ownerId', 'createdAt', 'pledgedUnits']))
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['title', 'bloodType', 'amount', 'hospitalName',
+                      'requestType', 'neededBy', 'city', 'contactName',
+                      'phone', 'description', 'tags', 'ownerName',
+                      'status', 'urgency', 'isCampaign', 'campaignGoal',
+                      'reportImageUrls', 'expiryNudgeSent',
+                      'collectedUnits', 'updatedAt'])
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['status'])
+                  || request.resource.data.status in
+                      ['open', 'closed', 'fulfilled', 'expired'])
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['collectedUnits'])
+                  || (request.resource.data.collectedUnits is int
+                      && request.resource.data.collectedUnits >= 0
+                      && request.resource.data.collectedUnits
+                          <= resource.data.get('pledgedUnits', 0) + 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['title'])
+                  || (request.resource.data.title is string
+                      && request.resource.data.title.size() > 0
+                      && request.resource.data.title.size() <= 200))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['bloodType'])
+                  || (request.resource.data.bloodType is string
+                      && request.resource.data.bloodType.size() <= 10))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['amount'])
+                  || request.resource.data.amount == null
+                  || (request.resource.data.amount is string
+                      && request.resource.data.amount.size() <= 50))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['hospitalName'])
+                  || request.resource.data.hospitalName == null
+                  || (request.resource.data.hospitalName is string
+                      && request.resource.data.hospitalName.size() <= 200))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['requestType'])
+                  || request.resource.data.requestType == null
+                  || request.resource.data.requestType in
+                      ['public', 'hospital'])
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['neededBy'])
+                  || request.resource.data.neededBy == null
+                  || (request.resource.data.neededBy is timestamp
+                      && request.resource.data.neededBy
+                          > timestamp.date(2020, 1, 1)
+                      && request.resource.data.neededBy
+                          < request.time + duration.value(1826, 'd')))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['city'])
+                  || request.resource.data.city == null
+                  || (request.resource.data.city is string
+                      && request.resource.data.city.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['contactName'])
+                  || request.resource.data.contactName == null
+                  || (request.resource.data.contactName is string
+                      && request.resource.data.contactName.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['phone'])
+                  || request.resource.data.phone == null
+                  || (request.resource.data.phone is string
+                      && request.resource.data.phone.size() <= 30))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['description'])
+                  || request.resource.data.description == null
+                  || (request.resource.data.description is string
+                      && request.resource.data.description.size() <= 2000))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['tags'])
+                  || (request.resource.data.tags is list
+                      && request.resource.data.tags.size() <= 10))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['ownerName'])
+                  || request.resource.data.ownerName == null
+                  || (request.resource.data.ownerName is string
+                      && request.resource.data.ownerName.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['urgency'])
+                  || request.resource.data.urgency == null
+                  || request.resource.data.urgency in ['normal', 'urgent'])
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['isCampaign'])
+                  || request.resource.data.isCampaign is bool)
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['campaignGoal'])
+                  || request.resource.data.campaignGoal == null
+                  || (request.resource.data.campaignGoal is int
+                      && request.resource.data.campaignGoal > 0
+                      && request.resource.data.campaignGoal <= 100000))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['reportImageUrls'])
+                  || (request.resource.data.reportImageUrls is list
+                      && request.resource.data.reportImageUrls.size() <= 5))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['expiryNudgeSent'])
+                  || request.resource.data.expiryNudgeSent is bool))
           || pledgeCountUpdate(requestId));
       allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
@@ -426,8 +647,12 @@ service cloud.firestore {
               && request.resource.data.ratingSum is int
               && request.resource.data.ratingSum
                   >= resource.data.get('ratingSum', 0)
+              // The delta must equal the ACTUAL stars of the rating
+              // being counted — previously any +1..+5 passed, letting a
+              // 1-star rating inflate the average as a 5-star one.
               && request.resource.data.ratingSum
-                  <= resource.data.get('ratingSum', 0) + 5
+                  == resource.data.get('ratingSum', 0)
+                      + get(/databases/$(database)/documents/ratings/$(request.resource.data.lastRatingRequestId + '_' + resource.data.ownerId)).data.stars
               && request.resource.data.ratingCount is int
               && request.resource.data.ratingCount
                   == resource.data.get('ratingCount', 0) + 1
@@ -502,16 +727,16 @@ service cloud.firestore {
           && request.auth.uid in resource.data.participantIds;
 
       match /messages/{messageId} {
-        // Conversations are created lazily on first send, so a chat screen
-        // may listen to messages of a not-yet-existing parent — BUT only
-        // when no deletion tombstone exists. Without the tombstone check,
-        // messages orphaned by a deleted conversation stayed readable by
-        // EVERY signed-in user (the !exists(parent) branch matched).
+        // FAIL-CLOSED: messages are readable ONLY while the parent
+        // conversation exists and the reader is a participant. The old
+        // "parent missing + no tombstone" branch made orphaned messages
+        // (conversation deleted without a tombstone) readable by EVERY
+        // signed-in user. Orphaned messages are now unreadable to all —
+        // account deletion still purges the sender's own via the
+        // collectionGroup escape hatch below.
         allow read: if signedIn()
-            && ((!exists(/databases/$(database)/documents/conversations/$(conversationId))
-                    && !exists(/databases/$(database)/documents/conversation_tombstones/$(conversationId)))
-                || (exists(/databases/$(database)/documents/conversations/$(conversationId))
-                    && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds));
+            && exists(/databases/$(database)/documents/conversations/$(conversationId))
+            && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
         // Payload caps: .get() patterns let messages without a field pass;
         // any present text/image/audio payload is bounded so a modified
         // client cannot write near-1 MiB strings per message.
@@ -525,8 +750,21 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly([
                 'text', 'senderId', 'createdAt', 'type',
                 'imageBase64', 'audioBase64', 'durationMs'])
+            && request.resource.data.createdAt is timestamp
+            && request.resource.data.createdAt > timestamp.date(2020, 1, 1)
+            && request.resource.data.createdAt
+                < request.time + duration.value(1, 'd')
             && (!('type' in request.resource.data)
                 || request.resource.data.type in ['text', 'image', 'voice'])
+            // Type/payload consistency: an image message must carry a
+            // string image payload, a voice message a string audio
+            // payload, a text message a string text body.
+            && (request.resource.data.get('type', 'text') != 'image'
+                || request.resource.data.imageBase64 is string)
+            && (request.resource.data.get('type', 'text') != 'voice'
+                || request.resource.data.audioBase64 is string)
+            && (request.resource.data.get('type', 'text') != 'text'
+                || request.resource.data.text is string)
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.senderId == request.auth.uid
             && !exists(/databases/$(database)/documents/blocks/$(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[0] + '_' + get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]))
@@ -535,9 +773,11 @@ service cloud.firestore {
                 || (request.resource.data.text is string
                     && request.resource.data.text.size() <= 4000))
             && (!('imageBase64' in request.resource.data)
-                || request.resource.data.imageBase64.size() <= 400000)
+                || (request.resource.data.imageBase64 is string
+                    && request.resource.data.imageBase64.size() <= 400000))
             && (!('audioBase64' in request.resource.data)
-                || request.resource.data.audioBase64.size() <= 800000)
+                || (request.resource.data.audioBase64 is string
+                    && request.resource.data.audioBase64.size() <= 800000))
             && (!('durationMs' in request.resource.data)
                 || (request.resource.data.durationMs is int
                     && request.resource.data.durationMs > 0
@@ -564,7 +804,27 @@ service cloud.firestore {
                     && (!get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]
                             in request.resource.data.deletedFor
                         || request.resource.data.deletedFor[
-                            get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]] == true)));
+                            get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]] == true)
+                    // A participant may only stamp THEIR OWN uid — the
+                    // counterpart's key may persist only if it was
+                    // already stamped before this write. Otherwise one
+                    // side could hide the other's messages from them.
+                    && (!get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[0]
+                            in request.resource.data.deletedFor
+                        || get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[0]
+                            == request.auth.uid
+                        || (resource.data.get('deletedFor', {'_': true})
+                            is map
+                            && get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[0]
+                                in resource.data.deletedFor))
+                    && (!get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]
+                            in request.resource.data.deletedFor
+                        || get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]
+                            == request.auth.uid
+                        || (resource.data.get('deletedFor', {'_': true})
+                            is map
+                            && get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]
+                                in resource.data.deletedFor))));
         // Hard delete is sender-only: a participant must not be able to
         // erase the OTHER side's messages ("delete for me" uses the
         // deletedFor update above instead).
@@ -639,15 +899,47 @@ service cloud.firestore {
               || request.resource.data.requestId == null
               || (request.resource.data.requestId is string
                   && request.resource.data.requestId.size() <= 100))
+          // Accountability: senderId==auth alone used to let anyone
+          // notify ANY user (spam/phishing). Each cross-user type now
+          // requires a verifiable relation:
+          //  - 'message': both parties must be participants of the cited
+          //    conversation;
+          //  - 'donate-offer': the caller must have a REAL pledge on the
+          //    cited request AND the recipient must own that request;
+          //  - 'favourite': the caller's own favourites list must
+          //    actually contain the recipient;
+          //  - request lifecycle types ('request', 'watch', 'campaign',
+          //    'fulfilled', 'request-closed', 'expiry', 'info'):
+          //    requestOwnerId==auth AND the cited request's owner is
+          //    the caller (broadcast/owner flows);
+          //  - self-notifications (userId==auth) always allowed;
+          //  - 'announcement' is admin/console-only.
           && (request.resource.data.userId == request.auth.uid
-              || request.resource.data.get('senderId', null)
-                  == request.auth.uid
-              || (request.resource.data.get('requestOwnerId', null)
+              || (request.resource.data.type == 'message'
+                  && request.resource.data.conversationId is string
+                  && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participantIds
+                  && request.resource.data.userId in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participantIds)
+              || (request.resource.data.type == 'donate-offer'
+                  && request.resource.data.requestId is string
+                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
+                      == request.resource.data.userId
+                  && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)))
+              || (request.resource.data.type == 'favourite'
+                  && request.resource.data.get('senderId', null)
+                      == request.auth.uid
+                  && request.resource.data.userId is string
+                  && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('favourites', []).hasAny([request.resource.data.userId]))
+              || (request.resource.data.type in
+                      ['request', 'watch', 'campaign', 'fulfilled',
+                       'request-closed', 'expiry', 'info']
+                  && request.resource.data.get('requestOwnerId', null)
                       == request.auth.uid
                   && request.resource.data.get('requestId', null)
                       is string
                   && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
-                      == request.auth.uid));
+                      == request.auth.uid)
+              || (request.resource.data.type == 'announcement'
+                  && isAdmin()));
       // Only the recipient may mark notifications read — and only the
       // `read` flag may change. The request owner keeps delete rights
       // for cleanup but can no longer rewrite notification content.
@@ -670,6 +962,20 @@ service cloud.firestore {
           || resource.data.donorUid == request.auth.uid);
       allow create: if signedIn()
           && request.resource.data.requestOwnerId == request.auth.uid
+          // Doc id is bound to the rated pair — arbitrary extra rating
+          // docs (same donor, junk ids) are rejected.
+          && ratingId == request.resource.data.requestId + '_'
+              + request.resource.data.donorUid
+          && request.resource.data.keys().hasOnly([
+              'requestId', 'requestOwnerId', 'donorUid', 'donorName',
+              'stars', 'comment', 'createdAt'])
+          && (!('donorName' in request.resource.data)
+              || (request.resource.data.donorName is string
+                  && request.resource.data.donorName.size() <= 100))
+          && (!('comment' in request.resource.data)
+              || request.resource.data.comment == null
+              || (request.resource.data.comment is string
+                  && request.resource.data.comment.size() <= 1000))
           && request.resource.data.stars is int
           && request.resource.data.stars >= 1
           && request.resource.data.stars <= 5
@@ -708,11 +1014,13 @@ service cloud.firestore {
     }
 
     // ---- blood bank bookings (T4) ----------------------------------------
-    // Readable by signed-in users (the app only surfaces counts + the
-    // user's own booking). Created only by the booker; deletable only by
-    // the booker (cancel).
+    // Booking docs carry userName + bloodGroup + date — readable ONLY by
+    // the booker (myBookingStream filters userId==uid, which this rule
+    // can prove). Per-day demand counts come from booking_counts below
+    // so strangers never need list access to bookings.
     match /bookings/{bookingId} {
-      allow read: if signedIn();
+      allow read: if signedIn()
+          && resource.data.userId == request.auth.uid;
       allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.keys().hasOnly([
@@ -743,6 +1051,28 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if signedIn()
           && resource.data.userId == request.auth.uid;
+    }
+
+    // Per-bank-per-day booking counters ({bankId}_{dateKey}). Readable by
+    // any signed-in user (it's just a demand number). Written ONLY inside
+    // the same transaction/batch as the booking create/delete it mirrors —
+    // rules can't pair them, so writes are bounded to sane counts; a
+    // spoofed count only skews the "X bookings this day" hint.
+    match /booking_counts/{countId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+          && request.resource.data.keys().hasOnly([
+              'bankId', 'date', 'count', 'updatedAt'])
+          && request.resource.data.count is int
+          && request.resource.data.count >= 0
+          && request.resource.data.count <= 10000
+          && (!('bankId' in request.resource.data)
+              || (request.resource.data.bankId is string
+                  && request.resource.data.bankId.size() <= 100))
+          && (!('date' in request.resource.data)
+              || (request.resource.data.date is string
+                  && request.resource.data.date.size() <= 20));
+      allow delete: if false;
     }
 
     // ---- donor health logs (T6) -------------------------------------------
@@ -821,6 +1151,9 @@ service cloud.firestore {
           && request.resource.data.blockerId == request.auth.uid
           && request.resource.data.blockedId is string
           && request.resource.data.blockedId != request.auth.uid
+          // Field allowlist — junk keys can't be smuggled onto block docs.
+          && request.resource.data.keys().hasOnly([
+              'blockerId', 'blockedId', 'blockedName', 'createdAt'])
           // The blocked user must actually exist — junk block docs
           // (typo'd/ fabricated uids) are rejected.
           && exists(/databases/$(database)/documents/users/$(request.resource.data.blockedId))
@@ -865,7 +1198,17 @@ service cloud.firestore {
           && (!('requestId' in request.resource.data)
               || request.resource.data.requestId == null
               || (request.resource.data.requestId is string
-                  && request.resource.data.requestId.size() <= 100));
+                  && request.resource.data.requestId.size() <= 100))
+          // Relation checks: a report may only reference entities that
+          // actually exist — otherwise anyone could file reports against
+          // fabricated users/conversations/requests.
+          && exists(/databases/$(database)/documents/users/$(request.resource.data.reportedId))
+          && (!('conversationId' in request.resource.data)
+              || request.resource.data.conversationId == null
+              || exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)))
+          && (!('requestId' in request.resource.data)
+              || request.resource.data.requestId == null
+              || exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)));
       allow update, delete: if false;
     }
 
@@ -880,11 +1223,19 @@ service cloud.firestore {
       allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.requestId is string
+          && request.resource.data.keys().hasOnly([
+              'userId', 'requestId', 'createdAt'])
           && entryId == request.resource.data.requestId + '_'
               + request.auth.uid
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid));
+      // The client only ever re-sets the same three fields (idempotent
+      // repair) — pin them so an update can't rewrite requestId/userId.
       allow update: if signedIn()
-          && resource.data.userId == request.auth.uid;
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.requestId == resource.data.requestId
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['createdAt']);
       // The request owner may also remove index entries when deleting
       // their request (verified against the referenced request doc).
       allow delete: if signedIn() && (
@@ -982,6 +1333,24 @@ service cloud.firestore {
               && request.resource.data.count is int
               && request.resource.data.count
                   == resource.data.get('count', 0) + 1
+              && request.resource.data.count <= 10000
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['name'])
+                  || request.resource.data.name == null
+                  || (request.resource.data.name is string
+                      && request.resource.data.name.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['showOnLeaderboard'])
+                  || request.resource.data.showOnLeaderboard is bool)
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['uid'])
+                  || (request.resource.data.uid is string
+                      && request.resource.data.uid.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['month'])
+                  || (request.resource.data.month is string
+                      && request.resource.data.month
+                          .matches('^[0-9]{6}$')))
               && request.resource.data.requestId is string
               // Anti-replay: the same request cannot bump the counter
               // twice — each +1 must cite a different requestId.
@@ -1010,6 +1379,10 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
               'requestId', 'requestTitle', 'donorUid', 'donorName',
               'donorAvatarUrl', 'message', 'ownerId', 'createdAt'])
+          // Doc id is bound to the (request, donor) pair — junk-id docs
+          // can't bypass the one-note-per-donor invariant.
+          && thankId == request.resource.data.requestId + '_'
+              + request.resource.data.donorUid
           && (!('requestTitle' in request.resource.data)
               || (request.resource.data.requestTitle is string
                   && request.resource.data.requestTitle.size() <= 200))
@@ -1031,11 +1404,20 @@ service cloud.firestore {
       // Account deletion: the thanked donor may rewrite ONLY their display
       // name — and only to the fixed 'Deleted user' value; message and
       // every other field stay immutable.
-      allow update: if signedIn()
-          && resource.data.donorUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['donorName'])
-          && request.resource.data.donorName == 'Deleted user';
+      // The request owner may edit the note's message text only — every
+      // other field (requestId, donorUid, ownerId, createdAt...) is
+      // pinned by the diff check so the note can't be re-targeted.
+      allow update: if signedIn() && (
+          (resource.data.donorUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['donorName'])
+              && request.resource.data.donorName == 'Deleted user')
+          || (resource.data.ownerId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['message'])
+              && request.resource.data.message is string
+              && request.resource.data.message.size() > 0
+              && request.resource.data.message.size() <= 1000));
       // The request owner may delete thank-yous when deleting their request.
       allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
@@ -1119,10 +1501,12 @@ service cloud.firestore {
     }
 
     // ---- internal settings -------------------------------------------------
-    // Only the seed marker document is used; readable/writable by any
-    // signed-in user (the value itself is harmless).
+    // Seed markers are written ONLY by admin tooling (Admin SDK bypasses
+    // rules); the app never writes them. Read stays open for diagnostics.
     match /settings/{docId} {
-      allow read, write: if signedIn()
+      allow read: if signedIn()
+          && (docId == 'seeded' || docId == 'volunteers_seeded');
+      allow write: if isAdmin()
           && (docId == 'seeded' || docId == 'volunteers_seeded');
     }
 

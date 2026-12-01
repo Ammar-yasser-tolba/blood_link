@@ -89,8 +89,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       NotificationService.groupByDay(items);
                   return RefreshIndicator(
                     onRefresh: () async {
-                      // Streams are recreated on rebuild -> live reload.
-                      setState(() {});
+                      // Recreate the stream like the error-retry path —
+                      // a bare setState leaves the same live subscription.
+                      setState(() => _notificationsStream =
+                          NotificationService.notificationsStream());
                       await Future<void>.delayed(
                         const Duration(milliseconds: 300),
                       );

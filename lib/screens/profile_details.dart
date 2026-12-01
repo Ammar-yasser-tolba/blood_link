@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/user_model.dart';
@@ -103,9 +104,9 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
         city: s.city,
       );
     }
-    DateTime? dob;
-    final Object? rawDob = data['dateOfBirth'];
-    if (rawDob is String) dob = DateTime.tryParse(rawDob);
+    // parseStoredDate handles String ISO, Timestamp AND epoch values —
+    // a raw `is String` check silently dropped Timestamp DOBs.
+    final DateTime? dob = parseStoredDate(data['dateOfBirth']);
     return UserModel(
       name: (data['name'] as String?) ?? s.ownerName ?? s.title,
       email: (data['email'] as String?) ?? '',
