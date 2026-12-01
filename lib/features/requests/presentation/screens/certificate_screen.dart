@@ -15,7 +15,7 @@ import '../../../auth/presentation/providers/user_provider.dart';
 import '../../../../core/widgets/bl/bl_button.dart';
 import '../../../../core/widgets/bl/bl_card.dart';
 import '../../../../core/widgets/bl/bl_top_bar.dart';
-import '../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../core/widgets/blood_drop.dart';
 
 /// Donation certificate for one fulfilled donation record. Official
 /// styling (double border, seal, blood drop) built entirely from theme

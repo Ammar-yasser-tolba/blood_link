@@ -5,7 +5,7 @@ import '../../../../../../core/utils/meta_formatter.dart';
 import '../../../../../../core/theme/bl_theme.dart';
 import '../../../../../../l10n/app_strings.dart';
 import '../../../../../requests/data/models/blood_request_model.dart';
-import '../../../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../../../core/widgets/blood_drop.dart';
 
 /// Compact "Recent posts" tile (design 14.1 scrolled): tag chips on top,
 /// blood-group drop, request title (2 lines) and a hospital · city · time

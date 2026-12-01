@@ -6,7 +6,7 @@ import '../../utils/date_formatter.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../features/requests/data/models/blood_request_model.dart';
 import '../../../features/auth/presentation/models/user_model.dart';
-import '../../../features/donors/presentation/widgets/blood_drop.dart';
+import '../blood_drop.dart';
 import '../../../features/account/presentation/widgets/user_avatar.dart';
 import 'bl_chips.dart';
 import 'bl_top_bar.dart';

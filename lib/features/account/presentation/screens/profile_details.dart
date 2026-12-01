@@ -25,7 +25,7 @@ import '../../../community/presentation/widgets/empty_state_view.dart';
 import '../../../community/presentation/widgets/list_status_view.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/badge_chip.dart';
-import '../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../core/widgets/blood_drop.dart';
 import '../../../requests/data/services/blood_data_provider.dart';
 import '../../../requests/presentation/screens/create_request.dart';
 import 'donor_qr_card_screen.dart';

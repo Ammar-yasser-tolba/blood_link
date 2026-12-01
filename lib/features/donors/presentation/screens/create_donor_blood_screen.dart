@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../features/requests/data/core/donor_model.dart';
 import '../../../../core/theme/bl_colors.dart';
 import '../../../../l10n/app_strings.dart';
-import '../../../../core/models/donor_info_row_model.dart';
+import '../../../../core/models/mini_models.dart';
 import '../../../../features/auth/presentation/models/user_model.dart';
 import '../../../../features/auth/presentation/providers/user_provider.dart';
 import '../../../../features/requests/data/services/blood_data_provider.dart';

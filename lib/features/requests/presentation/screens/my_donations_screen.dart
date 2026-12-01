@@ -15,7 +15,7 @@ import '../widgets/health_log_dialog.dart';
 import '../../../../core/widgets/bl/bl_card.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../../core/widgets/bl/bl_top_bar.dart';
-import '../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../core/widgets/blood_drop.dart';
 import 'certificate_screen.dart';
 import '../../../community/presentation/widgets/empty_state_view.dart';
 import '../../../community/presentation/widgets/list_status_view.dart';

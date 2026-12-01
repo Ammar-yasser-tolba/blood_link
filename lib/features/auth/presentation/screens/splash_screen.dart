@@ -10,7 +10,7 @@ import '../../../community/presentation/screens/home/home_screen.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import 'login_screen.dart';
 import 'welcome_screen.dart';
-import '../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../core/widgets/blood_drop.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

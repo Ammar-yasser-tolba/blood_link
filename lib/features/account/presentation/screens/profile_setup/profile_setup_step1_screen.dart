@@ -13,7 +13,7 @@ import '../../../../auth/data/services/user_service.dart';
 import '../../../../../core/widgets/bl/bl_button.dart';
 import '../../../../../core/widgets/bl/bl_card.dart';
 import '../../../../../core/widgets/bl/bl_field.dart';
-import '../../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../../core/widgets/blood_drop.dart';
 import '../../../../community/presentation/screens/home/home_screen.dart';
 import 'profile_setup_step2_screen.dart';
 import 'widgets/profile_setup_page.dart';

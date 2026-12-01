@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../../../core/theme/bl_colors.dart';
 import '../../../../../../core/utils/meta_formatter.dart';
 import '../../../../../../core/theme/bl_theme.dart';
-import '../../../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../../../core/widgets/blood_drop.dart';
 import '../home_content.dart';
 import '../../../../../../l10n/app_strings.dart';
 

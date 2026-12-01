@@ -28,7 +28,7 @@ import '../../../../core/widgets/bl/bl_button.dart';
 import '../../../../core/widgets/bl/bl_card.dart';
 import '../../../../core/widgets/bl/bl_chips.dart';
 import '../../../../core/widgets/bl/bl_top_bar.dart';
-import '../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../core/widgets/blood_drop.dart';
 import '../../../account/presentation/widgets/user_avatar.dart';
 import '../../../chat/presentation/screens/chat_screen.dart';
 import '../screens/create_request.dart';

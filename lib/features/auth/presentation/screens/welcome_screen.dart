@@ -6,7 +6,7 @@ import '../../../../l10n/app_strings.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../../core/widgets/rtl_helpers.dart';
 import '../../../notifications/data/services/app_prefs.dart';
-import '../../../donors/presentation/widgets/blood_drop.dart';
+import '../../../../core/widgets/blood_drop.dart';
 import 'login_screen.dart';
 
 class Welcome extends StatefulWidget {

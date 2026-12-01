@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/bl_colors.dart';
 import '../../../../l10n/app_strings.dart';
-import '../../../../core/models/more_menu_item_model.dart';
+import '../../../../core/models/mini_models.dart';
 import '../../../../core/navigation/app_navigator.dart';
 import '../../../donors/presentation/screens/ambulance_screen.dart';
 import '../screens/announcements_screen.dart';
