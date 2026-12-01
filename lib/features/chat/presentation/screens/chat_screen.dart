@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -378,7 +377,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// [_deletedForMeIds] can't see those).
   Future<void> _verifyRescue(ChatMessage old) async {
     final String? convId = _conversationId;
-    final String? my = FirebaseAuth.instance.currentUser?.uid;
+    final String? my = context.read<UserProvider>().uid;
     if (convId == null || my == null || !mounted) return;
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore

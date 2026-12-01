@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -131,7 +130,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     if (item.isExpired) return false;
     final String? ownerId = item.ownerId;
     if (ownerId == null || ownerId.isEmpty) return false;
-    return ownerId != FirebaseAuth.instance.currentUser?.uid;
+    return ownerId != context.read<UserProvider>().uid;
   }
 
   /// Viewers (never the owner) may see the pledge area. Unlike
@@ -140,14 +139,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   bool _canShowPledgeArea(BloodRequestModel item) {
     final String? ownerId = item.ownerId;
     if (ownerId == null || ownerId.isEmpty) return false;
-    return ownerId != FirebaseAuth.instance.currentUser?.uid;
+    return ownerId != context.read<UserProvider>().uid;
   }
 
   bool _isOwner(BloodRequestModel item) {
     final String? ownerId = item.ownerId;
     return ownerId != null &&
         ownerId.isNotEmpty &&
-        ownerId == FirebaseAuth.instance.currentUser?.uid;
+        ownerId == context.read<UserProvider>().uid;
   }
 
   /// Owner lifecycle actions: Close/Reopen + Delete, each confirmed through
@@ -240,7 +239,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   Future<void> _onICanDonateInner(BloodRequestModel item) async {
     final String? requestId = item.id;
     final String? ownerId = item.ownerId;
-    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final String? myUid = context.read<UserProvider>().uid;
     if (requestId == null ||
         requestId.isEmpty ||
         ownerId == null ||

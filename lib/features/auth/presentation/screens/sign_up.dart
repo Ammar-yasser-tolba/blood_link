@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -125,7 +124,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     // Reload so the generated inviteCode lands in the provider + cache.
     try {
       await UserService.loadCurrentUser(_users);
-      await AppPrefs.setProfileCache(_users.profileCacheMap(ownerUid: FirebaseAuth.instance.currentUser?.uid));
+      await AppPrefs.setProfileCache(_users.profileCacheMap(ownerUid: _users.uid));
     } catch (e) {
       debugPrint('sign_up loadCurrentUser failed: $e');
     }

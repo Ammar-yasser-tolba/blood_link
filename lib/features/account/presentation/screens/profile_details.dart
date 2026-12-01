@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -350,7 +349,7 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
   /// never on an unlinked donor entry).
   bool get _canFavourite {
     final String? otherUid = _otherUid;
-    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final String? myUid = context.read<UserProvider>().uid;
     return widget.subject != null &&
         otherUid != null &&
         otherUid != myUid;
@@ -746,7 +745,7 @@ class _MyRequestsTab extends StatelessWidget {
     final BlColors c = context.bl;
     final String languageCode =
         Localizations.localeOf(context).languageCode;
-    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final String? myUid = context.read<UserProvider>().uid;
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final List<BloodRequestModel> mine = data.requests
         .where((BloodRequestModel r) => r.ownerId == myUid)

@@ -1,13 +1,19 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../../core/navigation/app_navigator.dart';
 import '../../../../l10n/app_strings.dart';
+import '../../../chat/presentation/screens/chat_screen.dart';
+import '../../../requests/data/models/blood_request_model.dart';
+import '../../../requests/data/services/blood_data_provider.dart';
+import '../../../requests/presentation/screens/post_details_screen.dart';
 import '../../data/services/app_prefs.dart';
 import '../../data/services/notification_service.dart';
 import 'in_app_banner.dart';
-import '../screens/notification_screen.dart';
 
 /// App-level notification banner listener (fix round 2, T3).
 ///
@@ -186,5 +192,122 @@ class InAppNotifier {
       });
       _pendingTimers.add(timer);
     }
+  }
+
+  /// FCM foreground display — wired to PushService.onForegroundMessage
+  /// from main() so the data layer never imports presentation code.
+  /// Shows the SAME in-app banner the Firestore notification would have
+  /// produced — never a duplicate system tray notification.
+  static void handleForegroundPush(RemoteMessage message) {
+    // Same gate _onItems applies — the FCM path used to bypass the
+    // user's notifications toggle when prefs/Firestore diverged.
+    if (!AppPrefs.notificationsEnabled) return;
+    final Map<String, dynamic> data = message.data;
+    final String title =
+        message.notification?.title ?? (data['title'] as String? ?? '');
+    final String body =
+        message.notification?.body ?? (data['body'] as String? ?? '');
+    final BuildContext? ctx = InAppBanner.navigatorKey?.currentContext;
+    if (ctx == null) return;
+    final String text = title.isEmpty
+        ? body
+        : body.isEmpty
+            ? title
+            : '$title — $body';
+    if (text.isEmpty) return;
+    // The same event also arrives via the Firestore notifications stream —
+    // mark it so this listener doesn't show a second banner.
+    noteExternallyBannered(data['notificationId'] as String?);
+    InAppBanner.show(
+      ctx,
+      message: text,
+      dedupeKey: 'p_${(data['notificationId'] as String?) ?? text}',
+      onTap: () => openPushData(data),
+    );
+  }
+
+  /// FCM tap / cold-start routing — wired to PushService.onPushOpen.
+  /// Maps an FCM `data` payload to the same target the in-app banner
+  /// uses (openNotificationTarget) — one routing table for both paths.
+  static void openPushData(Map<String, dynamic> data) {
+    final BuildContext? ctx = InAppBanner.navigatorKey?.currentContext;
+    if (ctx == null) return;
+    final AppNotification n = AppNotification(
+      id: (data['notificationId'] as String?) ?? '',
+      type: (data['type'] as String?) ?? 'info',
+      title: (data['title'] as String?) ?? '',
+      subtitle: (data['body'] as String?) ?? '',
+      time: '',
+      senderId: data['senderId'] as String?,
+      senderName: data['senderName'] as String?,
+      conversationId: data['conversationId'] as String?,
+      requestId: data['requestId'] as String?,
+    );
+    try {
+      openNotificationTarget(
+        ctx,
+        n,
+        navigator: InAppBanner.navigatorKey?.currentState,
+      );
+    } catch (e) {
+      // A payload with id:'' (or a stale route) used to surface as a
+      // caught-but-logged exception on every cold-start tap.
+      debugPrint('push route failed: $e');
+    }
+  }
+}
+
+/// Shared notification tap routing: marks the notification read, then opens
+/// the Chat screen for message-type notifications or Post Details for
+/// request-type ones. Used by the list tile and the Home banner.
+Future<void> openNotificationTarget(
+  BuildContext context,
+  AppNotification n, {
+  NavigatorState? navigator,
+}) async {
+  // Tapping a notification marks it read (the badge only counts unread).
+  NotificationService.markRead(n.id);
+  // When called from the app-level banner listener there is no screen
+  // context under the Navigator — navigate through the root
+  // NavigatorState instead (fix round 2, T3).
+  void pushScreen(Widget screen) {
+    if (navigator != null) {
+      navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
+    } else {
+      AppNavigator.push(context, screen);
+    }
+  }
+
+  if (n.type == 'message') {
+    // Flow: message/conversation -> Chat (36).
+    pushScreen(
+      ChatScreen(
+        conversationId: n.conversationId,
+        otherUserId: n.senderId,
+        otherName: n.senderName ?? t(context, 'User'),
+      ),
+    );
+    return;
+  }
+  if (n.type == 'request' || n.requestId != null) {
+    // Flow: Blood Request item -> Post Details (16). requestById only
+    // covers the newest-300 window — fall back to a direct doc fetch so
+    // notifications for older requests still open.
+    BloodRequestModel? request =
+        context.read<BloodDataProvider>().requestById(n.requestId);
+    request ??= await context
+        .read<BloodDataProvider>()
+        .fetchRequestById(n.requestId ?? '');
+    if (!context.mounted) return;
+    if (request == null) {
+      // The request was deleted — never open a broken screen.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t(context, 'This request is no longer available')),
+        ),
+      );
+      return;
+    }
+    pushScreen(PostDetailsScreen(request: request));
   }
 }

@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../core/theme/bl_colors.dart';
 import '../../../../l10n/app_strings.dart';
@@ -9,6 +9,7 @@ import '../../../../core/widgets/bl/bl_top_bar.dart';
 import '../../../community/presentation/widgets/empty_state_view.dart';
 import '../../../community/presentation/widgets/list_status_view.dart';
 import '../../../account/presentation/widgets/user_avatar.dart';
+import '../../../auth/presentation/providers/user_provider.dart';
 
 /// Monthly leaderboard: top donors of the current month by completed
 /// donations. Only donors who kept "Show me on the leaderboard" enabled
@@ -31,7 +32,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final String? myUid = context.read<UserProvider>().uid;
 
     return Scaffold(
       backgroundColor: c.background,

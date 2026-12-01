@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -267,7 +266,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
   Future<bool?> _pledge(BloodRequestModel request) async {
     final String? requestId = request.id;
     final String? ownerId = request.ownerId;
-    final String? myUid = FirebaseAuth.instance.currentUser?.uid;
+    final String? myUid = context.read<UserProvider>().uid;
     if (requestId == null ||
         requestId.isEmpty ||
         ownerId == null ||
@@ -378,7 +377,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
     // Privacy: only the campaign OWNER may see who pledged — names,
     // avatars and pledge rows. Everyone else gets the count only.
     final bool isOwner = r.ownerId != null &&
-        r.ownerId == FirebaseAuth.instance.currentUser?.uid;
+        r.ownerId == context.read<UserProvider>().uid;
 
     return Scaffold(
       backgroundColor: c.background,

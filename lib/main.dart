@@ -201,6 +201,11 @@ class _NotifierStarterState extends State<_NotifierStarter> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       InAppNotifier.start(context);
+      // FCM UI hooks — push_service (data layer) must not import
+      // presentation code, so foreground display + tap routing are
+      // injected here from the presentation side.
+      PushService.onForegroundMessage = InAppNotifier.handleForegroundPush;
+      PushService.onPushOpen = InAppNotifier.openPushData;
       // FCM: permission prompt + token upload + message listeners.
       // Fire-and-forget — push is best-effort and must never block UI.
       unawaited(PushService.init());

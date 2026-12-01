@@ -1,16 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import '../../../../core/navigation/app_navigator.dart';
 import '../../../../core/widgets/bl/bl_top_bar.dart';
 import '../../../../l10n/app_strings.dart';
-import '../../../chat/presentation/screens/chat_screen.dart';
 import '../../../community/presentation/widgets/empty_state_view.dart';
 import '../../../community/presentation/widgets/list_status_view.dart';
-import '../../../requests/data/models/blood_request_model.dart';
-import '../../../requests/data/services/blood_data_provider.dart';
-import '../../../requests/presentation/screens/post_details_screen.dart';
 import '../../data/services/notification_service.dart';
+import '../services/in_app_notifier.dart';
 import '../widgets/notification_widgets.dart';
 
 /// Notification list backed by the Firestore `notifications` collection
@@ -158,57 +153,4 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 }
 
-/// Shared notification tap routing: marks the notification read, then opens
-/// the Chat screen for message-type notifications or Post Details for
-/// request-type ones. Used by the list tile and the Home banner.
-Future<void> openNotificationTarget(
-  BuildContext context,
-  AppNotification n, {
-  NavigatorState? navigator,
-}) async {
-  // Tapping a notification marks it read (the badge only counts unread).
-  NotificationService.markRead(n.id);
-  // When called from the app-level banner listener there is no screen
-  // context under the Navigator — navigate through the root
-  // NavigatorState instead (fix round 2, T3).
-  void pushScreen(Widget screen) {
-    if (navigator != null) {
-      navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
-    } else {
-      AppNavigator.push(context, screen);
-    }
-  }
 
-  if (n.type == 'message') {
-    // Flow: message/conversation -> Chat (36).
-    pushScreen(
-      ChatScreen(
-        conversationId: n.conversationId,
-        otherUserId: n.senderId,
-        otherName: n.senderName ?? t(context, 'User'),
-      ),
-    );
-    return;
-  }
-  if (n.type == 'request' || n.requestId != null) {
-    // Flow: Blood Request item -> Post Details (16). requestById only
-    // covers the newest-300 window — fall back to a direct doc fetch so
-    // notifications for older requests still open.
-    BloodRequestModel? request =
-        context.read<BloodDataProvider>().requestById(n.requestId);
-    request ??= await context
-        .read<BloodDataProvider>()
-        .fetchRequestById(n.requestId ?? '');
-    if (!context.mounted) return;
-    if (request == null) {
-      // The request was deleted — never open a broken screen.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t(context, 'This request is no longer available')),
-        ),
-      );
-      return;
-    }
-    pushScreen(PostDetailsScreen(request: request));
-  }
-}

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +46,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   /// Prefers the deterministic donors/{uid} doc — duplicate/stale legacy
   /// docs used to hydrate the schedule from whichever came first.
   DonorModel? _ownDonor(BuildContext context) {
-    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    final String? uid = context.read<UserProvider>().uid;
     if (uid == null) return null;
     DonorModel? fallback;
     for (final DonorModel d

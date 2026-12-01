@@ -9,11 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../assistant/data/core/constants/assistant_config.dart';
-import '../../presentation/screens/notification_screen.dart';
 import 'app_prefs.dart';
-import '../../presentation/services/in_app_banner.dart';
-import '../../presentation/services/in_app_notifier.dart';
-import 'notification_service.dart';
 
 /// FCM push notifications (issues 12+13).
 ///
@@ -38,6 +34,12 @@ class PushService {
   static bool _started = false;
   static bool _permDone = false;
 
+  /// Presentation hooks wired once from main(): this data-layer service
+  /// must not import UI code, so foreground display and tap routing are
+  /// injected (see InAppNotifier.handleForegroundPush / openPushData).
+  static void Function(RemoteMessage message)? onForegroundMessage;
+  static void Function(Map<String, dynamic> data)? onPushOpen;
+
   /// Call once after Firebase init (app start). Safe to call again —
   /// a failed permission/token attempt leaves [_permDone] false so the
   /// next call retries ONLY that part (listeners are never doubled).
@@ -49,9 +51,10 @@ class PushService {
       // so no subscription handles need to be stored.
       // ignore: deprecated_member_use
       _messaging.onTokenRefresh.listen((String t) => _saveToken(t));
-      FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+      FirebaseMessaging.onMessage
+          .listen((RemoteMessage m) => onForegroundMessage?.call(m));
       FirebaseMessaging.onMessageOpenedApp
-          .listen((RemoteMessage m) => PushRouter.open(m.data));
+          .listen((RemoteMessage m) => onPushOpen?.call(m.data));
       // Re-save the token whenever a session appears — init can run
       // before Firebase Auth finishes restoring the persisted user.
       FirebaseAuth.instance.authStateChanges().listen((User? u) {
@@ -87,7 +90,7 @@ class PushService {
       if (initial != null) {
         // Defer one frame so the navigator/providers are mounted.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          PushRouter.open(initial.data);
+          onPushOpen?.call(initial.data);
         });
       }
     } catch (e) {
@@ -201,39 +204,6 @@ class PushService {
     }
   }
 
-  /// Foreground display: show the SAME in-app banner the Firestore
-  /// notification would have produced — never a duplicate system tray
-  /// notification while the app is open.
-  static void _onForegroundMessage(RemoteMessage message) {
-    // Same gate InAppNotifier applies — the FCM path used to bypass the
-    // user's notifications toggle when prefs/Firestore diverged.
-    if (!AppPrefs.notificationsEnabled) return;
-    final Map<String, dynamic> data = message.data;
-    final String title =
-        message.notification?.title ?? (data['title'] as String? ?? '');
-    final String body =
-        message.notification?.body ?? (data['body'] as String? ?? '');
-    final BuildContext? ctx = InAppBanner.navigatorKey?.currentContext;
-    if (ctx == null) return;
-    final String text = title.isEmpty
-        ? body
-        : body.isEmpty
-            ? title
-            : '$title — $body';
-    if (text.isEmpty) return;
-    // The same event also arrives via the Firestore notifications stream —
-    // mark it so InAppNotifier doesn't show a second banner.
-    InAppNotifier.noteExternallyBannered(
-        data['notificationId'] as String?);
-    InAppBanner.show(
-      ctx,
-      message: text,
-      dedupeKey:
-          'p_${(data['notificationId'] as String?) ?? text}',
-      onTap: () => PushRouter.open(data),
-    );
-  }
-
   /// Server trigger — POST /push on the app backend. Called only from
   /// NotificationService AFTER all in-app rules passed. Fire-and-forget:
   /// every failure is swallowed, pushes are best-effort.
@@ -297,35 +267,4 @@ class PushService {
   }
 }
 
-/// Maps an FCM `data` payload to the same target the in-app banner
-/// uses (openNotificationTarget) — one routing table for both paths.
-class PushRouter {
-  PushRouter._();
 
-  static void open(Map<String, dynamic> data) {
-    final BuildContext? ctx = InAppBanner.navigatorKey?.currentContext;
-    if (ctx == null) return;
-    final AppNotification n = AppNotification(
-      id: (data['notificationId'] as String?) ?? '',
-      type: (data['type'] as String?) ?? 'info',
-      title: (data['title'] as String?) ?? '',
-      subtitle: (data['body'] as String?) ?? '',
-      time: '',
-      senderId: data['senderId'] as String?,
-      senderName: data['senderName'] as String?,
-      conversationId: data['conversationId'] as String?,
-      requestId: data['requestId'] as String?,
-    );
-    try {
-      openNotificationTarget(
-        ctx,
-        n,
-        navigator: InAppBanner.navigatorKey?.currentState,
-      );
-    } catch (e) {
-      // A payload with id:'' (or a stale route) used to surface as a
-      // caught-but-logged exception on every cold-start tap.
-      debugPrint('push route failed: $e');
-    }
-  }
-}
