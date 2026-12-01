@@ -87,6 +87,7 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
   }
 
   Future<void> _iHaveVerified() async {
+    if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _busy = true;

@@ -46,6 +46,7 @@ DateTime? parseStoredDate(Object? v) {
   if (v is DateTime) return v;
   if (v is String) return DateTime.tryParse(v);
   if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+  if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
   return null;
 }
 

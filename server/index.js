@@ -659,10 +659,49 @@ app.post(BASE + '/account/delete', async (req, res) => {
       console.error('booking cleanup failed:', e);
     }
 
+    // Owed pledgedUnits decrements: a pledge_cancels tombstone whose
+    // pledge doc is already gone means a mid-cancel crash left the
+    // counter +1 with the -1 still owed (client fallback does the same
+    // sweep). MUST run before the pledge docs below are deleted —
+    // afterwards every tombstone would look owed and double-decrement.
+    try {
+      const tombs = await db
+        .collection('pledge_cancels')
+        .where('userId', '==', uid)
+        .get();
+      for (const t of tombs.docs) {
+        const rid = typeof t.data()?.requestId === 'string'
+          ? t.data().requestId
+          : '';
+        if (!rid) continue;
+        try {
+          const pledgeSnap = await db
+            .collection('requests')
+            .doc(rid)
+            .collection('pledges')
+            .doc(uid)
+            .get();
+          if (pledgeSnap.exists) continue; // live pledge — handled below
+          const reqSnap = await db.collection('requests').doc(rid).get();
+          if (reqSnap.exists) {
+            await reqSnap.ref.set(
+              { pledgedUnits: FieldValue.increment(-1) },
+              { merge: true },
+            );
+          }
+        } catch (e) {
+          console.error('owed decrement ' + t.ref.path + ':', e);
+        }
+      }
+    } catch (e) {
+      console.error('pledge_cancels sweep failed:', e);
+    }
+
     // Authored content + personal data keyed by a userId-ish field.
     for (const [col, field] of [
       ['pledge_index', 'userId'],
       ['pledge_cancels', 'userId'],
+      ['pledge_counts', 'userId'],
       ['watches', 'userId'],
       ['bookings', 'userId'],
       ['health_logs', 'userId'],
@@ -779,9 +818,9 @@ app.post(BASE + '/account/delete', async (req, res) => {
     // request deletion (top-level docs), and their free-text
     // comment/message is their own writing — anonymize the author and
     // clear the text. donorName belongs to the rated donor and stays.
-    for (const [col, field] of [
-      ['ratings', 'requestOwnerId'],
-      ['thank_yous', 'ownerId'],
+    for (const [col, field, textField] of [
+      ['ratings', 'requestOwnerId', 'comment'],
+      ['thank_yous', 'ownerId', 'message'],
     ]) {
       const snap = await db.collection(col).where(field, '==', uid).get();
       for (let i = 0; i < snap.docs.length; i += 400) {
@@ -789,8 +828,7 @@ app.post(BASE + '/account/delete', async (req, res) => {
         snap.docs.slice(i, i + 400).forEach((d) =>
           batch.update(d.ref, {
             [field]: 'deleted-user',
-            comment: '',
-            message: '',
+            [textField]: '',
           }),
         );
         await batch.commit();
@@ -812,7 +850,8 @@ app.post(BASE + '/account/delete', async (req, res) => {
       }
     }
     // Notifications the user SENT to others still carry senderName
-    // (real-name PII) — anonymize it; the dead senderId is harmless.
+    // (real-name PII) and body text that can embed their name —
+    // anonymize both; the dead senderId is harmless.
     {
       const snap = await db
         .collection('notifications')
@@ -821,7 +860,10 @@ app.post(BASE + '/account/delete', async (req, res) => {
       for (let i = 0; i < snap.docs.length; i += 400) {
         const batch = db.batch();
         snap.docs.slice(i, i + 400).forEach((d) =>
-          batch.update(d.ref, { senderName: 'Deleted user' }),
+          batch.update(d.ref, {
+            senderName: 'Deleted user',
+            body: '',
+          }),
         );
         await batch.commit();
       }

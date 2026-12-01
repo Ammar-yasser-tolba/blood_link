@@ -29,8 +29,9 @@ void main() {
 
     test('mobile enforces 11 digits and 01 prefix', () {
       expect(AppValidators.mobile('0101234567'),
-          'Mobile number must be 11 digits');
-      expect(AppValidators.mobile('02012345678'), 'Invalid number');
+          'Enter a valid 11-digit mobile number');
+      expect(AppValidators.mobile('02012345678'),
+          'Enter a valid 11-digit mobile number');
       expect(AppValidators.mobile('01012345678'), isNull);
       expect(AppValidators.mobile('01234567890'), isNull);
     });

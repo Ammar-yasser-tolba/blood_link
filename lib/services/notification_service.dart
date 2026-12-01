@@ -187,17 +187,23 @@ class NotificationService {
       final String safeBody = body.length > 950
           ? '${body.substring(0, 947)}...'
           : body;
-      // Deterministic ids for relation-bound types: 'favourite' and
-      // 'donate-offer' describe ONE relation (favourite edge / pledge on
-      // a request), so a re-write can only ever update the same doc —
-      // a modified client can no longer mint unlimited notification
-      // docs (in-app spam) for the same relation. 'message'/'request'/
-      // broadcasts stay random — each event is legitimately unique.
-      final bool dedupeable = type == 'favourite' || type == 'donate-offer';
+      // Deterministic ids for EVERY relation-bound type: each describes
+      // ONE relation/event, so a re-write can only ever update the same
+      // doc — a modified client can no longer mint unlimited notification
+      // docs (in-app spam + push relay) per relation. The rules bind
+      // notificationId to these exact patterns.
+      final String? dedupeId = switch (type) {
+        'favourite' || 'donate-offer' =>
+          '${type}_${senderId ?? ''}_${userId}_${requestId ?? ''}',
+        'message' => 'message_${conversationId ?? ''}_${senderId ?? ''}',
+        'fulfilled' || 'request-closed' || 'request' || 'campaign' =>
+          '${type}_${requestId ?? ''}_$userId',
+        'watch' => 'watch_${watchId ?? ''}_${requestId ?? ''}',
+        _ => null,
+      };
+      final bool dedupeable = dedupeId != null;
       final DocumentReference<Map<String, dynamic>> docRef = dedupeable
-          ? _db
-              .collection('notifications')
-              .doc('${type}_${senderId ?? ''}_${userId}_${requestId ?? ''}')
+          ? _db.collection('notifications').doc(dedupeId)
           : _db.collection('notifications').doc();
       // NO pre-read: the recipient can't read a doc addressed to
       // someone else (and a missing doc is denied too), so docRef.get()
@@ -229,8 +235,20 @@ class NotificationService {
           debugPrint('notify write failed: $e');
           return;
         }
-        // dedupeable: doc already exists — already notified; the push
-        // below still fires for legit re-events.
+        // A denied write is USUALLY "doc already exists" (legit
+        // re-event), but the rules also deny when the relation is
+        // GONE (unfriended, pledge cancelled, request fulfilled) —
+        // pushing then would send a phantom notification with no
+        // in-app record. Re-validate the relation before pushing.
+        if (!await _relationStillValid(
+          type: type,
+          userId: userId,
+          conversationId: conversationId,
+          requestId: requestId,
+          watchId: watchId,
+        )) {
+          return;
+        }
       }
       // FCM push (issues 12+13): reached ONLY after every in-app rule
       // above passed — same prefs/blocks/active-chat suppression apply.
@@ -250,6 +268,101 @@ class NotificationService {
       ));
     } catch (e) {
       debugPrint('notify failed: $e');
+    }
+  }
+
+  /// Re-checks that the relation behind a dedupeable notification still
+  /// exists after a denied (already-written) doc — prevents phantom
+  /// pushes when the relation was torn down between the action and
+  /// this unawaited notify. Any read error counts as "still valid" so a
+  /// transient failure never swallows a legit re-event push.
+  static Future<bool> _relationStillValid({
+    required String type,
+    required String userId,
+    String? conversationId,
+    String? requestId,
+    String? watchId,
+  }) async {
+    try {
+      switch (type) {
+        case 'message':
+          if (conversationId == null || conversationId.isEmpty) {
+            return false;
+          }
+          final DocumentSnapshot<Map<String, dynamic>> conv =
+              await _db.collection('conversations').doc(conversationId).get();
+          final List<dynamic> ids =
+              conv.data()?['participantIds'] is List
+                  ? conv.data()!['participantIds'] as List
+                  : const [];
+          final String? me = _myUid;
+          return conv.exists &&
+              me != null &&
+              ids.contains(me) &&
+              ids.contains(userId);
+        case 'donate-offer':
+          if (requestId == null || requestId.isEmpty) return false;
+          final DocumentSnapshot<Map<String, dynamic>> req =
+              await _db.collection('requests').doc(requestId).get();
+          final String? me = _myUid;
+          return req.exists &&
+              req.data()?['status'] == 'open' &&
+              me != null &&
+              await _db
+                  .collection('requests')
+                  .doc(requestId)
+                  .collection('pledges')
+                  .doc(me)
+                  .get()
+                  .then((DocumentSnapshot<Map<String, dynamic>> d) =>
+                      d.exists);
+        case 'favourite':
+          final DocumentSnapshot<Map<String, dynamic>> me =
+              await _db.collection('users').doc(_myUid ?? '').get();
+          final List<dynamic> favs =
+              me.data()?['favourites'] is List
+                  ? me.data()!['favourites'] as List
+                  : const [];
+          return favs.contains(userId);
+        case 'fulfilled' || 'request-closed':
+          if (requestId == null || requestId.isEmpty) return false;
+          final DocumentSnapshot<Map<String, dynamic>> pledge =
+              await _db
+                  .collection('requests')
+                  .doc(requestId)
+                  .collection('pledges')
+                  .doc(userId)
+                  .get();
+          return pledge.exists;
+        case 'request' || 'campaign':
+          if (requestId == null || requestId.isEmpty) return false;
+          final DocumentSnapshot<Map<String, dynamic>> req =
+              await _db.collection('requests').doc(requestId).get();
+          return req.exists && req.data()?['status'] == 'open';
+        case 'watch':
+          if (watchId == null ||
+              watchId.isEmpty ||
+              requestId == null ||
+              requestId.isEmpty) {
+            return false;
+          }
+          final List<dynamic> results = await Future.wait(<Future<dynamic>>[
+            _db.collection('watches').doc(watchId).get(),
+            _db.collection('requests').doc(requestId).get(),
+          ]);
+          final DocumentSnapshot<Map<String, dynamic>> w =
+              results[0] as DocumentSnapshot<Map<String, dynamic>>;
+          final DocumentSnapshot<Map<String, dynamic>> r =
+              results[1] as DocumentSnapshot<Map<String, dynamic>>;
+          return w.exists &&
+              w.data()?['userId'] == userId &&
+              r.exists &&
+              r.data()?['status'] == 'open';
+        default:
+          return true;
+      }
+    } catch (_) {
+      return true; // transient read failure — don't swallow legit pushes
     }
   }
 
@@ -389,8 +502,12 @@ class NotificationService {
         if (userCity != gov) continue;
         // F22: skip recipients who muted this notification category.
         if (!_docAllows(doc.data(), type)) continue;
-        final DocumentReference<Map<String, dynamic>> notifRef =
-            _db.collection('notifications').doc();
+        // Deterministic id — the rules bind broadcast notifications to
+        // {type}_{requestId}_{recipientUid} so one request can alert a
+        // recipient at most once.
+        final DocumentReference<Map<String, dynamic>> notifRef = _db
+            .collection('notifications')
+            .doc('${type}_${requestId ?? ''}_${doc.id}');
         payloads[notifRef.id] = <String, dynamic>{
           'userId': doc.id,
           'type': type,

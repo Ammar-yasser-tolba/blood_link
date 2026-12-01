@@ -413,6 +413,7 @@ class _AiChatScreenState extends State<AiChatScreen>
       }
       return;
     }
+    if (!mounted) return;
     _beforeListenText = _controller.text;
     // listen() returns Future<dynamic> resolving to nothing — its result
     // is NOT a bool; check isListening after awaiting instead.

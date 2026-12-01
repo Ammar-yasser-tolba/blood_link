@@ -174,7 +174,20 @@ class RatingService {
         if (snap.docs.isEmpty) return false;
         ref = snap.docs.first.reference;
       }
-      await ref.set(<String, dynamic>{
+      // Exactly-once token on the rating doc itself: the rules check
+      // aggregateCounted == unset before allowing the donor aggregate
+      // bump, and this batch flips it atomically with the bump — the
+      // lastRatingRequestId-alternation replay is closed.
+      final DocumentReference<Map<String, dynamic>> ratingRef =
+          _col.doc('${requestId}_$donorUid');
+      final DocumentSnapshot<Map<String, dynamic>> ratingSnap =
+          await ratingRef.get();
+      if (ratingSnap.data()?['aggregateCounted'] == true) return true;
+      final WriteBatch batch = _db.batch();
+      batch.update(ratingRef, <String, dynamic>{
+        'aggregateCounted': true,
+      });
+      batch.set(ref, <String, dynamic>{
         'ratingSum': FieldValue.increment(deltaSum),
         'ratingCount': FieldValue.increment(deltaCount),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -182,6 +195,7 @@ class RatingService {
         // fulfilled request the caller owns.
         'lastRatingRequestId': requestId,
       }, SetOptions(merge: true));
+      await batch.commit();
       return true;
     } catch (e) {
       debugPrint('rating aggregate failed: $e');

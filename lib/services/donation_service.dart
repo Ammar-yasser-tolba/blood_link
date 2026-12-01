@@ -142,10 +142,20 @@ class DonationService {
               await tx.get(userRef);
           final DocumentSnapshot<Map<String, dynamic>> boardSnap =
               await tx.get(boardRef);
+          // The donation doc itself must be read too — its
+          // aggregateCounted flag is the exactly-once token the rules
+          // check (committed state only, so the flip below is invisible
+          // to THIS tx's rule evaluation but blocks every later replay).
+          final DocumentSnapshot<Map<String, dynamic>> donationSnap =
+              await tx.get(donationRef);
+          final bool aggregatesPending =
+              donationSnap.data()?['aggregateCounted'] != true;
           // Donor stamp — idempotent per request via
-          // lastDonationRequestId. Only when a donor doc actually
+          // lastDonationRequestId AND the donation doc's
+          // aggregateCounted flag. Only when a donor doc actually
           // exists; a missing doc means nothing to stamp.
-          if (donorSnap.exists &&
+          if (aggregatesPending &&
+              donorSnap.exists &&
               donorSnap.data()?['lastDonationRequestId'] != requestId) {
             tx.set(donorRef, <String, dynamic>{
               'lastDonationAt': FieldValue.serverTimestamp(),
@@ -160,6 +170,7 @@ class DonationService {
           final bool show =
               userSnap.data()?['leaderboardOptIn'] as bool? ?? true;
           final bool alreadyCounted =
+              !aggregatesPending ||
               boardSnap.data()?['requestId'] == requestId;
           if (!alreadyCounted) {
             tx.set(boardRef, <String, dynamic>{
@@ -172,6 +183,16 @@ class DonationService {
               'markedByUid': markedByUid,
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
+          }
+          // Flip the exactly-once token unconditionally: the tx is
+          // atomic, so reaching this point means every pending aggregate
+          // wrote (or was already counted). Legacy donations counted
+          // before this flag existed get it stamped here too, closing
+          // the lastDonationRequestId-alternation replay on them.
+          if (aggregatesPending) {
+            tx.update(donationRef, <String, dynamic>{
+              'aggregateCounted': true,
+            });
           }
         });
       } catch (e) {
@@ -203,6 +224,10 @@ class DonationService {
           .doc(requestId)
           .get();
       if (!donation.exists) return true;
+      // Exactly-once token: if the aggregate flip already committed,
+      // the donor/leaderboard counts were already applied — re-stamping
+      // would double-count (and the rules now deny it anyway).
+      if (donation.data()?['aggregateCounted'] == true) return true;
       // Prefer the deterministic donors/{uid} doc; fall back to a legacy
       // random-id doc for pre-migration entries.
       DocumentReference<Map<String, dynamic>>? ref =
@@ -225,7 +250,14 @@ class DonationService {
       if (donorSnap.data()?['lastDonationRequestId'] == requestId) {
         return true;
       }
-      await ref.set(<String, dynamic>{
+      // Flip aggregateCounted in the SAME batch as the donor stamp —
+      // the rules verify the flag is still unset (committed state), so
+      // this batch can only ever count the donation once.
+      final WriteBatch batch = _db.batch();
+      batch.update(donation.reference, <String, dynamic>{
+        'aggregateCounted': true,
+      });
+      batch.set(ref, <String, dynamic>{
         'lastDonationAt': FieldValue.serverTimestamp(),
         // The rules bind this stamp to a specific fulfilled request —
         // they verify the donation record for it exists.
@@ -235,6 +267,7 @@ class DonationService {
         'donationCount': FieldValue.increment(1),
         'verifiedDonor': true,
       }, SetOptions(merge: true));
+      await batch.commit();
       return true;
     } catch (e) {
       debugPrint('stampLastDonation failed: $e');
