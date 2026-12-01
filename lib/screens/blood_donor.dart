@@ -192,9 +192,12 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  // Static indicator, not a control: donor ordering is
+                  // always city-first ("nearest"), so a swap-vert icon
+                  // implied a sort menu that doesn't exist.
                   BlFilterPill(
                     label: t(context, 'Nearest'),
-                    icon: Icons.swap_vert,
+                    selected: true,
                   ),
                 ],
               ),

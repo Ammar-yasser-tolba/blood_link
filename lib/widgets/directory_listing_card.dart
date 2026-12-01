@@ -43,6 +43,13 @@ class DirectoryListingCard extends StatelessWidget {
               width: 56,
               height: 56,
               fit: BoxFit.cover,
+              // A missing/renamed asset must degrade to an empty tile,
+              // not throw and take down the whole directory.
+              errorBuilder: (context, error, stackTrace) => Container(
+                width: 56,
+                height: 56,
+                color: context.bl.avatarFallback,
+              ),
             ),
           ),
           const SizedBox(width: 14),

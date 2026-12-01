@@ -154,16 +154,22 @@ async function main() {
   const app = initializeApp({ credential: cert(require(keyPath)) });
   const db = getFirestore(app);
 
+  // Preserve createdAt on re-runs: overwrite content but keep the
+  // original timestamp so re-seeding doesn't churn every doc's date.
+  const snap = await db.collection('health_tips').get();
+  const existing = new Map(snap.docs.map((d) => [d.id, d.data()]));
+
   const batch = db.batch();
   for (const tip of TIPS) {
     const ref = db.collection('health_tips').doc(tip.id);
+    const prev = existing.get(tip.id);
     batch.set(ref, {
       title: tip.title,
       titleAr: tip.titleAr,
       body: tip.body,
       bodyAr: tip.bodyAr,
       category: tip.category,
-      createdAt: FieldValue.serverTimestamp(),
+      createdAt: prev?.createdAt ?? FieldValue.serverTimestamp(),
     });
   }
   await batch.commit();

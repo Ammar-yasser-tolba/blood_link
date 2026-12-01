@@ -9,6 +9,7 @@ import '../models/user_model.dart';
 import '../providers/user_provider.dart';
 import 'app_prefs.dart';
 import 'notification_service.dart';
+import 'push_service.dart';
 
 /// Firestore access for the `users` collection (doc id = uid).
 ///
@@ -86,6 +87,10 @@ class UserService {
       }
       await _col.doc(id).set(data, SetOptions(merge: true));
       _forgetUserDoc(id);
+      // The profile doc now exists — persist any FCM token that was
+      // fetched before it (the pre-profile write is intentionally
+      // dropped to avoid ghost users docs).
+      unawaited(PushService.refreshToken());
     } catch (e) {
       debugPrint('createUserDoc failed: $e');
     }

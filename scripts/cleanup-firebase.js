@@ -41,16 +41,21 @@ function findKey() {
   throw new Error(`No service-account JSON for ${PROJECT_ID} found`);
 }
 
+// Fully recursive delete: walks subcollections to ANY depth (a fixed
+// one-level walk silently leaves grandchildren behind).
+async function deleteDocTree(ref) {
+  for (const c of await ref.listCollections()) {
+    const snap = await c.get();
+    for (const d of snap.docs) await deleteDocTree(d.ref);
+  }
+  await ref.delete();
+}
+
 async function deleteCollection(db, col) {
-  // Recursive delete: handles subcollections (conversations/messages).
   const snap = await db.collection(col).get();
   let n = 0;
   for (const doc of snap.docs) {
-    for (const c of await doc.ref.listCollections()) {
-      const subSnap = await c.get();
-      for (const sd of subSnap.docs) await sd.ref.delete();
-    }
-    await doc.ref.delete();
+    await deleteDocTree(doc.ref);
     n++;
   }
   console.log(`  ${col}: deleted ${n} doc(s)`);
@@ -64,7 +69,10 @@ async function main() {
   const app = initializeApp({
     credential: cert(sa),
     projectId: PROJECT_ID,
-    storageBucket: `${PROJECT_ID}.appspot.com`,
+    // New Firebase projects use the .firebasestorage.app domain; the
+    // legacy .appspot.com bucket doesn't exist for them and getFiles
+    // would silently return nothing.
+    storageBucket: `${PROJECT_ID}.firebasestorage.app`,
   });
   const db = getFirestore(app);
   const bucket = getStorage(app).bucket();
@@ -105,8 +113,15 @@ async function main() {
     const agg = await db.collection(col).count().get();
     console.log(`  ${col}: ${agg.data().count} doc(s) remaining`);
   }
-  const remaining = await getAuth(app).listUsers(1000);
-  console.log(`  auth users remaining: ${remaining.users.length}`);
+  // Paginate the verify too — listUsers only returns the first page.
+  let remainingAuth = 0;
+  let vToken;
+  do {
+    const page = await getAuth(app).listUsers(1000, vToken);
+    remainingAuth += page.users.length;
+    vToken = page.pageToken;
+  } while (vToken);
+  console.log(`  auth users remaining: ${remainingAuth}`);
   console.log('DONE');
   process.exit(0);
 }

@@ -44,6 +44,13 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialSelection;
+    // Programmatic text changes (clear button, autofill, tests) must
+    // refresh the filtered list — onChanged alone misses them.
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  void _onSearchChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -53,20 +60,23 @@ class _OptionPickerScreenState extends State<OptionPickerScreen> {
     super.dispose();
   }
 
-  List<String> get _visibleOptions {
+  List<String> _visibleOptions(BuildContext context) {
     final String query = BloodDataService.normalizeArabic(
         _searchController.text);
     if (query.isEmpty) return widget.options;
-    return widget.options
-        .where((String option) =>
-            BloodDataService.normalizeArabic(option).contains(query))
-        .toList(growable: false);
+    return widget.options.where((String option) {
+      // Match BOTH the stored English value and its localized display
+      // name — 'القاهرة' must find 'Cairo' in the Arabic UI.
+      final String haystack = BloodDataService.normalizeArabic(
+          '$option ${t(context, option)}');
+      return haystack.contains(query);
+    }).toList(growable: false);
   }
 
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
-    final List<String> options = _visibleOptions;
+    final List<String> options = _visibleOptions(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
@@ -146,6 +147,10 @@ class _UserReportDialogState extends State<UserReportDialog> {
               controller: _details,
               label: t(context, 'Details (optional)'),
               maxLines: 3,
+              // Bound the free-text so a report can't balloon a doc.
+              inputFormatters: <TextInputFormatter>[
+                LengthLimitingTextInputFormatter(2000),
+              ],
             ),
           ],
         ),

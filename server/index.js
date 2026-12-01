@@ -116,6 +116,14 @@ function rateLimited(ip) {
     hits.set(ip, arr);
     return true;
   }
+  // Also bound the map: on serverless, instances churn anyway, but a
+  // long-lived process could otherwise accumulate one entry per IP
+  // forever. Sweep dead entries when the map grows past a threshold.
+  if (hits.size > 5000) {
+    for (const [k, v] of hits) {
+      if (v.every((t) => now - t >= RATE_WINDOW_MS)) hits.delete(k);
+    }
+  }
   arr.push(now);
   hits.set(ip, arr);
   return false;
@@ -134,7 +142,11 @@ setInterval(() => {
 const BASE = process.env.VERCEL ? '/api' : '';
 
 app.get(BASE + '/health', (req, res) => {
-  res.json({ ok: true, model: GEMINI_MODEL });
+  // Don't leak the upstream model name on a public endpoint — it tells
+  // an attacker exactly which quota/key to probe. Detail behind env flag.
+  res.json(process.env.HEALTH_VERBOSE === '1'
+    ? { ok: true, model: GEMINI_MODEL }
+    : { ok: true });
 });
 
 // Public KB topic list — lets clients/tests verify the knowledge layer.

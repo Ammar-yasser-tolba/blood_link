@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
 import '../providers/user_provider.dart';
@@ -44,6 +45,30 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
 
   List<String> get _slots => BookingService.slotsFor(widget.item);
 
+  /// (Re)creates the per-day count stream OUTSIDE build — build must
+  /// stay side-effect free; called from initState/didUpdateWidget and
+  /// after a date pick.
+  void _syncDayCountStream() {
+    final String key =
+        '${BookingService.bankIdFor(widget.item)}|${BookingService.dateKey(_date)}';
+    if (_dayCountKey == key) return;
+    _dayCountKey = key;
+    _dayCountStream = BookingService.dayCountStream(
+        BookingService.bankIdFor(widget.item), BookingService.dateKey(_date));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncDayCountStream();
+  }
+
+  @override
+  void didUpdateWidget(BankBookingSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncDayCountStream();
+  }
+
   Future<void> _pickDate() async {
     final DateTime now = DateTime.now();
     final DateTime? picked = await showDatePicker(
@@ -53,7 +78,13 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
           .add(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 30)),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked != null) {
+      setState(() {
+        _date = picked;
+        _slot = null; // picked day may not offer the old slot
+        _syncDayCountStream();
+      });
+    }
   }
 
   Future<void> _book() async {
@@ -88,13 +119,8 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final user = context.watch<UserProvider>().user;
-    final String bankId = BookingService.bankIdFor(widget.item);
-    final String dayKey = BookingService.dateKey(_date);
-    if (_dayCountKey != dayKey) {
-      _dayCountKey = dayKey;
-      _dayCountStream =
-          BookingService.dayCountStream(bankId, dayKey);
-    }
+    // Stream identity is synced in initState/didUpdateWidget/_pickDate —
+    // build only reads it.
 
     return Container(
       decoration: BoxDecoration(
@@ -147,7 +173,8 @@ class _BankBookingSheetState extends State<BankBookingSheet> {
                   icon: Icon(Icons.calendar_today_outlined,
                       size: 16, color: c.crimson),
                   label: Text(
-                    '${_date.day}/${_date.month}/${_date.year}',
+                    formatDateLocalized(
+                        _date, Localizations.localeOf(context).languageCode),
                     style: tt.labelMedium?.copyWith(color: c.crimson),
                   ),
                 ),

@@ -63,6 +63,7 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
   double _dy = 0;
   bool _authSignedIn = AuthService.isSignedIn;
   StreamSubscription<User?>? _authSub;
+  String? _lastScreen;
 
   @override
   void initState() {
@@ -70,10 +71,22 @@ class _AssistantFloatingButtonState extends State<AssistantFloatingButton> {
     _authSub = FirebaseAuth.instance.authStateChanges().listen((User? u) {
       if (mounted) setState(() => _authSignedIn = u != null);
     });
+    // The drag offset used to leak across screens — a button dragged low
+    // on one page popped back mid-screen on the next. Reset on nav.
+    AssistantNavTracker.currentScreenName.addListener(_onScreenChanged);
+  }
+
+  void _onScreenChanged() {
+    final String? name = AssistantNavTracker.currentScreenName.value;
+    if (name != _lastScreen) {
+      _lastScreen = name;
+      if (mounted && _dy != 0) setState(() => _dy = 0);
+    }
   }
 
   @override
   void dispose() {
+    AssistantNavTracker.currentScreenName.removeListener(_onScreenChanged);
     _authSub?.cancel();
     super.dispose();
   }
@@ -307,6 +320,15 @@ class _AssistantSheetState extends State<_AssistantSheet> {
         });
       } catch (_) {}
       await _speakText(text);
+      // awaitSpeakCompletion is false → speak() returns immediately and
+      // the completion handler is the ONLY early-dismiss path; on
+      // platforms where it never fires the snackbar would sit for the
+      // full 5 min. Fallback timer caps it at 2 minutes.
+      Timer(const Duration(minutes: 2), () {
+        try {
+          messenger?.hideCurrentSnackBar();
+        } catch (_) {}
+      });
     });
   }
 
@@ -386,6 +408,27 @@ class _AssistantSheetState extends State<_AssistantSheet> {
     setState(() => _listening = true);
   }
 
+  /// Phrase matching with WORD BOUNDARIES for Latin phrases — plain
+  /// `contains` misfired constantly: 'help' matched 'helpful', 'health'
+  /// shadowed longer assistant queries, '123' matched any number
+  /// containing it, 'tag' matched 'vintage'. Arabic has no word
+  /// boundaries in the same sense, so Arabic phrases keep substring
+  /// matching (Arabic commands are short and unambiguous enough).
+  static bool _phraseHits(String cmd, List<String> phrases) {
+    for (final String p in phrases) {
+      if (p.isEmpty) continue;
+      final bool latin = RegExp(r'^[a-z0-9 ]+$').hasMatch(p);
+      if (latin) {
+        final RegExp re =
+            RegExp('\\b${RegExp.escape(p)}\\b');
+        if (re.hasMatch(cmd)) return true;
+      } else if (cmd.contains(p)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _handleCommand(String raw) {
     // A late finalResult can arrive after the sheet was dismissed —
     // every context use below would throw on the dead State.
@@ -395,13 +438,17 @@ class _AssistantSheetState extends State<_AssistantSheet> {
     Widget? target;
     bool dialAmbulance = false;
     // Ambulance first — '123' and the Arabic terms are unambiguous.
-    if (cmd.contains('اسعاف') || cmd.contains('إسعاف') ||
-        cmd.contains('ambulance') || cmd.contains('123')) {
+    if (_phraseHits(cmd, <String>[
+      'اسعاف',
+      'إسعاف',
+      'ambulance',
+      '123'
+    ])) {
       dialAmbulance = true;
     } else {
       // Ordered phrase map — first match wins (specific before generic).
       for (final AssistantCommand c in assistantCommands) {
-        if (c.phrases.any((String p) => cmd.contains(p))) {
+        if (_phraseHits(cmd, c.phrases)) {
           target = c.screen;
           break;
         }

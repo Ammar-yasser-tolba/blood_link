@@ -22,6 +22,9 @@ class VolunteerHeroCard extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Below ~300dp the 36% illustration collides with the text
+        // column — hide it rather than overlap.
+        final bool showImage = constraints.maxWidth >= 300;
         final imageWidth = constraints.maxWidth * 0.36;
 
         return Container(
@@ -34,9 +37,10 @@ class VolunteerHeroCard extends StatelessWidget {
           ),
           child: Stack(
             children: <Widget>[
-              PositionedDirectional(
-                end: 19,
-                top: 24,
+              if (showImage)
+                PositionedDirectional(
+                  end: 19,
+                  top: 24,
                 child: SizedBox(
                   width: imageWidth,
                   child: AspectRatio(
@@ -69,6 +73,8 @@ class VolunteerHeroCard extends StatelessWidget {
                         children: <Widget>[
                           Text(
                             t(context, 'If you wish, you can join'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: tt.titleMedium?.copyWith(
                               color: c.onPrimary,
                               fontWeight: FontWeight.w800,
@@ -76,6 +82,8 @@ class VolunteerHeroCard extends StatelessWidget {
                           ),
                           Text(
                             t(context, 'with us as volunteer'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: tt.titleMedium?.copyWith(
                               color: c.onPrimary,
                               fontWeight: FontWeight.w800,

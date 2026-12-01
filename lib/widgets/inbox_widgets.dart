@@ -80,8 +80,10 @@ class _InboxSearchFieldState extends State<InboxSearchField> {
           : BorderSide(color: widget.borderColor!, width: 1),
     );
 
+    // minHeight, not fixed height: at large font scales a fixed 48px
+    // box clipped the field's text.
     return Container(
-      height: widget.height,
+      constraints: BoxConstraints(minHeight: widget.height),
       decoration: BoxDecoration(
         color: c.field,
         borderRadius: BorderRadius.circular(widget.radius),
@@ -168,7 +170,9 @@ class InboxChatRow extends StatelessWidget {
     final TextTheme tt = Theme.of(context).textTheme;
     return Semantics(
       button: true,
-      label: name,
+      // Announce the WHOLE row — name alone left screen-reader users
+      // with no idea what the conversation was about or how recent.
+      label: '$name. $message. $timestamp',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -212,9 +216,16 @@ class InboxChatRow extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(width: 8),
-                        Text(
-                          timestamp,
-                          style: tt.labelSmall?.copyWith(color: c.hint),
+                        // Flexible: a long name + timestamp used to
+                        // overflow the row on narrow screens.
+                        Flexible(
+                          child: Text(
+                            timestamp,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                tt.labelSmall?.copyWith(color: c.hint),
+                          ),
                         ),
                       ],
                     ),

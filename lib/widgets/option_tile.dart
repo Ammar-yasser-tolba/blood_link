@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/bl_colors.dart';
+import '../../l10n/app_strings.dart';
 
 /// One selectable option row: radio mark + label.
 ///
@@ -21,10 +22,14 @@ class OptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
+    // Option values are stored in English ('Cairo', 'Male') but the map
+    // carries Arabic display names — show the localized label while the
+    // stored value stays untouched.
+    final String display = t(context, label);
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: display,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
@@ -40,7 +45,7 @@ class OptionTile extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    label,
+                    display,
                     style: tt.bodyLarge?.copyWith(color: c.ink),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

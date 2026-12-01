@@ -193,14 +193,16 @@ class AssistantService {
         personal,
       ).timeout(
         const Duration(seconds: 45),
-        onTimeout: () => throw const AssistantOfflineException(),
+        // A stalled SERVER is a timeout, not "offline" — the UI showed
+        // "No connection" for what was actually a slow upstream.
+        onTimeout: () => throw const AssistantTimeoutException(),
       );
     } on SocketException {
       throw const AssistantOfflineException();
     } on HttpException {
       throw const AssistantOfflineException();
     } on TimeoutException {
-      throw const AssistantOfflineException();
+      throw const AssistantTimeoutException();
     } on AssistantException {
       rethrow;
     } catch (_) {

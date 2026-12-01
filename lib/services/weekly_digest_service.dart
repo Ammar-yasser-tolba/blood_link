@@ -28,14 +28,22 @@ class WeeklyDigestService {
     return day.subtract(Duration(days: day.weekday - 1));
   }
 
-  /// 'YYYY-Wnn' key identifying the current week (day-of-year of the
-  /// week's Monday). Local-device marker only — a year-boundary edge may
-  /// show the digest once extra, which is harmless.
+  /// ISO-8601 'YYYY-Wnn' week key. Day-of-year math produced bogus
+  /// labels like '2027-W53' around New Year; ISO week numbers fix that
+  /// (the year is the one containing the week's Thursday).
   static String _weekKey([DateTime? now]) {
     final DateTime d = now ?? DateTime.now();
+    // Thursday of this week determines the ISO year.
+    final DateTime thursday =
+        _weekStart(d).add(const Duration(days: 3));
+    final int isoYear = thursday.year;
+    final DateTime jan4 = DateTime(isoYear, 1, 4);
+    final int week1Monday =
+        _weekStart(jan4).difference(DateTime(isoYear, 1, 1)).inDays;
     final int doy =
-        _weekStart(d).difference(DateTime(d.year, 1, 1)).inDays;
-    return '${d.year}-W${(doy / 7).floor() + 1}';
+        _weekStart(d).difference(DateTime(isoYear, 1, 1)).inDays;
+    final int week = ((doy - week1Monday) / 7).floor() + 1;
+    return '$isoYear-W${week.toString().padLeft(2, '0')}';
   }
 
   /// Computes this week's counts for [uid]. All reads are one-shot.

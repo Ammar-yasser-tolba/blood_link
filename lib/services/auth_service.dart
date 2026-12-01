@@ -122,9 +122,14 @@ class AuthService {
   }
 
   /// (Re)sends the Firebase email-verification link to the current user.
+  /// Returns null on success, an error code on failure — including
+  /// 'no-user' when nobody is signed in (previously returned null =
+  /// "success" and callers showed a fake confirmation).
   static Future<String?> sendVerificationEmail() async {
+    final User? u = _auth.currentUser;
+    if (u == null) return 'no-user';
     try {
-      await _auth.currentUser?.sendEmailVerification();
+      await u.sendEmailVerification();
       return null;
     } on FirebaseAuthException catch (e) {
       return e.code;

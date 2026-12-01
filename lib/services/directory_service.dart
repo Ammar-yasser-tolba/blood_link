@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/directory_listing_model.dart';
+import 'blood_data_service.dart';
 
 /// Directory data for the Ambulance and Blood Donate Organization screens.
 ///
@@ -196,11 +197,7 @@ class DirectoryService {
     final List<DirectoryListingModel> out = <DirectoryListingModel>[];
     var i = 0;
     for (final g in _governorates) {
-      if (governorate != null &&
-          governorate.isNotEmpty &&
-          !g.gov.toLowerCase().startsWith(governorate.trim().toLowerCase())) {
-        continue;
-      }
+      if (!_govMatches(g.gov, governorate)) continue;
       out.addAll(<DirectoryListingModel>[
         DirectoryListingModel(
           title: 'Ambulance services — ${g.gov}',
@@ -254,6 +251,19 @@ class DirectoryService {
     return out;
   }
 
+  /// Governorate filter tolerant of BOTH languages and spelling
+  /// variants: 'cairo', 'Cairo', 'القاهرة', 'القاهره' all match the
+  /// 'Cairo' entry. Arabic input resolves through the shared city-alias
+  /// table; plain `startsWith` used to return "Nothing found" whenever
+  /// the profile stored the Arabic name.
+  static bool _govMatches(String gov, String? governorate) {
+    if (governorate == null || governorate.trim().isEmpty) return true;
+    final String q =
+        BloodDataService.cityKey(governorate).replaceAll(' ', '');
+    final String g = gov.toLowerCase().replaceAll(' ', '');
+    return g.startsWith(q) || q.startsWith(g);
+  }
+
   /// Organization entries for [governorate]; null/empty returns all.
   /// Per governorate: the MoH blood bank, every real hospital/university
   /// blood bank on record, then the Red Crescent chapter.
@@ -261,11 +271,7 @@ class DirectoryService {
     final List<DirectoryListingModel> out = <DirectoryListingModel>[];
     var i = 0;
     for (final g in _governorates) {
-      if (governorate != null &&
-          governorate.isNotEmpty &&
-          !g.gov.toLowerCase().startsWith(governorate.trim().toLowerCase())) {
-        continue;
-      }
+      if (!_govMatches(g.gov, governorate)) continue;
       out.add(_mohBank(g.gov, _orgAssets[i % _orgAssets.length]));
       var j = 0;
       for (final bank in _hospitalBanks) {
@@ -302,11 +308,7 @@ class DirectoryService {
     final List<DirectoryListingModel> out = <DirectoryListingModel>[];
     var i = 0;
     for (final g in _governorates) {
-      if (governorate != null &&
-          governorate.isNotEmpty &&
-          !g.gov.toLowerCase().startsWith(governorate.trim().toLowerCase())) {
-        continue;
-      }
+      if (!_govMatches(g.gov, governorate)) continue;
       var j = 0;
       for (final bank in _hospitalBanks) {
         if (bank.gov != g.gov) continue;

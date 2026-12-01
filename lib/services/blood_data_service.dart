@@ -143,6 +143,22 @@ class BloodDataService {
     return key;
   }
 
+  /// Resolves any city/governorate spelling to its canonical ENGLISH
+  /// key ('القاهرة' → 'cairo', 'CAIRO' → 'cairo'). Returns the
+  /// normalized input unchanged when no alias is known. Public so
+  /// directory screens can match Arabic stored cities against English
+  /// governorate lists.
+  static String cityKey(String? value) {
+    if (value == null) return '';
+    final String key = value.trim().toLowerCase();
+    if (_cityAr.containsKey(key)) return key;
+    final String norm = normalizeArabic(value);
+    for (final MapEntry<String, String> e in _cityAr.entries) {
+      if (normalizeArabic(e.value) == norm) return e.key;
+    }
+    return norm;
+  }
+
   /// Normalized haystack for a city: English value + Arabic alias,
   /// both spelling-normalized so 'القاهره' finds 'cairo' and vice versa.
   static String _cityHaystack(String? city) {

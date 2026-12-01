@@ -127,7 +127,11 @@ class _BlTextFieldState extends State<BlTextField> {
         hintStyle: tt.bodyMedium?.copyWith(color: c.hint),
         prefixIcon: widget.prefixIcon,
         suffixIcon: _suffix,
-        errorText: widget.errorText,
+        // Validator messages are English keys — run through t() so the
+        // Arabic map translates them; unknown strings pass through.
+        errorText: widget.errorText == null
+            ? null
+            : t(context, widget.errorText!),
         errorMaxLines: 3,
         isDense: widget.maxLines != null,
         contentPadding: widget.maxLines == null

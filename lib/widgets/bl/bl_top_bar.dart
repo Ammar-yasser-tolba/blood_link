@@ -6,7 +6,7 @@ import '../../l10n/app_strings.dart';
 
 /// Themed top bar: back arrow (RTL-aware), optional centered title,
 /// optional [actions] on the end edge, optional bottom divider.
-class BlTopBar extends StatelessWidget {
+class BlTopBar extends StatefulWidget {
   const BlTopBar({
     super.key,
     this.title,
@@ -25,6 +25,41 @@ class BlTopBar extends StatelessWidget {
   final double height;
 
   @override
+  State<BlTopBar> createState() => _BlTopBarState();
+}
+
+class _BlTopBarState extends State<BlTopBar> {
+  /// Measured width of the actions cluster — the centered title used a
+  /// FIXED 56px side padding, so 3+ action icons overlapped the title on
+  /// narrow screens. The padding now grows with the real actions width.
+  final GlobalKey _actionsKey = GlobalKey();
+  double _actionsWidth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void didUpdateWidget(BlTopBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.actions != widget.actions) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
+  }
+
+  void _measure() {
+    if (!mounted) return;
+    final RenderBox? box =
+        _actionsKey.currentContext?.findRenderObject() as RenderBox?;
+    final double w = box?.size.width ?? 0;
+    if ((w - _actionsWidth).abs() > 0.5) {
+      setState(() => _actionsWidth = w);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
@@ -34,11 +69,11 @@ class BlTopBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         SizedBox(
-          height: height,
+          height: widget.height,
           child: Stack(
             alignment: Alignment.center,
             children: <Widget>[
-              if (showBack)
+              if (widget.showBack)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Padding(
@@ -48,7 +83,7 @@ class BlTopBar extends StatelessWidget {
                       label: t(context, 'Back'),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(24),
-                        onTap: onBack ??
+                        onTap: widget.onBack ??
                             () => Navigator.of(context).maybePop(),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
@@ -71,32 +106,40 @@ class BlTopBar extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (title != null)
+              if (widget.title != null)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 56),
+                  // Side padding = max(back-button zone, measured
+                  // actions width + gap) so the title never runs under
+                  // either cluster.
+                  padding: EdgeInsets.symmetric(
+                    horizontal: _actionsWidth > 0
+                        ? (_actionsWidth + 20).clamp(56.0, 200.0)
+                        : 56,
+                  ),
                   child: Text(
-                    title!,
+                    widget.title!,
                     style: tt.titleLarge?.copyWith(color: c.ink),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                   ),
                 ),
-              if (actions != null && actions!.isNotEmpty)
+              if (widget.actions != null && widget.actions!.isNotEmpty)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: Row(
+                      key: _actionsKey,
                       mainAxisSize: MainAxisSize.min,
-                      children: actions!,
+                      children: widget.actions!,
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        if (showDivider)
+        if (widget.showDivider)
           Container(height: 1, color: c.divider),
       ],
     );

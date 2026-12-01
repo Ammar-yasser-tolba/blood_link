@@ -107,18 +107,32 @@ class PushService {
     }
   }
 
+  /// Public retry hook: call after the profile doc exists so an FCM
+  /// token that arrived before profile creation (and was correctly
+  /// dropped by [_saveToken]) gets persisted now.
+  static Future<void> refreshToken() => _saveCurrentToken();
+
   /// Merges {token: platform} into users/{uid}.fcmTokens (deep merge —
   /// other devices' tokens are preserved).
   static Future<void> _saveToken(String token) async {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || token.isEmpty) return;
     try {
-      await _db.collection('users').doc(uid).set(
-        <String, dynamic>{
-          tokenField: <String, String>{token: _platform},
-        },
-        SetOptions(merge: true),
-      );
+      // update(), NOT set(merge): set(merge) CREATED a ghost
+      // users/{uid} doc containing only fcmTokens when the profile
+      // didn't exist yet — a public-readable stub. update() also does
+      // NOT deep-merge nested maps, so read the existing token map and
+      // merge in memory to preserve other devices' tokens.
+      final DocumentReference<Map<String, dynamic>> ref =
+          _db.collection('users').doc(uid);
+      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
+      if (!snap.exists) return; // profile not created yet — retry later
+      final Object? raw = snap.data()?[tokenField];
+      final Map<String, dynamic> tokens = raw is Map
+          ? Map<String, dynamic>.from(raw)
+          : <String, dynamic>{};
+      tokens[token] = _platform;
+      await ref.update(<String, dynamic>{tokenField: tokens});
       // Remember the last-saved token locally: if FCM rotates the token
       // before sign-out, unregister() can still remove the STALE entry.
       unawaited(AppPrefs.setRawString('fcm_last_token', token));
@@ -265,10 +279,16 @@ class PushRouter {
       conversationId: data['conversationId'] as String?,
       requestId: data['requestId'] as String?,
     );
-    openNotificationTarget(
-      ctx,
-      n,
-      navigator: InAppBanner.navigatorKey?.currentState,
-    );
+    try {
+      openNotificationTarget(
+        ctx,
+        n,
+        navigator: InAppBanner.navigatorKey?.currentState,
+      );
+    } catch (e) {
+      // A payload with id:'' (or a stale route) used to surface as a
+      // caught-but-logged exception on every cold-start tap.
+      debugPrint('push route failed: $e');
+    }
   }
 }

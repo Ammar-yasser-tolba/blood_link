@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/bl_colors.dart';
 import '../core/theme/bl_theme.dart';
+import '../l10n/app_strings.dart';
 
 class EmptyStateView extends StatelessWidget {
   final String message;
@@ -41,7 +42,9 @@ class EmptyStateView extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              message,
+              // Default + any caller-passed English key goes through the
+              // string map so Arabic UI never shows raw English.
+              t(context, message),
               style: tt.titleMedium?.copyWith(color: c.inkMuted),
               textAlign: TextAlign.center,
             ),

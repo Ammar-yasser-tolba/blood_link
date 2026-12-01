@@ -1395,8 +1395,20 @@ class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
                     ? BlButtonVariant.primary
                     : BlButtonVariant.secondary,
                 icon: Icons.directions_car_outlined,
-                onPressed: () => PledgeService.setOnMyWay(
-                    requestId, !mine.onMyWay),
+                onPressed: () async {
+                  // Await + surface failure: the toggle used to be
+                  // fire-and-forget, so a rejected write silently
+                  // snapped back with zero feedback.
+                  final bool ok = await PledgeService.setOnMyWay(
+                      requestId, !mine.onMyWay);
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content:
+                              Text(t(context, 'Could not save. Try again.'))),
+                    );
+                  }
+                },
               ),
             ],
             const SizedBox(height: 8),

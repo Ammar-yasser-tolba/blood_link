@@ -62,6 +62,10 @@ class DonorModel {
   /// zero-length window is meaningless — legacy docs used it for
   /// "available all day"). Overnight ranges wrap past midnight.
   bool isAvailableAt(DateTime at) {
+    // The master `available` toggle gates EVERYTHING — callers checking
+    // only the schedule used to treat a donor who switched availability
+    // off as bookable.
+    if (!available) return false;
     if (availableDays.isNotEmpty && !availableDays.contains(at.weekday)) {
       return false;
     }
