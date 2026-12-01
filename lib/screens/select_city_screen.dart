@@ -37,21 +37,58 @@ class SelectCityScreen extends StatelessWidget {
         return AppPrefs.city;
       }(),
       onConfirm: (String governorate) {
+        final String? previousCity = AppPrefs.city;
         AppPrefs.setCity(governorate);
         AppPrefs.setCountry(kCountryEgypt);
-        UserService.updateFields(
-          context.read<UserProvider>(),
-          <String, Object?>{
-            'city': governorate,
-            'country': kCountryEgypt,
-          },
-        );
-        if (onSaved != null) {
-          onSaved!();
-        } else {
-          Navigator.of(context).maybePop();
-        }
+        _persist(context, governorate, previousCity);
       },
     );
+  }
+
+  /// Persists the governorate to the users doc. On failure the device
+  /// prefs are rolled back so they cannot diverge from Firestore, an
+  /// error is shown, and the picker stays open for a retry.
+  Future<void> _persist(
+    BuildContext context,
+    String governorate,
+    String? previousCity,
+  ) async {
+    final UserProvider provider = context.read<UserProvider>();
+    // updateFields updates the provider optimistically even on failure —
+    // snapshot the profile values so both layers can be rolled back.
+    final String? prevProfileCity = provider.user.city;
+    final String? prevProfileCountry = provider.user.country;
+    final bool ok = await UserService.updateFields(
+      provider,
+      <String, Object?>{
+        'city': governorate,
+        'country': kCountryEgypt,
+      },
+    );
+    if (!context.mounted) return;
+    if (!ok) {
+      if (previousCity != null) {
+        AppPrefs.setCity(previousCity);
+      }
+      provider.updateProfileFields(
+        <String, Object?>{
+          'city': prevProfileCity,
+          'country': prevProfileCountry,
+        },
+        clearFields: <String>{
+          if (prevProfileCity == null) 'city',
+          if (prevProfileCountry == null) 'country',
+        },
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Could not save. Try again.'))),
+      );
+      return; // stay on the picker so the user can retry
+    }
+    if (onSaved != null) {
+      onSaved!();
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 }

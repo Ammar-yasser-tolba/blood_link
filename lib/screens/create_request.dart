@@ -338,7 +338,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       } else {
-        AppNavigator.pushReplacement(context, const BloodRequestScreen());
+        // allGroups: the list defaults to 'B+' — an edited request of any
+        // other group would be hidden right after saving.
+        AppNavigator.pushReplacement(
+            context, const BloodRequestScreen(allGroups: true));
       }
       return;
     }
@@ -387,8 +390,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     setState(() => _busy = false);
     // Flow: submit -> Blood Request list (15); the new request appears at
     // the top via the live Firestore stream. pushReplacement so Back does
-    // not return to the already-submitted form.
-    AppNavigator.pushReplacement(context, const BloodRequestScreen());
+    // not return to the already-submitted form. allGroups: the list
+    // defaults to 'B+' which would hide the request just created.
+    AppNavigator.pushReplacement(
+        context, const BloodRequestScreen(allGroups: true));
   }
 
   Widget _buildReportPhotosSection(BlColors c, TextTheme tt) {

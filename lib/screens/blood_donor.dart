@@ -48,6 +48,9 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
     super.initState();
     // Default scope = the governorate on the user document (Firestore-
     // synced, identical on every device); AppPrefs is only a fallback.
+    // Same guard as BloodRequestScreen: a stale free-text profile city
+    // (older versions allowed typing) must not silently filter the list
+    // to empty or leave the picker without a valid selection.
     final String? profileCity =
         context.read<UserProvider>().user.city?.trim();
     String fallback = AppPrefs.city ?? '';
@@ -58,8 +61,11 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
         !profileGovernorates.contains(fallback)) {
       fallback = '';
     }
-    _city = (profileCity != null && profileCity.isNotEmpty)
-        ? profileCity
+    final String profileCandidate =
+        (profileCity != null && profileCity.isNotEmpty) ? profileCity : '';
+    _city = profileCandidate.isNotEmpty &&
+            profileGovernorates.contains(profileCandidate)
+        ? profileCandidate
         : fallback;
   }
 

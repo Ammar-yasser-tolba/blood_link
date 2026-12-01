@@ -257,13 +257,32 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
       return;
     }
     final UserModel u = provider.user;
-    await data.setDonorAvailability(
+    final bool donorOk = await data.setDonorAvailability(
           available: yes,
           name: u.name,
           bloodGroup: u.bloodGroup,
           city: u.city,
           phone: u.mobile,
         );
+    if (!donorOk) {
+      // The donors write failed (or was skipped for a missing blood
+      // group) — roll the user-doc flag back too, or the profile says
+      // "donor" while the directory never lists them.
+      provider.updateProfile(
+        donateBloodEnabled: previous,
+        clearFields: previous == null
+            ? const <String>{'donateBloodEnabled'}
+            : const <String>{},
+      );
+      await UserService.persistAll(provider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t(context, 'Could not save. Try again.'))),
+        );
+      }
+      _donateBusy = false;
+      return;
+    }
     final int? age = provider.user.age;
     if (yes && age != null && age < 18 && context.mounted) {
       await showDonationAgeNotice(context);

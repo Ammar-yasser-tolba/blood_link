@@ -172,7 +172,8 @@ const List<AssistantCommand> assistantCommands =
   AssistantCommand(
     <String>['blood requests', 'requests', 'request', 'طلبات الدم',
         'الطلبات', 'طلب'],
-    BloodRequestScreen(),
+    // allGroups: the default 'B+' filter would hide most requests.
+    BloodRequestScreen(allGroups: true),
   ),
   AssistantCommand(
     <String>['donors', 'donor', 'المتبرعين', 'متبرع', 'متبرعين'],

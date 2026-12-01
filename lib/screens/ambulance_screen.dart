@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/utils/phone_launcher.dart';
 
 import '../core/constants/profile_options.dart';
@@ -6,6 +7,7 @@ import '../core/theme/bl_colors.dart';
 import '../core/utils/maps_launcher.dart';
 import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/directory_service.dart';
 import '../widgets/bl/bl_field.dart';
@@ -21,7 +23,23 @@ class AmbulanceScreen extends StatefulWidget {
 }
 
 class _AmbulanceScreenState extends State<AmbulanceScreen> {
-  late String _city = AppPrefs.city ?? 'Cairo';
+  late String _city;
+
+  @override
+  void initState() {
+    super.initState();
+    // Scope = the profile governorate (Firestore-synced across devices);
+    // AppPrefs is only a fallback. Same precedence as the donor/request
+    // lists — a stale pref used to open these screens on the wrong city.
+    final String profile =
+        context.read<UserProvider>().user.city?.trim() ?? '';
+    final String pref = AppPrefs.city ?? '';
+    _city = profile.isNotEmpty && profileGovernorates.contains(profile)
+        ? profile
+        : (pref.isNotEmpty && profileGovernorates.contains(pref)
+            ? pref
+            : 'Cairo');
+  }
 
   List<DirectoryListingModel> get _ambulances => DirectoryService
       .ambulancesFor(_city.isEmpty ? null : _city);

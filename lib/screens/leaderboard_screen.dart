@@ -166,7 +166,11 @@ class _RankRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          UserAvatar(size: 40),
+          // RemoteUserAvatar resolves the donor's real photo by uid —
+          // plain UserAvatar always showed the generic fallback.
+          entry.uid.isEmpty
+              ? const UserAvatar(size: 40)
+              : RemoteUserAvatar(userId: entry.uid, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

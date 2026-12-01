@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
 import '../core/utils/maps_launcher.dart';
 import '../l10n/app_strings.dart';
 import '../models/directory_listing_model.dart';
 import '../navigation/app_navigator.dart';
+import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/directory_service.dart';
 import '../widgets/bl/bl_field.dart';
@@ -21,7 +23,22 @@ class BloodDonateOrganizationScreen extends StatefulWidget {
 }
 
 class _BloodDonateOrganizationScreenState extends State<BloodDonateOrganizationScreen> {
-  late String _city = AppPrefs.city ?? 'Cairo';
+  late String _city;
+
+  @override
+  void initState() {
+    super.initState();
+    // Profile governorate first (Firestore-synced), AppPrefs fallback —
+    // same precedence as the donor/request lists.
+    final String profile =
+        context.read<UserProvider>().user.city?.trim() ?? '';
+    final String pref = AppPrefs.city ?? '';
+    _city = profile.isNotEmpty && profileGovernorates.contains(profile)
+        ? profile
+        : (pref.isNotEmpty && profileGovernorates.contains(pref)
+            ? pref
+            : 'Cairo');
+  }
 
   List<DirectoryListingModel> get _organizations => DirectoryService
       .organizationsFor(_city.isEmpty ? null : _city);
