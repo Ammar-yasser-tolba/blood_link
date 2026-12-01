@@ -700,8 +700,18 @@ class AuthService {
         final String requestId = segs[1];
         // countedAt is stamped atomically with the +1 — a pledge whose
         // counter batch never committed owes NO decrement (the server
-        // /account/delete path makes the same check).
-        final bool counted = doc.data()['countedAt'] != null;
+        // /account/delete path makes the same check). LEGACY pledges
+        // (pre-marker era, +1'd without a stamp) count as counted once
+        // they are past the rules' 1-hour +1 window — same rule as
+        // PledgeService.cancelPledge's tombstone.
+        final Object? pledgeCreated = doc.data()['createdAt'];
+        final DateTime? pledgeCreatedAt = pledgeCreated is Timestamp
+            ? pledgeCreated.toDate()
+            : null;
+        final bool counted = doc.data()['countedAt'] != null ||
+            (pledgeCreatedAt != null &&
+                pledgeCreatedAt.isBefore(
+                    DateTime.now().subtract(const Duration(hours: 1))));
         final DocumentReference<Map<String, dynamic>> tombRef = db
             .collection('pledge_cancels')
             .doc('${requestId}_$uid');

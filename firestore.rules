@@ -159,7 +159,7 @@ service cloud.firestore {
             // The counter only matters while the request is live —
             // counting a pledge on an already-fulfilled/closed request
             // just inflates a dead number.
-            && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open')
+            && get(/databases/$(database)/documents/requests/$(requestId)).data.get('status', 'open') == 'open')
           || (request.resource.data.get('pledgedUnits', 0)
               == resource.data.get('pledgedUnits', 0) - 1
             // Never let the counter go negative — a -1 with no matching
@@ -172,6 +172,22 @@ service cloud.firestore {
             // tombstones (no field) default to counted.
             && get(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid)).data.get('counted', true) != false
             && exists(/databases/$(database)/documents/pledge_cancels/$(requestId + '_' + request.auth.uid))));
+    }
+
+    // True when the caller's pledge on [requestId] is (or will be)
+    // counted toward pledgedUnits: either countedAt is already stamped,
+    // or the pledge predates the 1-hour +1 window — legacy pledges were
+    // incremented by the pre-marker client without a countedAt stamp,
+    // and an uncounted pledge older than the window can never be +1'd
+    // (the +1 rule enforces the same age bound), so treating it as
+    // counted is the only consistent reading.
+    function pledgeEffectivelyCounted(requestId) {
+      return requestId is string
+        && get(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) != null
+        || (requestId is string
+            && get(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)).data.get('createdAt', request.time) is timestamp
+            && get(/databases/$(database)/documents/requests/$(requestId)/pledges/$(request.auth.uid)).data.get('createdAt', request.time)
+                < request.time - duration.value(1, 'h'));
     }
 
     // True when [requestId] is a FULFILLED request owned by the caller on
@@ -881,7 +897,7 @@ service cloud.firestore {
             && request.resource.data.createdAt is timestamp
             // A requester may never pledge on their own request.
             && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId != request.auth.uid
-            && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open';
+            && get(/databases/$(database)/documents/requests/$(requestId)).data.get('status', 'open') == 'open';
         // T5: narrow updates only — the pledger toggles onMyWay fields,
         // stamps countedAt once (paired with the pledgedUnits +1), the
         // request owner stamps arrival fields. Nothing else.
@@ -894,7 +910,7 @@ service cloud.firestore {
                 // "I'm on my way" is meaningless once the request is
                 // fulfilled/closed — the client checks this too, but
                 // rules are the real boundary.
-                && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open')
+                && get(/databases/$(database)/documents/requests/$(requestId)).data.get('status', 'open') == 'open')
             || (pledgeId == request.auth.uid
                 && !('countedAt' in resource.data)
                 && request.resource.data.diff(resource.data).affectedKeys()
@@ -1438,7 +1454,7 @@ service cloud.firestore {
                       + request.resource.data.requestId
                   && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
                       == request.resource.data.userId
-                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'open'
+                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.get('status', 'open') == 'open'
                   && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)))
               || (request.resource.data.type == 'favourite'
                   && request.resource.data.get('senderId', null)
@@ -1480,7 +1496,7 @@ service cloud.firestore {
                       == request.auth.uid
                   // Broadcasts only make sense for a LIVE request — a
                   // closed/fulfilled request can't mint new alerts.
-                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'open'
+                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.get('status', 'open') == 'open'
                   && request.resource.data.userId is string
                   // One broadcast notice per (request, recipient).
                   && notificationId == request.resource.data.type + '_'
@@ -1506,7 +1522,7 @@ service cloud.firestore {
                   && notificationId == 'watch_'
                       + request.resource.data.watchId + '_'
                       + request.resource.data.requestId
-                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'open')
+                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.get('status', 'open') == 'open')
               || (request.resource.data.type == 'announcement'
                   && isAdmin()))));
       // Only the recipient may mark notifications read — and only the
@@ -1608,8 +1624,12 @@ service cloud.firestore {
     // can prove). Per-day demand counts come from booking_counts below
     // so strangers never need list access to bookings.
     match /bookings/{bookingId} {
-      allow read: if signedIn()
-          && resource.data.userId == request.auth.uid;
+      // `!exists` mirrors the donations/blocks pattern: book()'s
+      // idempotency tx.get runs BEFORE the doc exists — without it the
+      // read itself is denied and no booking can ever be created.
+      allow read: if signedIn() && (
+          !exists(/databases/$(database)/documents/bookings/$(bookingId))
+          || resource.data.userId == request.auth.uid);
       allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.keys().hasOnly([
@@ -1870,8 +1890,14 @@ service cloud.firestore {
     match /pledge_cancels/{cancelId} {
       // Owner read: the client sweeps its own tombstones at startup to
       // repair pledgedUnits decrements lost to a mid-cancel crash.
-      allow read: if signedIn()
-          && resource.data.userId == request.auth.uid;
+      // `!exists` mirrors the donations/blocks pattern: a get() on a
+      // NOT-YET-EXISTING tombstone (the normal first-cancel path)
+      // evaluates resource==null, so an owner-data check denies the
+      // read itself and cancelPledge fails before it can ever create
+      // the marker.
+      allow read: if signedIn() && (
+          !exists(/databases/$(database)/documents/pledge_cancels/$(cancelId))
+          || resource.data.userId == request.auth.uid);
       allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.requestId is string
@@ -1879,11 +1905,12 @@ service cloud.firestore {
               'userId', 'requestId', 'counted', 'createdAt'])
           && request.resource.data.counted is bool
           // The flag must reflect reality: counted:true is only valid
-          // when the pledge's countedAt stamp exists — a forged
+          // when the pledge is effectively counted (countedAt stamped,
+          // or a legacy pledge past the +1 window) — a forged
           // counted:false on an already-counted pledge would suppress
           // the owed -1 and inflate pledgedUnits permanently.
           && request.resource.data.counted
-              == (get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) != null)
+              == pledgeEffectivelyCounted(request.resource.data.requestId)
           && cancelId == request.resource.data.requestId + '_'
               + request.auth.uid
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid));

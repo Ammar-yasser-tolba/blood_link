@@ -312,7 +312,7 @@ class NotificationService {
               await _db.collection('requests').doc(requestId).get();
           final String? me = _myUid;
           return req.exists &&
-              req.data()?['status'] == 'open' &&
+              (req.data()?['status'] ?? 'open') == 'open' &&
               me != null &&
               await _db
                   .collection('requests')
@@ -344,7 +344,8 @@ class NotificationService {
           if (requestId == null || requestId.isEmpty) return false;
           final DocumentSnapshot<Map<String, dynamic>> req =
               await _db.collection('requests').doc(requestId).get();
-          return req.exists && req.data()?['status'] == 'open';
+          return req.exists &&
+              (req.data()?['status'] ?? 'open') == 'open';
         case 'watch':
           if (watchId == null ||
               watchId.isEmpty ||
@@ -363,7 +364,7 @@ class NotificationService {
           return w.exists &&
               w.data()?['userId'] == userId &&
               r.exists &&
-              r.data()?['status'] == 'open';
+              (r.data()?['status'] ?? 'open') == 'open';
         default:
           return true;
       }

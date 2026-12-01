@@ -69,9 +69,9 @@ function adminApp() {
 }
 // gemini-2.5-flash is retired for new API keys; 3.x flash models are
 // current. Both overridable via env for future model rotations.
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.7-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GEMINI_MODEL_FALLBACK =
-  process.env.GEMINI_MODEL_FALLBACK || 'gemini-3.1-flash-lite';
+  process.env.GEMINI_MODEL_FALLBACK || 'gemini-3.5-flash';
 const UPSTREAM_TIMEOUT_MS = 20000;
 const RATE_LIMIT = 20; // requests
 const RATE_WINDOW_MS = 60 * 1000;
@@ -1140,7 +1140,16 @@ app.post(BASE + '/account/delete', async (req, res) => {
         // requests/{requestId}/pledges/{pledgeId}
         if (segs.length < 4 || segs[0] !== 'requests' ||
             segs[2] !== 'pledges') continue;
-        if (d.data()?.countedAt == null) continue;
+        // Legacy pledges (pre-countedAt era) were +1'd by the old client
+        // without a stamp — past the 1-hour +1 window they can never be
+        // counted, so they count as counted here too (same rule as
+        // pledgeEffectivelyCounted / PledgeService.cancelPledge).
+        const pd = d.data() || {};
+        const createdAt = pd.createdAt;
+        const legacyCounted = pd.countedAt == null && createdAt &&
+            typeof createdAt.toMillis === 'function' &&
+            createdAt.toMillis() < Date.now() - 3600 * 1000;
+        if (pd.countedAt == null && !legacyCounted) continue;
         const rid = segs[1];
         if (!byRequest.has(rid)) byRequest.set(rid, []);
         byRequest.get(rid).push(d);

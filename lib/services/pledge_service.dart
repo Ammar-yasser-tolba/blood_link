@@ -199,7 +199,10 @@ class PledgeService {
           .collection('requests')
           .doc(requestId)
           .get();
-      if (!req.exists || req.data()?['status'] != 'open') return false;
+      if (!req.exists ||
+          (req.data()?['status'] ?? 'open') != 'open') {
+        return false;
+      }
       await _col(requestId).doc(uid).set(<String, dynamic>{
         'onMyWay': value,
         'onMyWayAt': FieldValue.serverTimestamp(),
@@ -239,7 +242,7 @@ class PledgeService {
         // Arrival is meaningless once the request is fulfilled/closed —
         // same gate cancelPledge/setOnMyWay apply. Skip silently.
         if (!reqSnap.exists ||
-            reqSnap.data()?['status'] != 'open') {
+            (reqSnap.data()?['status'] ?? 'open') != 'open') {
           return true;
         }
         tx.set(ref, <String, dynamic>{
@@ -455,7 +458,10 @@ class PledgeService {
           .collection('requests')
           .doc(requestId)
           .get();
-      if (!req.exists || req.data()?['status'] != 'open') return false;
+      if (!req.exists ||
+          (req.data()?['status'] ?? 'open') != 'open') {
+        return false;
+      }
       final DocumentSnapshot<Map<String, dynamic>> pledgeSnap =
           await pledgeRef.get();
       final bool pledgeExists = pledgeSnap.exists;
@@ -524,14 +530,25 @@ class PledgeService {
       await _db.runTransaction((Transaction tx) async {
         final DocumentSnapshot<Map<String, dynamic>> fresh =
             await tx.get(pledgeRef);
+        final Object? pledgeCreated = fresh.data()?['createdAt'];
+        final DateTime? pledgeCreatedAt = pledgeCreated is Timestamp
+            ? pledgeCreated.toDate()
+            : null;
         tx.set(tombRef, <String, dynamic>{
           'userId': uid,
           'requestId': requestId,
           // countedAt is stamped atomically with the +1 — a cancel that
           // races the counted batch sees it absent, and the rules then
           // refuse the -1 (no phantom decrement for a pledge that was
-          // never counted).
-          'counted': fresh.data()?['countedAt'] != null,
+          // never counted). LEGACY pledges (pre-marker era) were +1'd
+          // by the old code without ever stamping countedAt — after the
+          // rules' 1-hour +1 window they can never be counted, so they
+          // are treated as counted or their owed -1 would be suppressed
+          // forever (same age bound the rules apply).
+          'counted': fresh.data()?['countedAt'] != null ||
+              (pledgeCreatedAt != null &&
+                  pledgeCreatedAt.isBefore(DateTime.now()
+                      .subtract(const Duration(hours: 1)))),
           'createdAt': FieldValue.serverTimestamp(),
         });
       });

@@ -1425,13 +1425,17 @@ class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
     return StreamBuilder<PledgeModel?>(
       stream: _streamForId(requestId),
       builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
-        // While the pledge stream has not emitted yet (or is loading),
-        // snap.data is null for BOTH "no pledge" and "unknown" — showing
-        // an enabled "I can donate" here lets a tap slip through before
-        // an existing pledge is known. Disable until the first emission;
-        // a stream ERROR falls through to the unpledged UI so the button
-        // is never stuck dead.
-        if (!snap.hasData && !snap.hasError) {
+        // While the pledge stream has not emitted yet, snap.data is
+        // null — BUT hasData is `data != null`, so an emitted NULL
+        // ("no pledge") also reports hasData==false forever and the
+        // button stayed dead on every unpledged post. Gate on the
+        // connection state instead: only a still-WAITING stream is
+        // "unknown". A stream ERROR also falls through to the
+        // unpledged UI so the button is never stuck dead.
+        final bool streamWaiting = !snap.hasError &&
+            (snap.connectionState == ConnectionState.none ||
+                snap.connectionState == ConnectionState.waiting);
+        if (streamWaiting) {
           if (!widget.request.isOpen || widget.request.isExpired) {
             return const SizedBox.shrink();
           }
