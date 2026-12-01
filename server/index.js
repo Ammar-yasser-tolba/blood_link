@@ -353,12 +353,7 @@ app.post(BASE + '/push', async (req, res) => {
     return res.status(503).json({ error: 'push_not_configured' });
   }
   if (req.get('X-App-Key') !== APP_API_KEY) {
-    // TEMP-DIAG: reveal which auth stage failed; revert after debugging.
-    return res.status(401).json({
-      error: 'unauthorized', stage: 'appkey',
-      gotLen: (req.get('X-App-Key') || '').length,
-      wantLen: APP_API_KEY.length,
-    });
+    return res.status(401).json({ error: 'unauthorized' });
   }
   // The app key ships inside the APK (extractable), so it alone cannot
   // stop abuse — cap pushes per IP AND require a Firebase ID token so
@@ -379,12 +374,8 @@ app.post(BASE + '/push', async (req, res) => {
     const { getAuth } = require('firebase-admin/auth');
     const decoded = await getAuth(admin).verifyIdToken(idToken);
     callerUid = decoded.uid || '';
-  } catch (e) {
-    // TEMP-DIAG: surface the verify failure; revert after debugging.
-    return res.status(401).json({
-      error: 'unauthorized', stage: 'token',
-      detail: String((e && e.message) || e).slice(0, 300),
-    });
+  } catch (_) {
+    return res.status(401).json({ error: 'unauthorized' });
   }
   if (!callerUid ||
       rateLimited('pushuid:' + callerUid, PUSH_RATE_LIMIT)) {
