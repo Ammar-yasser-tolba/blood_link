@@ -47,7 +47,12 @@ Future<Map<String, dynamic>?> postAssistantApi(
       const Duration(seconds: 10),
       onTimeout: () => throw TimeoutException('api timeout'),
     );
-    final String text = await res.transform(utf8.decoder).join();
+    // Timeout covers headers AND body — a stalled body must not hang
+    // the caller (the 10s close() timeout alone leaves join() unbounded).
+    final String text = await res
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) {
       debugPrint('postAssistantApi $path HTTP ${res.statusCode}');
       return null;

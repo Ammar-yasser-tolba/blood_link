@@ -823,8 +823,11 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId != request.auth.uid
             && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open';
         // T5: narrow updates only — the pledger toggles onMyWay fields,
-        // stamps countedAt once (paired with the pledgedUnits +1), the
-        // request owner stamps arrival fields. Nothing else.
+        // the request owner stamps arrival fields. countedAt is stamped
+        // ONLY by the /pledge-count server endpoint — a client-side
+        // self-stamp would suppress the pledgedUnits +1 (and flip the
+        // cancel tombstone to counted:true for a +1 that never ran).
+        // Nothing else.
         allow update: if signedIn() && (
             (pledgeId == request.auth.uid
                 && request.resource.data.diff(resource.data).affectedKeys()
@@ -835,11 +838,6 @@ service cloud.firestore {
                 // fulfilled/closed — the client checks this too, but
                 // rules are the real boundary.
                 && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open')
-            || (pledgeId == request.auth.uid
-                && !('countedAt' in resource.data)
-                && request.resource.data.diff(resource.data).affectedKeys()
-                    .hasOnly(['countedAt'])
-                && request.resource.data.countedAt is timestamp)
             || (get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid
                 && resource.data.get('arrived', false) == false
                 && request.resource.data.diff(resource.data).affectedKeys()
@@ -1780,7 +1778,13 @@ service cloud.firestore {
     // delete stays for owner/request-owner cleanup of legacy orphans
     // (account deletion + request deletion sweeps).
     match /pledge_counts/{countId} {
-      allow read: if false;
+      // Read stays closed to the public, but the pledger and the request
+      // owner may read markers for cleanup sweeps (account/request
+      // deletion fallbacks query by requestId/userId).
+      allow read: if signedIn() && (
+          resource.data.userId == request.auth.uid
+          || (resource.data.requestId is string
+              && get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.ownerId == request.auth.uid));
       allow create, update: if false;
       // Request owner may also remove markers when deleting their
       // request (verified against the referenced request doc) — same

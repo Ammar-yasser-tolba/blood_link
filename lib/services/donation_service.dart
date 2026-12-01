@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/utils/server_api.dart';
 import '../models/donation_record.dart';
+import 'leaderboard_service.dart';
 
 /// Firestore access for completed donations
 /// (`users/{donorUid}/donations/{requestId}`).
@@ -16,7 +17,17 @@ import '../models/donation_record.dart';
 /// stamps donor/leaderboard aggregates when the record was NEWLY
 /// created, so a repeated fulfilment of the same request cannot
 /// double-count.
-enum DonationRecordResult { created, alreadyRecorded, failed }
+enum DonationRecordResult {
+  created,
+  alreadyRecorded,
+  failed,
+
+  /// The donation RECORD committed but the server-side aggregate stamp
+  /// failed. The donation is real (safe to notify/thank), the aggregates
+  /// are retried via stampLastDonation — distinct from `failed`, where
+  /// even the record may not exist.
+  stampFailed,
+}
 
 class DonationService {
   DonationService._();
@@ -112,7 +123,10 @@ class DonationService {
       );
       if (!stamped) {
         debugPrint('recordFulfillment aggregates failed');
-        return DonationRecordResult.failed;
+        // The donation record IS committed — report stampFailed so the
+        // caller can still notify/thank (the donation is real) while a
+        // repair pass retries the aggregates.
+        return DonationRecordResult.stampFailed;
       }
       return DonationRecordResult.created;
     } catch (e) {
@@ -138,6 +152,10 @@ class DonationService {
         'op': 'donation',
         'donorUid': donorUid,
         'requestId': requestId,
+        // Device-local month — monthlyStream queries by the same key,
+        // so the server must file the entry under THIS bucket (server
+        // UTC month would hide boundary donations).
+        'month': LeaderboardService.currentMonthKey(),
         if (donorName != null && donorName.isNotEmpty) 'donorName': donorName,
       },
     );

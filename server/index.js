@@ -693,6 +693,14 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
     typeof body.requestId === 'string' ? body.requestId.trim() : '';
   const donorName =
     typeof body.donorName === 'string' ? body.donorName.slice(0, 100) : '';
+  // Client sends its device-local month key so the leaderboard bucket
+  // matches what monthlyStream queries (server UTC month would misplace
+  // donations stamped near month boundaries). Validated shape only —
+  // a wrong month just files the entry under a different bucket.
+  const monthParam =
+    typeof body.month === 'string' && /^[0-9]{6}$/.test(body.month)
+      ? body.month
+      : null;
   if (!donorUid || donorUid.length > 100 ||
       !requestId || requestId.length > 200 ||
       (op !== 'donation' && op !== 'rating')) {
@@ -726,8 +734,9 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
           .collection('donations').doc(requestId);
       const userRef = db.collection('users').doc(donorUid);
       const now = new Date();
-      const month = String(now.getFullYear()) +
-        String(now.getMonth() + 1).padStart(2, '0');
+      const month = monthParam ||
+        (String(now.getFullYear()) +
+         String(now.getMonth() + 1).padStart(2, '0'));
       const boardRef = db.collection('leaderboard')
           .doc(donorUid + '_' + month);
       const result = await db.runTransaction(async (tx) => {
@@ -745,9 +754,15 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
           return 'forbidden';
         }
         if (d.aggregateCounted === true) return 'counted';
+        // Mirror the rating op: no donor doc = nothing to stamp onto.
+        // Report failure WITHOUT flipping the flag so a later call
+        // (after the donor joins the directory) still counts — flipping
+        // here would freeze a permanently partial aggregate.
+        if (!donSnap.exists) return 'no_donor';
         tx.update(donationRef, { aggregateCounted: true });
-        const don = donSnap.exists ? (donSnap.data() || {}) : null;
-        if (don && don.lastDonationRequestId !== requestId) {
+        const don = donSnap.data() || {};
+        const firstStamp = don.lastDonationRequestId !== requestId;
+        if (firstStamp) {
           tx.set(donorRef, {
             lastDonationAt: FieldValue.serverTimestamp(),
             lastDonationRequestId: requestId,
@@ -756,7 +771,13 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
           }, { merge: true });
         }
         const b = bSnap.exists ? (bSnap.data() || {}) : null;
-        if (!b || b.requestId !== requestId) {
+        // The leaderboard count is written in the SAME atomic stamp as
+        // the donor fields — so lastDonationRequestId === requestId
+        // means it was already counted (possibly in an earlier month,
+        // where the per-month board doc's requestId guard can't see
+        // it). Skipping it here closes the cross-month re-stamp
+        // double-count on legacy donations.
+        if (firstStamp && (!b || b.requestId !== requestId)) {
           const u = uSnap.exists ? (uSnap.data() || {}) : {};
           const uname = u.name;
           const dname = don ? don.name : null;
@@ -804,14 +825,29 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
         return 'bad_data';
       }
       const don = donSnap.data() || {};
-      if (don.lastRatingRequestId !== requestId) {
-        tx.set(donorRef, {
-          ratingSum: FieldValue.increment(stars),
-          ratingCount: FieldValue.increment(1),
-          lastRatingRequestId: requestId,
-          updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-      }
+      // Re-rating the SAME request (owner deleted + re-submitted the
+      // rating doc, which clears aggregateCounted): adjust ratingSum by
+      // the DELTA against the stars we last counted instead of adding
+      // the full value again — ratingCount only grows on a genuinely
+      // new (requestId, donor) pair.
+      const sameRequest = don.lastRatingRequestId === requestId;
+      const prevStars = typeof don.lastRatingStars === 'number' &&
+          Number.isFinite(don.lastRatingStars)
+        ? Math.trunc(don.lastRatingStars)
+        : null;
+      // prevStars unknown on legacy docs — assume the stored stars were
+      // already counted and adjust by 0 rather than double-counting.
+      const deltaSum = sameRequest
+        ? (prevStars !== null ? stars - prevStars : 0)
+        : stars;
+      const deltaCount = sameRequest ? 0 : 1;
+      tx.set(donorRef, {
+        ratingSum: FieldValue.increment(deltaSum),
+        ratingCount: FieldValue.increment(deltaCount),
+        lastRatingRequestId: requestId,
+        lastRatingStars: stars,
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
       tx.update(ratingRef, { aggregateCounted: true });
       return 'ok';
     });
