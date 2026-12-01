@@ -85,7 +85,6 @@ lib/
 │   ├── home/                  Home screen + its private widgets + static content lists
 │   ├── profile_setup/         3-step profile setup + shared page/avatar widgets
 │   ├── country/widgets/       country_option_tile.dart (used by OptionPickerScreen)
-│   ├── donate_us/widgets/     donation_info_card.dart, donor_card.dart
 │   └── settings/widgets/      settings_row.dart, settings_page_content.dart, confirmation_dialog.dart
 └── widgets/                   Shared widgets used by 2+ screens (see §4)
 ```
@@ -345,14 +344,13 @@ Cancel → pop.
 | `AuthTopBar` / `AuthTopBar` variants, `PrimaryButton`, `LabeledTextField`, `LabeledDropdownField`, `LabeledTextArea`, `OrDivider`, `BottomLinkRow`, `SocialButtonsRow` | auth_widgets.dart | Old-style auth chrome | login, sign_up, forget_password, verification_code, create_request, most old-style screens |
 | `BlogFeaturedCard`, `BlogArticleRow` | blog_cards.dart | Blog cards | blog_screen |
 | `BloodActivityIcon` | blood_activity_icon.dart | Activity card icon | home activity_card |
-| `BloodGroupDrop`, `BloodFilterChip`, `DonorPlaceSelector`, `SearchBloodGroupChip`, `SearchTagChip`, `SearchRequestCard`, `SearchDonorCard`, `SearchBottomNav`, `VolunteerHeroCard`, `VolunteerTile` | blood_donor_widgets.dart + search_widgets.dart + volunteer widgets | Various | blood_donor, blood_request, search screens, work_as_volunteer |
-| `BloodDrop` | blood_drop.dart | Decorative drop | several |
+| `BloodGroupDrop`, `BloodFilterChip`, `DonorPlaceSelector`, `SearchBloodGroupChip`, `SearchTagChip`, `SearchRequestCard`, `SearchDonorCard`, `SearchBottomNav` | blood_donor_widgets.dart + search_widgets.dart | Various | blood_donor, blood_request, search screens |
+| `BloodDrop` | core/widgets/blood_drop.dart | Decorative drop | several |
 | `BloodRequestCard` | blood_request_card.dart | Request/donor list card (new style) | search_results, donor_search_results, blood_request |
 | `ChatMessageRow`/`ChatMessageBubble` | chat_message_bubble.dart | Chat bubbles | chat_screen |
 | `CountryCityFilterRow` | country_city_filter_row.dart | Country+City dropdown row | ambulance, blood_donate_org |
 | `CustomBottomNavBar` | custom_bottom_nav_bar.dart | Home/Search/More bar (navigates itself) | blood_request, donor_search_results, search_results, search_empty, more screens |
 | `CustomSearchBar` | custom_search_bar.dart | Read-only search pill | search results screens |
-| `DashedBorderBox` | dashed_border_box.dart | Dashed border container | profile_setup step 3 |
 | `DirectoryListingCard` | directory_listing_card.dart | Org/ambulance card + action button | ambulance, blood_donate_org |
 | `CustomElevatedButton` | elevated_button_widget.dart | Onboarding Next/Get Started button | welcome_screen |
 | `EmptyStateView` | empty_state_view.dart | "nothing found" view | search_empty_screen |
@@ -370,8 +368,10 @@ Screen-local widgets (not shared): `features/community/presentation/screens/home
 `features/community/presentation/screens/home/home_content.dart` (static data),
 `features/account/presentation/screens/profile_setup/widgets/*`,
 `screens/country/widgets/country_option_tile.dart`,
-`features/community/presentation/screens/donate_us/widgets/*`,
 `features/account/presentation/screens/settings/widgets/*`.
+(VolunteerHeroCard/VolunteerTile are now private widgets inside
+`work_as_volunteer_screen.dart`; `_DonationInfoCard` is private inside
+`donate_us_screen.dart`.)
 
 ---
 
@@ -394,9 +394,9 @@ Screen-local widgets (not shared): `features/community/presentation/screens/home
   `title`, `imageAsset`, `firstRowIcon` IconData, `firstRowText`,
   `secondRowIcon`, `secondRowText`, `actionLabel`. Used by ambulance +
   blood_donate_org screens.
-- `lib/core/models/donor_info_row_model.dart` — `DonorInfoRowModel`:
+- `lib/core/models/mini_models.dart` — `DonorInfoRowModel`:
   `icon`, `label`, `value`. Used by create_donor_blood_screen.
-- `lib/core/models/more_menu_item_model.dart` — `MoreMenuItemModel`:
+- `lib/core/models/mini_models.dart` — `MoreMenuItemModel`:
   `icon`, `title`, `onTap` VoidCallback?. Used by more_menu_list.
 - `lib/models/welcome_model.dart` — `OnboardingModel`:
   `imageAsset`, `title`, `description`. Used by welcome_screen.

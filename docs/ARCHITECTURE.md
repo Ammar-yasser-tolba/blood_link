@@ -31,14 +31,15 @@ lib/
 ├── core/
 │   ├── constants/        app_version, blood_groups, profile_options, profile_setup_copy
 │   ├── firebase_options.dart
-│   ├── models/           donor_info_row_model, more_menu_item_model
+│   ├── models/           mini_models
 │   ├── navigation/       app_navigator, home_tabs
 │   ├── theme/            bl_colors, bl_theme
 │   ├── utils/            audio_pipeline, date_formatter, debouncer,
-│   │                      image_pipeline, maps_launcher, phone_launcher, server_api
-│   └── widgets/          option_picker_screen, option_tile,
-│   │                      bl/ (banner, button, card, chips, dialogs, directory,
-│   │                      field, nav, states, top_bar)
+│   │                      image_pipeline, list_refresh, maps_launcher,
+│   │                      meta_formatter, phone_launcher, server_api
+│   └── widgets/          blood_drop, option_picker_screen, option_tile,
+│   │                      rtl_helpers, bl/ (banner, button, card, chips,
+│   │                      dialogs, directory, field, nav, states, top_bar)
 └── features/
     ├── account/
     │   ├── data/         (empty — .gitkeep)
@@ -80,14 +81,13 @@ lib/
     │                      blood_group_chip, contribution_tile, home_bottom_nav,
     │                      home_header, home_promo_banner, home_section_header,
     │                      recent_post_card, recently_viewed_card), blog,
-    │                      blog_article, campaigns, donate_us (+ donation_info_card,
-    │                      donor_card), faq, guide, health_tips, announcements,
+    │                      blog_article, campaigns, donate_us, faq, guide,
+    │                      health_tips, announcements,
     │                      more, recent_posts, search, search_results, tags,
     │                      tag_detail, volunteer_form, work_as_volunteer
-    │       └── widgets/  blog_cards, dashed_border_box, donation_age_notice,
-    │                      empty_state_view, labeled_list_card, list_status_view,
-    │                      more_menu_list, paged_list_view, volunteer_hero_card,
-    │                      volunteer_tile
+    │       └── widgets/  blog_cards, donation_age_notice, empty_state_view,
+    │                      labeled_list_card, list_status_view, more_menu_list,
+    │                      paged_list_view
     ├── donors/
     │   ├── data/models/  directory_listing_model
     │   ├── data/services/ booking_service, directory_service
@@ -95,7 +95,8 @@ lib/
     │   └── presentation/ screens/ ambulance, blood_banks, blood_donate_organization,
     │                      blood_donor, compatibility, create_donor_blood,
     │                      donor_search_results, emergency
-    │       └── widgets/  bank_booking_sheet, blood_donor_widgets, blood_drop,
+    │       ├── donor_actions.dart
+    │       └── widgets/  bank_booking_sheet, blood_donor_widgets,
     │                      directory_listing_card
     ├── notifications/
     │   ├── data/services/ app_prefs, notification_service, push_service,
@@ -126,7 +127,7 @@ lib/
 | account | empty | empty | locale/theme providers; settings, profile + profile_setup steps, language/theme, logout, delete account, privacy, QR card, city picker, avatar/badge widgets |
 | requests | blood request/donation/pledge models; blood_data, donation, health_log, leaderboard, pledge, rating, thankyou, watch services | donation_quiz_dialog | request, create-request, post-details, donations, pledges, watchlist, leaderboard, thankyou-wall, certificate, governorate-demand screens; health-log & report dialogs |
 | chat | chat_service, active_chat_tracker, voice_player | empty | chat, inbox, blocked-users screens; message bubble, inbox widgets |
-| donors | directory & booking services; directory_listing_model | empty | donor, blood-bank, emergency, ambulance, compatibility, create-donor, search-results screens; bank booking sheet, blood_drop, listing card |
+| donors | directory & booking services; directory_listing_model | empty | donor, blood-bank, emergency, ambulance, compatibility, create-donor, search-results screens; donor actions, bank booking sheet, listing card |
 | assistant | assistant_service, screen_content_registry, assistant_config | assistant_nav_tracker | ai_chat_screen, screen_reader_registry; assistant commands + floating button |
 | notifications | notification/push/weekly-digest services, app_prefs | empty | notification_screen; in-app banner/notifier services; notification widgets |
 | community | content_service, volunteer_service | badge_service | home + blog/campaigns/donate-us/volunteer/faq/guide/health-tips/announcements/tags/search/more screens; shared list/card widgets |

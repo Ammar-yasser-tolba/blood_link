@@ -54,10 +54,7 @@ optional parameters instead of duplicating it.
   - `ProfileSocialButton` — 48 x 48 white square with a brand-colored icon and border; optional `semanticLabel` for screen readers.
   - `ProfileAdCard` — blood-type badge + ad title + hospital/date metadata card.
 - `lib/features/donors/presentation/widgets/blood_donor_widgets.dart`
-  - `DonorPlaceSelector` — "Select place / Dhaka" row with a 48 px tap target and semantics.
   - `BloodGroupDrop` — custom-painted blood drop with the group text inside (no artwork asset); optional `filled`, width/height, colors and text size extend it for the solid Search drops while old outlined usages are unchanged.
-  - `BloodDonorCard` — bordered donor row: pale blood-group avatar, name and red phone line; optional tap callback.
-  - `BloodFilterChip` — floating white/red "B+ Blood" pill with a 48 px tap target.
 - `lib/features/notifications/presentation/widgets/notification_widgets.dart`
   - `NotificationBadge` — 56 px colored circle with a white built-in icon and semantics label.
   - `NotificationSectionLabel` — `Today` / `Yesterday` group label.
@@ -69,7 +66,7 @@ optional parameters instead of duplicating it.
   - `SearchBloodGroupChip` — bordered tile with a solid red `BloodGroupDrop`, responsive width, 48+ tap target.
   - `SearchTagChip` — pale-red pill with transparent padding for a 48 px tap target.
   - `SearchRequestCard` — bordered blood-request row with solid B+ drop, title and red hospital/calendar metadata icons.
-  - `SearchDonorCard` — bordered donor row with solid drop, name and red phone line; separate from `BloodDonorCard` because that widget paints a pale circular avatar.
+  - `SearchDonorCard` — bordered donor row with solid drop, name and red phone line.
   - `SearchBottomNav` — Home / Search / More bar with Search selected, semantics and empty callbacks.
 - `lib/widgets/app_feedback_widgets.dart`
   - `ButtonLoadingIndicator` — small spinner for primary buttons.
@@ -180,7 +177,7 @@ Reusable code that already exists in the project. Check this file before creatin
 ## Controllers
 - `lib/features/auth/data/core/auth_form_controller.dart` — `AuthFormController`: owns name/mobile/password `TextEditingController`s + error strings, `validate({requireName})`, `dispose()`. Used by Login and Sign Up.
 - `lib/features/auth/data/core/app_validators.dart` — `AppValidators`: static name/mobile/password validators. Used by `AuthFormController` and Forget Password.
-- `lib/features/auth/data/core/auth_session.dart` — `AuthSession`: local in-memory signed-in state (`isLoggedIn`, `signIn`, `signUp`, `signOut`). No package, no backend; created in this session.
+- `lib/features/auth/data/core/auth_session.dart` — `AuthSession`: local in-memory signed-in state (`signIn`, `signUp`, `signOut`). No package, no backend; created in this session.
 
 ## Models
 - `lib/models/welcome_model.dart` — `OnboardingModel`: image asset, title, description for the onboarding pages.
@@ -208,8 +205,7 @@ Reusable code that already exists in the project. Check this file before creatin
 - `lib/widgets/search_field.dart` — `SearchField`: filled pill search input with magnifier icon; caller owns the controller.
 - `lib/widgets/conversation_tile.dart` — `ConversationTile`: avatar (admin drop / photo / placeholder), name, unread badge, time, message preview, indented divider; private `_ConversationAvatar`, `_UnreadBadge`.
 - `lib/widgets/app_feedback.dart` — generic feedback widgets: `ButtonLoadingIndicator`, `FullScreenLoader`, `ErrorView` (retry), `EmptyStateView`, `showConfirmDialog`, `showAppSnackBar`. Not connected to logic yet.
-- `lib/features/community/presentation/widgets/volunteer_hero_card.dart` — `VolunteerHeroCard`: red card with hero copy, 48 px tap-target Join Now button and the exported team illustration.
-- `lib/features/community/presentation/widgets/volunteer_tile.dart` — `VolunteerTile`: bordered volunteer row with photo placeholder, name and role.
+- `lib/features/community/presentation/screens/work_as_volunteer_screen.dart` — `VolunteerHeroCard`/`VolunteerTile` merged here as private `_VolunteerHeroCard`/`_VolunteerTile` (dead-code cleanup; no longer reusable widgets).
 - `lib/features/chat/presentation/widgets/chat_message_bubble.dart` — `ChatMessageBubble` + `ChatMessageRow`: incoming/outgoing bubbles with reserved avatar column.
 - `lib/features/community/presentation/widgets/labeled_list_card.dart` — `LabeledListCard`: bordered title/subtitle card (defaults to Tags dimensions; callers can override height/radius).
 - `lib/widgets/tag_detail_card.dart` — `TagDetailCard`: large heart, title and two material-icon metadata rows.
@@ -615,7 +611,7 @@ files no longer exist (deleted in earlier rounds) were left unchanged.
   - `lib/core/theme/` — bl_colors, bl_theme (`buildAppTheme`).
   - `lib/core/utils/` — audio_pipeline, date_formatter, debouncer,
     image_pipeline, maps_launcher, phone_launcher, server_api.
-  - `lib/core/models/` — more_menu_item_model, donor_info_row_model.
+  - `lib/core/models/` — mini_models (MoreMenuItemModel, DonorInfoRowModel).
   - `lib/core/navigation/` — app_navigator, home_tabs (`goToHomeTab`).
   - `lib/core/widgets/` — option_picker_screen, option_tile; `bl/` —
     bl_banner, bl_button, bl_card, bl_chips, bl_dialogs, bl_directory,
@@ -650,7 +646,8 @@ files no longer exist (deleted in earlier rounds) were left unchanged.
     (blood_donor, create_donor_blood, donor_search_results,
     blood_banks, blood_donate_organization, ambulance, emergency,
     compatibility), presentation/widgets (blood_donor_widgets,
-    directory_listing_card, blood_drop, bank_booking_sheet).
+    directory_listing_card, bank_booking_sheet), presentation
+    (donor_actions).
   - `chat` — data/services (chat_service, voice_player,
     active_chat_tracker), presentation/screens (chat, inbox,
     blocked_users), presentation/widgets (chat_message_bubble,
@@ -669,11 +666,10 @@ files no longer exist (deleted in earlier rounds) were left unchanged.
     domain/services (badge_service), presentation/screens (home/*,
     more, campaigns, blog, blog_article, tags, tag_detail, faq,
     recent_posts, search, search_results, work_as_volunteer,
-    volunteer_form, donate_us + donate_us/widgets/*, health_tips,
+    volunteer_form, donate_us, health_tips,
     announcements, guide), presentation/widgets (more_menu_list,
-    blog_cards, volunteer_hero_card, volunteer_tile, paged_list_view,
-    list_status_view, empty_state_view, labeled_list_card,
-    dashed_border_box, donation_age_notice).
+    blog_cards, paged_list_view, list_status_view, empty_state_view,
+    labeled_list_card, donation_age_notice).
 
 ## fix-push-latency additions
 - lib/core/utils/image_pipeline.dart: top-level isolate entry points
@@ -684,3 +680,30 @@ files no longer exist (deleted in earlier rounds) were left unchanged.
   `compute` when `audioBytes` is not supplied.
 - assistant_config.dart normalized to
   lib/features/assistant/data/assistant_config.dart.
+
+## Dead-code cleanup round (branch `cleanup-dead-code`)
+
+- `lib/core/widgets/blood_drop.dart` — `BloodDrop` MOVED here from
+  `lib/features/donors/presentation/widgets/blood_drop.dart` (shared by
+  multiple features).
+- `lib/core/models/mini_models.dart` — NEW: `MoreMenuItemModel` +
+  `DonorInfoRowModel` (merged from `more_menu_item_model.dart` /
+  `donor_info_row_model.dart`; classes unchanged).
+- `lib/core/widgets/rtl_helpers.dart` — NEW: `mirrorInRtl(context, child)`
+  RTL mirroring helper.
+- `lib/core/utils/meta_formatter.dart` — NEW: `joinMeta(List<String?>)`
+  meta-line joiner.
+- `lib/core/utils/list_refresh.dart` — NEW: `onListRefresh(BloodDataProvider,
+  VoidCallback)` pull-to-refresh handler.
+- `lib/features/donors/presentation/donor_actions.dart` — NEW:
+  `donorIsFavourite` + `donorFavouriteTap` donor-card actions.
+- Merged into their screens as private widgets: `donation_info_card.dart`
+  → `donate_us_screen.dart` (`_DonationInfoCard` + `_CardIllustration`/
+  `_ContactRow`), `volunteer_hero_card.dart` + `volunteer_tile.dart` →
+  `work_as_volunteer_screen.dart` (`_VolunteerHeroCard`/`_VolunteerTile`).
+  `donor_card.dart` and `dashed_border_box.dart` deleted outright.
+- Removed dead symbols: `DonorPlaceSelector`, `BloodFilterChip`,
+  `BloodDonorCard`, `_availabilityLabel` (blood_donor_widgets.dart);
+  `AuthService.deleteAccount`; `AuthSession.isLoggedIn`,
+  `_restoredSession`, `_ensureAuthSync`, `_authSub`;
+  `AssistantService.clearHistory`; `DonationQuizDialog.passed` getter.
