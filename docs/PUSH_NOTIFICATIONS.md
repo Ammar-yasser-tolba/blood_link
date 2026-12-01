@@ -94,3 +94,26 @@ curl -X POST https://<your-render-url>/push \
 
 Expected: `{"ok":true,"sent":1}` (or `sent:0` when the user has no
 tokens — check `users/{uid}.fcmTokens` in the console).
+
+## Round: fix-push-latency diagnosis (branch fix-push-latency)
+
+Chain verified end-to-end by code review:
+- Client `assistantBaseUrl` = deployed Vercel URL (not LAN IP). OK.
+- `appApiKey` (64 chars) must equal Vercel env `APP_API_KEY`.
+- Server `/push` requires `APP_API_KEY` + `FIREBASE_SERVICE_ACCOUNT`
+  (or `GOOGLE_APPLICATION_CREDENTIALS`) on the Vercel project, a Firebase
+  ID token, and a `data.notificationId` bound to a real
+  `notifications/{id}` doc (userId=target, senderId/requestOwnerId=caller).
+- Server sends `notification:{title,body}` + `data` with
+  `android.priority:'high'` on channel `blood_link_default` — the SYSTEM
+  TRAY displays it when the app is killed, so NO
+  `FirebaseMessaging.onBackgroundMessage` handler is required. Taps route
+  via `getInitialMessage`/`onMessageOpenedApp` -> `InAppNotifier.openPushData`.
+- Tokens: `_saveToken` writes `users/{uid}/private/profile.fcmTokens`
+  (set-merge); rules allow owner write on the private `profile` doc.
+  Server reads private doc first, public `fcmTokens` as fallback.
+- Device run (SM A245F): `getToken()` returned a valid 142-char token,
+  but the device had NO connectivity (DNS EAI_NODATA for
+  firestore.googleapis.com) so the token save could not complete and
+  Firebase Auth signed out on token refresh. End-to-end push proof is
+  still pending a connected device + confirmed Vercel env vars.

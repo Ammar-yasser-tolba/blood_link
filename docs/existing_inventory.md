@@ -674,3 +674,13 @@ files no longer exist (deleted in earlier rounds) were left unchanged.
     blog_cards, volunteer_hero_card, volunteer_tile, paged_list_view,
     list_status_view, empty_state_view, labeled_list_card,
     dashed_border_box, donation_age_notice).
+
+## fix-push-latency additions
+- lib/core/utils/image_pipeline.dart: top-level isolate entry points
+  `compressForIsolate`, `decodeForIsolate`, `encodeForIsolate`
+  (record arg: bytes + mime) for `compute()` off-main image work.
+- chat_screen `_decodedMedia` LRU (cap 40) already caches decoded
+  image/voice bytes per message id; voice bubble now decodes via
+  `compute` when `audioBytes` is not supplied.
+- assistant_config.dart normalized to
+  lib/features/assistant/data/assistant_config.dart.
