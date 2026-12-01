@@ -42,7 +42,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
     setState(() => _busy = true);
     final String? sendError = await AuthService.sendPasswordReset(
-      _emailController.text,
+      _emailController.text.trim(),
     );
     if (!mounted) return;
     setState(() => _busy = false);

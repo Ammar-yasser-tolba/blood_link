@@ -91,8 +91,10 @@ class _InboxScreenState extends State<InboxScreen> {
               child: InboxSearchField(
                 hintText: t(context, 'Search name'),
                 onChanged: _onQueryChanged,
-                onSubmitted: (String value) =>
-                    setState(() => _query = value),
+                onSubmitted: (String value) {
+                  if (!mounted) return;
+                  setState(() => _query = value);
+                },
               ),
             ),
             const SizedBox(height: 8),

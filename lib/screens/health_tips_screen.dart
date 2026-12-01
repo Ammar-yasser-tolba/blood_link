@@ -81,8 +81,10 @@ class _HealthTipsScreenState extends State<HealthTipsScreen> {
 
   bool _matches(HealthTip tip, String q, bool isAr) {
     if (q.isEmpty) return true;
+    // Search BOTH locales — a tip with only English content must still be
+    // findable from the Arabic UI (and vice versa).
     final String hay = BloodDataService.normalizeArabic(
-        '${isAr ? tip.titleAr : tip.title} ${isAr ? tip.bodyAr : tip.body} ${tip.category ?? ''}');
+        '${tip.titleAr} ${tip.bodyAr} ${tip.title} ${tip.body} ${tip.category ?? ''}');
     return hay.contains(q);
   }
 

@@ -240,6 +240,10 @@ class AssistantService {
     }));
     final HttpClientResponse res = await req.close();
     final String body = await utf8.decodeStream(res);
+    // Cooldown applies to EVERY completed call, not just successes — a
+    // 429/quota failure is exactly when the client must not immediately
+    // re-fire and keep burning upstream quota.
+    _lastSendAt = DateTime.now();
     final Map<String, dynamic> json =
         body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map<String, dynamic>;
 
@@ -249,7 +253,6 @@ class AssistantService {
         if (reply == null || reply.trim().isEmpty) {
           throw const AssistantUpstreamException();
         }
-        _lastSendAt = DateTime.now();
         _remember(AssistantTurn(isUser: true, text: text));
         _remember(AssistantTurn(isUser: false, text: reply.trim()));
         return AssistantReply(
