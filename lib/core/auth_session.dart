@@ -31,9 +31,13 @@ class AuthSession {
 
   static bool get isLoggedIn {
     _ensureAuthSync();
+    // AppPrefs.loggedIn mirrors the last known auth state — consulting it
+    // closes the restore window where the SDK has not emitted its first
+    // auth-state event yet and currentUser is still null.
     return AuthService.isSignedIn ||
         (FirebaseAuth.instance.currentUser != null) ||
-        _restoredSession;
+        _restoredSession ||
+        AppPrefs.loggedIn;
   }
 
   /// The signed-in account's real email (null when signed out).

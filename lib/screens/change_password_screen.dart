@@ -36,6 +36,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool get _isGoogleOnly => !AuthService.hasPasswordProvider;
 
   Future<void> _submit() async {
+    if (_busy) return;
     final String current = _currentController.text;
     final String next = _newController.text;
     final String confirm = _confirmController.text;

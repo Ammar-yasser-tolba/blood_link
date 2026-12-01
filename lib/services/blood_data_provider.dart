@@ -142,7 +142,15 @@ class BloodDataProvider extends ChangeNotifier {
         notifyListeners();
       },
     ));
-    _subs.add(_db.collection('donors').limit(1000).snapshots().listen(
+    // orderBy keeps the 1000-doc cap deterministic — without it Firestore
+    // returns an arbitrary subset once the collection outgrows the limit.
+    // ownerId is required on every donor doc (rules-enforced), so no doc
+    // is silently excluded the way a missing createdAt would be.
+    _subs.add(_db
+        .collection('donors')
+        .orderBy('ownerId')
+        .limit(1000)
+        .snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         _donors = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
@@ -205,23 +213,26 @@ class BloodDataProvider extends ChangeNotifier {
           await _db.collection('users').doc(myUid).get();
       final String? ownerCity =
           (me.data()?['city'] as String?)?.trim();
-      for (final DonorModel donor in _donors) {
-        if (donor.ownerId != myUid) continue;
-        final String donorCity = (donor.city ?? '').trim();
-        final String owner = (ownerCity ?? '').trim();
-        if (donorCity.toLowerCase() == owner.toLowerCase()) continue;
-        // Find the donors doc for this owner and fix its city.
-        final QuerySnapshot<Map<String, dynamic>> snap = await _db
-            .collection('donors')
-            .where('ownerId', isEqualTo: myUid)
-            .limit(1)
-            .get();
-        if (snap.docs.isNotEmpty) {
-          await snap.docs.first.reference.set(<String, dynamic>{
-            'city': ownerCity,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        }
+      // Never erase a stored city with null/empty — only realign when the
+      // profile actually has a governorate set.
+      if (ownerCity == null || ownerCity.isEmpty) return;
+      final DonorModel? mine = _donors
+          .where((DonorModel d) => d.ownerId == myUid)
+          .firstOrNull;
+      if (mine == null) return;
+      final String donorCity = (mine.city ?? '').trim();
+      if (donorCity.toLowerCase() == ownerCity.toLowerCase()) return;
+      // Find the donors doc for this owner and fix its city.
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: myUid)
+          .limit(1)
+          .get();
+      if (snap.docs.isNotEmpty) {
+        await snap.docs.first.reference.set(<String, dynamic>{
+          'city': ownerCity,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
     } catch (e) {
       debugPrint('donor city alignment failed: $e');
@@ -650,18 +661,21 @@ class BloodDataProvider extends ChangeNotifier {
         }
         if (!pledgeOk) {
           failed.add(pledge.name.isEmpty ? pledge.uid : pledge.name);
+        } else {
+          // Only confirm to the pledger when their donation record +
+          // aggregates actually persisted — a failed write must not tell
+          // them "thank you, completed" for a donation that wasn't saved.
+          unawaited(NotificationService.notify(
+            userId: pledge.uid,
+            type: 'fulfilled',
+            title: 'Donation completed',
+            body:
+                'Thank you! Your donation for "${request.title}" was marked as fulfilled.',
+            requestId: requestId,
+            requestOwnerId: myUid,
+          ));
         }
-        // Notifications + auto thank-you are best-effort and never
-        // fail the fulfilment.
-        unawaited(NotificationService.notify(
-          userId: pledge.uid,
-          type: 'fulfilled',
-          title: 'Donation completed',
-          body:
-              'Thank you! Your donation for "${request.title}" was marked as fulfilled.',
-          requestId: requestId,
-          requestOwnerId: myUid,
-        ));
+        // Auto thank-you is best-effort and never fails the fulfilment.
         unawaited(_postAutoThanks(request, pledge));
       }
       if (failed.isNotEmpty) onPartialFailure?.call(failed);

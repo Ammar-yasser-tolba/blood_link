@@ -128,7 +128,25 @@ class PledgeService {
         });
         return true;
       });
-      if (!created) return true; // already pledged
+      if (!created) {
+        // Pledge already exists — but an earlier attempt may have died
+        // between the pledge write and the index write, leaving "My
+        // pledges" permanently incomplete. Repair the index entry
+        // (idempotent set, same doc id) before returning.
+        try {
+          await _db
+              .collection('pledge_index')
+              .doc('${requestId}_$uid')
+              .set(<String, dynamic>{
+            'userId': uid,
+            'requestId': requestId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          debugPrint('pledge_index repair failed: $e');
+        }
+        return true; // already pledged
+      }
       // Denormalized counter — rules allow exactly +1 while the pledge
       // doc exists. Best-effort: the pledge itself is the source of truth.
       try {

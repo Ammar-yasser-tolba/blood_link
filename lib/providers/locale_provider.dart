@@ -8,16 +8,22 @@ import '../services/app_prefs.dart';
 class LocaleProvider extends ChangeNotifier {
   LocaleProvider() {
     final String? code = AppPrefs.language;
-    if (code == 'ar') _locale = const Locale('ar');
+    if (code != null && (code == 'ar' || code == 'en')) {
+      _locale = Locale(code);
+    }
   }
 
-  Locale _locale = const Locale('en');
+  // Arabic-first app: an untouched install defaults to Arabic, not English.
+  Locale _locale = const Locale('ar');
 
   Locale get locale => _locale;
 
   bool get isArabic => _locale.languageCode == 'ar';
 
   void setLanguageCode(String code) {
+    // Only supported locales may be persisted — anything else would
+    // produce an unsupported Locale and break string lookups.
+    if (code != 'ar' && code != 'en') return;
     final Locale next = Locale(code);
     if (next == _locale) return;
     _locale = next;

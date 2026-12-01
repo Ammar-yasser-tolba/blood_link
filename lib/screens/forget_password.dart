@@ -33,6 +33,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   }
 
   Future<void> _onSendPressed() async {
+    if (_busy) return;
     final error = AppValidators.email(_emailController.text);
     setState(() {
       _emailError = error;

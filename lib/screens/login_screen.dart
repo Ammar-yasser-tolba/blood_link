@@ -43,6 +43,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _onLoginPressed() async {
+    // Synchronous re-entry guard — _busy flips inside setState, so a fast
+    // double-tap could fire two sign-ins before the rebuild disables it.
+    if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (!_form.validate()) {
@@ -71,6 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Google sign-in: same session as email login, then the user doc is
   /// created/found so profile, chat and pledges all work normally.
   Future<void> _onGoogleLogin() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _authError = null;

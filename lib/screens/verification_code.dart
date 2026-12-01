@@ -87,8 +87,14 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
         context,
         const ProfileSetupStep1Screen(),
       );
-    } else {
+    } else if (verified == false) {
       setState(() => _showErrorCard = true);
+    } else {
+      // null = transient failure (network/reload error) — do NOT show the
+      // "not verified" card; the user may well have verified already.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Something went wrong. Try again.'))),
+      );
     }
   }
 

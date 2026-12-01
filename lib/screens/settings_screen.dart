@@ -164,11 +164,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Categories the user has toggled this session — a late-arriving
+  /// [_loadNotifyPrefs] snapshot must not overwrite a fresher local
+  /// choice with stale Firestore data.
+  final Set<String> _notifyDirty = <String>{};
+
   Future<void> _loadNotifyPrefs() async {
     final Map<String, dynamic>? data = await UserService.fetchOwnData();
     if (data == null || !mounted) return;
     setState(() {
       for (final MapEntry<String, String> e in _notifyFields.entries) {
+        if (_notifyDirty.contains(e.key)) continue;
         _notifyPrefs[e.key] = data[e.value] != false;
       }
     });
@@ -191,6 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _setNotifyPref(String category, bool value) {
+    _notifyDirty.add(category);
     setState(() => _notifyPrefs[category] = value);
     AppPrefs.setNotificationAllowed(category, value);
     unawaited(_persistToggle(

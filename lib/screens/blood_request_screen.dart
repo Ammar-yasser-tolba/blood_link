@@ -261,9 +261,31 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  BlFilterPill(
-                    label: t(context, 'Newest'),
-                    icon: Icons.swap_vert,
+                  // Sort pill reflects the ACTIVE sort and opens the same
+                  // menu as the top-bar icon — it used to always read
+                  // "Newest" regardless of the chosen order.
+                  PopupMenuButton<_RequestSort>(
+                    onSelected: (_RequestSort s) =>
+                        setState(() => _sort = s),
+                    itemBuilder: (context) => <PopupMenuEntry<_RequestSort>>[
+                      for (final _RequestSort s in _RequestSort.values)
+                        PopupMenuItem<_RequestSort>(
+                          value: s,
+                          child: Text(t(context, switch (s) {
+                            _RequestSort.newest => 'Newest',
+                            _RequestSort.urgent => 'Urgent first',
+                            _RequestSort.pledged => 'Most pledged',
+                          })),
+                        ),
+                    ],
+                    child: BlFilterPill(
+                      label: t(context, switch (_sort) {
+                        _RequestSort.newest => 'Newest',
+                        _RequestSort.urgent => 'Urgent first',
+                        _RequestSort.pledged => 'Most pledged',
+                      }),
+                      icon: Icons.swap_vert,
+                    ),
                   ),
                 ],
               ),

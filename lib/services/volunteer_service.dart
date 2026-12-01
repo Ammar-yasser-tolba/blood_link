@@ -27,8 +27,13 @@ class VolunteerService {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return false;
     try {
-      final DocumentReference<Map<String, dynamic>> ref =
-          await _col.add(<String, dynamic>{
+      // Dedupe: one public volunteer doc per user — a second sign-up
+      // updates the existing doc instead of creating a duplicate.
+      final QuerySnapshot<Map<String, dynamic>> existing = await _col
+          .where('ownerId', isEqualTo: uid)
+          .limit(1)
+          .get();
+      final Map<String, dynamic> publicData = <String, dynamic>{
         'name': name,
         'city': city,
         'country': country,
@@ -36,14 +41,32 @@ class VolunteerService {
         'notes': notes,
         'ownerId': uid,
         'createdAt': FieldValue.serverTimestamp(),
-      });
+      };
+      final DocumentReference<Map<String, dynamic>> ref;
+      if (existing.docs.isNotEmpty) {
+        ref = existing.docs.first.reference;
+        await ref.set(publicData, SetOptions(merge: true));
+      } else {
+        ref = await _col.add(publicData);
+      }
       // Private contact doc — readable only by the owner per rules.
       // mobile AND email are PII: neither belongs on the public doc.
-      await ref.collection('private').doc('contact').set(<String, dynamic>{
-        'mobile': mobile,
-        'email': email,
-        'ownerId': uid,
-      });
+      // If this write fails, roll back a NEWLY created public doc so no
+      // phantom volunteer (public entry with no contact) is left behind.
+      try {
+        await ref.collection('private').doc('contact').set(<String, dynamic>{
+          'mobile': mobile,
+          'email': email,
+          'ownerId': uid,
+        });
+      } catch (e) {
+        if (existing.docs.isEmpty) {
+          try {
+            await ref.delete();
+          } catch (_) {}
+        }
+        rethrow;
+      }
       return true;
     } catch (e) {
       debugPrint('volunteer signUp failed: $e');

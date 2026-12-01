@@ -126,13 +126,21 @@ class BloodDataService {
         .trim();
   }
 
-  /// Returns [value] plus its Arabic alias (when known), lowercased, so a
-  /// single `contains` check matches either language.
+  /// Returns [value] plus its cross-language alias (when known),
+  /// lowercased, so a single `contains` check matches either language.
+  /// Works in BOTH directions: an English stored city expands to its
+  /// Arabic alias AND an Arabic stored city ('القاهرة') expands back to
+  /// the English key — otherwise Arabic-first docs were invisible to
+  /// English queries.
   static String _expand(String value) {
-    final String ar = _cityAr[value.trim().toLowerCase()] ?? '';
-    return ar.isEmpty
-        ? value.toLowerCase()
-        : '${value.toLowerCase()} $ar';
+    final String key = value.trim().toLowerCase();
+    final String? ar = _cityAr[key];
+    if (ar != null) return '$key $ar';
+    final String norm = normalizeArabic(value);
+    for (final MapEntry<String, String> e in _cityAr.entries) {
+      if (normalizeArabic(e.value) == norm) return '$key ${e.key}';
+    }
+    return key;
   }
 
   /// Normalized haystack for a city: English value + Arabic alias,

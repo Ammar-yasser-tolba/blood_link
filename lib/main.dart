@@ -94,8 +94,8 @@ class BloodLink extends StatelessWidget {
               // GlobalWidgetsLocalizations' text direction.
               locale: localeProvider.locale,
               supportedLocales: const <Locale>[
-                Locale('en'),
                 Locale('ar'),
+                Locale('en'),
               ],
               localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
                 GlobalMaterialLocalizations.delegate,

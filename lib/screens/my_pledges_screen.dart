@@ -182,6 +182,9 @@ class _PledgeRow extends StatelessWidget {
       case 'closed':
         return const BlStatusChip(status: BlStatus.closed);
       default:
+        // An expired-but-not-yet-closed request is NOT open — showing
+        // "Open" would mislead the pledger into thinking it's still live.
+        if (r.isExpired) return const BlStatusChip(status: BlStatus.closed);
         return const BlStatusChip(status: BlStatus.open);
     }
   }

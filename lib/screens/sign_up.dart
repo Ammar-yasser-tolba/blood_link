@@ -63,6 +63,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   Future<void> _onSignUpPressed() async {
+    if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (!_agreed) {
@@ -132,6 +133,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   /// account skips the email gate and goes straight to Profile Setup.
   /// The users doc is created when missing — same as any other account.
   Future<void> _onGoogleSignUp() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _authError = null;

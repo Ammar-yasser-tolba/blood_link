@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_validators.dart';
 import '../core/constants/profile_options.dart';
 import '../core/theme/bl_colors.dart';
 import '../l10n/app_strings.dart';
@@ -56,6 +57,12 @@ class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
         _mobileController.text.trim().isEmpty) {
       setState(() =>
           _error = t(context, 'Please fill the required fields.'));
+      return;
+    }
+    final String? mobileError =
+        AppValidators.mobile(_mobileController.text);
+    if (mobileError != null) {
+      setState(() => _error = t(context, mobileError));
       return;
     }
     setState(() {

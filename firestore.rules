@@ -377,12 +377,29 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[1] + '_' + request.resource.data.participantIds[0]));
       // Updates may ONLY touch the live-conversation fields — nothing
       // else (participantIds, createdAt, participantNames) is mutable.
+      // `blockedBy` additionally gets a shape check: it must be a small
+      // map keyed ONLY by the two participant uids with literal `true`
+      // values — arbitrary junk or non-bool stamps are rejected.
       allow update: if signedIn()
           && request.auth.uid in resource.data.participantIds
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['lastMessage', 'lastMessageType',
                   'lastSenderId', 'lastMessageAt', 'lastReadBy',
-                  'blockedBy']);
+                  'blockedBy'])
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['blockedBy'])
+              || (request.resource.data.blockedBy is map
+                  && request.resource.data.blockedBy.size() <= 2
+                  && request.resource.data.blockedBy.keys()
+                      .hasOnly(resource.data.participantIds)
+                  && (!resource.data.participantIds[0]
+                          in request.resource.data.blockedBy
+                      || request.resource.data.blockedBy[
+                          resource.data.participantIds[0]] == true)
+                  && (!resource.data.participantIds[1]
+                          in request.resource.data.blockedBy
+                      || request.resource.data.blockedBy[
+                          resource.data.participantIds[1]] == true)));
       // Participants may delete a conversation (inbox delete action).
       allow delete: if signedIn()
           && request.auth.uid in resource.data.participantIds;
