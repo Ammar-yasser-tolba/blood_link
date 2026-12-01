@@ -88,10 +88,22 @@ class _UserAvatarState extends State<UserAvatar> {
         if (mounted && _trackedUrl == url) {
           _failedAt = DateTime.now();
           setState(() => _networkFailed = true);
+          _scheduleRetry();
         }
       },
     );
     stream.addListener(_listener!);
+  }
+
+  void _scheduleRetry() {
+    // The 1-minute retry window only re-arms inside _syncWatch (initState
+    // / didUpdateWidget) — nothing rebuilt the widget at the deadline, so
+    // a transient failure stayed failed until an unrelated rebuild.
+    // Schedule the rebuild that re-arms it.
+    Future<void>.delayed(const Duration(minutes: 1) +
+        const Duration(seconds: 1), () {
+      if (mounted && _networkFailed) setState(() {});
+    });
   }
 
   void _unwatch() {

@@ -110,6 +110,12 @@ class UserService {
                 ? mail.replaceAll('@bloodlink.app', '')
                 : '';
       }
+      // Null values are SKIPPED, not written: create rules require
+      // present-but-null optional fields (about/avatarUrl/etc.) to be
+      // absent-or-typed, so a user who skipped the photo step used to
+      // get the whole users-doc create denied. Absent keys are fine on
+      // both create and merge-update.
+      data.removeWhere((String k, dynamic v) => v == null);
       // Null/empty private values are skipped so a re-create never wipes
       // fields the provider simply doesn't hold.
       privateData.removeWhere(

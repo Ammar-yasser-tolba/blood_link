@@ -43,6 +43,10 @@ class VolunteerService {
         'ownerId': uid,
         'createdAt': FieldValue.serverTimestamp(),
       };
+      // Create rules require present optional fields to be typed —
+      // writing city:null etc. used to get the whole sign-up denied.
+      // Absent keys pass on both create and merge-update.
+      publicData.removeWhere((String k, dynamic v) => v == null);
       await ref.set(publicData, SetOptions(merge: true));
       // Private contact doc — readable only by the owner per rules.
       // mobile AND email are PII: neither belongs on the public doc.

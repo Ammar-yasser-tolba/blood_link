@@ -48,25 +48,13 @@ service cloud.firestore {
             || (m[p1] is string && m[p1].size() <= 100));
     }
 
-    // participantNames counterpart binding: the writer controls the
-    // display label stored under the OTHER participant's uid — without
-    // a check they could relabel the counterpart "Blood Bank Admin"
-    // and phish inside a trusted chat UI. The counterpart's value must
-    // equal their REAL profile name (users/{uid}.name) or the value
-    // already stored (stale client caches stay writable). The caller's
-    // OWN key stays self-asserted — it is their own display label.
-    function convCounterpartNameOk(m, p0, p1, oldMap) {
-      return (!m.keys().hasAny([p0])
-          || p0 == request.auth.uid
-          || m[p0] == 'User'
-          || m[p0] == get(/databases/$(database)/documents/users/$(p0)).data.get('name', '')
-          || (oldMap is map && m[p0] == oldMap.get(p0, null)))
-        && (!m.keys().hasAny([p1])
-          || p1 == request.auth.uid
-          || m[p1] == 'User'
-          || m[p1] == get(/databases/$(database)/documents/users/$(p1)).data.get('name', '')
-          || (oldMap is map && m[p1] == oldMap.get(p1, null)));
-    }
+    // NOTE: a stricter counterpart-name binding (label must equal the
+    // counterpart's real users/{uid}.name) was tried and REVERTED —
+    // legit callers pass display aliases that are NOT profile names
+    // (request contactName, bank/org titles, notification senderName),
+    // so the check denied real conversation creates/updates and broke
+    // chat previews. The shape check (convNamesOk) still prevents
+    // parser-crashing junk; display labels remain self-asserted.
 
     // lastReadBy / blockedBy are per-participant marker maps: keys may
     // only be the two participant uids, and a participant may only
@@ -354,7 +342,51 @@ service cloud.firestore {
               .hasAny(['favourites'])
           || request.resource.data.get('favourites', null) == null
           || (request.resource.data.favourites is list
-              && request.resource.data.favourites.size() <= 1000));
+              && request.resource.data.favourites.size() <= 1000))
+          // Bool + timestamp keys: without these a self-edit could write
+          // a STRING into donateBloodEnabled/notify* or a junk value
+          // into updatedAt — the caps above only covered string/list
+          // fields, so wrong types used to pass silently.
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['donateBloodEnabled'])
+          || request.resource.data.get('donateBloodEnabled', null) == null
+          || request.resource.data.donateBloodEnabled is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['notificationsEnabled'])
+          || request.resource.data.get('notificationsEnabled', null) == null
+          || request.resource.data.notificationsEnabled is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['supplyScopeAll'])
+          || request.resource.data.get('supplyScopeAll', null) == null
+          || request.resource.data.supplyScopeAll is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['leaderboardOptIn'])
+          || request.resource.data.get('leaderboardOptIn', null) == null
+          || request.resource.data.leaderboardOptIn is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['notifyRequests'])
+          || request.resource.data.get('notifyRequests', null) == null
+          || request.resource.data.notifyRequests is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['notifyChat'])
+          || request.resource.data.get('notifyChat', null) == null
+          || request.resource.data.notifyChat is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['notifyCampaigns'])
+          || request.resource.data.get('notifyCampaigns', null) == null
+          || request.resource.data.notifyCampaigns is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['notifyAnnouncements'])
+          || request.resource.data.get('notifyAnnouncements', null) == null
+          || request.resource.data.notifyAnnouncements is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['createdAt'])
+          || request.resource.data.get('createdAt', null) == null
+          || request.resource.data.createdAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['updatedAt'])
+          || request.resource.data.get('updatedAt', null) == null
+          || request.resource.data.updatedAt is timestamp);
     }
 
     match /users/{uid} {
@@ -419,11 +451,46 @@ service cloud.firestore {
       // the owner of a fulfilled request (verified against the request
       // doc, so `markedByUid` cannot be forged for arbitrary requests).
       match /donations/{donationId} {
-        allow read: if isSelf(uid);
+        // The fulfiller (request owner) must READ the donation doc
+        // inside recordFulfillment's idempotency transaction — before
+        // it exists (!exists branch) and after (markedByUid branch).
+        // Without this every fulfilment tx.get was PERMISSION_DENIED
+        // and no donation record could ever be created.
+        allow read: if isSelf(uid)
+            || !exists(/databases/$(database)/documents/users/$(uid)/donations/$(donationId))
+            || resource.data.markedByUid == request.auth.uid;
         allow create: if signedIn()
             && donationId == request.resource.data.requestId
             && request.resource.data.donorUid == uid
             && request.resource.data.markedByUid == request.auth.uid
+            // Field allowlist + caps — the fulfiller writes this doc, so
+            // without a key check they could stash arbitrary junk/PII on
+            // the donor's private history. Optional fields may be null
+            // (the client passes nullable hospital/bloodType/amount/city).
+            && request.resource.data.keys().hasOnly([
+                'requestId', 'requestTitle', 'hospitalName', 'bloodType',
+                'amount', 'city', 'donorUid', 'markedByUid', 'createdAt'])
+            && (!('requestTitle' in request.resource.data)
+                || (request.resource.data.requestTitle is string
+                    && request.resource.data.requestTitle.size() <= 200))
+            && (!('hospitalName' in request.resource.data)
+                || request.resource.data.hospitalName == null
+                || (request.resource.data.hospitalName is string
+                    && request.resource.data.hospitalName.size() <= 200))
+            && (!('bloodType' in request.resource.data)
+                || request.resource.data.bloodType == null
+                || (request.resource.data.bloodType is string
+                    && request.resource.data.bloodType.size() <= 10))
+            && (!('amount' in request.resource.data)
+                || request.resource.data.amount == null
+                || (request.resource.data.amount is string
+                    && request.resource.data.amount.size() <= 50))
+            && (!('city' in request.resource.data)
+                || request.resource.data.city == null
+                || (request.resource.data.city is string
+                    && request.resource.data.city.size() <= 100))
+            && (!('createdAt' in request.resource.data)
+                || request.resource.data.createdAt is timestamp)
             && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
             && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
             // The donor must actually have PLEDGED on this request —
@@ -439,8 +506,10 @@ service cloud.firestore {
       // FCM tokens and referral internals. Owner-only; the public users
       // doc above stays readable for directory/profile surfaces.
       match /private/{docId} {
-        allow read, delete: if isSelf(uid);
-        allow create, update: if isSelf(uid)
+        // Only the 'profile' doc exists — an arbitrary docId used to
+        // let the owner stash unbounded extra private docs.
+        allow read, delete: if isSelf(uid) && docId == 'profile';
+        allow create, update: if isSelf(uid) && docId == 'profile'
             && request.resource.data.keys().hasOnly([
                 'mobile', 'email', 'dateOfBirth', 'emergencyPhone',
                 'emergencyContactName', 'fcmTokens', 'updatedAt'])
@@ -710,7 +779,11 @@ service cloud.firestore {
                 && request.resource.data.diff(resource.data).affectedKeys()
                     .hasOnly(['onMyWay', 'onMyWayAt'])
                 && request.resource.data.onMyWay is bool
-                && request.resource.data.onMyWayAt is timestamp)
+                && request.resource.data.onMyWayAt is timestamp
+                // "I'm on my way" is meaningless once the request is
+                // fulfilled/closed — the client checks this too, but
+                // rules are the real boundary.
+                && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open')
             || (pledgeId == request.auth.uid
                 && !('countedAt' in resource.data)
                 && request.resource.data.diff(resource.data).affectedKeys()
@@ -878,14 +951,9 @@ service cloud.firestore {
           // participantNames must be a uid-keyed map of short strings —
           // a junk shape used to crash the counterpart's inbox parser.
           && (!('participantNames' in request.resource.data)
-              || (convNamesOk(request.resource.data.participantNames,
+              || convNamesOk(request.resource.data.participantNames,
                   request.resource.data.participantIds[0],
-                  request.resource.data.participantIds[1])
-                  && convCounterpartNameOk(
-                      request.resource.data.participantNames,
-                      request.resource.data.participantIds[0],
-                      request.resource.data.participantIds[1],
-                      {})))
+                  request.resource.data.participantIds[1]))
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[0] + '_' + request.resource.data.participantIds[1]))
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[1] + '_' + request.resource.data.participantIds[0]));
       // Updates may ONLY touch the live-conversation fields — nothing
@@ -907,14 +975,9 @@ service cloud.firestore {
           // malformed value can't crash the counterpart's parser).
           && (!request.resource.data.diff(resource.data).affectedKeys()
                   .hasAny(['participantNames'])
-              || (convNamesOk(request.resource.data.participantNames,
+              || convNamesOk(request.resource.data.participantNames,
                   resource.data.participantIds[0],
-                  resource.data.participantIds[1])
-                  && convCounterpartNameOk(
-                      request.resource.data.participantNames,
-                      resource.data.participantIds[0],
-                      resource.data.participantIds[1],
-                      resource.data.get('participantNames', {}))))
+                  resource.data.participantIds[1]))
           // lastSenderId may only ever be the WRITER — a participant
           // stamping the counterpart's uid makes the victim's inbox show
           // a message the counterpart never sent (in-chat phishing).
@@ -1287,7 +1350,11 @@ service cloud.firestore {
     // bumped for a given rating — makes the aggregate write exactly-once
     // and retryable (the marker is deleted if the bump fails).
     match /rating_marks/{markId} {
-      allow read: if false;
+      // Owner read: account deletion sweeps its own markers (the docs
+      // carry only uids/requestIds — no PII — but orphans should not
+      // outlive the account).
+      allow read: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
       allow create: if signedIn()
           && request.resource.data.ownerId == request.auth.uid
           && markId == request.resource.data.requestId + '_'
@@ -1365,8 +1432,12 @@ service cloud.firestore {
     // Optional post-donation notes (hemoglobin / blood pressure). Only the
     // donor reads/writes their own entries.
     match /health_logs/{logId} {
-      allow read: if signedIn()
-          && resource.data.userId == request.auth.uid;
+      // !exists branch: forDonationStream listens on a doc that does
+      // not exist until the first log — without it every donation card
+      // without a log got a permission-denied stream error.
+      allow read: if signedIn() && (
+          !exists(/databases/$(database)/documents/health_logs/$(logId))
+          || resource.data.userId == request.auth.uid);
       // Field allowlist + type checks: only the health-note fields the
       // app writes, with sane numeric ranges.
       allow create: if signedIn()
@@ -1723,6 +1794,10 @@ service cloud.firestore {
       // size-capped. request.resource is absent on delete, so the caps
       // live only on create/update.
       allow create, update: if isAdmin()
+          // Key allowlist — the app only ever writes these five fields;
+          // an admin-UID compromise couldn't smuggle extra keys.
+          && request.resource.data.keys().hasOnly([
+              'title', 'body', 'titleAr', 'bodyAr', 'createdAt'])
           && (!('title' in request.resource.data)
               || (request.resource.data.title is string
                   && request.resource.data.title.size() <= 200))

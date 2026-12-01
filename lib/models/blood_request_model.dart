@@ -135,7 +135,13 @@ class BloodRequestModel {
   bool get isExpired {
     final DateTime? by = neededBy;
     if (by == null) return false;
-    return by.isBefore(DateTime.now().subtract(const Duration(days: 7)));
+    // neededBy is midnight of the needed day — expiry counts 7 days
+    // after that day ENDS (same end-of-day semantics as isPastDue and
+    // UrgentCountdownChip), not 7 days after the raw timestamp.
+    final DateTime endOfNeededDay =
+        DateTime(by.year, by.month, by.day + 1);
+    return endOfNeededDay
+        .isBefore(DateTime.now().subtract(const Duration(days: 7)));
   }
 
   /// Visible to [viewerUid] when open and not expired, or always to the

@@ -374,8 +374,8 @@ app.post(BASE + '/push', async (req, res) => {
   const body = req.body || {};
   const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
   const type = typeof body.type === 'string' ? body.type.trim() : 'info';
-  const title = typeof body.title === 'string' ? body.title.trim() : '';
-  const text = typeof body.body === 'string' ? body.body.slice(0, 1000) : '';
+  let title = typeof body.title === 'string' ? body.title.trim() : '';
+  let text = typeof body.body === 'string' ? body.body.slice(0, 1000) : '';
   // Type whitelist — arbitrary strings would land in client routing.
   const ALLOWED_TYPES = new Set([
     'message', 'request', 'campaign', 'fulfilled', 'request-closed',
@@ -432,6 +432,21 @@ app.post(BASE + '/push', async (req, res) => {
         (nd.senderId === callerUid || nd.requestOwnerId === callerUid);
       if (!notifSnap.exists || !related) {
         return res.status(403).json({ error: 'forbidden' });
+      }
+      // The notification doc is caller-written but RULES-validated
+      // (title/body caps + type bindings), so its text is the trusted
+      // copy — prefer it over the request body, which a modified client
+      // could stuff with arbitrary phishing text under a real
+      // notificationId. Fall back to the request values only when the
+      // doc predates the title/body fields.
+      if (typeof nd.title === 'string' && nd.title.trim()) {
+        title = nd.title.trim().slice(0, 200);
+      }
+      if (typeof nd.body === 'string' && nd.body.trim()) {
+        text = nd.body.slice(0, 1000);
+      }
+      if (!title || title.length > 200) {
+        return res.status(400).json({ error: 'bad_request' });
       }
     }
     const userSnap = await db.collection('users').doc(userId).get();
@@ -532,7 +547,8 @@ app.post(BASE + '/account/delete', async (req, res) => {
   try {
     const admin = adminApp();
     const { getAuth } = require('firebase-admin/auth');
-    const { getFirestore } = require('firebase-admin/firestore');
+    const { getFirestore, FieldValue } =
+      require('firebase-admin/firestore');
     const auth = getAuth(admin);
     const db = getFirestore(admin);
     const decoded = await auth.verifyIdToken(token);
@@ -577,6 +593,10 @@ app.post(BASE + '/account/delete', async (req, res) => {
       ['blocks', 'blockerId'],
       ['blocks', 'blockedId'],
       ['reports', 'reporterId'],
+      // Aggregate markers + conversation tombstones authored by the
+      // deleted user — orphaned rows carry their uid forever.
+      ['rating_marks', 'ownerId'],
+      ['conversation_tombstones', 'userId'],
     ]) {
       await delWhere(col, field);
     }
@@ -600,7 +620,39 @@ app.post(BASE + '/account/delete', async (req, res) => {
     await delQuery(
       db.collectionGroup('messages').where('senderId', '==', uid),
     );
-    await delQuery(db.collectionGroup('pledges').where('uid', '==', uid));
+    // Pledges on OTHER people's requests: each counted pledge (+1 with
+    // countedAt) must be mirrored by a -1 on the parent request or the
+    // counter stays inflated forever. Only pledges carrying countedAt
+    // were actually counted — uncounted ones get no decrement.
+    {
+      const pledges = await db
+        .collectionGroup('pledges')
+        .where('uid', '==', uid)
+        .get();
+      const owedByRequest = new Map(); // requestId -> decrement count
+      for (const d of pledges.docs) {
+        const segs = d.ref.path.split('/');
+        // requests/{requestId}/pledges/{pledgeId}
+        if (segs.length < 4 || segs[0] !== 'requests' ||
+            segs[2] !== 'pledges') continue;
+        if (d.data()?.countedAt == null) continue;
+        const rid = segs[1];
+        owedByRequest.set(rid, (owedByRequest.get(rid) || 0) + 1);
+      }
+      for (const [rid, n] of owedByRequest) {
+        try {
+          await db.collection('requests').doc(rid).set(
+            { pledgedUnits: FieldValue.increment(-n) },
+            { merge: true },
+          );
+        } catch (e) {
+          console.error('pledgedUnits repair failed for ' + rid + ':', e);
+        }
+      }
+      await delQuery(
+        db.collectionGroup('pledges').where('uid', '==', uid),
+      );
+    }
     // 1:1 conversations the user participated in: the doc embeds
     // participantIds AND participantNames (real name PII), and its
     // messages subcollection survives the senderId purge for the OTHER
@@ -771,15 +823,35 @@ app.post(BASE + '/referral', async (req, res) => {
       if (!/^BL-[A-Z0-9]{6}$/.test(code)) {
         return res.json({ ok: true, applied: false });
       }
+      // limit(1) without ordering is ambiguous when two accounts share
+      // a code (6-char codes can collide): resolve ALL holders (bounded)
+      // and pick the OLDEST createdAt in JS — an orderBy would silently
+      // exclude legacy docs that predate the createdAt field.
+      const codeOwner = (snap) => {
+        if (snap.empty) return '';
+        let best = snap.docs[0];
+        let bestMs = Number.MAX_SAFE_INTEGER;
+        for (const d of snap.docs) {
+          const t = d.data()?.createdAt;
+          const ms = t && typeof t.toMillis === 'function'
+            ? t.toMillis()
+            : Number.MAX_SAFE_INTEGER; // missing timestamp = newest
+          if (ms < bestMs) {
+            bestMs = ms;
+            best = d;
+          }
+        }
+        return best.id;
+      };
       const inviterSnap = await db
         .collection('users')
         .where('inviteCode', '==', code)
-        .limit(1)
+        .limit(10)
         .get();
-      if (inviterSnap.empty) {
+      inviterUid = codeOwner(inviterSnap);
+      if (!inviterUid) {
         return res.json({ ok: true, applied: false });
       }
-      inviterUid = inviterSnap.docs[0].id;
       if (inviterUid === uid) {
         return res.json({ ok: true, applied: false });
       }
@@ -797,9 +869,10 @@ app.post(BASE + '/referral', async (req, res) => {
       const inviterSnap = await db
         .collection('users')
         .where('inviteCode', '==', code)
-        .limit(1)
+        .limit(10)
         .get();
-      if (!inviterSnap.empty && inviterSnap.docs[0].id !== inviterUid) {
+      const otherOwner = codeOwner(inviterSnap);
+      if (otherOwner && otherOwner !== inviterUid) {
         return res.json({ ok: true, applied: false });
       }
     }

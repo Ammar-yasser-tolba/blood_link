@@ -32,13 +32,16 @@ class ThankYou {
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
     final Object? at = m['createdAt'];
+    // is-checks — a non-string field on a legacy/console doc must not
+    // throw inside the wall's stream map.
+    String? str(String k) => m[k] is String ? m[k] as String : null;
     return ThankYou(
       id: doc.id,
-      requestId: (m['requestId'] as String?) ?? '',
-      requestTitle: (m['requestTitle'] as String?) ?? '',
-      donorUid: (m['donorUid'] as String?) ?? '',
-      donorName: (m['donorName'] as String?) ?? '',
-      message: (m['message'] as String?) ?? '',
+      requestId: str('requestId') ?? '',
+      requestTitle: str('requestTitle') ?? '',
+      donorUid: str('donorUid') ?? '',
+      donorName: str('donorName') ?? '',
+      message: str('message') ?? '',
       createdAt: parseStoredDate(at),
     );
   }
@@ -69,6 +72,13 @@ class ThankYouService {
         message.trim().isEmpty) {
       return false;
     }
+    // Rules cap `message` — truncate once here so both the update and
+    // create branches stay under it (an over-long note used to get the
+    // whole write denied → silent false).
+    final String trimmed = message.trim();
+    final String safeMessage = trimmed.length > 950
+        ? '${trimmed.substring(0, 947)}...'
+        : trimmed;
     try {
       // Transactional upsert on the deterministic doc id: a second call
       // updates ONLY the message (rules pin every other field), so the
@@ -79,7 +89,7 @@ class ThankYouService {
           .doc(docId(requestId, pledge.uid));
       await _db.runTransaction<void>((Transaction tx) async {
         if ((await tx.get(ref)).exists) {
-          tx.update(ref, <String, dynamic>{'message': message.trim()});
+          tx.update(ref, <String, dynamic>{'message': safeMessage});
           return;
         }
         tx.set(ref, <String, dynamic>{
@@ -88,7 +98,7 @@ class ThankYouService {
           'donorUid': pledge.uid,
           'donorName': pledge.name,
           'donorAvatarUrl': pledge.avatarUrl,
-          'message': message.trim(),
+          'message': safeMessage,
           'ownerId': ownerId,
           'createdAt': FieldValue.serverTimestamp(),
         });

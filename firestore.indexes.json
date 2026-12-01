@@ -190,6 +190,10 @@
         }
       ]
     }
+    // NOTE: no composite index for messages (createdAt + __name__) —
+    // Firestore rejects __name__ in composite indexes ("configure using
+    // single field index controls"); the olderMessages cursor query is
+    // served by the automatic single-field index on createdAt.
   ],
   "fieldOverrides": [
     {

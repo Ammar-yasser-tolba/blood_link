@@ -29,6 +29,9 @@ class BloodDataProvider extends ChangeNotifier {
     // Repair pledge counters left +1 by a crash mid-cancel — the
     // pledge_cancels tombstone marks the owed decrement.
     unawaited(PledgeService.sweepOwedDecrements());
+    // Repair pledges whose +1 counter write died mid-flight (the UI
+    // never re-calls pledge() for an already-pledged request).
+    unawaited(PledgeService.sweepUncountedPledges());
   }
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -271,64 +274,74 @@ class BloodDataProvider extends ChangeNotifier {
 
   static BloodRequestModel _requestFromMap(
       String id, Map<String, dynamic> m) {
+    // `as String?` throws on a non-string field (legacy/console-written
+    // docs) and kills the WHOLE stream for every user — is-checks
+    // degrade the single bad field to null instead.
+    String? str(String k) => m[k] is String ? m[k] as String : null;
+    bool boolean(String k) => m[k] is bool ? m[k] as bool : false;
+    num? number(String k) => m[k] is num ? m[k] as num : null;
     return BloodRequestModel(
       id: id,
-      title: (m['title'] as String?) ?? '',
-      hospitalName: m['hospitalName'] as String?,
+      title: str('title') ?? '',
+      hospitalName: str('hospitalName'),
       date: _fmtDate(m['date']),
       neededBy: _tsDate(m['neededBy'] ?? m['date']),
       createdAt: _tsDate(m['createdAt']),
-      city: m['city'] as String?,
-      contactName: m['contactName'] as String?,
-      phone: m['phone'] as String?,
-      bloodType: (m['bloodType'] as String?) ?? 'O+',
-      description: m['description'] as String?,
+      city: str('city'),
+      contactName: str('contactName'),
+      phone: str('phone'),
+      bloodType: str('bloodType') ?? 'O+',
+      description: str('description'),
       amount: m['amount']?.toString(),
-      tags: (m['tags'] as List?)
-              ?.whereType<String>()
-              .toList() ??
-          const <String>[],
-      ownerId: m['ownerId'] as String?,
-      ownerName: m['ownerName'] as String?,
-      status: (m['status'] as String?) ?? 'open',
-      urgency: (m['urgency'] as String?) ?? 'normal',
-      requestType: (m['requestType'] as String?) ?? 'public',
-      expiryNudgeSent: m['expiryNudgeSent'] as bool? ?? false,
-      isCampaign: m['isCampaign'] as bool? ?? false,
-      campaignGoal: (m['campaignGoal'] as num?)?.toInt(),
-      reportImageUrls:
-          (m['reportImageUrls'] as List?)?.whereType<String>().toList() ??
-              const <String>[],
-      pledgedUnits: (m['pledgedUnits'] as num?)?.toInt() ?? 0,
-      collectedUnits: (m['collectedUnits'] as num?)?.toInt() ?? 0,
+      tags: m['tags'] is List
+              ? (m['tags'] as List).whereType<String>().toList()
+              : const <String>[],
+      ownerId: str('ownerId'),
+      ownerName: str('ownerName'),
+      status: str('status') ?? 'open',
+      urgency: str('urgency') ?? 'normal',
+      requestType: str('requestType') ?? 'public',
+      expiryNudgeSent: boolean('expiryNudgeSent'),
+      isCampaign: boolean('isCampaign'),
+      campaignGoal: number('campaignGoal')?.toInt(),
+      reportImageUrls: m['reportImageUrls'] is List
+          ? (m['reportImageUrls'] as List).whereType<String>().toList()
+          : const <String>[],
+      pledgedUnits: number('pledgedUnits')?.toInt() ?? 0,
+      collectedUnits: number('collectedUnits')?.toInt() ?? 0,
     );
   }
 
   static DonorModel _donorFromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> d) {
     final Map<String, dynamic> m = d.data();
+    String? str(String k) => m[k] is String ? m[k] as String : null;
+    bool boolean(String k, {bool fallback = true}) =>
+        m[k] is bool ? m[k] as bool : fallback;
+    num? number(String k) => m[k] is num ? m[k] as num : null;
     return DonorModel(
       id: d.id,
-      name: (m['name'] as String?) ?? '',
-      phoneNumber: (m['phone'] as String?) ?? '',
-      bloodGroup: (m['bloodGroup'] as String?) ?? 'O+',
-      city: m['city'] as String?,
-      ownerId: m['ownerId'] as String?,
-      available: m['available'] as bool? ?? true,
+      name: str('name') ?? '',
+      phoneNumber: str('phone') ?? '',
+      bloodGroup: str('bloodGroup') ?? 'O+',
+      city: str('city'),
+      ownerId: str('ownerId'),
+      available: boolean('available'),
       lastDonationAt: _tsDate(m['lastDonationAt']),
-      donationCount: (m['donationCount'] as num?)?.toInt() ?? 0,
+      donationCount: number('donationCount')?.toInt() ?? 0,
       // Firestore data is unvalidated — only ISO weekdays 1..7 are
       // meaningful downstream (a stray 0/8 would RangeError the card).
-      availableDays: (m['availableDays'] as List?)
-              ?.whereType<num>()
-              .map((num n) => n.toInt())
-              .where((int d) => d >= 1 && d <= 7)
-              .toList() ??
-          const <int>[],
-      availableFrom: _emptyToNull(m['availableFrom'] as String?),
-      availableTo: _emptyToNull(m['availableTo'] as String?),
-      ratingSum: (m['ratingSum'] as num?)?.toInt() ?? 0,
-      ratingCount: (m['ratingCount'] as num?)?.toInt() ?? 0,
+      availableDays: m['availableDays'] is List
+              ? (m['availableDays'] as List)
+                  .whereType<num>()
+                  .map((num n) => n.toInt())
+                  .where((int d) => d >= 1 && d <= 7)
+                  .toList()
+              : const <int>[],
+      availableFrom: _emptyToNull(str('availableFrom')),
+      availableTo: _emptyToNull(str('availableTo')),
+      ratingSum: number('ratingSum')?.toInt() ?? 0,
+      ratingCount: number('ratingCount')?.toInt() ?? 0,
     );
   }
 
@@ -652,7 +665,12 @@ class BloodDataProvider extends ChangeNotifier {
   /// before their donation could be completed. Best-effort.
   Future<void> _notifyPledgesClosed(String requestId) async {
     try {
-      final BloodRequestModel? request = requestById(requestId);
+      // requestById only searches the newest-300 window — for older
+      // requests it returns null and requestOwnerId:null makes the
+      // rules deny every 'request-closed' notification. Fetch the doc
+      // directly so pledgers of old requests are still told.
+      BloodRequestModel? request = requestById(requestId);
+      request ??= await fetchRequestById(requestId);
       final QuerySnapshot<Map<String, dynamic>> snap = await _db
           .collection('requests')
           .doc(requestId)
@@ -904,19 +922,36 @@ class BloodDataProvider extends ChangeNotifier {
       }
       // 4. Notifications ABOUT this request — the owner may delete any
       // doc whose requestOwnerId is theirs (all recipients' copies).
+      // donate-offer docs carry requestOwnerId:null, so ALSO sweep by
+      // (userId==me? no — requestId) — notifications addressed TO the
+      // owner about their own request use requestOwnerId; offers the
+      // owner RECEIVED as a pledger on others' requests are covered by
+      // the userId sweep in _deleteOwnedContent. Here: any notification
+      // citing this requestId that the owner can delete.
       try {
         final String? uid = FirebaseAuth.instance.currentUser?.uid;
         if (uid != null) {
-          final QuerySnapshot<Map<String, dynamic>> stale = await _db
-              .collection('notifications')
-              .where('requestOwnerId', isEqualTo: uid)
-              .where('requestId', isEqualTo: id)
-              .get();
-          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-              in stale.docs) {
-            try {
-              await doc.reference.delete();
-            } catch (_) {}
+          final List<QuerySnapshot<Map<String, dynamic>>> staleSnaps =
+              await Future.wait(<Future<QuerySnapshot<Map<String, dynamic>>>>[
+            _db
+                .collection('notifications')
+                .where('requestOwnerId', isEqualTo: uid)
+                .where('requestId', isEqualTo: id)
+                .get(),
+            _db
+                .collection('notifications')
+                .where('userId', isEqualTo: uid)
+                .where('requestId', isEqualTo: id)
+                .get(),
+          ]);
+          for (final QuerySnapshot<Map<String, dynamic>> stale
+              in staleSnaps) {
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+                in stale.docs) {
+              try {
+                await doc.reference.delete();
+              } catch (_) {}
+            }
           }
         }
       } catch (e) {

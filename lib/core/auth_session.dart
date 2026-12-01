@@ -107,6 +107,11 @@ class AuthSession {
     try {
       _restoredSession = false;
       await AuthService.signOut();
+      // Don't rely solely on the authStateChanges listener: if its event
+      // is delayed or errors (onError swallows it), AppPrefs.loggedIn
+      // would keep reporting logged-in. Clear the persisted flag now —
+      // a subsequent null-user event just re-confirms it.
+      await AppPrefs.setLoggedIn(false);
     } finally {
       _signingOut = false;
     }

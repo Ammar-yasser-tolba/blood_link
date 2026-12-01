@@ -513,6 +513,9 @@ class AuthService {
       // Reports authored by the deleted user — orphaned rows would keep
       // their reporterId/name PII after the account is gone.
       const MapEntry<String, String>('reports', 'reporterId'),
+      // NOTE: conversation_tombstones are create-only/permanent by
+      // design (rules deny delete) — the server-side /account/delete
+      // endpoint removes them; the client cannot.
     ]) {
       try {
         final QuerySnapshot<Map<String, dynamic>> snap = await db

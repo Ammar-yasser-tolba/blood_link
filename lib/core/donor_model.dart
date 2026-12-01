@@ -75,6 +75,13 @@ class DonorModel {
     final int now = at.hour * 60 + at.minute;
     final int? f = from == null ? null : _minutesOfDay(from);
     final int? t = to == null ? null : _minutesOfDay(to);
+    // A bound that is PRESENT but unparseable ("25:99") must NOT degrade
+    // to open-ended — that marked a corrupt schedule available 24/7.
+    // Conservative: malformed bound = not available.
+    if ((from?.isNotEmpty == true && f == null) ||
+        (to?.isNotEmpty == true && t == null)) {
+      return false;
+    }
     if (f == null && t == null) return true;
     if (f != null && t != null && f == t) return true;
     if (f == null) return now <= t!;

@@ -596,8 +596,10 @@ class ChatMessageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final bool isVoice = audioBase64 != null || audioBytes != null;
+    // imageUrl must be non-EMPTY — '' used to reach Image.network('')
+    // and render a broken-image icon instead of falling back to text.
     final bool isImage = !isVoice &&
-        (imageUrl != null ||
+        ((imageUrl?.isNotEmpty ?? false) ||
             imageBytes != null ||
             localImageFile != null);
     Widget bubble() => isVoice

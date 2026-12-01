@@ -294,6 +294,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     titleAr.dispose();
     bodyEn.dispose();
     bodyAr.dispose();
+    // Dialog dismissed (Cancel / tap-outside) — no write was attempted,
+    // so a failure snackbar would be a false alarm.
+    if (sent != true) return;
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(t(

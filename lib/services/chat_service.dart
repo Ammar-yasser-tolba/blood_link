@@ -135,10 +135,14 @@ class ChatService {
   ) {
     final Map<String, dynamic> m = doc.data();
     final String myUid = _myUid ?? '';
-    final Map<String, dynamic> names =
-        (m['participantNames'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
-    final List<dynamic> ids = (m['participantIds'] as List?) ?? const [];
+    // is-checks, not `as` — a corrupt/legacy field type used to throw
+    // inside the stream map and kill the whole inbox for every user.
+    Map<String, dynamic> mapOf(Object? v) =>
+        v is Map ? v.cast<String, dynamic>() : const <String, dynamic>{};
+    String? strOf(Object? v) => v is String ? v : null;
+    final Map<String, dynamic> names = mapOf(m['participantNames']);
+    final List<dynamic> ids =
+        m['participantIds'] is List ? m['participantIds'] as List : const [];
     String otherId = '';
     String otherName = '';
     for (final dynamic id in ids) {
@@ -146,7 +150,8 @@ class ChatService {
       // crashing the whole inbox stream on `as String`.
       if (id is String && id != myUid) {
         otherId = id;
-        otherName = (names[id] as String?) ?? 'User';
+        final Object? n = names[id];
+        otherName = n is String ? n : 'User';
       }
     }
     final Object? lastAt = m['lastMessageAt'];
@@ -168,15 +173,12 @@ class ChatService {
     // Real read state: `lastReadBy` maps uid -> Timestamp of when they last
     // opened the conversation. Unread = last message is newer than my read
     // marker (or I never read it and it isn't mine).
-    final Map<String, dynamic> readBy =
-        (m['lastReadBy'] as Map?)?.cast<String, dynamic>() ??
-            const <String, dynamic>{};
+    final Map<String, dynamic> readBy = mapOf(m['lastReadBy']);
     final Object? myRead = readBy[myUid];
     DateTime? myReadAt;
     if (myRead is Timestamp) myReadAt = myRead.toDate();
-    final bool lastFromOther =
-        (m['lastSenderId'] as String?) != null &&
-            m['lastSenderId'] != myUid;
+    final String? lastSender = strOf(m['lastSenderId']);
+    final bool lastFromOther = lastSender != null && lastSender != myUid;
     final bool unread = lastFromOther &&
         (myReadAt == null ||
             (lastAtDate != null && lastAtDate.isAfter(myReadAt)));
@@ -184,17 +186,14 @@ class ChatService {
       id: doc.id,
       otherUserId: otherId,
       name: otherName,
-      lastMessage: (m['lastMessage'] as String?) ?? '',
+      lastMessage: strOf(m['lastMessage']) ?? '',
       timestamp: timestamp,
       unread: unread,
       lastMessageIsImage: m['lastMessageType'] == 'image',
       lastMessageIsVoice: m['lastMessageType'] == 'voice',
       // T7: `blockedBy` is stamped on the conversation doc when either
       // participant blocks the other — {uid: true} per blocker.
-      blockedByMe:
-          ((m['blockedBy'] as Map?)?.cast<String, dynamic>() ??
-                  const <String, dynamic>{})[myUid] ==
-              true,
+      blockedByMe: mapOf(m['blockedBy'])[myUid] == true,
     );
   }
 
@@ -445,7 +444,8 @@ class ChatService {
   static ChatMessage _chatMessageFromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> d) {
     final Map<String, dynamic> m = d.data();
-    final String sender = (m['senderId'] as String?) ?? '';
+    String? strOf(Object? v) => v is String ? v : null;
+    final String sender = strOf(m['senderId']) ?? '';
     final Object? at = m['createdAt'];
     DateTime? createdAt;
     String time = '';
@@ -456,15 +456,17 @@ class ChatService {
     }
     return ChatMessage(
       id: d.id,
-      text: (m['text'] as String?) ?? '',
+      text: strOf(m['text']) ?? '',
       senderId: sender,
       outgoing: sender == _myUid,
       time: time,
-      type: (m['type'] as String?) ?? 'text',
-      imageUrl: m['imageUrl'] as String?,
-      imageBase64: m['imageBase64'] as String?,
-      audioBase64: m['audioBase64'] as String?,
-      durationMs: (m['durationMs'] as num?)?.toInt(),
+      type: strOf(m['type']) ?? 'text',
+      imageUrl: strOf(m['imageUrl']),
+      imageBase64: strOf(m['imageBase64']),
+      audioBase64: strOf(m['audioBase64']),
+      durationMs: m['durationMs'] is num
+          ? (m['durationMs'] as num).toInt()
+          : null,
       createdAt: createdAt,
     );
   }
@@ -475,16 +477,12 @@ class ChatService {
   /// itself needs no parent-doc round-trip per snapshot.
   static Stream<ConversationMarkers> readMarkersStream(
       String conversationId) {
+    Map<String, dynamic> mapOf(Object? v) =>
+        v is Map ? v.cast<String, dynamic>() : const <String, dynamic>{};
     return _conversations.doc(conversationId).snapshots().map(
           (DocumentSnapshot<Map<String, dynamic>> snap) => (
-            lastReadBy:
-                (snap.data()?['lastReadBy'] as Map?)
-                    ?.cast<String, dynamic>() ??
-                    const <String, dynamic>{},
-            blockedBy:
-                (snap.data()?['blockedBy'] as Map?)
-                    ?.cast<String, dynamic>() ??
-                    const <String, dynamic>{},
+            lastReadBy: mapOf(snap.data()?['lastReadBy']),
+            blockedBy: mapOf(snap.data()?['blockedBy']),
             exists: snap.exists,
           ),
         );
@@ -1039,7 +1037,11 @@ class ChatService {
         'conversationId': conversationId,
         'requestId': requestId,
         'reason': reason,
-        'details': details,
+        // Rules cap details at 2000 chars — truncate like notify() does
+        // so an over-long note can't get the report denied.
+        'details': details != null && details.length > 1900
+            ? '${details.substring(0, 1897)}...'
+            : details,
         'createdAt': FieldValue.serverTimestamp(),
       });
       return true;

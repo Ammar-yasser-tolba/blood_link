@@ -37,8 +37,10 @@ class RatingService {
         .where('requestOwnerId', isEqualTo: uid)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
-            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) =>
-                d.data()['donorUid'] as String? ?? '')
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
+              final Object? v = d.data()['donorUid'];
+              return v is String ? v : '';
+            })
             .where((String s) => s.isNotEmpty)
             .toSet());
   }
@@ -79,7 +81,12 @@ class RatingService {
           'donorUid': pledge.uid,
           'donorName': pledge.name,
           'stars': stars,
-          'comment': (comment ?? '').trim(),
+          // Rules cap comment at 1000 chars — truncate like notify()
+          // does for title/body so an over-long note can't get the
+          // whole rating write denied.
+          'comment': (comment ?? '').trim().length > 950
+              ? '${(comment ?? '').trim().substring(0, 947)}...'
+              : (comment ?? '').trim(),
           'createdAt': FieldValue.serverTimestamp(),
         });
       } catch (_) {

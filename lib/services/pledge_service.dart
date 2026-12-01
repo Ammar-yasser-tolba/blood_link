@@ -316,6 +316,68 @@ class PledgeService {
     }
   }
 
+  /// Repairs the OTHER counter drift: a pledge doc that exists but was
+  /// never counted (`countedAt` absent + `pledgedUnits` never +1'd —
+  /// the counted batch died mid-flight and the UI never re-calls
+  /// pledge() for an already-pledged request). Re-runs the exact same
+  /// countedAt+increment batch pledge() uses; rules make it exactly-once
+  /// (countedAt absent) and the 1-hour pledge-age bound limits the
+  /// repair window — older drift is a documented limitation. Called
+  /// once at provider init; best-effort, never throws.
+  static Future<void> sweepUncountedPledges() async {
+    final String? uid = _myUid;
+    if (uid == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collectionGroup('pledges')
+          .where('uid', isEqualTo: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        try {
+          final Map<String, dynamic> m = doc.data();
+          if (m['countedAt'] != null) continue;
+          // Only repair pledges inside the rules' 1-hour age window —
+          // an older uncounted pledge would be denied anyway and would
+          // retry on EVERY app start forever.
+          final Object? created = m['createdAt'];
+          final DateTime? createdAt = created is Timestamp
+              ? created.toDate()
+              : (created is int
+                  ? DateTime.fromMillisecondsSinceEpoch(created)
+                  : null);
+          if (createdAt == null ||
+              DateTime.now().difference(createdAt) >
+                  const Duration(hours: 1)) {
+            continue;
+          }
+          final List<String> segs = doc.reference.path.split('/');
+          if (segs.length < 4 ||
+              segs[0] != 'requests' ||
+              segs[2] != 'pledges') {
+            continue;
+          }
+          final String requestId = segs[1];
+          final WriteBatch counted = _db.batch();
+          counted.set(doc.reference, <String, dynamic>{
+            'countedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+          counted.set(
+              _db.collection('requests').doc(requestId),
+              <String, dynamic>{
+                'pledgedUnits': FieldValue.increment(1),
+              },
+              SetOptions(merge: true));
+          await counted.commit();
+        } catch (e) {
+          debugPrint('uncounted pledge repair failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('uncounted pledge sweep failed: $e');
+    }
+  }
+
   /// Cancels the current user's pledge: tombstone -> delete pledge ->
   /// decrement `pledgedUnits` + consume tombstone in one batch.
   ///

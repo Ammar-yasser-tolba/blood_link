@@ -81,18 +81,21 @@ class NotificationService {
       time =
           '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
     }
+    // is-checks — a junk-typed field on a legacy doc must not throw
+    // inside the inbox stream map for every user.
+    String? str(String k) => m[k] is String ? m[k] as String : null;
     return AppNotification(
       id: doc.id,
-      type: (m['type'] as String?) ?? 'info',
-      title: (m['title'] as String?) ?? '',
-      subtitle: (m['body'] as String?) ?? (m['subtitle'] as String?) ?? '',
+      type: str('type') ?? 'info',
+      title: str('title') ?? '',
+      subtitle: str('body') ?? str('subtitle') ?? '',
       time: time,
-      senderId: m['senderId'] as String?,
-      senderName: m['senderName'] as String?,
-      conversationId: m['conversationId'] as String?,
-      requestId: m['requestId'] as String?,
+      senderId: str('senderId'),
+      senderName: str('senderName'),
+      conversationId: str('conversationId'),
+      requestId: str('requestId'),
       createdAt: dt,
-      read: m['read'] as bool? ?? false,
+      read: m['read'] is bool ? m['read'] as bool : false,
     );
   }
 
@@ -196,46 +199,44 @@ class NotificationService {
               .collection('notifications')
               .doc('${type}_${senderId ?? ''}_${userId}_${requestId ?? ''}')
           : _db.collection('notifications').doc();
-      if (dedupeable) {
-        // The doc already exists ⇒ this relation was already notified.
-        // Rewriting it is an UPDATE the rules deny (senders can't edit
-        // notification content), so skip the doomed write — but still
-        // fire the push below so a legit re-event (re-pledge after
-        // cancel) reaches the recipient.
-        final DocumentSnapshot<Map<String, dynamic>> existing =
-            await docRef.get();
-        if (existing.exists) {
-          unawaited(PushService.sendPush(
-            userId: userId,
-            type: type,
-            title: safeTitle,
-            body: safeBody,
-            notificationId: docRef.id,
-            senderId: senderId,
-            senderName: senderName,
-            conversationId: conversationId,
-            requestId: requestId,
-          ));
+      // NO pre-read: the recipient can't read a doc addressed to
+      // someone else (and a missing doc is denied too), so docRef.get()
+      // threw PERMISSION_DENIED for EVERY favourite/donate-offer and
+      // silently killed both notification types. Attempt the write
+      // directly — on an existing doc it's an UPDATE the rules deny,
+      // which we treat as "already notified" and still push below.
+      try {
+        await docRef.set(<String, dynamic>{
+          'userId': userId,
+          'type': type,
+          'title': safeTitle,
+          'body': safeBody,
+          'senderId': senderId,
+          'senderName': senderName,
+          'conversationId': conversationId,
+          'requestId': requestId,
+          'requestOwnerId': requestOwnerId,
+          'watchId': watchId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+        });
+      } catch (e) {
+        // Dedupeable types: a denied write means the doc already exists
+        // (update is sender-forbidden) — the relation was already
+        // notified, so fall through to the push. Any OTHER write failure
+        // aborts like before (no push without an in-app record).
+        if (!dedupeable) {
+          debugPrint('notify write failed: $e');
           return;
         }
+        // dedupeable: doc already exists — already notified; the push
+        // below still fires for legit re-events.
       }
-      await docRef.set(<String, dynamic>{
-        'userId': userId,
-        'type': type,
-        'title': safeTitle,
-        'body': safeBody,
-        'senderId': senderId,
-        'senderName': senderName,
-        'conversationId': conversationId,
-        'requestId': requestId,
-        'requestOwnerId': requestOwnerId,
-        'watchId': watchId,
-        'createdAt': FieldValue.serverTimestamp(),
-        'read': false,
-      });
       // FCM push (issues 12+13): reached ONLY after every in-app rule
       // above passed — same prefs/blocks/active-chat suppression apply.
       // Fire-and-forget; failures never affect the in-app notification.
+      // For dedupeable re-events the push still fires so a legit
+      // re-pledge after cancel reaches the recipient.
       unawaited(PushService.sendPush(
         userId: userId,
         type: type,

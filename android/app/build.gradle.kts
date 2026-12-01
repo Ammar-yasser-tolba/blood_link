@@ -62,9 +62,15 @@ android {
             // A release build WITHOUT key.properties used to silently
             // fall back to the debug key — shipping a debug-signed APK
             // to users is a security/release mistake, so fail loudly
-            // instead. Generate the keystore per android/key.properties
-            // docs, or pass -Pandroid.injected.signing.store.file etc.
-            if (!hasReleaseKeystore) {
+            // instead. Only enforce when a release task is actually
+            // requested: this block is evaluated during configuration
+            // for EVERY build (including `flutter build apk --debug`),
+            // so an unconditional throw here would break debug builds
+            // on machines without the upload keystore.
+            val wantsRelease = gradle.startParameter.taskNames.any {
+                it.contains("release", ignoreCase = true)
+            }
+            if (wantsRelease && !hasReleaseKeystore) {
                 throw GradleException(
                     "Release build requires android/key.properties " +
                         "(upload keystore). Debug-signed release APKs are " +

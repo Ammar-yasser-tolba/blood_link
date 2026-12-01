@@ -109,6 +109,10 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
     // restore THIS state, not blindly write available=false — which
     // would create a phantom donors doc for a non-donor.
     final DonorModel? prevDonor = data.myDonorEntry;
+    // Snapshot the PREVIOUS flag — `!value` is wrong when the consent
+    // switch was never touched (value == persisted flag, so !value is
+    // its opposite and the rollback would flip it).
+    final bool? prevFlag = user.donateBloodEnabled;
     final bool userOk = await UserService.updateField(
       users,
       field: 'donateBloodEnabled',
@@ -134,7 +138,7 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
         unawaited(UserService.updateField(
           users,
           field: 'donateBloodEnabled',
-          value: !value,
+          value: prevFlag,
         ));
         if (prevDonor == null) {
           // No donor doc existed before — delete any partial creation

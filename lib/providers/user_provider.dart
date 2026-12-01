@@ -254,9 +254,12 @@ class UserProvider extends ChangeNotifier {
       'city': str('city'),
       'avatarUrl': str('avatarUrl'),
       'avatarPath': str('avatarPath'),
-      'favourites': cache['favourites'] is List
-              ? (cache['favourites'] as List).whereType<String>().toList()
-              : const <String>[],
+      // Absent favourites key = keep current (null-means-keep contract);
+      // only an actual List replaces the in-memory set — a legacy doc
+      // without the field must not wipe it.
+      if (cache['favourites'] is List)
+        'favourites':
+            (cache['favourites'] as List).whereType<String>().toList(),
       'donateBloodEnabled': boolean('donateBloodEnabled'),
       'gender': str('gender'),
       'about': str('about'),
