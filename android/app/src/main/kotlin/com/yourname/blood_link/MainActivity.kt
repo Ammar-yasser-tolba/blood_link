@@ -14,7 +14,10 @@ class MainActivity : FlutterActivity() {
         // default_notification_channel_id meta-data in the manifest.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(
+            // Skip the create call when the channel already exists —
+            // configureFlutterEngine runs on every engine start.
+            if (manager.getNotificationChannel("blood_link_default") == null) {
+                manager.createNotificationChannel(
                 NotificationChannel(
                     "blood_link_default",
                     "Blood Link",
@@ -22,7 +25,8 @@ class MainActivity : FlutterActivity() {
                 ).apply {
                     description = "Blood requests, messages and app news"
                 }
-            )
+                )
+            }
         }
     }
 }

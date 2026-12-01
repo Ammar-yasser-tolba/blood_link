@@ -72,5 +72,9 @@
 	<string>Blood Link uses the microphone only when you record a voice message in chat.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Blood Link saves chat images to your photo library only when you tap Download.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Blood Link lets you choose a photo from your library for your profile, chat or a blood request.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Blood Link uses the camera only when you take a photo for your profile, chat or a blood request.</string>
 </dict>
 </plist>
