@@ -817,8 +817,11 @@ service cloud.firestore {
             && (!('quizAt' in request.resource.data)
                 || request.resource.data.quizAt == null
                 || request.resource.data.quizAt is timestamp)
-            && (!('createdAt' in request.resource.data)
-                || request.resource.data.createdAt is timestamp)
+            // createdAt is REQUIRED: /pledge-count treats a missing or
+            // unparseable timestamp as 'stale' and the pledge can never
+            // be counted — an optional field here meant crafted pledges
+            // were permanently uncountable.
+            && request.resource.data.createdAt is timestamp
             // A requester may never pledge on their own request.
             && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId != request.auth.uid
             && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open';

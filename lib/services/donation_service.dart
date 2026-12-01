@@ -119,7 +119,6 @@ class DonationService {
       final bool stamped = await _stampDonationAggregate(
         donorUid: donorUid,
         requestId: requestId,
-        donorName: donorName,
       );
       if (!stamped) {
         debugPrint('recordFulfillment aggregates failed');
@@ -144,7 +143,6 @@ class DonationService {
   static Future<bool> _stampDonationAggregate({
     required String donorUid,
     required String requestId,
-    String? donorName,
   }) async {
     final Map<String, dynamic>? res = await postAssistantApi(
       '/donor-aggregate',
@@ -156,7 +154,6 @@ class DonationService {
         // so the server must file the entry under THIS bucket (server
         // UTC month would hide boundary donations).
         'month': LeaderboardService.currentMonthKey(),
-        if (donorName != null && donorName.isNotEmpty) 'donorName': donorName,
       },
     );
     return res != null && res['ok'] == true;
@@ -189,7 +186,6 @@ class DonationService {
       return await _stampDonationAggregate(
         donorUid: donorUid,
         requestId: requestId,
-        donorName: donorName,
       );
     } catch (e) {
       debugPrint('stampLastDonation failed: $e');

@@ -136,9 +136,13 @@ class _ContactRow extends StatelessWidget {
               Icon(icon, size: 16, color: c.onPrimary),
               const SizedBox(width: 8),
             ],
-            Text(
-              label,
-              style: tt.bodyMedium?.copyWith(color: c.onPrimary),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tt.bodyMedium?.copyWith(color: c.onPrimary),
+              ),
             ),
           ],
         ),

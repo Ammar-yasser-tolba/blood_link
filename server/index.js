@@ -455,20 +455,17 @@ app.post(BASE + '/push', async (req, res) => {
         }
       }
       // The notification doc is caller-written but RULES-validated
-      // (title/body caps + type bindings), so its text is the trusted
-      // copy — prefer it over the request body, which a modified client
-      // could stuff with arbitrary phishing text under a real
-      // notificationId. Fall back to the request values only when the
-      // doc predates the title/body fields.
-      if (typeof nd.title === 'string' && nd.title.trim()) {
-        title = nd.title.trim().slice(0, 200);
-      }
-      if (typeof nd.body === 'string' && nd.body.trim()) {
-        text = nd.body.slice(0, 1000);
-      }
-      if (!title || title.length > 200) {
+      // (title/body caps + type bindings), so its text is the ONLY
+      // trusted copy. Requiring it non-empty closes the phishing path
+      // where a caller binds a real notificationId but supplies
+      // arbitrary title/body in the request body — the request values
+      // are NEVER used on this branch.
+      if (typeof nd.title !== 'string' || !nd.title.trim() ||
+          typeof nd.body !== 'string' || !nd.body.trim()) {
         return res.status(400).json({ error: 'bad_request' });
       }
+      title = nd.title.trim().slice(0, 200);
+      text = nd.body.slice(0, 1000);
     }
     const userSnap = await db.collection('users').doc(userId).get();
     if (!userSnap.exists) {
@@ -691,8 +688,6 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
     typeof body.donorUid === 'string' ? body.donorUid.trim() : '';
   const requestId =
     typeof body.requestId === 'string' ? body.requestId.trim() : '';
-  const donorName =
-    typeof body.donorName === 'string' ? body.donorName.slice(0, 100) : '';
   // Client sends its device-local month key so the leaderboard bucket
   // matches what monthlyStream queries (server UTC month would misplace
   // donations stamped near month boundaries). Validated shape only —
@@ -780,11 +775,13 @@ app.post(BASE + '/donor-aggregate', async (req, res) => {
         if (firstStamp && (!b || b.requestId !== requestId)) {
           const u = uSnap.exists ? (uSnap.data() || {}) : {};
           const uname = u.name;
-          const dname = don ? don.name : null;
+          const dname = don.name;
+          // Display name comes ONLY from stored profile docs — a
+          // caller-supplied name would let a request owner stamp
+          // arbitrary text onto the donor's public leaderboard row.
           tx.set(boardRef, {
             uid: donorUid,
-            name: donorName ||
-              (typeof uname === 'string' && uname ? uname :
+            name: (typeof uname === 'string' && uname ? uname :
                (typeof dname === 'string' && dname ? dname : 'Donor')),
             month: month,
             count: FieldValue.increment(1),

@@ -87,6 +87,7 @@ class InAppNotifier {
     _sub = null;
     _primed = false;
     _seenIds.clear();
+    _externallyBannered.clear();
     _boundUid = null;
     for (final Timer t in _pendingTimers) {
       t.cancel();
