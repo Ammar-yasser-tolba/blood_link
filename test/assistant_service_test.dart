@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:blood_link/core/constants/assistant_config.dart';
-import 'package:blood_link/core/donor_model.dart';
-import 'package:blood_link/models/blood_request_model.dart';
-import 'package:blood_link/models/user_model.dart';
-import 'package:blood_link/services/assistant_service.dart';
-import 'package:blood_link/services/blood_data_service.dart';
+import 'package:blood_link/features/assistant/data/core/constants/assistant_config.dart';
+import 'package:blood_link/features/requests/data/core/donor_model.dart';
+import 'package:blood_link/features/requests/data/models/blood_request_model.dart';
+import 'package:blood_link/features/auth/presentation/models/user_model.dart';
+import 'package:blood_link/features/assistant/data/services/assistant_service.dart';
+import 'package:blood_link/features/requests/data/services/blood_data_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

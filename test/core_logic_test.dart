@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:blood_link/core/app_validators.dart';
-import 'package:blood_link/core/donor_model.dart';
+import 'package:blood_link/features/auth/data/core/app_validators.dart';
+import 'package:blood_link/features/requests/data/core/donor_model.dart';
 import 'package:blood_link/core/utils/audio_pipeline.dart';
 import 'package:blood_link/core/utils/debouncer.dart';
-import 'package:blood_link/models/blood_request_model.dart';
-import 'package:blood_link/screens/my_donations_screen.dart';
-import 'package:blood_link/services/blood_data_service.dart';
-import 'package:blood_link/widgets/donation_quiz_dialog.dart';
+import 'package:blood_link/features/requests/data/models/blood_request_model.dart';
+import 'package:blood_link/features/requests/presentation/screens/my_donations_screen.dart';
+import 'package:blood_link/features/requests/data/services/blood_data_service.dart';
+import 'package:blood_link/features/requests/domain/widgets/donation_quiz_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

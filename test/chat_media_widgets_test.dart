@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:blood_link/core/theme/bl_theme.dart';
 import 'package:blood_link/core/utils/audio_pipeline.dart';
-import 'package:blood_link/widgets/chat_message_bubble.dart';
+import 'package:blood_link/features/chat/presentation/widgets/chat_message_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;

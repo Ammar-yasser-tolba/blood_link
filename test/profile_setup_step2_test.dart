@@ -1,6 +1,6 @@
 import 'package:blood_link/core/theme/bl_theme.dart';
-import 'package:blood_link/providers/user_provider.dart';
-import 'package:blood_link/screens/profile_setup/profile_setup_step2_screen.dart';
+import 'package:blood_link/features/auth/presentation/providers/user_provider.dart';
+import 'package:blood_link/features/account/presentation/screens/profile_setup/profile_setup_step2_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
