@@ -113,9 +113,6 @@ class _DonationQuizDialogState extends State<DonationQuizDialog> {
   bool get _complete =>
       _questions.every((q) => _answers.containsKey(q.key));
 
-  /// True when every answered question is on the safe side.
-  bool get passed => DonationQuizDialog.isPassed(_answers);
-
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;

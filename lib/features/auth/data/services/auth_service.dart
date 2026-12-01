@@ -302,16 +302,6 @@ class AuthService {
     return null;
   }
 
-  /// Deletes the Firebase account (caller deletes Firestore data first).
-  static Future<void> deleteAccount() async {
-    try {
-      await _auth.currentUser?.delete();
-    } catch (e) {
-      debugPrint('deleteAccount auth error: $e');
-    }
-    await signOut();
-  }
-
   /// Full account deletion, ordered so no half-deleted state remains:
   ///
   /// 1. Re-authenticate with EmailAuthCredential(email, password) — on

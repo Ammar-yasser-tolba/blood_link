@@ -137,9 +137,6 @@ class AssistantService {
     _lastSendAt = null;
   }
 
-  /// Clears the in-memory session history.
-  static void clearHistory() => _history.clear();
-
   /// Whether the 5-second client cooldown is still running.
   static bool get coolingDown {
     final DateTime? last = _lastSendAt;
