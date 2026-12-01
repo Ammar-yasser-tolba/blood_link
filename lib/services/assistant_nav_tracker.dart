@@ -32,13 +32,37 @@ class AssistantNavTracker {
     _stack
       ..clear()
       ..add(_NavEntry(name));
+    // The synthetic entry has no Route — the FIRST real push after a
+    // reset must adopt it (same name) or replace it (different name).
+    // Without this a phantom route-less entry lingered forever and a
+    // later pop reported the reset target as the "current" screen.
+    _adoptNextPush = true;
     currentScreenName.value = name;
   }
+
+  static bool _adoptNextPush = false;
 
   /// A named page route was pushed. Always recorded — same-type pushes
   /// with different arguments are distinct screens. A route-less entry
   /// left by [reset] adopts the incoming route instead of duplicating.
   static void pushedName(String name, [Route<dynamic>? route]) {
+    if (_adoptNextPush) {
+      _adoptNextPush = false;
+      final _NavEntry? last = _stack.isEmpty ? null : _stack.last;
+      if (last != null && last.route == null) {
+        _stack[_stack.length - 1] = _NavEntry(name, route);
+        currentScreenName.value = name;
+        return;
+      }
+      // Stack drifted (entries pushed between reset and now) — the
+      // reset target never materialized as a real route, so drop the
+      // phantom and start clean from the real push.
+      _stack
+        ..clear()
+        ..add(_NavEntry(name, route));
+      currentScreenName.value = name;
+      return;
+    }
     final _NavEntry? last = _stack.isEmpty ? null : _stack.last;
     if (last != null && last.name == name && last.route == null) {
       last.route = route;

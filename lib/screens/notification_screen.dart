@@ -69,7 +69,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   if (items.isEmpty) {
                     return RefreshIndicator(
                       onRefresh: () async {
-                        setState(() {});
+                        // Same resubscribe as the populated path — a bare
+                        // setState keeps the stale live subscription.
+                        setState(() => _notificationsStream =
+                            NotificationService.notificationsStream());
                         await Future<void>.delayed(
                           const Duration(milliseconds: 300),
                         );
