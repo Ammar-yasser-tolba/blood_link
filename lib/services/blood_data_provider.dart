@@ -12,7 +12,6 @@ import '../models/pledge_model.dart';
 import 'app_prefs.dart';
 import 'blood_data_service.dart';
 import 'donation_service.dart';
-import 'leaderboard_service.dart';
 import 'notification_service.dart';
 import 'pledge_service.dart';
 import 'thankyou_service.dart';
@@ -663,32 +662,30 @@ class BloodDataProvider extends ChangeNotifier {
         // the request's — an O- donor fulfilling an A+ request is still
         // an O- donor on their certificate/history.
         final String? donorGroup = await _donorBloodGroup(pledge.uid);
+        // Donation record + donor stamp + leaderboard increment now
+        // commit in ONE transaction — a mid-write failure can no longer
+        // leave a recorded donation with permanently missing aggregates
+        // (the old retry path skipped them on `alreadyRecorded`).
         final DonationRecordResult rec =
-            await DonationService.recordDonation(
+            await DonationService.recordFulfillment(
           donorUid: pledge.uid,
           markedByUid: myUid,
           requestId: requestId,
           requestTitle: request.title,
+          donorName: pledge.name,
           hospitalName: request.hospitalName,
           bloodType: donorGroup,
           amount: request.amount,
           city: request.city,
         );
         bool pledgeOk = rec != DonationRecordResult.failed;
-        // Aggregates only count a NEWLY recorded donation — a repeated
-        // fulfilment of the same request must not double-count badges
-        // or leaderboard points.
-        if (rec == DonationRecordResult.created) {
-          pledgeOk = await DonationService.stampLastDonation(
-                  pledge.uid, requestId) &&
-              pledgeOk;
-          pledgeOk = await LeaderboardService.recordDonation(
-                donorUid: pledge.uid,
-                donorName: pledge.name,
-                requestId: requestId,
-                markedByUid: myUid,
-              ) &&
-              pledgeOk;
+        if (rec == DonationRecordResult.alreadyRecorded) {
+          // Legacy repair: donations recorded before the atomic write
+          // may lack the donor stamp. stampLastDonation is idempotent
+          // per request, so re-running it is safe; the leaderboard
+          // counter is NOT safely retryable and is left as-is.
+          unawaited(DonationService.stampLastDonation(
+              pledge.uid, requestId));
         }
         if (!pledgeOk) {
           failed.add(pledge.name.isEmpty ? pledge.uid : pledge.name);

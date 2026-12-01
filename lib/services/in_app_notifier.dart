@@ -105,6 +105,14 @@ class InAppNotifier {
     for (final AppNotification n in items) {
       _seenIds.add(n.id);
     }
+    // Bound the dedupe set — every emission re-adds up to 100 ids and it
+    // was only cleared on rebind/sign-out, growing for the whole session.
+    // LinkedHashSet iterates in insertion order, so dropping the oldest
+    // entries is safe (they are far outside the newest-100 window anyway).
+    if (_seenIds.length > 600) {
+      final List<String> oldest = _seenIds.take(_seenIds.length - 500).toList();
+      _seenIds.removeAll(oldest);
+    }
     if (!_primed) {
       _primed = true;
       // Notifications that arrived while the app was closed are re-shown

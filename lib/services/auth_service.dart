@@ -282,7 +282,9 @@ class AuthService {
           return 'delete-failed';
         }
         try {
-          await _auth.currentUser?.delete();
+          final User? retryUser = _auth.currentUser;
+          if (retryUser == null) return 'delete-failed';
+          await retryUser.delete();
         } catch (e2) {
           debugPrint('delete retry failed: $e2');
           return 'delete-failed';
@@ -502,6 +504,7 @@ class AuthService {
       const MapEntry<String, String>('bookings', 'userId'),
       const MapEntry<String, String>('health_logs', 'userId'),
       const MapEntry<String, String>('notifications', 'userId'),
+      const MapEntry<String, String>('notifications', 'requestOwnerId'),
       const MapEntry<String, String>('blocks', 'blockerId'),
     ]) {
       try {
@@ -513,6 +516,34 @@ class AuthService {
       } catch (e) {
         debugPrint('cleanup ${entry.key} failed: $e');
       }
+    }
+    // 1:1 conversations embed participantIds + participantNames (real
+    // name PII) — deleting the doc removes them from both inboxes. The
+    // messages subcollection is left orphaned (unreadable without the
+    // parent; rules block its deletion for the other participant) —
+    // the server-side endpoint removes it fully via recursiveDelete.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> convs = await db
+          .collection('conversations')
+          .where('participantIds', arrayContains: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+          in convs.docs) {
+        // Tombstone before delete — orphaned messages must not become
+        // world-readable (see conversation_tombstones rules).
+        try {
+          await db
+              .collection('conversation_tombstones')
+              .doc(d.id)
+              .set(<String, dynamic>{
+            'userId': uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        } catch (_) {}
+      }
+      await _deleteDocs(db, convs.docs.map((d) => d.reference).toList());
+    } catch (e) {
+      debugPrint('cleanup conversations failed: $e');
     }
     // Pledges live in requests/{id}/pledges — a collectionGroup query
     // finds every pledge the user ever made (doc id = pledger uid, and

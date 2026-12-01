@@ -78,11 +78,19 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
     // synced, identical on every device); AppPrefs is only a fallback.
     final String? profileCity =
         context.read<UserProvider>().user.city?.trim();
-    _city = (widget.initialGovernorate?.trim().isNotEmpty ?? false)
-        ? widget.initialGovernorate!.trim()
-        : (profileCity != null && profileCity.isNotEmpty)
-            ? profileCity
-            : (AppPrefs.city ?? '');
+    String candidate =
+        (widget.initialGovernorate?.trim().isNotEmpty ?? false)
+            ? widget.initialGovernorate!.trim()
+            : (profileCity != null && profileCity.isNotEmpty)
+                ? profileCity
+                : (AppPrefs.city ?? '');
+    // A stale free-text city (older app versions allowed typing) is not
+    // a governorate — it would filter every request out and show a pill
+    // value the picker can't match. Fall back to "all" instead.
+    if (candidate.isNotEmpty && !profileGovernorates.contains(candidate)) {
+      candidate = '';
+    }
+    _city = candidate;
   }
 
   /// Governorate scope picker: "All governorates" or one governorate.

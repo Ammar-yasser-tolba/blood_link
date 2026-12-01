@@ -185,27 +185,49 @@ class UserModel {
     int? invitedCount,
     bool? supplyScopeAll,
     bool? isAdmin,
+    // Fields named here are reset to null even though every `?? this.x`
+    // parameter above treats null as "keep current". Needed so a field
+    // deleted/nulled on Firestore can actually be cleared instead of
+    // being resurrected from the stale in-memory value on every reload.
+    Set<String> clearFields = const <String>{},
   }) {
     return UserModel(
       name: name ?? this.name,
       email: email ?? this.email,
       mobile: mobile ?? this.mobile,
-      donateBloodEnabled: donateBloodEnabled ?? this.donateBloodEnabled,
-      bloodGroup: bloodGroup ?? this.bloodGroup,
-      country: country ?? this.country,
-      city: city ?? this.city,
-      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
-      gender: gender ?? this.gender,
-      about: about ?? this.about,
-      emergencyPhone: emergencyPhone ?? this.emergencyPhone,
-      emergencyContactName:
-          emergencyContactName ?? this.emergencyContactName,
+      donateBloodEnabled: clearFields.contains('donateBloodEnabled')
+          ? null
+          : donateBloodEnabled ?? this.donateBloodEnabled,
+      bloodGroup: clearFields.contains('bloodGroup')
+          ? null
+          : bloodGroup ?? this.bloodGroup,
+      country:
+          clearFields.contains('country') ? null : country ?? this.country,
+      city: clearFields.contains('city') ? null : city ?? this.city,
+      dateOfBirth: clearFields.contains('dateOfBirth')
+          ? null
+          : dateOfBirth ?? this.dateOfBirth,
+      gender: clearFields.contains('gender') ? null : gender ?? this.gender,
+      about: clearFields.contains('about') ? null : about ?? this.about,
+      emergencyPhone: clearFields.contains('emergencyPhone')
+          ? null
+          : emergencyPhone ?? this.emergencyPhone,
+      emergencyContactName: clearFields.contains('emergencyContactName')
+          ? null
+          : emergencyContactName ?? this.emergencyContactName,
       avatarAsset: avatarAsset ?? this.avatarAsset,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
-      avatarPath: avatarPath ?? this.avatarPath,
+      avatarUrl:
+          clearFields.contains('avatarUrl') ? null : avatarUrl ?? this.avatarUrl,
+      avatarPath: clearFields.contains('avatarPath')
+          ? null
+          : avatarPath ?? this.avatarPath,
       favourites: favourites ?? this.favourites,
-      inviteCode: inviteCode ?? this.inviteCode,
-      referredByUid: referredByUid ?? this.referredByUid,
+      inviteCode: clearFields.contains('inviteCode')
+          ? null
+          : inviteCode ?? this.inviteCode,
+      referredByUid: clearFields.contains('referredByUid')
+          ? null
+          : referredByUid ?? this.referredByUid,
       invitedCount: invitedCount ?? this.invitedCount,
       supplyScopeAll: supplyScopeAll ?? this.supplyScopeAll,
       isAdmin: isAdmin ?? this.isAdmin,

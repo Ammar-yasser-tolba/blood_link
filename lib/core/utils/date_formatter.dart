@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 const List<String> _monthNames = <String>[
   'Jan',
   'Feb',
@@ -33,6 +35,19 @@ const List<String> _monthNamesAr = <String>[
   'نوفمبر',
   'ديسمبر',
 ];
+
+/// Parses a stored date in ANY of the shapes legacy docs used:
+/// Firestore [Timestamp], ISO-8601 [String], epoch millis [int], or an
+/// already-parsed [DateTime]. Returns null for anything else — the old
+/// `x is Timestamp ? x.toDate() : null` pattern silently dropped
+/// ISO-string dates on older documents.
+DateTime? parseStoredDate(Object? v) {
+  if (v is Timestamp) return v.toDate();
+  if (v is DateTime) return v;
+  if (v is String) return DateTime.tryParse(v);
+  if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+  return null;
+}
 
 /// Localized `d MMM y` for request dates. [languageCode] is 'ar' or anything
 /// else (English fallback).

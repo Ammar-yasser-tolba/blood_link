@@ -367,13 +367,18 @@ class ScreenContentRegistry {
           LeaderboardService.monthlyStream(),
           const Duration(seconds: 4));
       if (!ctx.mounted) return '';
+      // Honor the same showOnLeaderboard opt-out the screen applies —
+      // speaking opted-out names aloud leaks exactly what they hid.
+      final List<LeaderboardEntry> visible = board
+          .where((LeaderboardEntry e) => e.showOnLeaderboard)
+          .toList(growable: false);
       return assemble(ctx,
           titleKey: 'Leaderboard',
           items: <String>[
-            for (int i = 0; i < board.length && i < 8; i++)
-              '${i + 1}. ${board[i].name} — ${board[i].count}',
+            for (int i = 0; i < visible.length && i < 8; i++)
+              '${i + 1}. ${visible[i].name} — ${visible[i].count}',
           ],
-          totalCount: board.length);
+          totalCount: visible.length);
     },
     'BlogScreen': (BuildContext ctx) async => assemble(
         ctx,

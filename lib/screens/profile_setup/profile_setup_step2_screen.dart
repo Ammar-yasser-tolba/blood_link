@@ -226,13 +226,36 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
     );
   }
 
+  bool _donateBusy = false;
+
   Future<void> _setDonate(BuildContext context, bool yes) async {
+    if (_donateBusy) return; // rapid Yes/Not-now taps interleaved writes
+    _donateBusy = true;
     final UserProvider provider = context.read<UserProvider>();
     final BloodDataProvider data = context.read<BloodDataProvider>();
+    final bool? previous = provider.user.donateBloodEnabled;
     provider.updateProfile(donateBloodEnabled: yes);
     // Same write pattern as the Home Donate switch: user doc + AppPrefs,
     // then the donors collection so availability actually drives results.
-    await UserService.persistAll(provider);
+    final bool persisted = await UserService.persistAll(provider);
+    if (!persisted) {
+      // Roll back the optimistic provider change — otherwise the UI
+      // shows a preference Firestore never received. A null previous
+      // value needs the explicit clear path (copyWith keeps on null).
+      provider.updateProfile(
+        donateBloodEnabled: previous,
+        clearFields: previous == null
+            ? const <String>{'donateBloodEnabled'}
+            : const <String>{},
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t(context, 'Could not save. Try again.'))),
+        );
+      }
+      _donateBusy = false;
+      return;
+    }
     final UserModel u = provider.user;
     await data.setDonorAvailability(
           available: yes,
@@ -245,6 +268,7 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
     if (yes && age != null && age < 18 && context.mounted) {
       await showDonationAgeNotice(context);
     }
+    _donateBusy = false;
   }
 
   Future<void> _pickDate(BuildContext context) async {

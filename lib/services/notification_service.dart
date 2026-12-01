@@ -216,11 +216,19 @@ class NotificationService {
   }
 
   /// Live count of unread notifications for the current user — drives the
-  /// badge on the home bell. Reuses [notificationsStream] so no extra
-  /// composite index is needed.
-  static Stream<int> unreadCountStream() => notificationsStream()
-      .map((List<AppNotification> items) =>
-          items.where((AppNotification n) => !n.read).length);
+  /// badge on the home bell. Dedicated `read == false` query: deriving
+  /// the count from the newest-100 stream undercounted whenever unread
+  /// items older than the window existed.
+  static Stream<int> unreadCountStream() {
+    final String? uid = _myUid;
+    if (uid == null) return Stream<int>.value(0);
+    return _db
+        .collection('notifications')
+        .where('userId', isEqualTo: uid)
+        .where('read', isEqualTo: false)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.size);
+  }
 
   /// Marks a single notification read (called when it is tapped/opened).
   static Future<void> markRead(String notificationId) async {

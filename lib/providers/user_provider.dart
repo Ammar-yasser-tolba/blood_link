@@ -43,8 +43,10 @@ class UserProvider extends ChangeNotifier {
     int? invitedCount,
     bool? supplyScopeAll,
     bool? isAdmin,
+    Set<String> clearFields = const <String>{},
   }) {
     _user = _user.copyWith(
+      clearFields: clearFields,
       name: name,
       email: email,
       mobile: mobile,
@@ -79,10 +81,45 @@ class UserProvider extends ChangeNotifier {
     if (_notifyDepth == 0) notifyListeners();
   }
 
+  /// Nullable profile fields that [clearProfileFields] may reset.
+  /// Non-nullable fields (name/email/mobile/favourites/...) keep their
+  /// type defaults and are intentionally excluded.
+  static const Set<String> clearableProfileFields = <String>{
+    'donateBloodEnabled',
+    'bloodGroup',
+    'country',
+    'city',
+    'dateOfBirth',
+    'gender',
+    'about',
+    'emergencyPhone',
+    'emergencyContactName',
+    'avatarUrl',
+    'avatarPath',
+    'inviteCode',
+    'referredByUid',
+  };
+
+  /// Resets the named nullable fields to null — the ONLY way to clear a
+  /// profile field, since copyWith's `?? this.x` treats null as "keep".
+  void clearProfileFields(Set<String> fields) {
+    final Set<String> safe = fields
+        .where(clearableProfileFields.contains)
+        .toSet();
+    if (safe.isEmpty) return;
+    _user = _user.copyWith(clearFields: safe);
+    _notify();
+  }
+
   /// Generic single-field update used by [UserService.updateField].
   /// Mismatched runtime types are ignored (treated as "keep current")
-  /// instead of throwing on the `as` cast.
-  void updateProfileField(String field, Object? value) {
+  /// instead of throwing on the `as` cast. Pass [clear] = true to reset
+  /// a nullable field to null (e.g. the field was deleted on Firestore).
+  void updateProfileField(String field, Object? value, {bool clear = false}) {
+    if (clear) {
+      clearProfileFields(<String>{field});
+      return;
+    }
     // Safe casts: `is T?` accepts both T and null; anything else keeps
     // the current value (copyWith treats null as "unchanged").
     updateProfile(
@@ -135,12 +172,23 @@ class UserProvider extends ChangeNotifier {
   }
 
   /// Multi-field update used by [UserService.updateFields]. Applies all
-  /// fields silently, then notifies ONCE.
-  void updateProfileFields(Map<String, Object?> fields) {
+  /// fields silently, then notifies ONCE. [clearFields] names nullable
+  /// fields to reset to null (see [clearProfileFields]).
+  void updateProfileFields(
+    Map<String, Object?> fields, {
+    Set<String> clearFields = const <String>{},
+  }) {
     _notifyDepth++;
     try {
       for (final MapEntry<String, Object?> e in fields.entries) {
         updateProfileField(e.key, e.value);
+      }
+      if (clearFields.isNotEmpty) {
+        _user = _user.copyWith(
+          clearFields: clearFields
+              .where(clearableProfileFields.contains)
+              .toSet(),
+        );
       }
     } finally {
       _notifyDepth--;
@@ -151,6 +199,15 @@ class UserProvider extends ChangeNotifier {
   /// Applies the AppPrefs profile cache for instant start.
   void applyProfileCache(Map<String, dynamic> cache) {
     _profileLoaded = true;
+    // A key PRESENT with a null value means the field was cleared
+    // upstream (Firestore doc / prefs) — without this the stale
+    // in-memory value survived every reload and persistAll wrote it
+    // back, resurrecting deleted data. 'country' is excluded: null is
+    // normalized to Egypt below, never cleared.
+    final Set<String> clear = <String>{
+      for (final String k in clearableProfileFields)
+        if (k != 'country' && cache.containsKey(k) && cache[k] == null) k,
+    };
     updateProfileFields(<String, Object?>{
       'name': cache['name'] as String?,
       'email': cache['email'] as String?,
@@ -185,7 +242,7 @@ class UserProvider extends ChangeNotifier {
       // string — previously dropped silently (birth date "lost").
       if (cache['dateOfBirth'] is Timestamp)
         'dateOfBirth': (cache['dateOfBirth'] as Timestamp).toDate(),
-    });
+    }, clearFields: clear);
   }
 
   /// Applies a Firestore `users` document.

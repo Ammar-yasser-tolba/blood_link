@@ -180,7 +180,6 @@ class WatchService {
           in snap.docs) {
         final Watch w = Watch.fromDoc(doc);
         if (w.userId == requestOwnerId) continue;
-        if (!notified.add(w.userId)) continue;
         if (!w.matches(
           bloodType: bloodType,
           gov: governorate,
@@ -188,6 +187,10 @@ class WatchService {
         )) {
           continue;
         }
+        // Mark notified ONLY after a watch actually matched — adding the
+        // uid before matches() meant a user's FIRST non-matching watch
+        // suppressed notifications for their SECOND matching one.
+        if (!notified.add(w.userId)) continue;
         // Route through NotificationService.notify so the recipient's
         // per-category mute preferences (and block list) are respected —
         // a raw batch write would bypass both.

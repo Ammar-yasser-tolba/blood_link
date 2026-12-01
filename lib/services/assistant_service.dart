@@ -171,6 +171,10 @@ class AssistantService {
     if (coolingDown) throw const AssistantRateLimitedException();
     final String text = message.trim();
     if (text.isEmpty) throw const AssistantUpstreamException();
+    // Claim the cooldown slot BEFORE the await: two concurrent chat()
+    // calls (double-tap before the UI disables send) both passed the
+    // entry check while _lastSendAt was only stamped after the response.
+    _lastSendAt = DateTime.now();
 
     final Uri uri = Uri.parse('$assistantBaseUrl/assistant/chat');
     final HttpClient client = HttpClient()

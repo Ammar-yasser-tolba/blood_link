@@ -218,6 +218,19 @@ app.post(BASE + '/assistant/chat', async (req, res) => {
     history[0].content =
       leading.map((h) => h.content).join('\n') + '\n' + history[0].content;
   }
+  // Gemini rejects consecutive same-role turns — merge them so a
+  // malformed client history can't turn into a 400/502.
+  const merged = [];
+  for (const h of history) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === h.role) {
+      last.content += '\n' + h.content;
+    } else {
+      merged.push({ role: h.role, content: h.content });
+    }
+  }
+  history = merged;
+
   // Total-size cap: keep the NEWEST turns that fit the budget.
   let budget = HISTORY_TOTAL_MAX;
   const cappedHistory = [];
@@ -334,6 +347,12 @@ app.post(BASE + '/push', async (req, res) => {
   }
   if (req.get('X-App-Key') !== APP_API_KEY) {
     return res.status(401).json({ error: 'unauthorized' });
+  }
+  // The app key ships inside the APK (extractable), so it alone cannot
+  // stop abuse — cap pushes per IP as well.
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (rateLimited(ip)) {
+    return res.status(429).json({ error: 'rate_limited' });
   }
   const body = req.body || {};
   const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
@@ -518,6 +537,18 @@ app.post(BASE + '/account/delete', async (req, res) => {
       db.collectionGroup('messages').where('senderId', '==', uid),
     );
     await delQuery(db.collectionGroup('pledges').where('uid', '==', uid));
+    // 1:1 conversations the user participated in: the doc embeds
+    // participantIds AND participantNames (real name PII), and its
+    // messages subcollection survives the senderId purge for the OTHER
+    // participant's side. Deleting the whole conversation removes both —
+    // the counterpart keeps their own messages in OTHER conversations.
+    {
+      const convs = await db
+        .collection('conversations')
+        .where('participantIds', 'array-contains', uid)
+        .get();
+      for (const d of convs.docs) await db.recursiveDelete(d.ref);
+    }
 
     // Immutable-by-design docs: instead of deleting (ratings/thank-yous
     // belong to the request owner's history), anonymize the display

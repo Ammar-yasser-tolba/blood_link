@@ -128,6 +128,29 @@ class PledgeService {
         });
         return true;
       });
+      // Denormalized counter — rules allow exactly +1 while the pledge
+      // doc exists AND its countedAt stamp is absent. The stamp and the
+      // increment commit in ONE batch: countedAt makes the +1
+      // exactly-once per pledge (previously a pledger could replay +1
+      // forever while their pledge doc existed). Attempted on BOTH the
+      // created and already-exists paths — the batch is denied when
+      // countedAt is already set, so re-runs are safe no-ops and also
+      // repair a pledge whose earlier counter write died mid-flight.
+      try {
+        final WriteBatch counted = _db.batch();
+        counted.set(ref, <String, dynamic>{
+          'countedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        counted.set(
+            _db.collection('requests').doc(requestId),
+            <String, dynamic>{
+              'pledgedUnits': FieldValue.increment(1),
+            },
+            SetOptions(merge: true));
+        await counted.commit();
+      } catch (e) {
+        debugPrint('pledgedUnits increment failed: $e');
+      }
       if (!created) {
         // Pledge already exists — but an earlier attempt may have died
         // between the pledge write and the index write, leaving "My
@@ -146,17 +169,6 @@ class PledgeService {
           debugPrint('pledge_index repair failed: $e');
         }
         return true; // already pledged
-      }
-      // Denormalized counter — rules allow exactly +1 while the pledge
-      // doc exists. Best-effort: the pledge itself is the source of truth.
-      try {
-        await _db.collection('requests').doc(requestId).set(
-            <String, dynamic>{
-              'pledgedUnits': FieldValue.increment(1),
-            },
-            SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('pledgedUnits increment failed: $e');
       }
       // Index entry so "My pledges" can list this user's pledges without
       // scanning every request's subcollection.
@@ -210,28 +222,29 @@ class PledgeService {
       String requestId, PledgeModel pledge) async {
     final DocumentReference<Map<String, dynamic>> ref =
         _col(requestId).doc(pledge.uid);
+    final DocumentReference<Map<String, dynamic>> requestRef =
+        _db.collection('requests').doc(requestId);
     try {
       // Re-read inside a transaction: the passed-in model may be a stale
       // snapshot, and repeated taps must not inflate collectedUnits.
-      final bool transitioned = await _db.runTransaction<bool>((
-          Transaction tx) async {
+      // The collectedUnits increment is INSIDE the same transaction —
+      // the old separate write could fail after `arrived` was stamped,
+      // and every retry early-returned, permanently undercounting.
+      return await _db.runTransaction<bool>((Transaction tx) async {
         final DocumentSnapshot<Map<String, dynamic>> snap =
             await tx.get(ref);
         if (!snap.exists || snap.data()?['arrived'] == true) {
-          return false;
+          return true; // already arrived (or gone)
         }
         tx.set(ref, <String, dynamic>{
           'arrived': true,
           'arrivedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
+        tx.set(requestRef, <String, dynamic>{
+          'collectedUnits': FieldValue.increment(1),
+        }, SetOptions(merge: true));
         return true;
       });
-      if (!transitioned) return true; // already arrived (or gone)
-      await _db.collection('requests').doc(requestId).set(
-          <String, dynamic>{
-            'collectedUnits': FieldValue.increment(1),
-          }, SetOptions(merge: true));
-      return true;
     } catch (e) {
       debugPrint('confirmArrival failed: $e');
       return false;
@@ -263,12 +276,38 @@ class PledgeService {
           .doc(requestId)
           .get();
       if (!req.exists || req.data()?['status'] != 'open') return false;
-      if (!(await pledgeRef.get()).exists) return true;
+      final bool pledgeExists = (await pledgeRef.get()).exists;
+      final bool tombExists = (await tombRef.get()).exists;
+      if (!pledgeExists) {
+        // Pledge already gone. If the tombstone is STILL there, the
+        // pledgedUnits -1 never committed (the old code deleted the
+        // tombstone on failure and this path returned early — the
+        // counter drifted +1 forever). The tombstone's existence IS
+        // the "decrement owed" marker: it can only be consumed by the
+        // decrement batch below, so retry it now.
+        if (!tombExists) return true;
+        try {
+          final WriteBatch owed = _db.batch();
+          owed.delete(tombRef);
+          owed.set(
+              _db.collection('requests').doc(requestId),
+              <String, dynamic>{
+                'pledgedUnits': FieldValue.increment(-1),
+              },
+              SetOptions(merge: true));
+          await owed.commit();
+        } catch (e) {
+          debugPrint('owed pledgedUnits decrement failed: $e');
+        }
+        return true;
+      }
       // Clear a stale tombstone left by an earlier failed cancel, then
       // create a fresh one (rules require the pledge doc to exist).
-      try {
-        await tombRef.delete();
-      } catch (_) {}
+      if (tombExists) {
+        try {
+          await tombRef.delete();
+        } catch (_) {}
+      }
       await tombRef.set(<String, dynamic>{
         'userId': uid,
         'requestId': requestId,
@@ -286,11 +325,11 @@ class PledgeService {
             SetOptions(merge: true));
         await batch.commit();
       } catch (e) {
-        debugPrint('pledgedUnits decrement failed: $e');
-        // Best-effort tombstone cleanup so a retry can start clean.
-        try {
-          await tombRef.delete();
-        } catch (_) {}
+        // Keep the tombstone: it now marks the decrement as OWED and
+        // the !pledgeExists branch above retries it on the next call.
+        // Deleting it here was the old bug — pledge gone, tombstone
+        // gone, counter stuck at +1 with no repair path.
+        debugPrint('pledgedUnits decrement failed (will retry): $e');
       }
       try {
         await _db

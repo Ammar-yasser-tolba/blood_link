@@ -167,9 +167,11 @@ class PushService {
         }
       }
       if (!removed) return;
-      await _db.collection('users').doc(uid).set(
+      // update(), NOT set(merge): set(merge) deep-merges nested maps and
+      // would RESURRECT the removed token key — the doc keeps every
+      // stored key not present in `tokens`, so "deletion" never happens.
+      await _db.collection('users').doc(uid).update(
         <String, dynamic>{tokenField: tokens},
-        SetOptions(merge: true),
       );
       unawaited(AppPrefs.setRawString('fcm_last_token', ''));
     } catch (e) {

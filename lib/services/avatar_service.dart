@@ -41,9 +41,11 @@ class AvatarService {
       final String? uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) return false;
 
-      // Show the local file instantly (one write pattern: provider first).
+      // Show the local file instantly — provider only, NO persistAll:
+      // the picked path is device-local and must never reach Firestore
+      // (persistAll strips avatarPath anyway, but skipping the write
+      // also avoids a pointless round-trip).
       provider.updateProfile(avatarPath: picked.path);
-      await UserService.persistAll(provider);
 
       final Uint8List bytes = await picked.readAsBytes();
       final String dataUri = ImagePipeline.toBase64(
@@ -51,8 +53,9 @@ class AvatarService {
       );
 
       provider.updateProfile(avatarUrl: dataUri, avatarPath: '');
-      await UserService.persistAll(provider);
-      return true;
+      // persistAll now reports failure — the old void signature made a
+      // failed write look like success ("photo saved" while offline).
+      return await UserService.persistAll(provider);
     } catch (e) {
       debugPrint('pickAndUpload failed: ${e.runtimeType} $e');
       return false;

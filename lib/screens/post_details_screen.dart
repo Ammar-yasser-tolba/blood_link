@@ -469,6 +469,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
+    // One existence check per pledger per build — a fresh future inside
+    // itemBuilder fired a Firestore get() for EVERY row on EVERY rebuild
+    // (and the nested stream builders multiplied the reads).
+    final Map<String, Future<bool>> existsFutures =
+        <String, Future<bool>>{
+      for (final PledgeModel p in pledges)
+        p.uid: UserService.userExists(p.uid),
+    };
     return ListView.separated(
       shrinkWrap: true,
       itemCount: pledges.length,
@@ -481,7 +489,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         // Deleted accounts keep their pledge doc (history is preserved)
         // but render as "Deleted user" with no stale name/avatar.
         return FutureBuilder<bool>(
-          future: UserService.userExists(p.uid),
+          future: existsFutures[p.uid],
           builder: (BuildContext context, AsyncSnapshot<bool> exists) {
             final bool deleted = exists.data == false;
             final bool isThanked = thanked?.contains(p.uid) ?? false;

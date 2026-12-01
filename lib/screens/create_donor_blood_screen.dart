@@ -44,14 +44,19 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   ];
 
   /// The signed-in user's own donors-doc schedule, if it exists.
+  /// Prefers the deterministic donors/{uid} doc — duplicate/stale legacy
+  /// docs used to hydrate the schedule from whichever came first.
   DonorModel? _ownDonor(BuildContext context) {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return null;
+    DonorModel? fallback;
     for (final DonorModel d
         in context.read<BloodDataProvider>().donors) {
-      if (d.ownerId == uid) return d;
+      if (d.ownerId != uid) continue;
+      if (d.id == uid) return d;
+      fallback ??= d;
     }
-    return null;
+    return fallback;
   }
 
   @override

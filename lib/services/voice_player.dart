@@ -120,11 +120,14 @@ class VoicePlayerService {
       }
     } catch (e) {
       debugPrint('voice play failed: $e');
-      // Nothing is loaded — return every notifier to idle so the next
-      // tap takes the fresh-play path again.
-      activeId.value = null;
-      isPlaying.value = false;
-      position.value = Duration.zero;
+      // Only reset UI if THIS play is still the current one — a stale
+      // failure must not clear the state of a newer tap whose audio is
+      // actually playing.
+      if (seq == _playSeq) {
+        activeId.value = null;
+        isPlaying.value = false;
+        position.value = Duration.zero;
+      }
     }
   }
 

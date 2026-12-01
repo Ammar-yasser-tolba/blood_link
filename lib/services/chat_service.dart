@@ -751,6 +751,19 @@ class ChatService {
     final DocumentReference<Map<String, dynamic>> ref =
         _conversations.doc(conversationId);
     try {
+      // Tombstone FIRST: once the parent doc is gone, the messages read
+      // rule only allows the lazy-listen path when NO tombstone exists.
+      // Without it, the other participant's undeleted messages would be
+      // readable by every signed-in user.
+      try {
+        await _db.collection('conversation_tombstones').doc(conversationId)
+            .set(<String, dynamic>{
+          'userId': _myUid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('conversation tombstone failed: ${_errorCode(e)} ($e)');
+      }
       // Page through the messages subcollection in batches of 400.
       for (;;) {
         final QuerySnapshot<Map<String, dynamic>> snap = await ref
@@ -911,25 +924,57 @@ class ChatService {
         // a pair with no block history produces PERMISSION_DENIED on
         // these listens. That outcome (unblocked) is already the default
         // state — swallow the error instead of letting it escape as an
-        // unhandled async exception.
-        subA = _blocks
-            .doc(_blockDocId(my, otherUserId))
-            .snapshots()
-            .listen((DocumentSnapshot<Map<String, dynamic>> s) {
-          a = s.exists;
-          emit();
-        }, onError: (Object e) {
-          debugPrint('blockedEitherWayStream(A) error: $e');
-        });
-        subB = _blocks
-            .doc(_blockDocId(otherUserId, my))
-            .snapshots()
-            .listen((DocumentSnapshot<Map<String, dynamic>> s) {
-          b = s.exists;
-          emit();
-        }, onError: (Object e) {
-          debugPrint('blockedEitherWayStream(B) error: $e');
-        });
+        // unhandled async exception. Firestore can also TERMINATE the
+        // listener after the error, so a block created later would never
+        // be observed — retry with backoff (bounded) to recover.
+        int retriesA = 0;
+        int retriesB = 0;
+        void listenA() {
+          subA = _blocks
+              .doc(_blockDocId(my, otherUserId))
+              .snapshots()
+              .listen((DocumentSnapshot<Map<String, dynamic>> s) {
+            retriesA = 0;
+            a = s.exists;
+            emit();
+          }, onError: (Object e) {
+            debugPrint('blockedEitherWayStream(A) error: $e');
+            subA = null;
+            if (retriesA++ < 5 && !ctrl.isClosed) {
+              Future.delayed(
+                Duration(seconds: 5 * retriesA),
+                () {
+                  if (!ctrl.isClosed && subA == null) listenA();
+                },
+              );
+            }
+          });
+        }
+
+        void listenB() {
+          subB = _blocks
+              .doc(_blockDocId(otherUserId, my))
+              .snapshots()
+              .listen((DocumentSnapshot<Map<String, dynamic>> s) {
+            retriesB = 0;
+            b = s.exists;
+            emit();
+          }, onError: (Object e) {
+            debugPrint('blockedEitherWayStream(B) error: $e');
+            subB = null;
+            if (retriesB++ < 5 && !ctrl.isClosed) {
+              Future.delayed(
+                Duration(seconds: 5 * retriesB),
+                () {
+                  if (!ctrl.isClosed && subB == null) listenB();
+                },
+              );
+            }
+          });
+        }
+
+        listenA();
+        listenB();
       },
       onCancel: () {
         subA?.cancel();

@@ -131,11 +131,27 @@ class ChatImageBubble extends StatelessWidget {
       return;
     }
     try {
-      // Gallery apps need an extension to decode the payload.
-      final String ext = imageUrl != null &&
-              imageUrl!.contains('.png')
-          ? 'png'
-          : 'jpg';
+      // Gallery apps need an extension to decode the payload — sniff the
+      // magic bytes instead of trusting the URL: a .webp/.jpeg/data-URI
+      // image named .jpg could fail to decode on save.
+      String ext = 'jpg';
+      if (bytes.length > 3 &&
+          bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4E &&
+          bytes[3] == 0x47) {
+        ext = 'png';
+      } else if (bytes.length > 11 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46 &&
+          bytes[8] == 0x57 &&
+          bytes[9] == 0x45 &&
+          bytes[10] == 0x42 &&
+          bytes[11] == 0x50) {
+        ext = 'webp';
+      }
       await Gal.putImageBytes(
         bytes,
         name:

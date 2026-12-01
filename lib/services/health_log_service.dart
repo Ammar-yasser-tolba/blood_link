@@ -100,14 +100,18 @@ class HealthLogService {
       return false;
     }
     try {
-      await _col.doc(_docId(requestId)).set(<String, dynamic>{
+      // merge:true treats an explicit null as a VALUE — writing null for
+      // an unprovided field would erase previously logged vitals. Only
+      // include fields the caller actually supplied.
+      final Map<String, dynamic> data = <String, dynamic>{
         'userId': uid,
         'requestId': requestId,
-        'hemoglobin': hemoglobin,
-        'systolic': systolic,
-        'diastolic': diastolic,
         'loggedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      };
+      if (hemoglobin != null) data['hemoglobin'] = hemoglobin;
+      if (systolic != null) data['systolic'] = systolic;
+      if (diastolic != null) data['diastolic'] = diastolic;
+      await _col.doc(_docId(requestId)).set(data, SetOptions(merge: true));
       return true;
     } catch (e) {
       debugPrint('health log failed: $e');

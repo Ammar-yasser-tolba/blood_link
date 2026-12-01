@@ -554,6 +554,13 @@ class _ChatScreenState extends State<ChatScreen> {
     // the stable streams if they ever change.
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.otherUserId != widget.otherUserId) {
+      // Release this screen's view of the OLD conversation before
+      // claiming the new one (refcounted tracker).
+      ActiveChatTracker.leave(oldWidget.conversationId ??
+          (oldWidget.otherUserId != null
+              ? ChatService.conversationIdFor(
+                  otherUserId: oldWidget.otherUserId!)
+              : null));
       _otherUserId = widget.otherUserId;
       _conversationId = widget.conversationId ??
           (widget.otherUserId != null
@@ -576,7 +583,9 @@ class _ChatScreenState extends State<ChatScreen> {
       _decodingMedia.clear();
       _blockedStreams.clear();
       _didInitialScroll = false;
+      _otherUserDeleted = false;
       _openStreams();
+      _checkOtherUserDeleted();
       ActiveChatTracker.setActive(_conversationId);
     }
   }
@@ -707,8 +716,12 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     if (!mounted) return;
     if (!sent) {
-      // Restore the draft so the user does not lose what they typed.
-      _messageController.text = text;
+      // Restore the draft so the user does not lose what they typed —
+      // but only into an EMPTY controller: anything typed during the
+      // in-flight send must not be clobbered.
+      if (_messageController.text.trim().isEmpty) {
+        _messageController.text = text;
+      }
       _showSendError();
       return;
     }
@@ -1037,7 +1050,10 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     ScreenContentRegistry.unregister('ChatScreen', _assistantDescriber);
-    ActiveChatTracker.clear();
+    // leave(), not clear(): a stacked second ChatScreen (profile → chat)
+    // may still be viewing — wiping the tracker would re-enable
+    // notifications for a conversation on screen.
+    ActiveChatTracker.leave(_conversationId);
     _messagesSub?.cancel();
     _markersSub?.cancel();
     _recordElapsed.dispose();

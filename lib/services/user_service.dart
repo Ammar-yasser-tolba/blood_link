@@ -111,27 +111,56 @@ class UserService {
       UserProvider provider, String? code) async {
     final String clean = (code ?? '').trim().toUpperCase();
     final String? myUid = uid;
-    if (clean.isEmpty || myUid == null) return;
+    if (myUid == null) return;
     try {
       // Re-apply guard: an account can only ever be referred ONCE —
-      // a second call (retry/double-submit) must not overwrite
-      // referredByUid or double-bump the inviter's invitedCount.
+      // referredByUid is set first (the rules' referralProof check
+      // requires it), then the inviter's counter is bumped. If the
+      // bump fails mid-flow, `referralCounted` stays false and the next
+      // call retries the increment instead of skipping forever.
       final DocumentSnapshot<Map<String, dynamic>> me =
           await _col.doc(myUid).get();
-      if (me.data()?['referredByUid'] != null) return;
-      final QuerySnapshot<Map<String, dynamic>> snap = await _col
-          .where('inviteCode', isEqualTo: clean)
-          .limit(1)
-          .get();
-      if (snap.docs.isEmpty) return;
-      final String referrerUid = snap.docs.first.id;
-      if (referrerUid == myUid) return;
-      await _col.doc(myUid).set(<String, dynamic>{
-        'referredByUid': referrerUid,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final Map<String, dynamic>? meData = me.data();
+      final Object? existingReferrer = meData?['referredByUid'];
+      if (existingReferrer != null &&
+          meData?['referralCounted'] == true) {
+        return;
+      }
+      // No pending referral and no code supplied — nothing to do. (An
+      // interrupted referral resumes even with an empty code.)
+      if (clean.isEmpty && existingReferrer == null) return;
+      String referrerUid;
+      if (existingReferrer is String && existingReferrer.isNotEmpty) {
+        referrerUid = existingReferrer; // resume an interrupted referral
+      } else {
+        final QuerySnapshot<Map<String, dynamic>> snap = await _col
+            .where('inviteCode', isEqualTo: clean)
+            .limit(1)
+            .get();
+        if (snap.docs.isEmpty) return;
+        referrerUid = snap.docs.first.id;
+        if (referrerUid == myUid) return;
+        await _col.doc(myUid).set(<String, dynamic>{
+          'referredByUid': referrerUid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      // The rules now require proof of a real referral: referralProof =
+      // the new user's uid (whose doc must carry referredByUid == the
+      // inviter) and referralProofs = map of already-counted proofs so
+      // each referral increments invitedCount exactly once.
       await _col.doc(referrerUid).set(<String, dynamic>{
         'invitedCount': FieldValue.increment(1),
+        'referralProof': myUid,
+        // merge:true deep-merges the nested map — old proof keys are
+        // preserved, only this user's key is added.
+        'referralProofs': <String, dynamic>{myUid: true},
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      // Mark the referral fully counted — a failure above leaves this
+      // unset so the next call retries the increment.
+      await _col.doc(myUid).set(<String, dynamic>{
+        'referralCounted': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       _forgetUserDoc(myUid);
@@ -158,9 +187,16 @@ class UserService {
     }
   }
 
+  /// Generation counter for [loadCurrentUser]: authStateChanges fires on
+  /// every sign-in/out/switch, and a slow Firestore get() from an OLDER
+  /// call must never overwrite a newer profile (or repopulate the
+  /// provider after sign-out cleared it).
+  static int _profileLoadGeneration = 0;
+
   /// Loads the current user's document into [provider]. Falls back to the
   /// AppPrefs cache for instant start, then refreshes from Firestore.
   static Future<void> loadCurrentUser(UserProvider provider) async {
+    final int generation = ++_profileLoadGeneration;
     // Instant start from cache.
     final Map<String, dynamic>? cache = AppPrefs.profileCache;
     if (cache != null) {
@@ -171,9 +207,21 @@ class UserService {
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc =
           await _col.doc(id).get();
+      // Stale-response guards: a newer load started, OR the signed-in
+      // uid changed (sign-out / account switch) while the get() was in
+      // flight — applying now would resurrect the wrong user's PII.
+      if (generation != _profileLoadGeneration) return;
+      if (FirebaseAuth.instance.currentUser?.uid != id) return;
       if (doc.exists && doc.data() != null) {
         provider.applyFirestoreProfile(doc.data()!);
         await AppPrefs.setProfileCache(doc.data()!);
+        // Self-heal an interrupted referral: referredByUid is set but
+        // the inviter's invitedCount bump never landed (referralCounted
+        // stays false) — resume it with no code needed.
+        if (doc.data()!['referredByUid'] != null &&
+            doc.data()!['referralCounted'] != true) {
+          unawaited(applyReferral(provider, null));
+        }
       }
     } catch (e) {
       debugPrint('loadCurrentUser failed: $e');
@@ -188,7 +236,11 @@ class UserService {
     required String field,
     required Object? value,
   }) async {
-    provider.updateProfileField(field, value);
+    // A null value CLEARS the field — the provider must reset it too,
+    // not keep the stale in-memory copy (which persistAll would then
+    // write back over the cleared Firestore value).
+    provider.updateProfileField(field, value,
+        clear: value == null);
     await AppPrefs.setProfileCache(provider.profileCacheMap());
     final String? id = uid;
     if (id == null) return false;
@@ -237,18 +289,27 @@ class UserService {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in snap.docs) {
         final Map<String, dynamic> d = doc.data();
-        final bool dirty = (d['name'] as String? ?? '') != name ||
-            (d['phone'] as String? ?? '') != phone ||
-            (d['bloodGroup'] as String? ?? '') != (bloodGroup ?? '') ||
-            (d['city'] as String? ?? '') != (city ?? '');
-        if (!dirty) continue;
-        await doc.reference.set(<String, dynamic>{
+        // Only push NON-EMPTY profile values onto the public donor doc:
+        // the old code wrote null/'' over donors.bloodGroup/city whenever
+        // the PROFILE field was unset — silently corrupting the public
+        // listing on every unrelated profile save.
+        final Map<String, dynamic> payload = <String, dynamic>{
           'name': name,
           'phone': phone,
-          'bloodGroup': bloodGroup,
-          'city': city,
           'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        };
+        var dirty = (d['name'] as String? ?? '') != name ||
+            (d['phone'] as String? ?? '') != phone;
+        if (bloodGroup != null && bloodGroup.isNotEmpty) {
+          payload['bloodGroup'] = bloodGroup;
+          dirty = dirty || (d['bloodGroup'] as String? ?? '') != bloodGroup;
+        }
+        if (city != null && city.isNotEmpty) {
+          payload['city'] = city;
+          dirty = dirty || (d['city'] as String? ?? '') != city;
+        }
+        if (!dirty) continue;
+        await doc.reference.set(payload, SetOptions(merge: true));
       }
     } catch (e) {
       debugPrint('syncDonorProfile failed: $e');
@@ -262,7 +323,13 @@ class UserService {
     UserProvider provider,
     Map<String, Object?> fields,
   ) async {
-    provider.updateProfileFields(fields);
+    provider.updateProfileFields(
+      fields,
+      clearFields: <String>{
+        for (final MapEntry<String, Object?> e in fields.entries)
+          if (e.value == null) e.key,
+      },
+    );
     await AppPrefs.setProfileCache(provider.profileCacheMap());
     final String? id = uid;
     if (id == null) return false;
@@ -286,13 +353,20 @@ class UserService {
   /// Use after bulk `updateProfile` calls (e.g. profile setup steps).
   /// No-op until the provider has actually loaded a profile — writing
   /// default field values would wipe inviteCode/favourites/invitedCount.
-  static Future<void> persistAll(UserProvider provider) async {
-    if (!provider.profileLoaded) return;
-    final Map<String, dynamic> map = provider.profileCacheMap();
-    await AppPrefs.setProfileCache(map);
+  /// Returns false when the Firestore write failed so callers can
+  /// surface the error instead of silently diverging — `avatarPath`
+  /// (a device-local picker path) stays in the AppPrefs cache but is
+  /// stripped from the Firestore payload: it is meaningless to other
+  /// clients and leaks the local filesystem layout.
+  static Future<bool> persistAll(UserProvider provider) async {
+    if (!provider.profileLoaded) return false;
+    final Map<String, dynamic> cacheMap = provider.profileCacheMap();
+    await AppPrefs.setProfileCache(cacheMap);
     final String? id = uid;
-    if (id == null) return;
+    if (id == null) return false;
     try {
+      final Map<String, dynamic> map = Map<String, dynamic>.from(cacheMap)
+        ..remove('avatarPath');
       await _col.doc(id).set(<String, dynamic>{
         ...map,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -300,8 +374,10 @@ class UserService {
       _forgetUserDoc(id);
       // persistAll always carries the full card — keep donors aligned.
       unawaited(syncDonorProfile(provider.user));
+      return true;
     } catch (e) {
       debugPrint('persistAll failed: $e');
+      return false;
     }
   }
 

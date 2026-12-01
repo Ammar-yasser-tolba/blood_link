@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/utils/date_formatter.dart';
+
 /// One donation pledge on a blood request
 /// (`requests/{requestId}/pledges/{pledgerUid}`). The document id IS the
 /// pledger's uid, so a user can never pledge the same request twice.
@@ -45,13 +47,11 @@ class PledgeModel {
       uid: (m['uid'] as String?) ?? doc.id,
       name: (m['name'] as String?) ?? '',
       avatarUrl: m['avatarUrl'] as String?,
-      createdAt: at is Timestamp ? at.toDate() : null,
+      createdAt: parseStoredDate(at),
       status: (m['status'] as String?) ?? 'pending',
       quizPassed: m['quizPassed'] as bool?,
       onMyWay: m['onMyWay'] as bool? ?? false,
-      onMyWayAt: m['onMyWayAt'] is Timestamp
-          ? (m['onMyWayAt'] as Timestamp).toDate()
-          : null,
+      onMyWayAt: parseStoredDate(m['onMyWayAt']),
       arrived: m['arrived'] as bool? ?? false,
     );
   }

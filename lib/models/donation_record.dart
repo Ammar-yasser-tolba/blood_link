@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/utils/date_formatter.dart';
+
 /// One completed donation (`users/{donorUid}/donations/{requestId}`).
 /// Written by the request owner when a request is marked fulfilled, once
 /// per pledger. Powers "My donations", the "Blood given" stat and the
@@ -38,7 +40,7 @@ class DonationRecord {
       bloodType: m['bloodType'] as String?,
       amount: m['amount']?.toString(),
       city: m['city'] as String?,
-      createdAt: at is Timestamp ? at.toDate() : null,
+      createdAt: parseStoredDate(at),
     );
   }
 }

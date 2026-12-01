@@ -8,6 +8,7 @@ import '../core/theme/bl_theme.dart';
 import '../l10n/app_strings.dart';
 import '../providers/user_provider.dart';
 import 'app_prefs.dart';
+import 'blood_data_service.dart';
 
 
 /// Weekly in-app digest (evolution T8): once per ISO week, on first app
@@ -64,15 +65,16 @@ class WeeklyDigestService {
           .collection('requests')
           .where('createdAt', isGreaterThanOrEqualTo: since)
           .get();
-      final String myCity = (city ?? '').trim().toLowerCase();
+      // Normalize through cityKey (Arabic↔English governorate aliases)
+      // — plain lowercase equality missed 'القاهرة' vs 'Cairo' matches.
+      final String myCity = BloodDataService.cityKey(city);
       final String myGroup = (bloodGroup ?? '').trim().toUpperCase();
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in snap.docs) {
         final Map<String, dynamic> m = d.data();
         if ((m['ownerId'] as String?) == uid) continue;
         if (myCity.isEmpty || myGroup.isEmpty) continue;
-        if (((m['city'] as String?) ?? '').trim().toLowerCase() !=
-            myCity) {
+        if (BloodDataService.cityKey(m['city'] as String?) != myCity) {
           continue;
         }
         if (((m['bloodType'] as String?) ?? '').trim().toUpperCase() !=

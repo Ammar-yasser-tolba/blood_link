@@ -275,21 +275,25 @@ class _AiChatScreenState extends State<AiChatScreen>
     });
   }
 
-  // ---------- Retry (re-sends the last user message) ----------
+  // ---------- Retry (re-sends the user message THAT failed) ----------
 
-  Future<void> _retry() async {
-    // Drop the failed marker card, then resend the last user text.
-    final int lastUser = _messages.lastIndexWhere((m) => m.isUser);
-    if (lastUser < 0) return;
-    final String text = _messages[lastUser].text;
+  /// [failIndex] is the index of the tapped error card. The old version
+  /// grabbed the LATEST user message — after a later successful exchange
+  /// it deleted the wrong turn and re-sent the wrong text.
+  Future<void> _retry(int failIndex) async {
+    if (failIndex <= 0 || failIndex >= _messages.length) return;
+    // The failed user turn sits immediately before its error card;
+    // fall back to the nearest sendFailed user message defensively.
+    int userIndex = failIndex - 1;
+    if (!_messages[userIndex].isUser) {
+      userIndex =
+          _messages.lastIndexWhere((m) => m.isUser && m.sendFailed);
+      if (userIndex < 0 || userIndex >= failIndex) return;
+    }
+    final String text = _messages[userIndex].text;
     setState(() {
-      while (_messages.isNotEmpty &&
-          (_messages.last.failed || !_messages.last.isUser)) {
-        _messages.removeLast();
-      }
-      if (_messages.isNotEmpty && _messages.last.isUser) {
-        _messages.removeLast();
-      }
+      _messages.removeAt(failIndex); // error card first (higher index)
+      _messages.removeAt(userIndex);
     });
     _controller.text = text;
     await _send();
@@ -440,7 +444,7 @@ class _AiChatScreenState extends State<AiChatScreen>
                   if (m.failed) {
                     return _ErrorCard(
                       reason: m.text,
-                      onRetry: _retry,
+                      onRetry: () => _retry(index),
                     );
                   }
                   return _Bubble(
