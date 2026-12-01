@@ -121,7 +121,10 @@ class PledgeService {
         tx.set(ref, <String, dynamic>{
           'uid': uid,
           'name': name,
-          'avatarUrl': avatarUrl,
+          // avatarUrl is omitted when null — the rules require a present
+          // field to be a string, so an explicit null used to get EVERY
+          // pledge denied (both real callers omit it).
+          'avatarUrl': ?avatarUrl,
           'status': 'pending',
           // T3: only the pass/fail result is stored — the raw quiz answers
           // (health details) must never be persisted on a pledge doc.

@@ -152,8 +152,14 @@ class WatchService {
       await _db.collection('watches').doc(docId).set(
           <String, dynamic>{
             'userId': uid,
-            'bloodGroup': bloodGroup,
-            'governorate': governorate,
+            // Null filters ("Any" blood group / all governorates) are
+            // OMITTED, not written as null — the create rule requires a
+            // present bloodGroup to be a string, so an explicit null
+            // used to get every "Any" watch denied.
+            if (bloodGroup != null && bloodGroup.trim().isNotEmpty)
+              'bloodGroup': bloodGroup.trim(),
+            if (governorate != null && governorate.trim().isNotEmpty)
+              'governorate': governorate.trim(),
             'urgentOnly': urgentOnly,
             'createdAt': FieldValue.serverTimestamp(),
           },

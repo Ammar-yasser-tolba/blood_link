@@ -132,11 +132,19 @@ class DonationService {
       // ---- Tx2: aggregates, AFTER the donation doc is committed -----
       try {
         await _db.runTransaction<void>((Transaction tx) async {
+          // ALL reads before ANY write — Firestore transactions reject
+          // a read issued after a write, so the donor/user/board docs
+          // must all be fetched up front (the old order threw whenever
+          // the donor stamp was needed, losing the leaderboard count).
+          final DocumentSnapshot<Map<String, dynamic>> donorSnap =
+              await tx.get(donorRef);
+          final DocumentSnapshot<Map<String, dynamic>> userSnap =
+              await tx.get(userRef);
+          final DocumentSnapshot<Map<String, dynamic>> boardSnap =
+              await tx.get(boardRef);
           // Donor stamp — idempotent per request via
           // lastDonationRequestId. Only when a donor doc actually
           // exists; a missing doc means nothing to stamp.
-          final DocumentSnapshot<Map<String, dynamic>> donorSnap =
-              await tx.get(donorRef);
           if (donorSnap.exists &&
               donorSnap.data()?['lastDonationRequestId'] != requestId) {
             tx.set(donorRef, <String, dynamic>{
@@ -149,12 +157,8 @@ class DonationService {
 
           // Leaderboard — same shape LeaderboardService.recordDonation
           // wrote, plus a per-request replay guard read inside the tx.
-          final DocumentSnapshot<Map<String, dynamic>> userSnap =
-              await tx.get(userRef);
           final bool show =
               userSnap.data()?['leaderboardOptIn'] as bool? ?? true;
-          final DocumentSnapshot<Map<String, dynamic>> boardSnap =
-              await tx.get(boardRef);
           final bool alreadyCounted =
               boardSnap.data()?['requestId'] == requestId;
           if (!alreadyCounted) {

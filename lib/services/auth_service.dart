@@ -497,6 +497,42 @@ class AuthService {
     } catch (e) {
       debugPrint('cleanup messages failed: $e');
     }
+    // Bookings: each live booking contributed +1 to booking_counts —
+    // deleting the docs without decrementing leaves demand counts
+    // inflated forever. Repair per (bankId, date) BEFORE deleting.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> bookings = await db
+          .collection('bookings')
+          .where('userId', isEqualTo: uid)
+          .get();
+      final Map<String, int> owed = <String, int>{};
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+          in bookings.docs) {
+        final String? bankId = d.data()['bankId'] as String?;
+        final String? day = d.data()['date'] as String?;
+        if (bankId == null || day == null || day.isEmpty) continue;
+        owed['${bankId}_$day'] = (owed['${bankId}_$day'] ?? 0) + 1;
+      }
+      for (final MapEntry<String, int> e in owed.entries) {
+        try {
+          final DocumentReference<Map<String, dynamic>> countRef =
+              db.collection('booking_counts').doc(e.key);
+          final DocumentSnapshot<Map<String, dynamic>> snap =
+              await countRef.get();
+          final int count =
+              (snap.data()?['count'] as num?)?.toInt() ?? 0;
+          if (snap.exists && count > 0) {
+            await countRef.set(<String, dynamic>{
+              'count': count - e.value < 0 ? 0 : count - e.value,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          }
+        } catch (_) {}
+      }
+      await _deleteDocs(db, bookings.docs.map((d) => d.reference).toList());
+    } catch (e) {
+      debugPrint('cleanup bookings failed: $e');
+    }
     // Collections keyed by a plain userId/blockerId field.
     for (final MapEntry<String, String> entry in <MapEntry<String, String>>[
       const MapEntry<String, String>('pledge_index', 'userId'),
@@ -505,7 +541,6 @@ class AuthService {
       // pledgedUnits decrement; bulk-deleting it here would destroy
       // the only repair marker and leave the counter inflated forever.
       const MapEntry<String, String>('watches', 'userId'),
-      const MapEntry<String, String>('bookings', 'userId'),
       const MapEntry<String, String>('health_logs', 'userId'),
       const MapEntry<String, String>('notifications', 'userId'),
       const MapEntry<String, String>('notifications', 'requestOwnerId'),

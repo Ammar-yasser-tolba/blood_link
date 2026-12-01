@@ -119,13 +119,23 @@ class BookingService {
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) {
       final String today = dateKey(DateTime.now());
+      // A user can hold several future bookings (book() only blocks
+      // same bank+day) — the OLD code returned the first (newest-
+      // created) active doc, hiding the SOONEST appointment. Pick the
+      // earliest date, then earliest slot.
+      BankBooking? best;
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in snap.docs) {
         final BankBooking b = BankBooking.fromDoc(d);
         // '' date = legacy doc — treat as active rather than hide it.
-        if (b.date.isEmpty || b.date.compareTo(today) >= 0) return b;
+        if (b.date.isNotEmpty && b.date.compareTo(today) < 0) continue;
+        if (best == null ||
+            b.date.compareTo(best.date) < 0 ||
+            (b.date == best.date && b.slot.compareTo(best.slot) < 0)) {
+          best = b;
+        }
       }
-      return null;
+      return best;
     });
   }
 
@@ -215,15 +225,21 @@ class BookingService {
         final DocumentSnapshot<Map<String, dynamic>> doc =
             await tx.get(_col.doc(bookingId));
         if (!doc.exists || doc.data()?['userId'] != uid) return false;
-        tx.delete(_col.doc(bookingId));
         final String? bankId = doc.data()?['bankId'] as String?;
         final String? day = doc.data()?['date'] as String?;
+        // ALL reads before ANY write — Firestore transactions reject a
+        // read issued after a write, so the count doc must be fetched
+        // BEFORE tx.delete (the old order threw every cancel).
+        DocumentSnapshot<Map<String, dynamic>>? countSnap;
+        DocumentReference<Map<String, dynamic>>? countRef;
         if (bankId != null && day != null && day.isNotEmpty) {
-          final DocumentReference<Map<String, dynamic>> countRef = _db
+          countRef = _db
               .collection('booking_counts')
               .doc('${bankId}_$day');
-          final DocumentSnapshot<Map<String, dynamic>> countSnap =
-              await tx.get(countRef);
+          countSnap = await tx.get(countRef);
+        }
+        tx.delete(_col.doc(bookingId));
+        if (countRef != null && countSnap != null) {
           final int count =
               (countSnap.data()?['count'] as num?)?.toInt() ?? 0;
           // Only decrement an existing positive count — increment(-1)

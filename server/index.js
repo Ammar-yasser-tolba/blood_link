@@ -590,7 +590,9 @@ app.post(BASE + '/account/delete', async (req, res) => {
 
     // Owned top-level docs — recursiveDelete clears subcollections too
     // (requests/{id}/pledges, users/{uid}/donations,
-    // volunteers/{id}/private).
+    // volunteers/{id}/private). Request ids are collected first so the
+    // pledge mirror docs can be swept after the requests are gone.
+    const ownedRequestIds = [];
     const ownedQueries = [
       db.collection('requests').where('ownerId', '==', uid),
       db.collection('donors').where('ownerId', '==', uid),
@@ -598,11 +600,64 @@ app.post(BASE + '/account/delete', async (req, res) => {
     ];
     for (const q of ownedQueries) {
       const snap = await q.get();
-      for (const d of snap.docs) await db.recursiveDelete(d.ref);
+      for (const d of snap.docs) {
+        if (q === ownedQueries[0]) ownedRequestIds.push(d.id);
+        await db.recursiveDelete(d.ref);
+      }
+    }
+    // Mirror docs keyed by requestId (NOT userId): every pledger's
+    // pledge_index/pledge_cancels entry for the deleted requests —
+    // "My pledges" would otherwise keep dead rows forever.
+    for (const rid of ownedRequestIds) {
+      for (const col of ['pledge_index', 'pledge_cancels']) {
+        try {
+          await delQuery(db.collection(col).where('requestId', '==', rid));
+        } catch (_) {}
+      }
     }
     // users/{uid} last among owned docs — its donations subcollection
     // goes with it via recursiveDelete.
     await db.recursiveDelete(db.collection('users').doc(uid));
+
+    // Bookings: each live booking contributed +1 to booking_counts —
+    // repair the counters BEFORE deleting the booking docs.
+    try {
+      const bookings = await db
+        .collection('bookings')
+        .where('userId', '==', uid)
+        .get();
+      const owed = new Map(); // 'bankId_date' -> count
+      for (const d of bookings.docs) {
+        const data = d.data() || {};
+        const bankId = data.bankId;
+        const day = data.date;
+        if (typeof bankId !== 'string' || typeof day !== 'string' ||
+            !day) continue;
+        const key = bankId + '_' + day;
+        owed.set(key, (owed.get(key) || 0) + 1);
+      }
+      for (const [key, n] of owed) {
+        try {
+          const ref = db.collection('booking_counts').doc(key);
+          const snap = await ref.get();
+          const count = Number.isInteger(snap.data()?.count)
+            ? snap.data().count
+            : 0;
+          if (snap.exists && count > 0) {
+            await ref.set(
+              {
+                count: Math.max(0, count - n),
+                updatedAt: FieldValue.serverTimestamp(),
+              },
+              { merge: true },
+            );
+          }
+        } catch (_) {}
+      }
+      await delQuery(db.collection('bookings').where('userId', '==', uid));
+    } catch (e) {
+      console.error('booking cleanup failed:', e);
+    }
 
     // Authored content + personal data keyed by a userId-ish field.
     for (const [col, field] of [

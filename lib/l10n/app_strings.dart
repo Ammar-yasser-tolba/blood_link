@@ -786,6 +786,8 @@ class AppStrings {
     'Urgent only': 'العاجلة فقط',
     'Urgent requests only': 'الطلبات العاجلة فقط',
     'Saved search added': 'تمت إضافة البحث المحفوظ',
+    'Saved search match': 'طلب مطابق لبحثك المحفوظ',
+    'Request closed': 'تم إغلاق الطلب',
     'Could not save the search. Try again.':
         'تعذر حفظ البحث. حاول مرة أخرى.',
     'No saved searches yet. Add one to get notified when matching requests appear.':
