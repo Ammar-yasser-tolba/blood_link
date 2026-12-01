@@ -68,10 +68,17 @@ class BookingService {
       _db.collection('bookings');
 
   /// Stable id for a directory listing (no Firestore doc exists).
+  /// A short FNV-1a suffix of the RAW title+governorate disambiguates
+  /// slug collisions ('St. Mary' vs 'St Mary' both slugged to st_mary).
   static String bankIdFor(DirectoryListingModel item) {
     final String raw =
         '${item.title}|${item.governorate ?? ''}'.toLowerCase();
-    return raw.replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    final String slug = raw.replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    int hash = 0x811c9dc5;
+    for (final int unit in raw.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return '${slug}_${hash.toRadixString(16)}';
   }
 
   /// Hourly slots inside the bank's published hours (fallback 09:00-17:00
@@ -84,7 +91,9 @@ class BookingService {
       out.add(
           '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}');
     }
-    return out.isEmpty ? <String>['09:00'] : out;
+    // Degenerate hours (close <= open, or a window too short for a
+    // full hour) must NOT emit a fake '09:00' slot outside real hours.
+    return out;
   }
 
   static String dateKey(DateTime d) =>
@@ -138,21 +147,28 @@ class BookingService {
           .limit(1)
           .get();
       if (existing.docs.isNotEmpty) return BookResult.duplicate;
-      // Deterministic doc id per user+bank+day: a concurrent second
-      // book() becomes a denied update instead of a duplicate row, and
-      // myBookingStream can never hide an uncancellable extra booking.
-      await _col.doc('${uid}_${bankId}_$day').set(<String, dynamic>{
-        'bankId': bankId,
-        'bankName': item.title,
-        'governorate': item.governorate,
-        'userId': uid,
-        'userName': userName,
-        'bloodGroup': bloodGroup,
-        'date': day,
-        'slot': slot,
-        'createdAt': FieldValue.serverTimestamp(),
+      // Deterministic doc id per user+bank+day inside a transaction:
+      // a concurrent second book() sees the doc and returns `duplicate`
+      // instead of an update the rules would deny or a silent overwrite.
+      final DocumentReference<Map<String, dynamic>> ref =
+          _col.doc('${uid}_${bankId}_$day');
+      final bool created = await _db.runTransaction<bool>(
+          (Transaction tx) async {
+        if ((await tx.get(ref)).exists) return false;
+        tx.set(ref, <String, dynamic>{
+          'bankId': bankId,
+          'bankName': item.title,
+          'governorate': item.governorate,
+          'userId': uid,
+          'userName': userName,
+          'bloodGroup': bloodGroup,
+          'date': day,
+          'slot': slot,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return true;
       });
-      return BookResult.booked;
+      return created ? BookResult.booked : BookResult.duplicate;
     } catch (e) {
       debugPrint('book appointment failed: $e');
       return BookResult.failed;

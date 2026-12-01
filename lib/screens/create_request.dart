@@ -173,10 +173,14 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   }
 
   /// Normalizes a raw tag to '#name' (single leading '#', trimmed). Returns
-  /// null for empty input.
+  /// null for empty input. Capped at 40 chars so a pasted paragraph can't
+  /// become a tag and pollute the tag catalogue.
   static String? _normalizeTag(String raw) {
     final String clean = raw.trim().replaceAll('#', '').trim();
-    return clean.isEmpty ? null : '#$clean';
+    if (clean.isEmpty) return null;
+    final String capped =
+        clean.length > 40 ? clean.substring(0, 40).trimRight() : clean;
+    return capped.isEmpty ? null : '#$capped';
   }
 
   static String _tagKey(String tag) =>
@@ -190,7 +194,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           (String t) => _tagKey(t) == _tagKey(normalized));
       if (index >= 0) {
         _tags.removeAt(index);
-      } else {
+      } else if (_tags.length < 10) {
         _tags.add(normalized);
       }
     });
@@ -201,7 +205,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     if (normalized == null) return;
     _tagController.clear();
     setState(() {
-      if (!_tags.any((String t) => _tagKey(t) == _tagKey(normalized))) {
+      if (!_tags.any((String t) => _tagKey(t) == _tagKey(normalized)) &&
+          _tags.length < 10) {
         _tags.add(normalized);
       }
     });

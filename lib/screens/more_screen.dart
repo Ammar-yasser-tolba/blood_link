@@ -43,8 +43,26 @@ class _MoreScreenState extends State<MoreScreen> {
     _scroll.addListener(_onScroll);
   }
 
+  /// Rebuild throttle: the header collapse only needs ~60fps, but
+  /// setState per scroll PIXEL rebuilt the whole CustomScrollView far
+  /// more often than that on high-refresh displays.
+  DateTime _lastScrollBuild = DateTime.fromMillisecondsSinceEpoch(0);
+
   void _onScroll() {
-    if (mounted) setState(() {});
+    final DateTime now = DateTime.now();
+    // Always rebuild at the scroll bounds so the header can't stick
+    // mid-collapse when the final event lands inside the throttle window.
+    final bool atBound = !_scroll.hasClients ||
+        _scroll.offset <= 0 ||
+        _scroll.offset >= _scroll.position.maxScrollExtent;
+    if (!atBound &&
+        (now.difference(_lastScrollBuild) <
+                const Duration(milliseconds: 16) ||
+            !mounted)) {
+      return;
+    }
+    _lastScrollBuild = now;
+    setState(() {});
   }
 
   @override

@@ -81,9 +81,12 @@ class WeeklyDigestService {
     // to me (written by PledgeService callers on every pledge).
     int pledges = 0;
     try {
+      // Server-side range: previously fetched EVERY notification the
+      // user ever received just to count this week's pledges.
       final QuerySnapshot<Map<String, dynamic>> snap = await db
           .collection('notifications')
           .where('userId', isEqualTo: uid)
+          .where('createdAt', isGreaterThanOrEqualTo: since)
           .get();
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in snap.docs) {
@@ -116,13 +119,20 @@ class WeeklyDigestService {
     return (requests: requests, pledges: pledges, donations: donations);
   }
 
+  /// Re-entrancy guard: maybeShow fires on app open — two rapid calls
+  /// (e.g. resume + push tap) must not stack two dialogs.
+  static bool _showing = false;
+
   /// Shows the digest dialog once per week. Safe to call on every app
   /// start — the SharedPreferences marker short-circuits repeats.
   static Future<void> maybeShow(BuildContext context) async {
+    if (_showing) return;
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || !context.mounted) return;
     final String key = _weekKey();
     if (AppPrefs.rawString(_prefKey) == key) return;
+    _showing = true;
+    try {
 
     final user = context.read<UserProvider>().user;
     final stats = await _stats(
@@ -178,6 +188,9 @@ class WeeklyDigestService {
         ],
       ),
     );
+    } finally {
+      _showing = false;
+    }
   }
 
   static Widget _row(

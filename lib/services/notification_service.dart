@@ -149,21 +149,30 @@ class NotificationService {
     try {
       // F22: respect the recipient's per-type preference (read from
       // their user doc so it works across devices).
+      // Recipient doc + both block directions in PARALLEL — sequential
+      // awaits tripled the latency of every notification.
+      final List<dynamic> checks = await Future.wait(<Future<dynamic>>[
+        _db.collection('users').doc(userId).get(),
+        if (senderId != null && senderId.isNotEmpty) ...<Future<dynamic>>[
+          _db.collection('blocks').doc('${userId}_$senderId').get(),
+          _db.collection('blocks').doc('${senderId}_$userId').get(),
+        ],
+      ]);
       final DocumentSnapshot<Map<String, dynamic>> recip =
-          await _db.collection('users').doc(userId).get();
-      if (recip.exists &&
-          !_docAllows(recip.data() ?? const <String, dynamic>{}, type)) {
+          checks[0] as DocumentSnapshot<Map<String, dynamic>>;
+      // Ghost recipients (no users doc — deleted/incomplete signup) get
+      // neither an in-app notification nor a push.
+      if (!recip.exists) return;
+      // F22: respect the recipient's per-type preference.
+      if (!_docAllows(recip.data() ?? const <String, dynamic>{}, type)) {
         return;
       }
-      // T7: never notify a recipient who has blocked the sender
-      // (directional blocks/{recipient}_{sender} doc). Best-effort.
-      if (senderId != null && senderId.isNotEmpty) {
-        final DocumentSnapshot<Map<String, dynamic>> blockDoc =
-            await _db
-                .collection('blocks')
-                .doc('${userId}_$senderId')
-                .get();
-        if (blockDoc.exists) return;
+      // T7: a block in EITHER direction silences notifications between
+      // the pair — previously only recipient→sender was checked.
+      if (senderId != null && senderId.isNotEmpty &&
+          ((checks[1] as DocumentSnapshot).exists ||
+              (checks[2] as DocumentSnapshot).exists)) {
+        return;
       }
       // Rules cap title/body sizes — truncate so long chat messages and
       // names can't get the whole notification write denied.

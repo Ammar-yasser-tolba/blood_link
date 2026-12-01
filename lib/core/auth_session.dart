@@ -91,8 +91,18 @@ class AuthSession {
     return error;
   }
 
+  static bool _signingOut = false;
+
   static Future<void> signOut() async {
-    _restoredSession = false;
-    await AuthService.signOut();
+    // Re-entrancy guard: a double-tap on Logout fired signOut (and the
+    // follow-up navigation reset) twice.
+    if (_signingOut) return;
+    _signingOut = true;
+    try {
+      _restoredSession = false;
+      await AuthService.signOut();
+    } finally {
+      _signingOut = false;
+    }
   }
 }

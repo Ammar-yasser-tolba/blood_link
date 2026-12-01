@@ -318,7 +318,21 @@ class ChatService {
         otherUserId: otherName,
       };
     }
-    await ref.set(data, SetOptions(merge: true));
+    // Transactional create-if-absent: two concurrent first-sends used to
+    // both pass the get() check, and the loser's merge-set rewrote
+    // createdAt — which the rules' update allowlist rejects, silently
+    // dropping the second message. The tx retries on contention and
+    // writes NOTHING when the doc already exists.
+    try {
+      await _db.runTransaction<void>((Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> snap =
+            await tx.get(ref);
+        if (snap.exists) return;
+        tx.set(ref, data);
+      });
+    } catch (e) {
+      debugPrint('ensureConversation write failed: ${_errorCode(e)} ($e)');
+    }
   }
 
   /// Live messages of a conversation, oldest first, capped at the newest
@@ -508,7 +522,12 @@ class ChatService {
     String? otherName,
   }) async {
     final String? myUid = _myUid;
-    final String trimmed = text.trim();
+    // Rules cap message text at 4000 chars — truncate instead of letting
+    // the whole send fail with PERMISSION_DENIED.
+    String trimmed = text.trim();
+    if (trimmed.length > 4000) {
+      trimmed = trimmed.substring(0, 4000);
+    }
     if (myUid == null || conversationId.isEmpty || trimmed.isEmpty) {
       return false;
     }
@@ -541,6 +560,13 @@ class ChatService {
         'lastMessageType': 'text',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
+        // Refresh display names whenever the counterpart's real name is
+        // known — fixes conversations stuck on the 'User' placeholder.
+        if (otherName != null && otherName.isNotEmpty)
+          'participantNames': <String, String>{
+            myUid: myName.isEmpty ? 'Me' : myName,
+            otherUserId: otherName,
+          },
       }, SetOptions(merge: true));
       await batch.commit();
       // Notification for the recipient — routed through
@@ -580,9 +606,11 @@ class ChatService {
     String? otherName,
   }) async {
     final String? myUid = _myUid;
+    // Rules cap imageBase64 at 400k chars — fail fast client-side.
     if (myUid == null ||
         conversationId.isEmpty ||
-        imageData.isEmpty) {
+        imageData.isEmpty ||
+        imageData.length > 400000) {
       return false;
     }
     if (otherUserId.isNotEmpty &&
@@ -610,6 +638,13 @@ class ChatService {
         'lastMessageType': 'image',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
+        // Refresh display names whenever the counterpart's real name is
+        // known — fixes conversations stuck on the 'User' placeholder.
+        if (otherName != null && otherName.isNotEmpty)
+          'participantNames': <String, String>{
+            myUid: myName.isEmpty ? 'Me' : myName,
+            otherUserId: otherName,
+          },
       }, SetOptions(merge: true));
       await batch.commit();
       if (otherUserId.isNotEmpty &&
@@ -645,9 +680,12 @@ class ChatService {
     String? otherName,
   }) async {
     final String? myUid = _myUid;
+    // Rules caps: audioBase64 ≤ 1M chars, durationMs ≤ 60s.
     if (myUid == null ||
         conversationId.isEmpty ||
-        audioData.isEmpty) {
+        audioData.isEmpty ||
+        audioData.length > 1000000 ||
+        durationMs > 60000) {
       return false;
     }
     if (otherUserId.isNotEmpty &&
@@ -676,6 +714,13 @@ class ChatService {
         'lastMessageType': 'voice',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
+        // Refresh display names whenever the counterpart's real name is
+        // known — fixes conversations stuck on the 'User' placeholder.
+        if (otherName != null && otherName.isNotEmpty)
+          'participantNames': <String, String>{
+            myUid: myName.isEmpty ? 'Me' : myName,
+            otherUserId: otherName,
+          },
       }, SetOptions(merge: true));
       await batch.commit();
       if (otherUserId.isNotEmpty &&

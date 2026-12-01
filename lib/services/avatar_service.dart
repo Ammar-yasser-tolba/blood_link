@@ -19,6 +19,10 @@ class AvatarService {
 
   static final ImagePicker _picker = ImagePicker();
 
+  /// Re-entrancy guard: a second tap while the picker/encode runs would
+  /// race two uploads and leave whichever finishes last winning.
+  static bool _busy = false;
+
   /// Lets the user pick a photo and stores it. Returns true on success.
   /// The picked local path is applied to the provider immediately so the
   /// UI shows it while the encode runs.
@@ -26,6 +30,8 @@ class AvatarService {
     UserProvider provider, {
     ImageSource source = ImageSource.gallery,
   }) async {
+    if (_busy) return false;
+    _busy = true;
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
@@ -50,6 +56,8 @@ class AvatarService {
     } catch (e) {
       debugPrint('pickAndUpload failed: ${e.runtimeType} $e');
       return false;
+    } finally {
+      _busy = false;
     }
   }
 }

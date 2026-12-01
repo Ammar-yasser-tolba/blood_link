@@ -70,6 +70,11 @@ class VoicePlayerService {
     Duration.zero,
   );
 
+  /// Monotonic token: rapid taps on different bubbles launch overlapping
+  /// stop/play futures — only the LATEST request may touch player state,
+  /// otherwise an older play() landing last hijacks the UI/audio pair.
+  int _playSeq = 0;
+
   /// Plays [bytes] for [messageId], or toggles pause/resume when the
   /// same message is already loaded. Any other message is stopped first.
   /// Player calls are wrapped: a failure resets the UI state instead of
@@ -95,15 +100,24 @@ class VoicePlayerService {
   }
 
   Future<void> _play(String messageId, Uint8List bytes) async {
+    final int seq = ++_playSeq;
     _pausedByUser = false;
     try {
       await _player.stop();
+      if (seq != _playSeq) return; // superseded by a newer tap
       position.value = Duration.zero;
       activeId.value = messageId;
       isPlaying.value = false;
       await _player.play(
         BytesSource(bytes, mimeType: 'audio/mp4'),
       );
+      if (seq != _playSeq) {
+        // A newer request started while play() was in flight — undo the
+        // UI claim so it doesn't sit on the wrong bubble.
+        activeId.value = null;
+        isPlaying.value = false;
+        position.value = Duration.zero;
+      }
     } catch (e) {
       debugPrint('voice play failed: $e');
       // Nothing is loaded — return every notifier to idle so the next
@@ -116,6 +130,7 @@ class VoicePlayerService {
 
   /// Stops playback and clears the active message.
   Future<void> stop() async {
+    _playSeq++; // invalidate any in-flight _play before clearing state
     _pausedByUser = false;
     await _player.stop();
     activeId.value = null;

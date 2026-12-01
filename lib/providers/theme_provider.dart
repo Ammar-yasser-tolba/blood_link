@@ -21,9 +21,18 @@ class ThemeProvider extends ChangeNotifier {
     _autoDarkStart = AppPrefs.autoDarkStart;
     _autoDarkEnd = AppPrefs.autoDarkEnd;
     // Re-evaluate the schedule every minute so the theme flips at the
-    // configured hour without an app restart.
+    // configured hour without an app restart. Only notify when the
+    // effective mode actually CHANGED — the old code rebuilt the whole
+    // app every minute around the clock.
+    // NB: `mode` is shadowed by the local String? above — use this.mode.
+    bool lastEffective = this.mode == ThemeMode.dark;
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (_autoDark) notifyListeners();
+      if (!_autoDark) return;
+      final bool nowDark = this.mode == ThemeMode.dark;
+      if (nowDark != lastEffective) {
+        lastEffective = nowDark;
+        notifyListeners();
+      }
     });
   }
 
@@ -74,6 +83,12 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   void setAutoDarkHours(int start, int end) {
+    // start == end is a degenerate window (never dark / always dark
+    // depending on branch) — reject it instead of silently storing a
+    // schedule that can never activate as intended.
+    if (start == end || start < 0 || start > 23 || end < 0 || end > 23) {
+      return;
+    }
     _autoDarkStart = start;
     _autoDarkEnd = end;
     AppPrefs.setAutoDarkHours(start, end);

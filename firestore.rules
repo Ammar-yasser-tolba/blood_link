@@ -376,7 +376,10 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[0] + '_' + request.resource.data.participantIds[1]))
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[1] + '_' + request.resource.data.participantIds[0]));
       // Updates may ONLY touch the live-conversation fields — nothing
-      // else (participantIds, createdAt, participantNames) is mutable.
+      // else (participantIds, createdAt) is mutable. participantNames IS
+      // updatable so a counterpart whose profile name resolved AFTER the
+      // first send can replace the 'User' placeholder (names are
+      // self-asserted display labels either way).
       // `blockedBy` additionally gets a shape check: it must be a small
       // map keyed ONLY by the two participant uids with literal `true`
       // values — arbitrary junk or non-bool stamps are rejected.
@@ -385,7 +388,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['lastMessage', 'lastMessageType',
                   'lastSenderId', 'lastMessageAt', 'lastReadBy',
-                  'blockedBy'])
+                  'blockedBy', 'participantNames'])
           && (!request.resource.data.diff(resource.data).affectedKeys()
                   .hasAny(['blockedBy'])
               || (request.resource.data.blockedBy is map

@@ -117,6 +117,7 @@ class DonationService {
             .collection('donors')
             .where('ownerId', isEqualTo: donorUid)
             .limit(1)
+            .orderBy(FieldPath.documentId)
             .get();
         if (snap.docs.isEmpty) return true;
         ref = snap.docs.first.reference;

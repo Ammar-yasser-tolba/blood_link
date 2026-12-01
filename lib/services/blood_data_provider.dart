@@ -316,8 +316,14 @@ class BloodDataProvider extends ChangeNotifier {
     return v as String?;
   }
 
-  static DateTime? _tsDate(Object? v) =>
-      v is Timestamp ? v.toDate() : null;
+  /// Timestamps AND legacy ISO strings — older docs stored `neededBy`/
+  /// `date` as plain strings; returning null silently broke isPastDue,
+  /// expiry nudges and sorting for those requests.
+  static DateTime? _tsDate(Object? v) {
+    if (v is Timestamp) return v.toDate();
+    if (v is String) return DateTime.tryParse(v);
+    return null;
+  }
 
   /// Schedule fields are stored as "" when unset — normalize to null.
   static String? _emptyToNull(String? v) =>
@@ -405,7 +411,28 @@ class BloodDataProvider extends ChangeNotifier {
     if (uid == null || _nudgesInFlight) return;
     _nudgesInFlight = true;
     try {
+      // The requests stream only holds the newest 300 — old past-due
+      // requests would NEVER be nudged. Fetch ALL of the owner's open
+      // requests directly (single-field query, bounded per user) and
+      // merge with the stream copy, deduped by id.
+      final Map<String, BloodRequestModel> candidates =
+          <String, BloodRequestModel>{};
       for (final BloodRequestModel r in _requests) {
+        if (r.id != null) candidates[r.id!] = r;
+      }
+      try {
+        final QuerySnapshot<Map<String, dynamic>> mine = await _db
+            .collection('requests')
+            .where('ownerId', isEqualTo: uid)
+            .get();
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+            in mine.docs) {
+          candidates.putIfAbsent(d.id, () => _requestFromDoc(d));
+        }
+      } catch (e) {
+        debugPrint('expiry nudge owner query failed: $e');
+      }
+      for (final BloodRequestModel r in candidates.values) {
         if (r.ownerId != uid ||
             !r.isOpen ||
             r.expiryNudgeSent ||
@@ -1040,6 +1067,7 @@ class BloodDataProvider extends ChangeNotifier {
             .collection('donors')
             .where('ownerId', isEqualTo: uid)
             .limit(1)
+            .orderBy(FieldPath.documentId)
             .get();
         if (snap.docs.isEmpty) return false;
         ref = snap.docs.first.reference;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/constants/assistant_config.dart';
 import '../screens/notification_screen.dart';
+import 'app_prefs.dart';
 import 'in_app_banner.dart';
 import 'in_app_notifier.dart';
 import 'notification_service.dart';
@@ -34,12 +36,15 @@ class PushService {
   static const String tokenField = 'fcmTokens';
 
   static bool _started = false;
+  static bool _permDone = false;
 
-  /// Call once after Firebase init (app start). Safe to call again.
+  /// Call once after Firebase init (app start). Safe to call again —
+  /// a failed permission/token attempt leaves [_permDone] false so the
+  /// next call retries ONLY that part (listeners are never doubled).
   static Future<void> init() async {
-    if (_started) return;
-    _started = true;
-    try {
+    if (!_started) {
+      _started = true;
+      try {
       // Listeners live for the app lifetime — the streams retain them,
       // so no subscription handles need to be stored.
       // ignore: deprecated_member_use
@@ -52,6 +57,28 @@ class PushService {
       FirebaseAuth.instance.authStateChanges().listen((User? u) {
         if (u != null) _saveCurrentToken();
       });
+      } catch (e) {
+        debugPrint('PushService.init listeners failed: $e');
+        // Listeners failed — allow a later init() to retry them.
+        _started = false;
+      }
+    }
+    if (_permDone) return;
+    // Permission/token-save and the initial-message lookup are INDEPENDENT
+    // — a throw in one used to skip the other and leave pushes dead until
+    // the next app start. Failures leave _permDone false → retryable.
+    try {
+      final NotificationSettings settings =
+          await _messaging.requestPermission();
+      if (settings.authorizationStatus ==
+          AuthorizationStatus.authorized) {
+        await _saveCurrentToken();
+      }
+      _permDone = true;
+    } catch (e) {
+      debugPrint('PushService.init permission/token failed: $e');
+    }
+    try {
       final RemoteMessage? initial =
           await _messaging.getInitialMessage();
       if (initial != null) {
@@ -60,14 +87,8 @@ class PushService {
           PushRouter.open(initial.data);
         });
       }
-      final NotificationSettings settings =
-          await _messaging.requestPermission();
-      if (settings.authorizationStatus ==
-          AuthorizationStatus.authorized) {
-        await _saveCurrentToken();
-      }
     } catch (e) {
-      debugPrint('PushService.init failed: $e');
+      debugPrint('PushService.init initialMessage failed: $e');
     }
   }
 
@@ -98,6 +119,9 @@ class PushService {
         },
         SetOptions(merge: true),
       );
+      // Remember the last-saved token locally: if FCM rotates the token
+      // before sign-out, unregister() can still remove the STALE entry.
+      unawaited(AppPrefs.setRawString('fcm_last_token', token));
     } catch (e) {
       debugPrint('push token save failed: $e');
     }
@@ -112,19 +136,28 @@ class PushService {
     try {
       // ignore: deprecated_member_use
       final String? token = await _messaging.getToken();
-      if (token == null || token.isEmpty) return;
+      // Also remove the last-saved token — if FCM rotated since the
+      // save, getToken() returns the NEW token and the stale one would
+      // keep receiving pushes on this signed-out device.
+      final String? lastSaved = AppPrefs.rawString('fcm_last_token');
       final DocumentSnapshot<Map<String, dynamic>> snap =
           await _db.collection('users').doc(uid).get();
       final Object? raw = snap.data()?[tokenField];
       if (raw is! Map) return;
       final Map<String, dynamic> tokens =
           Map<String, dynamic>.from(raw);
-      if (!tokens.containsKey(token)) return;
-      tokens.remove(token);
+      bool removed = false;
+      for (final String? t in <String?>[token, lastSaved]) {
+        if (t != null && t.isNotEmpty && tokens.remove(t) != null) {
+          removed = true;
+        }
+      }
+      if (!removed) return;
       await _db.collection('users').doc(uid).set(
         <String, dynamic>{tokenField: tokens},
         SetOptions(merge: true),
       );
+      unawaited(AppPrefs.setRawString('fcm_last_token', ''));
     } catch (e) {
       debugPrint('push unregister failed: $e');
     }
@@ -197,9 +230,15 @@ class PushService {
           'body': body,
           'data': data,
         }));
-        await req.close().timeout(const Duration(seconds: 10));
+        // Drain the response — an unread body keeps the connection
+        // active and client.close() (non-force) would stall on it.
+        final HttpClientResponse res = await req
+            .close()
+            .timeout(const Duration(seconds: 10));
+        await res.drain<void>();
       } finally {
-        client.close();
+        // force: true — never wait on half-open keep-alive sockets.
+        client.close(force: true);
       }
     } catch (e) {
       debugPrint('sendPush failed: $e');

@@ -91,6 +91,12 @@ class UserService {
     final String? myUid = uid;
     if (clean.isEmpty || myUid == null) return;
     try {
+      // Re-apply guard: an account can only ever be referred ONCE —
+      // a second call (retry/double-submit) must not overwrite
+      // referredByUid or double-bump the inviter's invitedCount.
+      final DocumentSnapshot<Map<String, dynamic>> me =
+          await _col.doc(myUid).get();
+      if (me.data()?['referredByUid'] != null) return;
       final QuerySnapshot<Map<String, dynamic>> snap = await _col
           .where('inviteCode', isEqualTo: clean)
           .limit(1)
@@ -227,15 +233,17 @@ class UserService {
     }
   }
 
-  /// Writes several fields at once (same pattern).
-  static Future<void> updateFields(
+  /// Writes several fields at once (same pattern). Returns false on
+  /// Firestore failure so callers can detect divergence — the provider
+  /// and prefs are already optimistically updated either way.
+  static Future<bool> updateFields(
     UserProvider provider,
     Map<String, Object?> fields,
   ) async {
     provider.updateProfileFields(fields);
     await AppPrefs.setProfileCache(provider.profileCacheMap());
     final String? id = uid;
-    if (id == null) return;
+    if (id == null) return false;
     try {
       await _col.doc(id).set(<String, dynamic>{
         ...fields,
@@ -245,8 +253,10 @@ class UserService {
       if (_donorSyncFields.any(fields.containsKey)) {
         unawaited(syncDonorProfile(provider.user));
       }
+      return true;
     } catch (e) {
       debugPrint('updateFields failed: $e');
+      return false;
     }
   }
 
@@ -295,7 +305,9 @@ class UserService {
   /// Toggles [uid] in the current user's favourites: provider first,
   /// Firestore arrayUnion/arrayRemove second, AppPrefs last.
   /// [add] is derived from the provider state so UI and DB never diverge.
-  static Future<void> toggleFavourite(
+  /// Returns true only when the write persisted — callers must not send
+  /// "added to favourites" notifications on a rolled-back toggle.
+  static Future<bool> toggleFavourite(
     UserProvider provider,
     String uid,
   ) async {
@@ -303,7 +315,10 @@ class UserService {
     provider.toggleFavourite(uid);
     await AppPrefs.setProfileCache(provider.profileCacheMap());
     final String? id = UserService.uid;
-    if (id == null) return;
+    if (id == null) {
+      provider.toggleFavourite(uid);
+      return false;
+    }
     try {
       await _col.doc(id).set(<String, dynamic>{
         'favourites': add
@@ -312,21 +327,28 @@ class UserService {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       _forgetUserDoc(id);
+      return true;
     } catch (e) {
+      // Roll the optimistic provider/prefs flip back — otherwise the UI
+      // shows a favourite that was never persisted.
       debugPrint('toggleFavourite failed: $e');
+      provider.toggleFavourite(uid);
+      unawaited(AppPrefs.setProfileCache(provider.profileCacheMap()));
+      return false;
     }
   }
 
   /// Star/unstar a donor AND notify them when they are newly favourited
-  /// ("X added you to favourites"). Un-starring stays silent.
+  /// ("X added you to favourites"). Un-starring stays silent, and a
+  /// failed write sends NO notification.
   static Future<void> toggleFavouriteWithNotice(
     UserProvider provider,
     String uid,
   ) async {
     final bool adding = !provider.user.favourites.contains(uid);
-    await toggleFavourite(provider, uid);
+    final bool persisted = await toggleFavourite(provider, uid);
     final String? myUid = UserService.uid;
-    if (!adding || myUid == null) return;
+    if (!adding || !persisted || myUid == null) return;
     final String myName = provider.user.name.trim().isEmpty
         ? 'Someone'
         : provider.user.name.trim();
@@ -414,6 +436,11 @@ class UserService {
   static final Map<String, Future<Map<String, dynamic>?>> _userDocInflight =
       <String, Future<Map<String, dynamic>?>>{};
 
+  /// Timestamp of the last confirmed-MISS per user — misses expire after
+  /// [_missCacheTtl] so a freshly created profile becomes visible again.
+  static final Map<String, int> _userDocMissAt = <String, int>{};
+  static const int _missCacheTtl = 60 * 1000;
+
   static void _rememberUserDoc(String userId, Map<String, dynamic>? data) {
     if (_userDocs.length >= 100 && !_userDocs.containsKey(userId)) {
       _userDocs.remove(_userDocs.keys.first);
@@ -429,7 +456,20 @@ class UserService {
   /// Fetches any user document (for viewing other profiles).
   static Future<Map<String, dynamic>?> getUser(String userId) {
     if (_userDocs.containsKey(userId)) {
-      return Future<Map<String, dynamic>?>.value(_userDocs[userId]);
+      final Map<String, dynamic>? cached = _userDocs[userId];
+      if (cached != null) {
+        return Future<Map<String, dynamic>?>.value(cached);
+      }
+      // Cached miss: serve it only while fresh — an expired miss falls
+      // through to a real refetch.
+      final int? missedAt = _userDocMissAt[userId];
+      final bool fresh = missedAt != null &&
+          DateTime.now().millisecondsSinceEpoch - missedAt <
+              _missCacheTtl;
+      if (fresh) {
+        return Future<Map<String, dynamic>?>.value(null);
+      }
+      _userDocs.remove(userId);
     }
     final Future<Map<String, dynamic>?>? pending =
         _userDocInflight[userId];
@@ -444,9 +484,18 @@ class UserService {
       final DocumentSnapshot<Map<String, dynamic>> doc =
           await _col.doc(userId).get();
       final Map<String, dynamic>? data = doc.data();
-      // Cache hits AND confirmed-missing docs; transient errors below are
-      // NOT cached so the next call retries.
-      _rememberUserDoc(userId, data);
+      if (data != null) {
+        _rememberUserDoc(userId, data);
+        _userDocMissAt.remove(userId);
+      } else {
+        // Confirmed-missing docs are cached only BRIEFLY (see getUser) —
+        // a user who creates their profile moments after being looked up
+        // must not stay invisible for the whole session. Transient errors
+        // below are NOT cached at all so the next call retries.
+        _userDocMissAt[userId] =
+            DateTime.now().millisecondsSinceEpoch;
+        _rememberUserDoc(userId, null);
+      }
       return data;
     } catch (e) {
       debugPrint('getUser failed: $e');

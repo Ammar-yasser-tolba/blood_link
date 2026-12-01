@@ -161,16 +161,23 @@ class AssistantRouteObserver extends NavigatorObserver {
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    if (oldRoute is PopupRoute<dynamic>) _overlayChanged(-1);
+    final bool oldWasPopup = oldRoute is PopupRoute<dynamic>;
+    if (oldWasPopup) _overlayChanged(-1);
     if (newRoute == null) return;
     if (newRoute is PopupRoute<dynamic>) {
       _overlayChanged(1);
       return;
     }
     final String? name = _pageName(newRoute);
-    if (name != null) {
-      AssistantNavTracker.replacedName(name, oldRoute, newRoute);
+    if (name == null) return;
+    // A popup→page replace puts the page ON TOP of the current screen —
+    // replacing _stack.last here would destroy the underlying page's
+    // entry. Treat it as a push instead.
+    if (oldWasPopup) {
+      AssistantNavTracker.pushedName(name, newRoute);
+      return;
     }
+    AssistantNavTracker.replacedName(name, oldRoute, newRoute);
   }
 
   @override

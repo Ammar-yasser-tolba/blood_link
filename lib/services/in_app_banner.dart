@@ -43,6 +43,16 @@ class InAppBanner {
         navigatorKey?.currentState?.overlay;
     if (overlay == null) return;
     _overlay = overlay;
+    // Dedupe: the same message already queued or on screen is dropped —
+    // a push re-delivery or rapid double-notify must not stack copies.
+    // Also cap the queue so a notification burst can't grow memory
+    // unboundedly (oldest queued items are shed first).
+    if (_current?.message == message ||
+        _queue.any((r) => r.message == message)) {
+      return;
+    }
+    const int maxQueued = 20;
+    if (_queue.length >= maxQueued) _queue.removeAt(0);
     _queue.add(_BannerRequest(message: message, onTap: onTap));
     if (AppPrefs.vibrateOnNotifications) {
       HapticFeedback.mediumImpact();
@@ -81,7 +91,14 @@ class InAppBanner {
         onDismissed: notifyDismissed,
       ),
     );
-    overlay.insert(entry);
+    try {
+      overlay.insert(entry);
+    } catch (_) {
+      // Overlay defunct (navigator reset / logout mid-queue): drop this
+      // banner and keep pumping the rest instead of stalling the queue.
+      _current = null;
+      _pump();
+    }
   }
 }
 

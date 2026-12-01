@@ -114,7 +114,12 @@ class InAppNotifier {
     }
     if (fresh.isEmpty) return;
     if (!AppPrefs.notificationsEnabled) return;
-    _banner(fresh.first);
+    // Banner EVERY fresh notification (queue serializes them) — capping
+    // at the first silently dropped the rest since _seenIds already
+    // marked them. Bound the burst so a flood can't queue forever.
+    for (final AppNotification n in fresh.take(5)) {
+      _banner(n);
+    }
   }
 
   static bool _wasBanneredViaPush(String id, DateTime now) {

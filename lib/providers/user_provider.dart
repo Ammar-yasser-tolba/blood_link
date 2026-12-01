@@ -66,7 +66,16 @@ class UserProvider extends ChangeNotifier {
       supplyScopeAll: supplyScopeAll,
       isAdmin: isAdmin,
     );
-    notifyListeners();
+    _notify();
+  }
+
+  /// Notification suppression depth: [updateProfileFields] applies ~20
+  /// fields through [updateProfileField] — without this each field fired
+  /// its own notifyListeners() and rebuilt every watcher ~20 times.
+  int _notifyDepth = 0;
+
+  void _notify() {
+    if (_notifyDepth == 0) notifyListeners();
   }
 
   /// Generic single-field update used by [UserService.updateField].
@@ -124,11 +133,18 @@ class UserProvider extends ChangeNotifier {
     );
   }
 
-  /// Multi-field update used by [UserService.updateFields].
+  /// Multi-field update used by [UserService.updateFields]. Applies all
+  /// fields silently, then notifies ONCE.
   void updateProfileFields(Map<String, Object?> fields) {
-    for (final MapEntry<String, Object?> e in fields.entries) {
-      updateProfileField(e.key, e.value);
+    _notifyDepth++;
+    try {
+      for (final MapEntry<String, Object?> e in fields.entries) {
+        updateProfileField(e.key, e.value);
+      }
+    } finally {
+      _notifyDepth--;
     }
+    notifyListeners();
   }
 
   /// Applies the AppPrefs profile cache for instant start.

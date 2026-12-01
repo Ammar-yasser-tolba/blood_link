@@ -34,18 +34,32 @@ typedef ScreenDescriber = Future<String> Function(BuildContext context);
 class ScreenContentRegistry {
   ScreenContentRegistry._();
 
-  static final Map<String, ScreenDescriber> _custom =
-      <String, ScreenDescriber>{};
+  /// Per screen name, a STACK of describers: two instances of the same
+  /// screen (e.g. stacked ChatScreens) each register their own, and the
+  /// topmost (last registered) wins. [unregister] removes by identity so
+  /// disposing the lower instance can't kill the upper one's describer.
+  static final Map<String, List<ScreenDescriber>> _custom =
+      <String, List<ScreenDescriber>>{};
 
   /// Screens register their own describer (widget-state data). Called
   /// from the screen's State initState; pair with [unregister] in
-  /// dispose.
+  /// dispose, passing the SAME describer instance.
   static void register(String screenName, ScreenDescriber describer) {
-    _custom[screenName] = describer;
+    _custom.putIfAbsent(screenName, () => <ScreenDescriber>[])
+        .add(describer);
   }
 
-  static void unregister(String screenName) {
-    _custom.remove(screenName);
+  /// Removes [describer] from [screenName]'s stack. When omitted, clears
+  /// all describers for that screen (legacy single-instance callers).
+  static void unregister(String screenName, [ScreenDescriber? describer]) {
+    final List<ScreenDescriber>? list = _custom[screenName];
+    if (list == null) return;
+    if (describer == null) {
+      _custom.remove(screenName);
+      return;
+    }
+    list.remove(describer);
+    if (list.isEmpty) _custom.remove(screenName);
   }
 
   /// Max items read aloud per list before the "and more" tail.
@@ -64,8 +78,11 @@ class ScreenContentRegistry {
   static Future<String?> describe(
       BuildContext context, String? screenName) async {
     if (screenName == null) return null;
-    final ScreenDescriber? d =
-        _custom[screenName] ?? _builtins[screenName];
+    // Topmost registered describer wins (last in the stack).
+    final List<ScreenDescriber>? custom = _custom[screenName];
+    final ScreenDescriber? d = (custom == null || custom.isEmpty)
+        ? _builtins[screenName]
+        : custom.last;
     if (d == null) return null;
     try {
       final String text = await d(context);

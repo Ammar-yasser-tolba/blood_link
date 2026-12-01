@@ -162,13 +162,21 @@ class WatchService {
   }) async {
     try {
       // Watches are few; fetch all and match client-side so watches
-      // with a null ("any") blood group or governorate still hit.
-      final QuerySnapshot<Map<String, dynamic>> snap =
-          await _db.collection('watches').get();
+      // with a null ("any") blood group or governorate still hit. The
+      // limit bounds read cost if the collection ever grows large.
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('watches')
+          .limit(5000)
+          .get();
+      // One notification per USER: spelling-variant watches ('Cairo' vs
+      // 'cairo', legacy free-text) can both match the same request and
+      // would otherwise spam duplicate notifications.
+      final Set<String> notified = <String>{};
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in snap.docs) {
         final Watch w = Watch.fromDoc(doc);
         if (w.userId == requestOwnerId) continue;
+        if (!notified.add(w.userId)) continue;
         if (!w.matches(
           bloodType: bloodType,
           gov: governorate,

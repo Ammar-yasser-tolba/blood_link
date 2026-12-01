@@ -127,6 +127,10 @@ class _ChatScreenState extends State<ChatScreen> {
   /// time build() merges items. Keeps build() side-effect free.
   StreamSubscription<List<ChatMessage>>? _messagesSub;
 
+  /// Kept so dispose can unregister THIS instance's describer by
+  /// identity (two stacked ChatScreens share the 'ChatScreen' key).
+  late final ScreenDescriber _assistantDescriber;
+
   /// Ids ever seen in the stream window — drives the T3 auto-scroll rule
   /// (scroll only when a NEW id arrived AND the viewport is near bottom).
   final Set<String> _seenMessageIds = <String>{};
@@ -451,8 +455,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _openStreams();
     // Accessibility assistant: let "Read this screen" speak the recent
     // messages of THIS conversation while the screen is open.
-    ScreenContentRegistry.register(
-        'ChatScreen', (_) => _describeForAssistant());
+    _assistantDescriber = (_) => _describeForAssistant();
+    ScreenContentRegistry.register('ChatScreen', _assistantDescriber);
     // The user is reading this conversation — suppress incoming-message
     // notifications (in-app + push) for it while the screen is open.
     ActiveChatTracker.setActive(_conversationId);
@@ -976,7 +980,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    ScreenContentRegistry.unregister('ChatScreen');
+    ScreenContentRegistry.unregister('ChatScreen', _assistantDescriber);
     ActiveChatTracker.clear();
     _messagesSub?.cancel();
     _markersSub?.cancel();
