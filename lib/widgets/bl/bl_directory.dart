@@ -200,6 +200,9 @@ String relativeTimeLabel(
   if (date == null) return fallback ?? '';
   final DateTime now = DateTime.now();
   final Duration diff = now.difference(date);
+  // Future dates (clock skew / scheduled posts) are NOT "0 min ago" —
+  // show the absolute date instead.
+  if (diff.isNegative) return formatDateLocalized(date, languageCode);
   if (diff.inMinutes < 1) return minAgo;
   if (diff.inMinutes < 60) return '${diff.inMinutes} $minAgo';
   if (diff.inHours < 24) return '${diff.inHours} $hAgo';
@@ -326,7 +329,7 @@ class BlRequestCard extends StatelessWidget {
                       children: <Widget>[
                         if (amount.isNotEmpty)
                           Text(
-                            '$amount ${t(context, amount == '1' ? 'unit' : 'units')}',
+                            '$amount ${t(context, int.tryParse(amount) == 1 ? 'unit' : 'units')}',
                             style: tt.labelMedium?.copyWith(
                               color: c.ink,
                               fontWeight: FontWeight.w700,

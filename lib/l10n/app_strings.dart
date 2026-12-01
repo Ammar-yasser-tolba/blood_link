@@ -118,6 +118,8 @@ class AppStrings {
     'Password': 'كلمة المرور',
     'Confirm Password': 'تأكيد كلمة المرور',
     'Forgot Password?': 'نسيت كلمة المرور؟',
+    'Show password': 'إظهار كلمة المرور',
+    'Hide password': 'إخفاء كلمة المرور',
     'Forget Password': 'نسيت كلمة المرور',
     'Verification Code': 'رمز التحقق',
     'Verify': 'تحقق',
@@ -603,6 +605,10 @@ class AppStrings {
         'تعذر حفظ الطلب. حاول مرة أخرى.',
     'Request saved, but the report photos could not be attached.':
         'تم حفظ الطلب، لكن تعذر إرفاق صور التقارير.',
+    'Some report photos could not be uploaded.':
+        'تعذر رفع بعض صور التقارير.',
+    'Please wait a moment before resending.':
+        'يرجى الانتظار قليلاً قبل إعادة الإرسال.',
     'Could not save. Please try again.': 'تعذر الحفظ. حاول مرة أخرى.',
     'Thank you! You are now a blood donor.':
         'شكرًا لك! أصبحت الآن متبرعًا بالدم.',

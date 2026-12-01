@@ -37,10 +37,11 @@ class InAppBanner {
     required String message,
     VoidCallback? onTap,
   }) {
-    final OverlayState? overlay = (context == null
-            ? null
-            : Overlay.maybeOf(context)) ??
-        navigatorKey?.currentState?.overlay;
+    // Prefer the ROOT navigator's overlay: Overlay.maybeOf returns the
+    // NEAREST overlay, which inside a dialog/bottom-sheet is the nested
+    // one — the banner would render clipped inside it (or be invisible).
+    final OverlayState? overlay = navigatorKey?.currentState?.overlay ??
+        (context == null ? null : Overlay.maybeOf(context));
     if (overlay == null) return;
     _overlay = overlay;
     // Dedupe: the same message already queued or on screen is dropped —
@@ -151,9 +152,10 @@ class _BannerOverlayState extends State<_BannerOverlay>
     if (_closing || !mounted) return;
     _closing = true;
     _timer?.cancel();
-    _ctrl.reverse().then((_) {
-      widget.onDismissed();
-    });
+    // .then without a catchError would leak an unhandled async error if
+    // the controller is disposed mid-reverse; whenComplete always runs
+    // onDismissed exactly once (it is idempotent).
+    _ctrl.reverse().whenComplete(widget.onDismissed);
   }
 
   void _handleTap() {

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/constants/profile_options.dart';
@@ -180,6 +181,10 @@ class UserProvider extends ChangeNotifier {
       'isAdmin': cache['isAdmin'] is bool ? cache['isAdmin'] : null,
       if (cache['dateOfBirth'] is String)
         'dateOfBirth': DateTime.tryParse(cache['dateOfBirth'] as String),
+      // Legacy docs may store a Firestore Timestamp instead of the ISO
+      // string — previously dropped silently (birth date "lost").
+      if (cache['dateOfBirth'] is Timestamp)
+        'dateOfBirth': (cache['dateOfBirth'] as Timestamp).toDate(),
     });
   }
 

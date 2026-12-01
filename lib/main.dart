@@ -35,16 +35,24 @@ Future<void> main() async {
   // `currentUser == null` check here can wipe a LEGIT session's cache —
   // wait for the first auth-state emission (bounded) before deciding.
   if (AppPrefs.loggedIn && !AuthService.isSignedIn) {
+    // Tri-state: true = Firebase emitted a definitive answer, false =
+    // the 5 s wait timed out and we DON'T know yet — in that case the
+    // persisted flag must be kept (clearing it would log out a legit
+    // user on a slow restore).
+    bool definitive = false;
     User? restored;
     try {
       restored = await FirebaseAuth.instance
           .authStateChanges()
           .first
           .timeout(const Duration(seconds: 5));
+      definitive = true;
     } catch (_) {
       restored = FirebaseAuth.instance.currentUser;
+      definitive = restored != null;
     }
-    if (AppPrefs.loggedIn &&
+    if (definitive &&
+        AppPrefs.loggedIn &&
         restored == null &&
         FirebaseAuth.instance.currentUser == null) {
       await AppPrefs.setLoggedIn(false);
@@ -199,7 +207,13 @@ class _NotifierStarterState extends State<_NotifierStarter> {
       // T8: weekly digest — delayed so the profile finishes loading and
       // it never races the splash/onboarding flow.
       Future<void>.delayed(const Duration(seconds: 5), () {
-        if (mounted) WeeklyDigestService.maybeShow(context);
+        // This State's context sits ABOVE MaterialApp's Navigator —
+        // showDialog needs a descendant context, so prefer the
+        // navigator's own context once it exists.
+        final BuildContext? ctx = appNavigatorKey.currentContext;
+        if (mounted && ctx != null && ctx.mounted) {
+          WeeklyDigestService.maybeShow(ctx);
+        }
       });
     });
   }

@@ -48,7 +48,7 @@ class MoreMenuList extends StatelessWidget {
     MoreMenuItemModel(icon: Icons.help_outline, title: 'FAQ'),
     MoreMenuItemModel(icon: Icons.article_outlined, title: 'Blog'),
     MoreMenuItemModel(icon: Icons.campaign_outlined, title: 'Announcements'),
-    MoreMenuItemModel(icon: Icons.favorite_outline, title: 'Health Tips'),
+    MoreMenuItemModel(icon: Icons.lightbulb_outline, title: 'Health Tips'),
     MoreMenuItemModel(icon: Icons.settings_outlined, title: 'Settings'),
     MoreMenuItemModel(icon: Icons.compare_arrows, title: 'Compatibility'),
     MoreMenuItemModel(icon: Icons.volunteer_activism_outlined, title: 'Donate Us'),

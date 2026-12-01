@@ -66,10 +66,17 @@ class VerifiedMark extends StatelessWidget {
 ///    donors doc at fulfilment.
 int _donationCountFor(BuildContext context, String? ownerId) {
   if (ownerId == null) return 0;
-  for (final DonorModel d in context.watch<BloodDataProvider>().donors) {
-    if (d.ownerId == ownerId) return d.donationCount;
+  // Legacy data can hold SEVERAL donors docs for one owner — the first
+  // match used to win arbitrarily and undercounted. Take the max:
+  // fulfilment stamps the same counter on whichever doc it resolved.
+  int best = 0;
+  for (final DonorModel d
+      in context.watch<BloodDataProvider>().donors) {
+    if (d.ownerId == ownerId && d.donationCount > best) {
+      best = d.donationCount;
+    }
   }
-  return 0;
+  return best;
 }
 
 /// Row of earned badges for a profile. Pass [isSelf] for the signed-in

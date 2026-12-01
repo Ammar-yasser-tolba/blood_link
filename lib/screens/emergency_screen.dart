@@ -297,7 +297,27 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                           context, user.emergencyPhone!),
                                     ),
                                   ],
+                                )
+                              // Name saved but no phone: the saved view
+                              // used to hide the input entirely, making
+                              // it impossible to ever add the number.
+                              else ...<Widget>[
+                                const SizedBox(height: 10),
+                                BlTextField(
+                                  controller: _contactController,
+                                  label: t(context, 'Phone number'),
+                                  keyboardType: TextInputType.phone,
                                 ),
+                                const SizedBox(height: 10),
+                                BlButton(
+                                  label: t(context, 'Save contact'),
+                                  variant: BlButtonVariant.secondary,
+                                  loading: _savingContact,
+                                  onPressed: _savingContact
+                                      ? null
+                                      : _saveEmergencyContact,
+                                ),
+                              ],
                             ],
                           )
                         else ...<Widget>[

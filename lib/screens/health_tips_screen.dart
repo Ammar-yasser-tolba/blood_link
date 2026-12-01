@@ -261,6 +261,14 @@ class _HealthTipsScreenState extends State<HealthTipsScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: Text(t(dialogContext, 'Close')),
+                  ),
+                ),
               ],
             ),
           ),

@@ -310,7 +310,10 @@ function replyFor(topic, lang) {
   const l = lang === 'ar' ? 'ar' : 'en';
   let out = topic.answer[l];
   const steps = topic.steps && topic.steps[l];
-  if (steps && steps.length) {
+  // Some answers already embed numbered steps inline — appending the
+  // topic's step list again produced duplicated instructions.
+  const hasInlineSteps = /^\s*\d+[.)]\s/m.test(out);
+  if (steps && steps.length && !hasInlineSteps) {
     out += '\n' + steps.map((s, i) => `${i + 1}. ${s}`).join('\n');
   }
   return out;

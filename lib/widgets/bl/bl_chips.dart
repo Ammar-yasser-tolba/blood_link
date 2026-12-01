@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/bl_colors.dart';
@@ -179,16 +181,40 @@ class BlBadge extends StatelessWidget {
 /// F19: live countdown chip for urgent requests with a needed-by date.
 /// Shows "Expires in 6h / 2 days" (localized), turns red inside the
 /// last 24 hours, and shows "Expired" once the deadline has passed.
-class UrgentCountdownChip extends StatelessWidget {
+class UrgentCountdownChip extends StatefulWidget {
   const UrgentCountdownChip({super.key, required this.neededBy});
 
   final DateTime neededBy;
 
   @override
+  State<UrgentCountdownChip> createState() => _UrgentCountdownChipState();
+}
+
+class _UrgentCountdownChipState extends State<UrgentCountdownChip> {
+  /// The countdown used to compute `now()` once per build — it never
+  /// ticked, so "Expires in 6h" stayed frozen and past deadlines kept
+  /// showing until an unrelated rebuild.
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final Duration left = neededBy.difference(DateTime.now());
+    final Duration left = widget.neededBy.difference(DateTime.now());
     final bool expired = left.isNegative;
     final bool critical = expired || left < const Duration(hours: 24);
 

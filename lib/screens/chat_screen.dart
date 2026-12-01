@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -293,7 +294,11 @@ class _ChatScreenState extends State<ChatScreen> {
       if (oldKey == null || oldestKey == null || oldKey >= oldestKey) {
         continue;
       }
-      _insertOlder(old);
+      // Verify before resurrecting: a delete-for-me stamped on ANOTHER
+      // device also ejects the message from the window, and _deletedForMeIds
+      // only knows about THIS device's deletes — without the doc check the
+      // stale copy would render for the rest of the session.
+      unawaited(_verifyRescue(old));
     }
     // A delete-for-me can also live in _olderMessages — drop it there.
     if (_deletedForMeIds.isNotEmpty) {
@@ -306,12 +311,29 @@ class _ChatScreenState extends State<ChatScreen> {
     // real message lands in the stream window — never after notify,
     // which used to leave a visible double render.
     if (_pendingImages.isNotEmpty || _pendingVoices.isNotEmpty) {
-      _pendingImages.removeWhere((p) =>
-          p.base64 != null &&
-          window.any((ChatMessage m) => m.imageBase64 == p.base64));
-      _pendingVoices.removeWhere((p) =>
-          p.base64 != null &&
-          window.any((ChatMessage m) => m.audioBase64 == p.base64));
+      // FIFO pairing per payload: the OLD base64-equality check removed
+      // EVERY pending sharing an identical payload — resending the same
+      // photo/voice killed the new pending bubble instantly. Now each
+      // window message confirms at most ONE pending, oldest-first, and
+      // only messages stamped at/after the pending's send time count
+      // (server-vs-device clock skew tolerance: 30 s).
+      const Duration skew = Duration(seconds: 30);
+      _confirmPendingMedia<_PendingImage>(
+        _pendingImages,
+        payloadOf: (p) => p.base64,
+        sentAtOf: (p) => p.sentAt,
+        window: window,
+        messagePayload: (m) => m.imageBase64,
+        skew: skew,
+      );
+      _confirmPendingMedia<_PendingVoice>(
+        _pendingVoices,
+        payloadOf: (p) => p.base64,
+        sentAtOf: (p) => p.sentAt,
+        window: window,
+        messagePayload: (m) => m.audioBase64,
+        skew: skew,
+      );
     }
     bool hasNew = false;
     bool hasNewIncoming = false;
@@ -343,6 +365,40 @@ class _ChatScreenState extends State<ChatScreen> {
         if (!mounted || !_scrollController.hasClients) return;
         _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       });
+    }
+  }
+
+  /// Re-checks a window-departed message against its Firestore doc before
+  /// rescuing it into history: skips messages hard-deleted or stamped
+  /// `deletedFor` me on another device (this device's
+  /// [_deletedForMeIds] can't see those).
+  Future<void> _verifyRescue(ChatMessage old) async {
+    final String? convId = _conversationId;
+    final String? my = FirebaseAuth.instance.currentUser?.uid;
+    if (convId == null || my == null || !mounted) return;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore
+          .instance
+          .collection('conversations')
+          .doc(convId)
+          .collection('messages')
+          .doc(old.id)
+          .get();
+      if (!mounted || !doc.exists) return;
+      final Map<String, dynamic> del =
+          (doc.data()?['deletedFor'] as Map?)?.cast<String, dynamic>() ??
+              const <String, dynamic>{};
+      if (del[my] == true) {
+        _deletedForMeIds.add(old.id);
+        return;
+      }
+      if (_streamMessages.any((ChatMessage m) => m.id == old.id) ||
+          _olderMessages.any((ChatMessage m) => m.id == old.id)) {
+        return;
+      }
+      setState(() => _insertOlder(old));
+    } catch (_) {
+      // Read failure: don't resurrect — the next window slide retries.
     }
   }
 
@@ -996,6 +1052,41 @@ class _ChatScreenState extends State<ChatScreen> {
     _messageFocus.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Confirms sent-but-unconfirmed media pendings against the stream
+  /// window, oldest-first per payload. Each window message consumes at
+  /// most ONE pending; a pending only matches a message stamped at or
+  /// after its own send time (minus [skew] for clock drift), so an
+  /// identical older message can never swallow a fresh resend.
+  void _confirmPendingMedia<P>(
+    List<P> pending, {
+    required String? Function(P) payloadOf,
+    required DateTime Function(P) sentAtOf,
+    required List<ChatMessage> window,
+    required String? Function(ChatMessage) messagePayload,
+    required Duration skew,
+  }) {
+    if (pending.isEmpty) return;
+    // Oldest pendings first so FIFO order is preserved per payload.
+    final List<P> ordered = List<P>.of(pending)
+      ..sort((P a, P b) => sentAtOf(a).compareTo(sentAtOf(b)));
+    final Set<String> consumed = <String>{};
+    for (final ChatMessage m in window) {
+      if (consumed.contains(m.id)) continue;
+      final String? payload = messagePayload(m);
+      final DateTime? msgAt = m.createdAt;
+      if (payload == null || payload.isEmpty || msgAt == null) continue;
+      // Oldest still-pending bubble this message can confirm.
+      for (final P p in ordered) {
+        if (!pending.contains(p)) continue;
+        if (payloadOf(p) != payload) continue;
+        if (msgAt.isBefore(sentAtOf(p).subtract(skew))) continue;
+        pending.remove(p);
+        consumed.add(m.id);
+        break;
+      }
+    }
   }
 
   /// Long-press action: confirm then stamp `deletedFor` on the message.

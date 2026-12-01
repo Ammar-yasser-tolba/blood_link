@@ -40,6 +40,39 @@ class _UserAvatarState extends State<UserAvatar> {
   ImageStream? _stream;
   ImageStreamListener? _listener;
   String? _trackedUrl;
+  DateTime _failedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Side-effect moved OUT of build(): watching starts in initState /
+  /// didUpdateWidget via [_syncWatch] (build used to mutate listener
+  /// state mid-frame).
+  void _syncWatch() {
+    final String? url = widget.avatarUrl;
+    if (url == null || url.isEmpty || url.startsWith('data:')) {
+      _unwatch();
+      return;
+    }
+    // A transient network failure used to be PERMANENT for the widget's
+    // lifetime — allow one retry per minute per URL.
+    if (_networkFailed &&
+        DateTime.now().difference(_failedAt) >
+            const Duration(minutes: 1)) {
+      _networkFailed = false;
+      _unwatch(); // force _watch to re-resolve the same URL
+    }
+    if (!_networkFailed) _watch(url);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncWatch();
+  }
+
+  @override
+  void didUpdateWidget(UserAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncWatch();
+  }
 
   void _watch(String url) {
     if (_trackedUrl == url) return;
@@ -53,6 +86,7 @@ class _UserAvatarState extends State<UserAvatar> {
       (_, _) {},
       onError: (_, _) {
         if (mounted && _trackedUrl == url) {
+          _failedAt = DateTime.now();
           setState(() => _networkFailed = true);
         }
       },
@@ -79,12 +113,8 @@ class _UserAvatarState extends State<UserAvatar> {
   Widget build(BuildContext context) {
     final BlColors c = BlColors.of(context);
     final String? url = widget.avatarUrl;
-    // url -> null/empty/data: transition: drop the old network listener —
-    // _watch is only reached on the network branch, so without this the
-    // stream listener leaked until the widget was disposed.
-    if (url == null || url.isEmpty || url.startsWith('data:')) {
-      _unwatch();
-    }
+    // Watch/unwatch lifecycle lives in [_syncWatch] (initState /
+    // didUpdateWidget) — build must stay side-effect free.
     final Widget fallback =
         widget.fallback ?? ProfileAvatar(size: widget.size);
     // Firestore-backed avatar (fix round 2): `avatarUrl` may hold a
@@ -103,7 +133,6 @@ class _UserAvatarState extends State<UserAvatar> {
       return fallback;
     }
     if (url != null && url.isNotEmpty && !_networkFailed) {
-      _watch(url);
       return CircleAvatar(
         radius: widget.size / 2,
         backgroundColor: c.avatarFallback,
@@ -146,13 +175,31 @@ class RemoteUserAvatar extends StatefulWidget {
 class _RemoteUserAvatarState extends State<RemoteUserAvatar> {
   Future<Map<String, dynamic>?>? _future;
   String? _futureFor;
+  DateTime _fetchedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   Future<Map<String, dynamic>?> _futureForId(String id) {
-    if (_futureFor != id) {
+    // Refresh at most once a minute per avatar: the cached future used to
+    // live forever, so a user who changed their photo kept the OLD avatar
+    // until the widget was destroyed. UserService.getUser has its own
+    // TTL cache, so refetches inside the window are cheap.
+    final bool stale = DateTime.now().difference(_fetchedAt) >
+        const Duration(minutes: 1);
+    if (_futureFor != id || (_future != null && stale)) {
       _futureFor = id;
+      _fetchedAt = DateTime.now();
       _future = UserService.getUser(id);
     }
     return _future!;
+  }
+
+  @override
+  void didUpdateWidget(RemoteUserAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Parent rebuilds re-run this — that's the refresh trigger (no
+    // per-avatar timers needed).
+    if (widget.userId != oldWidget.userId) {
+      _futureFor = null;
+    }
   }
 
   @override

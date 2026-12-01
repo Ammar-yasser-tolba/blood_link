@@ -301,6 +301,14 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       final List<String> allUrls =
           <String>[..._existingReportUrls, ...uploaded];
       if (!mounted) return;
+      // Partial upload failure must not be silent — the request saves
+      // but some picked photos are missing.
+      if (uploaded.length < _reportPhotos.length && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context,
+              'Some report photos could not be uploaded.')),
+        ));
+      }
       final bool ok = await context.read<BloodDataProvider>().updateRequest(
             widget.request!.id ?? '',
             title: _postTitleController.text.trim(),

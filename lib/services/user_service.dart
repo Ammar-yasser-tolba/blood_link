@@ -67,6 +67,23 @@ class UserService {
       }
       // Merge (not overwrite): a concurrent write between the existence
       // check and this create must not be wiped.
+      // When the doc ALREADY exists (retry / social re-link), create-only
+      // fields must not be rewritten: notificationsEnabled:true used to
+      // silently re-enable a user's muted notifications, and createdAt
+      // churned on every call.
+      final DocumentSnapshot<Map<String, dynamic>> existing =
+          await _col.doc(id).get();
+      if (existing.exists) {
+        data.remove('notificationsEnabled');
+        data.remove('createdAt');
+        data.remove('referredByUid');
+        data.remove('invitedCount');
+        // Keep a real existing code; still backfill when missing.
+        final Object? exCode = existing.data()?['inviteCode'];
+        if (exCode is String && exCode.isNotEmpty) {
+          data['inviteCode'] = exCode;
+        }
+      }
       await _col.doc(id).set(data, SetOptions(merge: true));
       _forgetUserDoc(id);
     } catch (e) {
@@ -371,15 +388,9 @@ class UserService {
   ) async {
     final User? u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
-    provider.updateProfile(
-      name: (u.displayName?.isNotEmpty ?? false)
-          ? u.displayName
-          : provider.user.name,
-      email: (u.email?.isNotEmpty ?? false) ? u.email : provider.user.email,
-    );
-    // Read the doc directly: getUser() returns null for BOTH "missing"
-    // and "read error" — treating an error as missing would recreate
-    // (and overwrite) a real profile on a transient failure.
+    // Read the doc FIRST: provider.updateProfile used to run before this
+    // read, so a transient read failure returned early leaving the
+    // provider holding Firebase name/email with no persisted profile.
     final DocumentSnapshot<Map<String, dynamic>> existing;
     try {
       existing = await _col.doc(u.uid).get();
@@ -387,6 +398,12 @@ class UserService {
       debugPrint('ensureProfileForSocialSignIn read failed: $e');
       return;
     }
+    provider.updateProfile(
+      name: (u.displayName?.isNotEmpty ?? false)
+          ? u.displayName
+          : provider.user.name,
+      email: (u.email?.isNotEmpty ?? false) ? u.email : provider.user.email,
+    );
     if (!existing.exists) {
       await createUserDoc(provider.user);
     }

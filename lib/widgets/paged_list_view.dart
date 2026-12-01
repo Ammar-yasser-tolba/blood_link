@@ -46,27 +46,45 @@ class _PagedListViewState extends State<PagedListView> {
 
   int _visible = 0;
   ScrollController? _ownedController;
+  ScrollController? _attachedController;
 
   ScrollController get _scrollController =>
       widget.controller ?? (_ownedController ??= ScrollController());
+
+  void _attach() {
+    _attachedController = _scrollController;
+    _attachedController!.addListener(_onScroll);
+  }
 
   @override
   void initState() {
     super.initState();
     _visible = widget.pageSize;
-    _scrollController.addListener(_onScroll);
+    _attach();
   }
 
   @override
   void didUpdateWidget(PagedListView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Controller swapped (e.g. parent recreated it): the listener used
+    // to stay glued to the OLD controller — load-more silently died.
+    if (!identical(widget.controller, oldWidget.controller)) {
+      _attachedController?.removeListener(_onScroll);
+      _attach();
+    }
     if (widget.resetKey != oldWidget.resetKey ||
-        widget.itemCount != oldWidget.itemCount) {
-      // Any change in the matching-set size (filter change, pull-refresh,
-      // or the list growing back after shrinking) restarts paging at
-      // page 1 — otherwise _visible could stay clamped small and the
-      // load-more row would be unreachable, hiding items permanently.
+        widget.itemCount < oldWidget.itemCount) {
+      // Shrink or explicit refresh restarts paging at page 1. Growth
+      // alone must NOT reset — live streams re-emit constantly and a
+      // reset on every emission yanked the user's scroll position.
       _visible = widget.pageSize;
+    } else if (widget.itemCount > _visible &&
+        _visible < widget.pageSize) {
+      // Recover from a shrink-clamp once the list grows back —
+      // otherwise fewer than pageSize rows show with no way to load more.
+      _visible = widget.pageSize > widget.itemCount
+          ? widget.itemCount
+          : widget.pageSize;
     }
     if (widget.itemCount < _visible) {
       _visible = widget.itemCount;
@@ -75,7 +93,7 @@ class _PagedListViewState extends State<PagedListView> {
 
   @override
   void dispose() {
-    _scrollController.removeListener(_onScroll);
+    _attachedController?.removeListener(_onScroll);
     _ownedController?.dispose();
     super.dispose();
   }

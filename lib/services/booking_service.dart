@@ -176,7 +176,15 @@ class BookingService {
   }
 
   static Future<bool> cancel(String bookingId) async {
+    final String? uid = _myUid;
+    if (uid == null || bookingId.isEmpty) return false;
     try {
+      // Client-side ownership check first: deleting someone else's
+      // booking used to rely solely on the rules rejection (and the
+      // error path looked identical to a network failure).
+      final DocumentSnapshot<Map<String, dynamic>> doc =
+          await _col.doc(bookingId).get();
+      if (!doc.exists || doc.data()?['userId'] != uid) return false;
       await _col.doc(bookingId).delete();
       return true;
     } catch (e) {

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -31,7 +30,9 @@ class ImagePipeline {
       imageQuality: quality,
     );
     if (picked == null) return null;
-    final Uint8List raw = await File(picked.path).readAsBytes();
+    // XFile.readAsBytes works on every platform — File(path) throws on
+    // web/desktop where picked.path is a blob URL, not a filesystem path.
+    final Uint8List raw = await picked.readAsBytes();
     return compress(raw);
   }
 
@@ -59,13 +60,22 @@ class ImagePipeline {
       );
       if (out.length <= targetBytes) return out;
     }
-    final Uint8List last = Uint8List.fromList(
-      img.encodeJpg(decoded, quality: 20),
+    // Second pass: a second downscale to 512 px before giving up — a
+    // noisy 1024 px image at q20 can still exceed the hard limit, and
+    // hard-failing lost the user's photo entirely.
+    img.Image small = img.copyResize(
+      decoded,
+      width: decoded.width >= decoded.height ? 512 : null,
+      height: decoded.height > decoded.width ? 512 : null,
+      interpolation: img.Interpolation.average,
     );
-    if (last.length > hardLimitBytes) {
-      throw const ImageTooLargeException();
+    for (final int q in <int>[60, 45, 30, 20]) {
+      final Uint8List out = Uint8List.fromList(
+        img.encodeJpg(small, quality: q),
+      );
+      if (out.length <= hardLimitBytes) return out;
     }
-    return last;
+    throw const ImageTooLargeException();
   }
 
   /// base64 string for Firestore storage (doc-safe size).

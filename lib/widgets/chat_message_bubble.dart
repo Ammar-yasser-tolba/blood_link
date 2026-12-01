@@ -79,19 +79,27 @@ class ChatImageBubble extends StatelessWidget {
   static Future<Uint8List?> _fetchBytes(String url) async {
     HttpClient? client;
     try {
-      client = HttpClient();
+      client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
       final HttpClientRequest req = await client.getUrl(Uri.parse(url));
-      final HttpClientResponse res = await req.close();
+      final HttpClientResponse res =
+          await req.close().timeout(const Duration(seconds: 15));
       if (res.statusCode != HttpStatus.ok) return null;
+      // Cap the download: an unbounded body could exhaust memory on a
+      // hostile/huge URL (15 MB is far beyond any chat image).
+      const int maxBytes = 15 * 1024 * 1024;
       final BytesBuilder bb = BytesBuilder(copy: false);
+      int total = 0;
       await for (final List<int> chunk in res) {
+        total += chunk.length;
+        if (total > maxBytes) return null;
         bb.add(chunk);
       }
       return bb.takeBytes();
     } catch (_) {
       return null;
     } finally {
-      client?.close();
+      client?.close(force: true);
     }
   }
 
@@ -123,10 +131,15 @@ class ChatImageBubble extends StatelessWidget {
       return;
     }
     try {
+      // Gallery apps need an extension to decode the payload.
+      final String ext = imageUrl != null &&
+              imageUrl!.contains('.png')
+          ? 'png'
+          : 'jpg';
       await Gal.putImageBytes(
         bytes,
         name:
-            'blood_link_${DateTime.now().millisecondsSinceEpoch}',
+            'blood_link_${DateTime.now().millisecondsSinceEpoch}.$ext',
       );
       if (!dialogContext.mounted) return;
       messenger.showSnackBar(SnackBar(
@@ -211,16 +224,26 @@ class ChatImageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
+    // cacheWidth/Height decode at ~2x the 200x140 bubble — without them
+    // every thumbnail kept a full-resolution bitmap in memory.
     final Widget image = localFile != null
         ? Image.file(localFile!,
-            fit: BoxFit.cover, gaplessPlayback: true)
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            cacheWidth: 400,
+            cacheHeight: 280)
         : imageBytes != null
             ? Image.memory(imageBytes!,
-                fit: BoxFit.cover, gaplessPlayback: true)
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                cacheWidth: 400,
+                cacheHeight: 280)
             : Image.network(
             imageUrl ?? '',
             fit: BoxFit.cover,
             gaplessPlayback: true,
+            cacheWidth: 400,
+            cacheHeight: 280,
             loadingBuilder: (context, child, loadingProgress) =>
                 loadingProgress == null
                     ? child
@@ -324,6 +347,22 @@ class _ChatVoiceBubbleState extends State<ChatVoiceBubble> {
   @override
   void initState() {
     super.initState();
+    _decode();
+  }
+
+  @override
+  void didUpdateWidget(ChatVoiceBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The bubble is reused for a different message on list recycling —
+    // re-decode or it would keep playing the PREVIOUS clip's audio.
+    if (oldWidget.audioBase64 != widget.audioBase64 ||
+        oldWidget.audioBytes != widget.audioBytes ||
+        oldWidget.id != widget.id) {
+      _decode();
+    }
+  }
+
+  void _decode() {
     _bytes = widget.audioBytes ??
         AudioPipeline.decodeBytes(widget.audioBase64);
   }

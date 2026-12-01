@@ -131,6 +131,11 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   void _markRead(String id) {
     if (_read.contains(id)) return;
     setState(() => _read.add(id));
+    // Bound the persisted read-set: announcement ids are content hashes,
+    // so the JSON stays small, but cap anyway against pathological growth.
+    if (_read.length > 500) {
+      _read.remove(_read.first);
+    }
     AppPrefs.setRawString(
         _readKey, jsonEncode(_read.toList()));
   }
@@ -178,6 +183,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                       a.bodyFor(isAr),
                       style: tt.bodyMedium?.copyWith(color: c.inkMuted),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Explicit close — barrier-tap-only dismissal is
+                // undiscoverable and breaks keyboard/switch users.
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: Text(t(dialogContext, 'Close')),
                   ),
                 ),
               ],

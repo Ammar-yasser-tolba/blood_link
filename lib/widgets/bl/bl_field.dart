@@ -81,7 +81,9 @@ class _BlTextFieldState extends State<BlTextField> {
         size: 20,
         color: context.bl.hint,
       ),
-      tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+      tooltip: _passwordVisible
+          ? t(context, 'Hide password')
+          : t(context, 'Show password'),
       onPressed: () => setState(() => _passwordVisible = !_passwordVisible),
     );
   }
@@ -134,26 +136,39 @@ class _BlTextFieldState extends State<BlTextField> {
       ),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (label != null) ...<Widget>[
-          Text(
-            label.toUpperCase(),
-            style: tt.labelMedium?.copyWith(
-              color: c.ink,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        // maxLines == null uses expands:true, which requires a bounded
-        // height. A plain Column child would receive unbounded height and
-        // throw "infinite size"; Expanded forwards the bounded constraint
-        // the BlTextField itself received (e.g. a fixed-height SizedBox).
-        if (widget.maxLines == null) Expanded(child: field) else field,
-      ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // expands:true needs BOUNDED height; inside an unbounded parent
+        // (e.g. a scroll view) fall back to a fixed-height field instead
+        // of crashing with "BoxConstraints forces an infinite height".
+        final bool bounded = constraints.maxHeight.isFinite;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (label != null) ...<Widget>[
+              Text(
+                label.toUpperCase(),
+                style: tt.labelMedium?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            // maxLines == null uses expands:true, which requires a bounded
+            // height. A plain Column child would receive unbounded height and
+            // throw "infinite size"; Expanded forwards the bounded constraint
+            // the BlTextField itself received (e.g. a fixed-height SizedBox).
+            if (widget.maxLines == null)
+              bounded
+                  ? Expanded(child: field)
+                  : SizedBox(height: 120, child: field)
+            else
+              field,
+          ],
+        );
+      },
     );
   }
 }

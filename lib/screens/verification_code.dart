@@ -32,6 +32,10 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
   bool _busy = false;
   bool _showErrorCard = false;
 
+  /// Resend cooldown — Firebase rate-limits verification emails; spamming
+  /// resend produced errors and could delay the real email.
+  DateTime _lastResend = DateTime.fromMillisecondsSinceEpoch(0);
+
   String get _email =>
       FirebaseAuth.instance.currentUser?.email ??
       context.read<UserProvider>().user.email;
@@ -57,6 +61,16 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
   }
 
   Future<void> _resend() async {
+    if (_busy) return;
+    final Duration since = DateTime.now().difference(_lastResend);
+    if (since < const Duration(seconds: 30)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(context,
+            'Please wait a moment before resending.')),
+      ));
+      return;
+    }
+    _lastResend = DateTime.now();
     setState(() => _busy = true);
     final String? error = await AuthService.sendVerificationEmail();
     if (!mounted) return;

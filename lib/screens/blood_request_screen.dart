@@ -113,7 +113,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
               (widget.status == null || r.status == widget.status) &&
               (!widget.urgentOnly || r.isUrgent) &&
               (_city.isEmpty ||
-                  (r.city ?? '').toLowerCase() == _city.toLowerCase()))
+                  (r.city ?? '').trim().toLowerCase() ==
+                      _city.trim().toLowerCase()))
           .toList(growable: false)
         ..sort((BloodRequestModel a, BloodRequestModel b) {
           // T10: urgent requests ALWAYS lead every list, regardless of
@@ -151,11 +152,15 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       context,
       OptionPickerScreen(
         title: t(context, 'Blood Group'),
-        options: BloodDataProvider.bloodGroups,
+        // "All" restores the unfiltered list — the picker used to offer
+        // no way back to every blood group once one was picked.
+        options: <String>[t(context, 'All'), ...BloodDataProvider.bloodGroups],
         confirmLabel: t(context, 'Select'),
-        initialSelection: _bloodGroup.isEmpty ? null : _bloodGroup,
+        initialSelection:
+            _bloodGroup.isEmpty ? t(context, 'All') : _bloodGroup,
         onConfirm: (String group) {
-          setState(() => _bloodGroup = group);
+          setState(() =>
+              _bloodGroup = group == t(context, 'All') ? '' : group);
           Navigator.of(context).maybePop();
         },
       ),

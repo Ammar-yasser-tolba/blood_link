@@ -54,7 +54,15 @@ class HealthLogService {
   static CollectionReference<Map<String, dynamic>> get _col =>
       _db.collection('health_logs');
 
-  static String _docId(String requestId) => '${_myUid}_$requestId';
+  static String _docId(String requestId) {
+    final String? uid = _myUid;
+    if (uid == null) {
+      // Unreachable via public callers (all guard uid first) — but a
+      // '_null_...' doc id would silently merge strangers' logs.
+      throw StateError('health log requires a signed-in user');
+    }
+    return '${uid}_$requestId';
+  }
 
   /// The current user's health note for one donation, or null.
   static Stream<HealthLog?> forDonationStream(String requestId) {
@@ -78,6 +86,17 @@ class HealthLogService {
     final String? uid = _myUid;
     if (uid == null || requestId.isEmpty) return false;
     if (hemoglobin == null && systolic == null && diastolic == null) {
+      return false;
+    }
+    // Plausibility bounds (mirror the rules): reject nonsense values
+    // before they hit Firestore and bounce off the rule checks.
+    if (hemoglobin != null && (hemoglobin <= 0 || hemoglobin >= 30)) {
+      return false;
+    }
+    if (systolic != null && (systolic <= 40 || systolic >= 300)) {
+      return false;
+    }
+    if (diastolic != null && (diastolic <= 20 || diastolic >= 200)) {
       return false;
     }
     try {
