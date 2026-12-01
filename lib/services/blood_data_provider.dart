@@ -819,12 +819,21 @@ class BloodDataProvider extends ChangeNotifier {
             'contactName': contactName,
             'phone': phone,
             'description': description,
-            'urgency': urgency == 'urgent' ? 'urgent' : 'normal',
-            'requestType': requestType == 'hospital' ? 'hospital' : 'public',
+            // Null-aware: omitting the param must not downgrade an
+            // urgent/hospital request to normal/public.
+            'urgency': ?(urgency == null
+                ? null
+                : (urgency == 'urgent' ? 'urgent' : 'normal')),
+            'requestType': ?(requestType == null
+                ? null
+                : (requestType == 'hospital' ? 'hospital' : 'public')),
             'tags': tags ?? const <String>[],
             if (isCampaign != null) ...<String, dynamic>{
               'isCampaign': isCampaign,
-              'campaignGoal': isCampaign ? campaignGoal : null,
+              // Only write the goal when supplied (or clearing a
+              // non-campaign) — a null goal must not wipe a stored one.
+              if (campaignGoal != null || !isCampaign)
+                'campaignGoal': campaignGoal,
             },
             'reportImageUrls': ?reportImageUrls,
             'updatedAt': FieldValue.serverTimestamp(),
@@ -876,14 +885,19 @@ class BloodDataProvider extends ChangeNotifier {
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _myDonorRef(ownerId);
-      final bool exists = (await ref.get()).exists;
+      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
+      final bool exists = snap.exists;
+      // Preserve a stored opt-out: re-saving profile data must not
+      // silently re-enable a donor who turned availability OFF.
+      final bool available =
+          exists ? (snap.data()?['available'] == true) : true;
       await ref.set(<String, dynamic>{
         'name': name,
         'bloodGroup': bloodGroup,
         'phone': phone,
         'city': city,
         'ownerId': ownerId,
-        'available': true,
+        'available': available,
         'updatedAt': FieldValue.serverTimestamp(),
         if (!exists) 'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -923,8 +937,10 @@ class BloodDataProvider extends ChangeNotifier {
       await ref.set(<String, dynamic>{
         'name': name,
         'bloodGroup': ?bg,
-        'phone': phone ?? '',
-        'city': city,
+        // Null-aware like the schedule fields — an omitted value must
+        // not wipe a stored phone/city.
+        'phone': ?phone,
+        'city': ?city,
         'ownerId': uid,
         'available': available,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -969,8 +985,9 @@ class BloodDataProvider extends ChangeNotifier {
       }
       await ref.set(<String, dynamic>{
         'availableDays': availableDays,
-        'availableFrom': availableFrom,
-        'availableTo': availableTo,
+        // Null-aware: a null bound must not erase a stored one.
+        'availableFrom': ?availableFrom,
+        'availableTo': ?availableTo,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       return true;

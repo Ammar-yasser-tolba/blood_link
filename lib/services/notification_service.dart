@@ -165,12 +165,20 @@ class NotificationService {
                 .get();
         if (blockDoc.exists) return;
       }
+      // Rules cap title/body sizes — truncate so long chat messages and
+      // names can't get the whole notification write denied.
+      final String safeTitle = title.length > 200
+          ? '${title.substring(0, 197)}...'
+          : title;
+      final String safeBody = body.length > 950
+          ? '${body.substring(0, 947)}...'
+          : body;
       final DocumentReference<Map<String, dynamic>> docRef =
           await _db.collection('notifications').add(<String, dynamic>{
         'userId': userId,
         'type': type,
-        'title': title,
-        'body': body,
+        'title': safeTitle,
+        'body': safeBody,
         'senderId': senderId,
         'senderName': senderName,
         'conversationId': conversationId,
@@ -185,8 +193,8 @@ class NotificationService {
       unawaited(PushService.sendPush(
         userId: userId,
         type: type,
-        title: title,
-        body: body,
+        title: safeTitle,
+        body: safeBody,
         notificationId: docRef.id,
         senderId: senderId,
         senderName: senderName,

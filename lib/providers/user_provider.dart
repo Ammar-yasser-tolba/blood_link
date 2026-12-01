@@ -242,6 +242,7 @@ class UserProvider extends ChangeNotifier {
   /// Resets to a signed-out empty profile.
   void clear() {
     _user = const UserModel(name: '');
+    _profileLoaded = false;
     notifyListeners();
   }
 }

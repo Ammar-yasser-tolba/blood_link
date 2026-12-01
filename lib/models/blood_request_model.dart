@@ -47,7 +47,11 @@ class BloodRequestModel {
   /// state until the owner closes or fulfils it.
   bool get isPastDue {
     final DateTime? by = neededBy;
-    return isOpen && by != null && by.isBefore(DateTime.now());
+    if (!(isOpen && by != null)) return false;
+    // neededBy is stored at midnight of the needed day — the request is
+    // only past due once that whole day has ended, not at 00:00 on it.
+    final DateTime endOfNeededDay = DateTime(by.year, by.month, by.day + 1);
+    return !endOfNeededDay.isAfter(DateTime.now());
   }
 
   /// T11: set once the owner has been nuded about [isPastDue].

@@ -106,22 +106,29 @@ class PledgeService {
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _col(requestId).doc(uid);
-      final DocumentSnapshot<Map<String, dynamic>> existing =
-          await ref.get();
-      if (existing.exists) return true; // already pledged
-      await ref.set(<String, dynamic>{
-        'uid': uid,
-        'name': name,
-        'avatarUrl': avatarUrl,
-        'status': 'pending',
-        // T3: only the pass/fail result is stored — the raw quiz answers
-        // (health details) must never be persisted on a pledge doc.
-        if (quizAnswers != null) ...<String, dynamic>{
-          'quizPassed': DonationQuizDialog.isPassed(quizAnswers),
-          'quizAt': FieldValue.serverTimestamp(),
-        },
-        'createdAt': FieldValue.serverTimestamp(),
+      // Atomic create-if-absent: two concurrent pledges must not both
+      // pass the existence check and double-increment pledgedUnits.
+      final bool created = await _db.runTransaction<bool>((
+          Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> snap =
+            await tx.get(ref);
+        if (snap.exists) return false;
+        tx.set(ref, <String, dynamic>{
+          'uid': uid,
+          'name': name,
+          'avatarUrl': avatarUrl,
+          'status': 'pending',
+          // T3: only the pass/fail result is stored — the raw quiz answers
+          // (health details) must never be persisted on a pledge doc.
+          if (quizAnswers != null) ...<String, dynamic>{
+            'quizPassed': DonationQuizDialog.isPassed(quizAnswers),
+            'quizAt': FieldValue.serverTimestamp(),
+          },
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return true;
       });
+      if (!created) return true; // already pledged
       // Denormalized counter — rules allow exactly +1 while the pledge
       // doc exists. Best-effort: the pledge itself is the source of truth.
       try {
@@ -183,12 +190,25 @@ class PledgeService {
   /// calls on an already-arrived pledge are no-ops.
   static Future<bool> confirmArrival(
       String requestId, PledgeModel pledge) async {
-    if (pledge.arrived) return true;
+    final DocumentReference<Map<String, dynamic>> ref =
+        _col(requestId).doc(pledge.uid);
     try {
-      await _col(requestId).doc(pledge.uid).set(<String, dynamic>{
-        'arrived': true,
-        'arrivedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      // Re-read inside a transaction: the passed-in model may be a stale
+      // snapshot, and repeated taps must not inflate collectedUnits.
+      final bool transitioned = await _db.runTransaction<bool>((
+          Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> snap =
+            await tx.get(ref);
+        if (!snap.exists || snap.data()?['arrived'] == true) {
+          return false;
+        }
+        tx.set(ref, <String, dynamic>{
+          'arrived': true,
+          'arrivedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        return true;
+      });
+      if (!transitioned) return true; // already arrived (or gone)
       await _db.collection('requests').doc(requestId).set(
           <String, dynamic>{
             'collectedUnits': FieldValue.increment(1),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
@@ -21,10 +22,27 @@ class InAppNotifier {
   InAppNotifier._();
 
   static StreamSubscription<List<AppNotification>>? _sub;
+  static StreamSubscription<User?>? _authSub;
   static final Set<String> _seenIds = <String>{};
   static bool _primed = false;
   static BuildContext? _ctx;
+  static String? _boundUid;
   static final List<Timer> _pendingTimers = <Timer>[];
+
+  /// Ids already bannered via the FCM foreground path — the same event
+  /// also arrives through the Firestore stream, so we dedupe by id.
+  static final Map<String, DateTime> _externallyBannered =
+      <String, DateTime>{};
+
+  /// Called by PushService when it shows a foreground banner for an FCM
+  /// message, so the Firestore-driven listener skips the duplicate.
+  static void noteExternallyBannered(String? notificationId) {
+    if (notificationId == null || notificationId.isEmpty) return;
+    _externallyBannered[notificationId] = DateTime.now();
+    if (_externallyBannered.length > 200) {
+      _externallyBannered.remove(_externallyBannered.keys.first);
+    }
+  }
 
   /// Starts listening. [context] must sit UNDER MaterialApp (has
   /// Localizations + providers); the app's root Navigator is used for
@@ -32,17 +50,38 @@ class InAppNotifier {
   static void start(BuildContext context) {
     if (_sub != null) return;
     _ctx = context;
+    _bind();
+    // The notifications stream is bound to the uid at subscribe time —
+    // re-bind whenever the signed-in account changes mid-session.
+    _authSub ??= FirebaseAuth.instance.authStateChanges().listen((User? u) {
+      if ((u?.uid ?? '') != (_boundUid ?? '')) _rebind();
+    });
+  }
+
+  static void _bind() {
+    _boundUid = FirebaseAuth.instance.currentUser?.uid;
     _sub = NotificationService.notificationsStream().listen(
       (List<AppNotification> items) => _onItems(items),
       onError: (Object e) => debugPrint('notifications listener: $e'),
     );
   }
 
-  static void stop() {
+  static void _rebind() {
     _sub?.cancel();
     _sub = null;
     _primed = false;
     _seenIds.clear();
+    _bind();
+  }
+
+  static void stop() {
+    _authSub?.cancel();
+    _authSub = null;
+    _sub?.cancel();
+    _sub = null;
+    _primed = false;
+    _seenIds.clear();
+    _boundUid = null;
     for (final Timer t in _pendingTimers) {
       t.cancel();
     }
@@ -53,10 +92,16 @@ class InAppNotifier {
   static void _onItems(List<AppNotification> items) {
     final BuildContext? context = _ctx;
     if (context == null) return;
+    final DateTime now = DateTime.now();
     final List<AppNotification> fresh = items
         .where((AppNotification n) =>
-            !n.read && !_seenIds.contains(n.id))
+            !n.read &&
+            !_seenIds.contains(n.id) &&
+            !_wasBanneredViaPush(n.id, now))
         .toList();
+    // Prune stale dedupe entries while we're here.
+    _externallyBannered.removeWhere((String _, DateTime t) =>
+        now.difference(t) > const Duration(minutes: 2));
     for (final AppNotification n in items) {
       _seenIds.add(n.id);
     }
@@ -70,6 +115,11 @@ class InAppNotifier {
     if (fresh.isEmpty) return;
     if (!AppPrefs.notificationsEnabled) return;
     _banner(fresh.first);
+  }
+
+  static bool _wasBanneredViaPush(String id, DateTime now) {
+    final DateTime? t = _externallyBannered[id];
+    return t != null && now.difference(t) < const Duration(seconds: 30);
   }
 
   static void _banner(AppNotification n) {

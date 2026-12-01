@@ -61,21 +61,27 @@ class DonationService {
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _col(donorUid).doc(requestId);
-      if ((await ref.get()).exists) {
-        return DonationRecordResult.alreadyRecorded;
-      }
-      await ref.set(<String, dynamic>{
-        'requestId': requestId,
-        'requestTitle': requestTitle,
-        'hospitalName': hospitalName,
-        'bloodType': bloodType,
-        'amount': amount,
-        'city': city,
-        'donorUid': donorUid,
-        'markedByUid': markedByUid,
-        'createdAt': FieldValue.serverTimestamp(),
+      // Atomic create-if-absent: concurrent fulfilments must not both
+      // observe "missing" and return created (which would double-stamp
+      // donorCount/leaderboard/badges for the same donation).
+      return await _db.runTransaction<DonationRecordResult>((
+          Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> snap =
+            await tx.get(ref);
+        if (snap.exists) return DonationRecordResult.alreadyRecorded;
+        tx.set(ref, <String, dynamic>{
+          'requestId': requestId,
+          'requestTitle': requestTitle,
+          'hospitalName': hospitalName,
+          'bloodType': bloodType,
+          'amount': amount,
+          'city': city,
+          'donorUid': donorUid,
+          'markedByUid': markedByUid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return DonationRecordResult.created;
       });
-      return DonationRecordResult.created;
     } catch (e) {
       debugPrint('recordDonation failed: $e');
       return DonationRecordResult.failed;
@@ -104,7 +110,9 @@ class DonationService {
       // random-id doc for pre-migration entries.
       DocumentReference<Map<String, dynamic>>? ref =
           _db.collection('donors').doc(donorUid);
-      if (!(await ref.get()).exists) {
+      DocumentSnapshot<Map<String, dynamic>> donorSnap =
+          await ref.get();
+      if (!donorSnap.exists) {
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
             .where('ownerId', isEqualTo: donorUid)
@@ -112,6 +120,12 @@ class DonationService {
             .get();
         if (snap.docs.isEmpty) return true;
         ref = snap.docs.first.reference;
+        donorSnap = await ref.get();
+      }
+      // Idempotent per (donor, request): a re-stamp for the SAME request
+      // must not bump donationCount again.
+      if (donorSnap.data()?['lastDonationRequestId'] == requestId) {
+        return true;
       }
       await ref.set(<String, dynamic>{
         'lastDonationAt': FieldValue.serverTimestamp(),

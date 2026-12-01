@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../core/constants/assistant_config.dart';
 import '../screens/notification_screen.dart';
 import 'in_app_banner.dart';
+import 'in_app_notifier.dart';
 import 'notification_service.dart';
 
 /// FCM push notifications (issues 12+13).
@@ -146,6 +147,10 @@ class PushService {
             ? title
             : '$title — $body';
     if (text.isEmpty) return;
+    // The same event also arrives via the Firestore notifications stream —
+    // mark it so InAppNotifier doesn't show a second banner.
+    InAppNotifier.noteExternallyBannered(
+        data['notificationId'] as String?);
     InAppBanner.show(
       ctx,
       message: text,

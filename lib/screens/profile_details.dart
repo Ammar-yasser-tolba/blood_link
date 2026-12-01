@@ -75,6 +75,10 @@ class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
           _otherUser = data;
           _loadingOther = false;
         });
+      }).catchError((Object e) {
+        debugPrint('profile_details getUser failed: $e');
+        if (!mounted) return;
+        setState(() => _loadingOther = false);
       });
     }
   }
