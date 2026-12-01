@@ -482,8 +482,8 @@ class AuthService {
             // THIS request — the rules let the request owner delete
             // them only while the request doc still exists (get()
             // check), so this MUST run before the requests are deleted.
-            for (final String col
-                in <String>['pledge_index', 'pledge_cancels']) {
+            for (final String col in <String>[
+                'pledge_index', 'pledge_cancels', 'pledge_counts']) {
               try {
                 final QuerySnapshot<Map<String, dynamic>> mirrors = await db
                     .collection(col)

@@ -77,11 +77,23 @@ service cloud.firestore {
           && listStrElemOk(v, 6, 50) && listStrElemOk(v, 7, 50)
           && listStrElemOk(v, 8, 50) && listStrElemOk(v, 9, 50);
     }
+    // Report photos must be Firebase Storage download URLs under this
+    // project's request_reports/ prefix — arbitrary URLs (tracking
+    // pixels, off-platform images) would render for every viewer of a
+    // world-readable request doc.
+    function reportImgUrlOk(s) {
+      return s is string && s.size() <= 1000 && (
+        s.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/blood-link-5535e\\.firebasestorage\\.app/o/request_reports%2F')
+        || s.matches('^https://storage\\.googleapis\\.com/blood-link-5535e\\.firebasestorage\\.app/request_reports/'));
+    }
+    function reportImgElemOk(list, i) {
+      return list.size() <= i || reportImgUrlOk(list[i]);
+    }
     function reportImgListOk(v) {
       return v is list && v.size() <= 5
-          && listStrElemOk(v, 0, 1000) && listStrElemOk(v, 1, 1000)
-          && listStrElemOk(v, 2, 1000) && listStrElemOk(v, 3, 1000)
-          && listStrElemOk(v, 4, 1000);
+          && reportImgElemOk(v, 0) && reportImgElemOk(v, 1)
+          && reportImgElemOk(v, 2) && reportImgElemOk(v, 3)
+          && reportImgElemOk(v, 4);
     }
 
     // Marker-map value check for convSelfBoundMapOk: 'ts' requires a
@@ -1881,8 +1893,13 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid))
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid)).data.get('countedAt', null) == null;
       allow update: if false;
-      allow delete: if signedIn()
-          && resource.data.userId == request.auth.uid;
+      // Request owner may also remove markers when deleting their
+      // request (verified against the referenced request doc) — same
+      // pattern as pledge_index/pledge_cancels.
+      allow delete: if signedIn() && (
+          resource.data.userId == request.auth.uid
+          || (resource.data.requestId is string
+              && get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.ownerId == request.auth.uid));
     }
 
     // ---- watches (saved searches) -----------------------------------------
@@ -2128,6 +2145,16 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly([
                 'mobile', 'email', 'ownerId'])
             && request.resource.data.ownerId == request.auth.uid
+            // Same type/size caps as the update branch — an
+            // uncapped create let the owner stash oversized junk.
+            && (!('mobile' in request.resource.data)
+                || request.resource.data.mobile == null
+                || (request.resource.data.mobile is string
+                    && request.resource.data.mobile.size() <= 30))
+            && (!('email' in request.resource.data)
+                || request.resource.data.email == null
+                || (request.resource.data.email is string
+                    && request.resource.data.email.size() <= 200))
             && get(/databases/$(database)/documents/volunteers/$(volunteerId)).data.ownerId == request.auth.uid;
         // Re-signup rewrites mobile/email — an existing private doc
         // made that an UPDATE which used to be denied outright, so a

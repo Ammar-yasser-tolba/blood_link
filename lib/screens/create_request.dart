@@ -248,7 +248,12 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       try {
         final Reference ref = FirebaseStorage.instance
             .ref('request_reports/$requestId/${stamp}_$i.jpg');
-        await ref.putFile(File(_reportPhotos[i].path));
+        // Explicit content type — the plugin doesn't reliably send
+        // image/* on Android, and storage.rules rejects anything else.
+        await ref.putFile(
+          File(_reportPhotos[i].path),
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
         urls.add(await ref.getDownloadURL());
       } catch (e) {
         debugPrint('report photo upload failed: $e');

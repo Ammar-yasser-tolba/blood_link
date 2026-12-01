@@ -857,14 +857,18 @@ class ChatService {
       // Block doc + conversation stamp commit in ONE batch — a partial
       // failure can no longer leave the pair blocked in one place only.
       final WriteBatch batch = _db.batch();
-      batch.set(_blocks.doc(_blockDocId(my, otherUserId)),
-          <String, dynamic>{
-            'blockerId': my,
-            'blockedId': otherUserId,
-            'blockedName': otherName,
-            'createdAt': FieldValue.serverTimestamp(),
-          },
-          SetOptions(merge: true));
+      final DocumentReference<Map<String, dynamic>> blockRef =
+          _blocks.doc(_blockDocId(my, otherUserId));
+      // Re-blocking an existing doc is an UPDATE the rules deny — only
+      // write when absent (the block is already in place either way).
+      if (!(await blockRef.get()).exists) {
+        batch.set(blockRef, <String, dynamic>{
+          'blockerId': my,
+          'blockedId': otherUserId,
+          'blockedName': otherName,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
       if ((await convRef.get()).exists) {
         batch.update(convRef, <String, dynamic>{
           'blockedBy.$my': true,

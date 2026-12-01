@@ -494,16 +494,14 @@ class BloodDataProvider extends ChangeNotifier {
           continue;
         }
         try {
-          // Stamp first so a failed notification can never double-send.
-          // NOTE: only 'expiryNudgeSent' is in the owner-update rules
-          // allowlist — writing 'expiryNudgedAt' here used to deny the
-          // whole update, so the stamp never landed and the nudge
-          // retried on every snapshot.
-          await _db.collection('requests').doc(r.id).set(
-              <String, dynamic>{'expiryNudgeSent': true},
-              SetOptions(merge: true));
-          // Written in the user's locale — dynamic bodies can't be
-          // re-translated at display time (t() only maps exact keys).
+          // Notify BEFORE stamping: if the app dies between the two
+          // writes the nudge is retried on next launch (a rare
+          // duplicate beats a permanently lost nudge — the old
+          // stamp-first order could lose it forever). NOTE: only
+          // 'expiryNudgeSent' is in the owner-update rules allowlist —
+          // writing 'expiryNudgedAt' here used to deny the whole
+          // update, so the stamp never landed and the nudge retried
+          // on every snapshot.
           final bool ar = (AppPrefs.language ?? 'en') == 'ar';
           unawaited(NotificationService.notify(
             userId: uid,
@@ -515,6 +513,9 @@ class BloodDataProvider extends ChangeNotifier {
             requestId: r.id,
             requestOwnerId: uid,
           ));
+          await _db.collection('requests').doc(r.id).set(
+              <String, dynamic>{'expiryNudgeSent': true},
+              SetOptions(merge: true));
         } catch (e) {
           debugPrint('expiry nudge failed: $e');
         }
@@ -898,9 +899,11 @@ class BloodDataProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint('deleteRequest pledges read failed: $e');
       }
-      // 2. pledge_index / pledge_cancels mirror docs for each pledger.
+      // 2. pledge_index / pledge_cancels / pledge_counts mirror docs
+      // for each pledger (all share the {requestId}_{uid} doc id).
       for (final String uid in pledgerUids) {
-        for (final String col in <String>['pledge_index', 'pledge_cancels']) {
+        for (final String col in <String>[
+            'pledge_index', 'pledge_cancels', 'pledge_counts']) {
           try {
             await _db.collection(col).doc('${id}_$uid').delete();
           } catch (_) {

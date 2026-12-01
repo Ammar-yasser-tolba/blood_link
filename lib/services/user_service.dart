@@ -652,13 +652,15 @@ class UserService {
     // here is the favourited donor's id and would mis-tag the
     // device-global cache (next launch would reject it, or worse,
     // apply this profile to the donor's own session on this device).
-    await AppPrefs.setProfileCache(
-        provider.profileCacheMap(ownerUid: UserService.uid));
+    // Written only AFTER the uid check — the signed-out rollback below
+    // reverts the provider but can't un-write a stale prefs cache.
     final String? id = UserService.uid;
     if (id == null) {
       provider.toggleFavourite(uid);
       return false;
     }
+    await AppPrefs.setProfileCache(
+        provider.profileCacheMap(ownerUid: UserService.uid));
     try {
       await _col.doc(id).set(<String, dynamic>{
         'favourites': add

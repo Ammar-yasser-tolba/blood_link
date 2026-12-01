@@ -373,7 +373,7 @@ app.post(BASE + '/push', async (req, res) => {
   }
   const body = req.body || {};
   const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
-  const type = typeof body.type === 'string' ? body.type.trim() : 'info';
+  let type = typeof body.type === 'string' ? body.type.trim() : 'info';
   let title = typeof body.title === 'string' ? body.title.trim() : '';
   let text = typeof body.body === 'string' ? body.body.slice(0, 1000) : '';
   // Type whitelist — arbitrary strings would land in client routing.
@@ -432,6 +432,18 @@ app.post(BASE + '/push', async (req, res) => {
         (nd.senderId === callerUid || nd.requestOwnerId === callerUid);
       if (!notifSnap.exists || !related) {
         return res.status(403).json({ error: 'forbidden' });
+      }
+      // Bind routing fields to the verified doc — a caller holding a
+      // real notificationId could otherwise spoof `type` and the
+      // requestId/conversationId deep-link targets in `data`.
+      if (typeof nd.type === 'string' && ALLOWED_TYPES.has(nd.type)) {
+        type = nd.type;
+        data.type = type.slice(0, 50);
+      }
+      for (const key of ['requestId', 'conversationId', 'senderId']) {
+        if (typeof nd[key] === 'string' && nd[key]) {
+          data[key] = String(nd[key]).slice(0, 500);
+        }
       }
       // The notification doc is caller-written but RULES-validated
       // (title/body caps + type bindings), so its text is the trusted
@@ -612,7 +624,7 @@ app.post(BASE + '/account/delete', async (req, res) => {
     // pledge_index/pledge_cancels entry for the deleted requests —
     // "My pledges" would otherwise keep dead rows forever.
     for (const rid of ownedRequestIds) {
-      for (const col of ['pledge_index', 'pledge_cancels']) {
+      for (const col of ['pledge_index', 'pledge_cancels', 'pledge_counts']) {
         try {
           await delQuery(db.collection(col).where('requestId', '==', rid));
         } catch (_) {}

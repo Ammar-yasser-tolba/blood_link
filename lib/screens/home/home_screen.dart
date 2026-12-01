@@ -190,12 +190,19 @@ class _HomeScreenState extends State<HomeScreen>
                                 : () async {
                                     final String gov = selected!;
                                     Navigator.of(context).pop();
-                                    await UserService.updateField(
+                                    // Only persist the device pref
+                                    // when the profile write
+                                    // succeeded — otherwise the two
+                                    // diverge until next launch.
+                                    final bool saved =
+                                        await UserService.updateField(
                                       users,
                                       field: 'city',
                                       value: gov,
                                     );
-                                    await AppPrefs.setCity(gov);
+                                    if (saved) {
+                                      await AppPrefs.setCity(gov);
+                                    }
                                   },
                             child: Text(t(context, 'Save')),
                           ),

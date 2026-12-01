@@ -22,8 +22,11 @@ class AudioPipeline {
   static const int targetBytes = 300 * 1024;
 
   /// Raw-file hard cap; sends above this are refused with a re-record
-  /// prompt (same spirit as [ImageTooLargeException]).
-  static const int hardLimitBytes = 700 * 1024;
+  /// prompt (same spirit as [ImageTooLargeException]). Sized so the
+  /// base64 payload + data-URI prefix stays under the rules'
+  /// 800,000-char `audioBase64` cap — a larger recording could never be
+  /// sent (sendVoiceMessage rejects it with no specific error).
+  static const int hardLimitBytes = 585 * 1024;
 
   /// Data-URI encoding stored in `audioBase64` on the message doc.
   static String toBase64(Uint8List bytes) =>
@@ -40,7 +43,7 @@ class AudioPipeline {
     if (stored == null || stored.isEmpty) return null;
     try {
       final String payload = _payload(stored);
-      // ~956 K base64 chars is the theoretical max for hardLimitBytes
+      // ~799 K base64 chars is the theoretical max for hardLimitBytes
       // (incl. the data-URI prefix); a small margin covers overhead.
       if (payload.length > (hardLimitBytes * 4 / 3).ceil() + 1024) {
         return null;
