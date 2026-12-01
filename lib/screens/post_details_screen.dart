@@ -1400,11 +1400,15 @@ class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
               ),
             ],
             const SizedBox(height: 8),
-            BlButton(
-              label: t(context, 'Cancel pledge'),
-              variant: BlButtonVariant.secondary,
-              onPressed: widget.onCancel,
-            ),
+            // Cancel only makes sense while the request is still open —
+            // on closed/fulfilled/expired requests cancelPledge always
+            // fails and the button just produces an error snackbar.
+            if (widget.request.isOpen && !widget.request.isExpired)
+              BlButton(
+                label: t(context, 'Cancel pledge'),
+                variant: BlButtonVariant.secondary,
+                onPressed: widget.onCancel,
+              ),
           ],
         );
       },

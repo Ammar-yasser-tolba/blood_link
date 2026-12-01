@@ -26,7 +26,6 @@ class BlogScreen extends StatefulWidget {
 
 class _BlogScreenState extends State<BlogScreen> {
   final TextEditingController _searchController = TextEditingController();
-  final FocusNode _searchFocus = FocusNode();
   String _query = '';
   final Debouncer _debouncer = Debouncer();
 
@@ -34,7 +33,6 @@ class _BlogScreenState extends State<BlogScreen> {
   void dispose() {
     _debouncer.dispose();
     _searchController.dispose();
-    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -88,11 +86,16 @@ class _BlogScreenState extends State<BlogScreen> {
                 padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: 20,
                 ),
-                sliver: SliverList(
+                sliver: Builder(
+                  builder: (context) {
+                    // Computed ONCE per build — it was previously invoked
+                    // twice (delegate + childCount) per frame.
+                    final List<BlogArticle> results =
+                        ContentService.searchArticles(_query);
+                    return SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final article =
-                          ContentService.searchArticles(_query)[index];
+                      final article = results[index];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16),
                         child: article.featured
@@ -116,9 +119,10 @@ class _BlogScreenState extends State<BlogScreen> {
                               ),
                       );
                     },
-                    childCount:
-                        ContentService.searchArticles(_query).length,
+                    childCount: results.length,
                   ),
+                    );
+                  },
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),

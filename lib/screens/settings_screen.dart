@@ -356,10 +356,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   String? _governorateLabel() {
-    final String pref = AppPrefs.city?.trim() ?? '';
-    if (pref.isNotEmpty) return pref;
+    // Profile governorate wins — the device-local pref can be stale if
+    // the governorate was changed on another device.
     final String user = context.watch<UserProvider>().user.city?.trim() ?? '';
-    return user.isEmpty ? null : user;
+    if (user.isNotEmpty) return user;
+    final String pref = AppPrefs.city?.trim() ?? '';
+    return pref.isEmpty ? null : pref;
   }
 
   @override

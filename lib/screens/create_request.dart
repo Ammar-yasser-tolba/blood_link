@@ -288,8 +288,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     setState(() => _busy = true);
     if (_isEdit) {
       final String requestId = widget.request!.id ?? '';
-      final List<String> uploaded =
-          await _uploadReportPhotos(requestId);
+      // A missing/empty id would upload to 'request_reports//' — skip
+      // photo upload entirely rather than writing to a garbage path.
+      final List<String> uploaded = requestId.isEmpty
+          ? const <String>[]
+          : await _uploadReportPhotos(requestId);
       final List<String> allUrls =
           <String>[..._existingReportUrls, ...uploaded];
       if (!mounted) return;
@@ -354,9 +357,17 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       final List<String> urls = await _uploadReportPhotos(id);
       if (!mounted) return;
       if (urls.isNotEmpty) {
-        await context
+        final bool attached = await context
             .read<BloodDataProvider>()
             .attachReportImages(id, urls);
+        // The request is already created — a failed attach must not be
+        // silent, or the user believes photos were saved when they weren't.
+        if (!attached && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(t(context,
+                'Request saved, but the report photos could not be attached.')),
+          ));
+        }
       }
     }
     if (!mounted) return;

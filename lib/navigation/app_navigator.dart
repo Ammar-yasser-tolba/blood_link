@@ -45,6 +45,11 @@ abstract final class AppNavigator {
   }
 
   static Future<T?> pushReplacement<T>(BuildContext context, Widget screen) {
+    // Same double-tap guard as push() — bottom-nav and post-login flows
+    // route through here and were firing twice per fast double-tap.
+    if (_isDuplicatePush(screen)) {
+      return Future<T?>.value();
+    }
     return Navigator.of(context).pushReplacement<T, void>(
       MaterialPageRoute<T>(
         settings: _settingsFor(screen),
@@ -55,6 +60,9 @@ abstract final class AppNavigator {
 
   /// Clears the whole stack (used after Login / Sign Up / profile setup).
   static Future<T?> resetTo<T>(BuildContext context, Widget screen) {
+    if (_isDuplicatePush(screen)) {
+      return Future<T?>.value();
+    }
     // Kept as a direct tracker call: pushAndRemoveUntil's
     // didRemove+didPush ordering is fragile, the observer alone could
     // leave a stale entry.

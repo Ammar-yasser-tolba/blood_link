@@ -24,7 +24,9 @@ class TagDetailScreen extends StatefulWidget {
   /// The tag this results list belongs to (shown in the top bar).
   final String tag;
 
-  const TagDetailScreen({super.key, this.onBack, this.tag = '#Oldman'});
+  /// Required — a demo default ('#Oldman') used to leak unrelated
+  /// results to any caller that forgot the argument.
+  const TagDetailScreen({super.key, this.onBack, required this.tag});
 
   @override
   State<TagDetailScreen> createState() => _TagDetailScreenState();

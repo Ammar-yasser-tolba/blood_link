@@ -329,7 +329,9 @@ abstract final class BlTheme {
       bodyLarge: s(16, FontWeight.w400, c.ink, height: 1.5),
       bodyMedium: s(14, FontWeight.w400, c.ink, height: 1.55),
       bodySmall: s(12, FontWeight.w500, c.inkMuted, height: 1.4),
-      labelLarge: s(14, FontWeight.w700, c.onPrimary, height: 1.3),
+      // Base color is ink, NOT onPrimary — labelLarge is reused as a text
+      // style on light surfaces; every colored use overrides via copyWith.
+      labelLarge: s(14, FontWeight.w700, c.ink, height: 1.3),
       labelMedium: s(12, FontWeight.w600, c.ink, height: 1.3),
       labelSmall: s(10.5, FontWeight.w600, c.inkMuted, height: 1.3),
     );

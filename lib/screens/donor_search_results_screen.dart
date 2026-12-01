@@ -50,7 +50,9 @@ class _DonorSearchResultsScreenState
   late final _unreadCountStream = NotificationService.unreadCountStream();
   int _refreshKey = 0;
 
-  String get _query => widget.bloodGroup ?? 'B+';
+  /// Null bloodGroup = all donors — never default to 'B+' (that titled
+  /// an all-donors list "B+ Donors").
+  String? get _query => widget.bloodGroup;
 
   List<BloodRequestModel> _donors(BuildContext context) => context
       .watch<BloodDataProvider>()
@@ -65,7 +67,9 @@ class _DonorSearchResultsScreenState
     final BloodDataProvider data = context.watch<BloodDataProvider>();
     final UserModel user = context.watch<UserProvider>().user;
     final donors = _donors(context);
-    final String heading = '$_query ${t(context, 'Donors')}';
+    final String heading = _query == null
+        ? t(context, 'All donors')
+        : '$_query ${t(context, 'Donors')}';
 
     return Scaffold(
       extendBody: true,
@@ -114,15 +118,18 @@ class _DonorSearchResultsScreenState
                               CrossAxisAlignment.stretch,
                           children: <Widget>[
                             BlSearchBar(
-                              hint: '$_query ${t(context, 'Blood')}',
+                              hint: _query == null
+                                  ? t(context, 'Search donors')
+                                  : '$_query ${t(context, 'Blood')}',
                               onTap: () => AppNavigator.pushReplacement(
                                 context,
                                 SearchScreen(initialQuery: _query),
                               ),
                             ),
                             const SizedBox(height: 20),
-                            Text(
-                              '${t(context, 'Search Result for')} “$_query ${t(context, 'Blood')}”',
+                            if (_query != null)
+                              Text(
+                                '${t(context, 'Search Result for')} “$_query ${t(context, 'Blood')}”',
                               style: Theme.of(context)
                                   .textTheme
                                   .titleSmall

@@ -27,7 +27,15 @@ class SelectCityScreen extends StatelessWidget {
       title: t(context, 'Governorate'),
       options: profileGovernorates,
       confirmLabel: t(context, 'Save'),
-      initialSelection: AppPrefs.city,
+      // Profile governorate is authoritative (Firestore-synced); the
+      // device-local pref is only a fallback — a stale pref used to
+      // preselect a governorate the user had already changed.
+      initialSelection: () {
+        final String profile =
+            context.read<UserProvider>().user.city?.trim() ?? '';
+        if (profile.isNotEmpty) return profile;
+        return AppPrefs.city;
+      }(),
       onConfirm: (String governorate) {
         AppPrefs.setCity(governorate);
         AppPrefs.setCountry(kCountryEgypt);

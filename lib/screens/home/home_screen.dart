@@ -297,7 +297,22 @@ class _HomeScreenState extends State<HomeScreen>
   /// AppPrefs via UserService, then the donors doc via BloodDataProvider.
   /// Both writes are awaited; on failure BOTH are rolled back and the
   /// switch returns to its previous state.
+  /// Re-entry guard: two rapid toggles would interleave the user-doc and
+  /// donors-doc writes and the loser's rollback could restore the WRONG
+  /// previous state, leaving the two docs disagreeing.
+  bool _donateToggleBusy = false;
+
   Future<void> _setDonateAvailability(bool value) async {
+    if (_donateToggleBusy) return;
+    _donateToggleBusy = true;
+    try {
+      await _setDonateAvailabilityInner(value);
+    } finally {
+      _donateToggleBusy = false;
+    }
+  }
+
+  Future<void> _setDonateAvailabilityInner(bool value) async {
     final UserProvider users = context.read<UserProvider>();
     final BloodDataProvider data = context.read<BloodDataProvider>();
     final UserModel u = users.user;
@@ -1220,8 +1235,10 @@ class _ContributionSection extends StatelessWidget {
       ],
       ready
           ? <int>[
-              data.donors.length,
-              data.requests.length,
+              // Same filtered counts the stats row uses — raw list
+              // lengths included unavailable donors and closed requests.
+              data.availableDonorsCount,
+              data.visibleRequests.length,
               data.urgentRequestsCount,
               data.usersCount,
             ]

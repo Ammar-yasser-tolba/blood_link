@@ -29,7 +29,12 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
 
   bool _canDonate(String donor, String recipient) {
     final int recipientIndex = _groups.indexOf(recipient);
-    if (recipientIndex < 0) return false;
+    // Bounds-check BOTH lists — they are separate static lists and a
+    // desync would otherwise throw RangeError instead of answering.
+    if (recipientIndex < 0 ||
+        recipientIndex >= _compatibleDonors.length) {
+      return false;
+    }
     return _compatibleDonors[recipientIndex].contains(donor);
   }
 

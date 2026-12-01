@@ -445,6 +445,7 @@ class AppStrings {
     'Table view': 'عرض جدولي',
     'No matches': 'لا توجد نتائج',
     'Search name': 'ابحث بالاسم',
+    'Search donors': 'ابحث عن متبرعين',
     'Tag': 'وسم',
     'Select group': 'اختر المجموعة',
     'Upload Your Image': 'ارفع صورتك',
@@ -484,6 +485,7 @@ class AppStrings {
     'Donate Blood, Save Lives': 'تبرع بالدم، أنقذ الأرواح',
     'Donate Now': 'تبرع الآن',
     'Donors': 'المتبرعون',
+    'All donors': 'كل المتبرعين',
     'Users': 'المستخدمون',
     'Blood given': 'الدم المتبرع به',
     'Create post': 'إنشاء منشور',
@@ -599,6 +601,8 @@ class AppStrings {
     'Please fill the required fields.': 'يرجى ملء الحقول المطلوبة.',
     'Could not save the request. Try again.':
         'تعذر حفظ الطلب. حاول مرة أخرى.',
+    'Request saved, but the report photos could not be attached.':
+        'تم حفظ الطلب، لكن تعذر إرفاق صور التقارير.',
     'Could not save. Please try again.': 'تعذر الحفظ. حاول مرة أخرى.',
     'Thank you! You are now a blood donor.':
         'شكرًا لك! أصبحت الآن متبرعًا بالدم.',

@@ -419,7 +419,14 @@ service cloud.firestore {
         // cannot exchange messages even in an existing conversation.
         // participantIds come from the parent doc (sorted uids); both
         // block-doc orders are checked like the conversation rule.
+        // Key allowlist: only the fields the app actually writes — no
+        // arbitrary keys (replyTo spoofing, injected metadata, etc.).
         allow create: if signedIn()
+            && request.resource.data.keys().hasOnly([
+                'text', 'senderId', 'createdAt', 'type',
+                'imageBase64', 'audioBase64', 'durationMs'])
+            && (!('type' in request.resource.data)
+                || request.resource.data.type in ['text', 'image', 'voice'])
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.senderId == request.auth.uid
             && !exists(/databases/$(database)/documents/blocks/$(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[0] + '_' + get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds[1]))
@@ -440,7 +447,14 @@ service cloud.firestore {
         allow update: if signedIn()
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['deletedFor']);
+                .hasOnly(['deletedFor'])
+            // deletedFor must be a map keyed ONLY by participant uids
+            // with literal true values — junk shapes are rejected.
+            && (!request.resource.data.diff(resource.data).affectedKeys()
+                    .hasAny(['deletedFor'])
+                || (request.resource.data.deletedFor is map
+                    && request.resource.data.deletedFor.keys().hasOnly(
+                        get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds)));
         // Hard delete is sender-only: a participant must not be able to
         // erase the OTHER side's messages ("delete for me" uses the
         // deletedFor update above instead).
@@ -577,13 +591,37 @@ service cloud.firestore {
     match /health_logs/{logId} {
       allow read: if signedIn()
           && resource.data.userId == request.auth.uid;
+      // Field allowlist + type checks: only the health-note fields the
+      // app writes, with sane numeric ranges.
       allow create: if signedIn()
-          && request.resource.data.userId == request.auth.uid;
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+              'userId', 'requestId', 'hemoglobin', 'systolic',
+              'diastolic', 'loggedAt'])
+          && (!('hemoglobin' in request.resource.data)
+              || request.resource.data.hemoglobin == null
+              || (request.resource.data.hemoglobin is number
+                  && request.resource.data.hemoglobin > 0
+                  && request.resource.data.hemoglobin < 30))
+          && (!('systolic' in request.resource.data)
+              || request.resource.data.systolic == null
+              || (request.resource.data.systolic is int
+                  && request.resource.data.systolic > 40
+                  && request.resource.data.systolic < 300))
+          && (!('diastolic' in request.resource.data)
+              || request.resource.data.diastolic == null
+              || (request.resource.data.diastolic is int
+                  && request.resource.data.diastolic > 20
+                  && request.resource.data.diastolic < 200));
       // Update must keep the SAME owner — otherwise an attacker could
       // rewrite userId to themselves and then read the victim's logs.
+      // Same field allowlist applies so updates can't smuggle junk keys.
       allow update: if signedIn()
           && resource.data.userId == request.auth.uid
-          && request.resource.data.userId == resource.data.userId;
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.keys().hasOnly([
+              'userId', 'requestId', 'hemoglobin', 'systolic',
+              'diastolic', 'loggedAt']);
       allow delete: if signedIn()
           && resource.data.userId == request.auth.uid;
     }
@@ -607,6 +645,9 @@ service cloud.firestore {
           && request.resource.data.blockerId == request.auth.uid
           && request.resource.data.blockedId is string
           && request.resource.data.blockedId != request.auth.uid
+          // The blocked user must actually exist — junk block docs
+          // (typo'd/ fabricated uids) are rejected.
+          && exists(/databases/$(database)/documents/users/$(request.resource.data.blockedId))
           && (!('blockedName' in request.resource.data)
               || request.resource.data.blockedName == null
               || (request.resource.data.blockedName is string

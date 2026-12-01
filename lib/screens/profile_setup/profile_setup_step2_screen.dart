@@ -82,7 +82,8 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
             icon: Icons.calendar_today_outlined,
             value: user.dateOfBirth == null
                 ? null
-                : formatProfileDate(user.dateOfBirth!),
+                : formatDateLocalized(user.dateOfBirth!,
+                    Localizations.localeOf(context).languageCode),
             onTap: () => _pickDate(context),
           ),
           const SizedBox(height: 8),

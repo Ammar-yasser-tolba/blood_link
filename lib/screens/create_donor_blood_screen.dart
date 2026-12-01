@@ -54,6 +54,15 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
     return null;
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Hydrate the schedule OUTSIDE build — mutating _days/_from/_to
+    // during build is a side-effect, and this refires each time the
+    // watched BloodDataProvider emits (donors stream arrival).
+    _ensureScheduleLoaded(context);
+  }
+
   void _ensureScheduleLoaded(BuildContext context) {
     if (_scheduleLoaded) return;
     final DonorModel? d = _ownDonor(context);
@@ -280,7 +289,10 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
   /// F17: day-of-week chips + optional from/to time window. Empty days
   /// means "every day"; empty times mean "all day".
   Widget _buildScheduleSection(BuildContext context) {
-    _ensureScheduleLoaded(context);
+    // Watch (not read) so didChangeDependencies refires when the donors
+    // stream delivers the doc — the schedule hydrates without a
+    // build-time mutation.
+    context.watch<BloodDataProvider>();
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     return BlCard(

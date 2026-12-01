@@ -116,8 +116,14 @@ class LeaderboardService {
       final List<LeaderboardEntry> entries = snap.docs
           .map(LeaderboardEntry.fromDoc)
           .toList(growable: false);
-      entries.sort((LeaderboardEntry a, LeaderboardEntry b) =>
-          b.count.compareTo(a.count));
+      // Deterministic tie-break: equal counts must not flap order
+      // between stream emissions — fall back to name, then uid.
+      entries.sort((LeaderboardEntry a, LeaderboardEntry b) {
+        final int byCount = b.count.compareTo(a.count);
+        if (byCount != 0) return byCount;
+        final int byName = a.name.compareTo(b.name);
+        return byName != 0 ? byName : a.uid.compareTo(b.uid);
+      });
       return entries.take(100).toList(growable: false);
     });
   }

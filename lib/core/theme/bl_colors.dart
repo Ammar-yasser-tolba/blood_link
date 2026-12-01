@@ -218,8 +218,59 @@ class BlColors extends ThemeExtension<BlColors> {
   @override
   BlColors copyWith() => this;
 
+  static Color _c(Color a, Color b, double t) =>
+      Color.lerp(a, b, t) ?? a;
+
   @override
-  BlColors lerp(BlColors? other, double t) => this;
+  BlColors lerp(BlColors? other, double t) {
+    if (other == null) return this;
+    return BlColors(
+      crimson: _c(crimson, other.crimson, t),
+      oxblood: _c(oxblood, other.oxblood, t),
+      amber: _c(amber, other.amber, t),
+      teal: _c(teal, other.teal, t),
+      blush: _c(blush, other.blush, t),
+      danger: _c(danger, other.danger, t),
+      background: _c(background, other.background, t),
+      surface: _c(surface, other.surface, t),
+      surfaceAlt: _c(surfaceAlt, other.surfaceAlt, t),
+      field: _c(field, other.field, t),
+      fieldBorder: _c(fieldBorder, other.fieldBorder, t),
+      ink: _c(ink, other.ink, t),
+      inkMuted: _c(inkMuted, other.inkMuted, t),
+      hint: _c(hint, other.hint, t),
+      divider: _c(divider, other.divider, t),
+      badgeUrgentBg: _c(badgeUrgentBg, other.badgeUrgentBg, t),
+      badgeUrgentFg: _c(badgeUrgentFg, other.badgeUrgentFg, t),
+      badgeOpenBg: _c(badgeOpenBg, other.badgeOpenBg, t),
+      badgeOpenFg: _c(badgeOpenFg, other.badgeOpenFg, t),
+      badgeVerifiedBg: _c(badgeVerifiedBg, other.badgeVerifiedBg, t),
+      badgeVerifiedFg: _c(badgeVerifiedFg, other.badgeVerifiedFg, t),
+      badgeExpiredBg: _c(badgeExpiredBg, other.badgeExpiredBg, t),
+      badgeExpiredFg: _c(badgeExpiredFg, other.badgeExpiredFg, t),
+      badgeInfoBg: _c(badgeInfoBg, other.badgeInfoBg, t),
+      badgeInfoFg: _c(badgeInfoFg, other.badgeInfoFg, t),
+      scrim: _c(scrim, other.scrim, t),
+      imageScrim: _c(imageScrim, other.imageScrim, t),
+      overlay: _c(overlay, other.overlay, t),
+      onOverlay: _c(onOverlay, other.onOverlay, t),
+      success: _c(success, other.success, t),
+      bubbleIncoming: _c(bubbleIncoming, other.bubbleIncoming, t),
+      bubbleOutgoing: _c(bubbleOutgoing, other.bubbleOutgoing, t),
+      onPrimary: _c(onPrimary, other.onPrimary, t),
+      primarySoft: _c(primarySoft, other.primarySoft, t),
+      primarySoftFg: _c(primarySoftFg, other.primarySoftFg, t),
+      avatarFallback: _c(avatarFallback, other.avatarFallback, t),
+      navActive: _c(navActive, other.navActive, t),
+      navInactive: _c(navInactive, other.navInactive, t),
+      shadow: _c(shadow, other.shadow, t),
+      splashTop: _c(splashTop, other.splashTop, t),
+      splashBottom: _c(splashBottom, other.splashBottom, t),
+      splashBadge: _c(splashBadge, other.splashBadge, t),
+      splashTitle: _c(splashTitle, other.splashTitle, t),
+      splashMuted: _c(splashMuted, other.splashMuted, t),
+    );
+  }
 }
 
 /// Shorthand accessor: `context.bl.crimson`.

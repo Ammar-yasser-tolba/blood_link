@@ -198,7 +198,7 @@ class DirectoryService {
     for (final g in _governorates) {
       if (governorate != null &&
           governorate.isNotEmpty &&
-          g.gov != governorate) {
+          !g.gov.toLowerCase().startsWith(governorate.trim().toLowerCase())) {
         continue;
       }
       out.addAll(<DirectoryListingModel>[
@@ -263,7 +263,7 @@ class DirectoryService {
     for (final g in _governorates) {
       if (governorate != null &&
           governorate.isNotEmpty &&
-          g.gov != governorate) {
+          !g.gov.toLowerCase().startsWith(governorate.trim().toLowerCase())) {
         continue;
       }
       out.add(_mohBank(g.gov, _orgAssets[i % _orgAssets.length]));
@@ -304,7 +304,7 @@ class DirectoryService {
     for (final g in _governorates) {
       if (governorate != null &&
           governorate.isNotEmpty &&
-          g.gov != governorate) {
+          !g.gov.toLowerCase().startsWith(governorate.trim().toLowerCase())) {
         continue;
       }
       var j = 0;
@@ -330,6 +330,13 @@ class DirectoryService {
     final List<int>? days = item.openWeekdays;
     if (days != null && !days.contains(weekday)) return false;
     final int minutes = t.hour * 60 + t.minute;
-    return minutes >= item.opensAtMinute! && minutes < item.closesAtMinute!;
+    final int open = item.opensAtMinute!;
+    final int close = item.closesAtMinute!;
+    if (close <= open) {
+      // Overnight window (e.g. 22:00–06:00) wraps midnight — the old
+      // check marked these places "Closed" for the entire evening.
+      return minutes >= open || minutes < close;
+    }
+    return minutes >= open && minutes < close;
   }
 }

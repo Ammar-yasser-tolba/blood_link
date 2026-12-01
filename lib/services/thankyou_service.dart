@@ -69,21 +69,25 @@ class ThankYouService {
       return false;
     }
     try {
-      // Create-only: the deterministic doc id means a second call would
-      // otherwise look like a successful overwrite. A repeat is a no-op.
+      // Transactional create-only: the deterministic doc id means a
+      // second call is a no-op, and the tx retries on contention so a
+      // concurrent auto-thank-you cannot overwrite a custom owner note
+      // (or vice versa) in the check-then-set gap.
       final DocumentReference<Map<String, dynamic>> ref = _db
           .collection('thank_yous')
           .doc(docId(requestId, pledge.uid));
-      if ((await ref.get()).exists) return true;
-      await ref.set(<String, dynamic>{
-        'requestId': requestId,
-        'requestTitle': request.title,
-        'donorUid': pledge.uid,
-        'donorName': pledge.name,
-        'donorAvatarUrl': pledge.avatarUrl,
-        'message': message.trim(),
-        'ownerId': ownerId,
-        'createdAt': FieldValue.serverTimestamp(),
+      await _db.runTransaction<void>((Transaction tx) async {
+        if ((await tx.get(ref)).exists) return;
+        tx.set(ref, <String, dynamic>{
+          'requestId': requestId,
+          'requestTitle': request.title,
+          'donorUid': pledge.uid,
+          'donorName': pledge.name,
+          'donorAvatarUrl': pledge.avatarUrl,
+          'message': message.trim(),
+          'ownerId': ownerId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       });
       return true;
     } catch (e) {

@@ -50,9 +50,17 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
     // synced, identical on every device); AppPrefs is only a fallback.
     final String? profileCity =
         context.read<UserProvider>().user.city?.trim();
+    String fallback = AppPrefs.city ?? '';
+    // A stale non-governorate prefs value (e.g. a free-text city) would
+    // leave the dropdown with no matching option and silently filter to
+    // an empty list — only accept real governorate names.
+    if (fallback.isNotEmpty &&
+        !profileGovernorates.contains(fallback)) {
+      fallback = '';
+    }
     _city = (profileCity != null && profileCity.isNotEmpty)
         ? profileCity
-        : (AppPrefs.city ?? '');
+        : fallback;
   }
 
   /// Governorate scope picker: "All governorates" or one governorate.
