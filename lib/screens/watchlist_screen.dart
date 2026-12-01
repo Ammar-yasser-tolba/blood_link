@@ -94,8 +94,13 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                 child: Text(t(dialogContext, 'Cancel')),
               ),
               TextButton(
-                onPressed: () =>
-                    Navigator.of(dialogContext).pop(true),
+                // A watch with no filters matches EVERY request —
+                // notification spam. Require at least one criterion.
+                onPressed: (bloodGroup == null &&
+                        governorate == null &&
+                        !urgentOnly)
+                    ? null
+                    : () => Navigator.of(dialogContext).pop(true),
                 child: Text(t(dialogContext, 'Save')),
               ),
             ],

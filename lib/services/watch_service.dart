@@ -184,6 +184,10 @@ class WatchService {
           type: 'watch',
           title: 'Saved search match',
           body: 'New request matching your watch: "$title"',
+          // senderId enables the recipient-blocked-sender check in
+          // NotificationService.notify — watchers who blocked the
+          // requester must not be notified.
+          senderId: requestOwnerId,
           requestId: requestId,
           requestOwnerId: requestOwnerId,
         ));

@@ -273,6 +273,24 @@ class NotificationService {
     try {
       final QuerySnapshot<Map<String, dynamic>> users =
           await _db.collection('users').get();
+      // Users who BLOCKED the requester must not be notified — one
+      // indexed query instead of a per-recipient block doc read.
+      final Set<String> requesterBlockers = <String>{};
+      if (requestOwnerId != null && requestOwnerId.isNotEmpty) {
+        try {
+          final QuerySnapshot<Map<String, dynamic>> blockDocs = await _db
+              .collection('blocks')
+              .where('blockedId', isEqualTo: requestOwnerId)
+              .get();
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> b
+              in blockDocs.docs) {
+            final String? blocker = b.data()['blockerId'] as String?;
+            if (blocker != null) requesterBlockers.add(blocker);
+          }
+        } catch (e) {
+          debugPrint('block lookup for broadcast failed: $e');
+        }
+      }
       WriteBatch batch = _db.batch();
       int pending = 0;
       // Push fan-out mirrors the in-app writes below — same recipients,
@@ -282,6 +300,7 @@ class NotificationService {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in users.docs) {
         if (doc.id == excludeUid) continue;
+        if (requesterBlockers.contains(doc.id)) continue;
         final String userCity =
             ((doc.data()['city'] as String?) ?? '').trim().toLowerCase();
         if (userCity != gov) continue;

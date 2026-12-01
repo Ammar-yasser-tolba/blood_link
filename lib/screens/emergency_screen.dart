@@ -125,8 +125,20 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   }
 
   Future<void> _saveEmergencyContact() async {
-    final String phone = _contactController.text.trim();
+    // Sanitize to a dialable number: digits with an optional leading +.
+    // The value is passed to the dialer and embedded in the QR payload,
+    // so arbitrary text must never be stored.
+    String phone = _contactController.text.trim();
     if (phone.isEmpty) return;
+    final bool hasPlus = phone.startsWith('+');
+    final String digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 6 || digits.length > 15) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t(context, 'Enter a valid phone number.'))),
+      );
+      return;
+    }
+    phone = '${hasPlus ? '+' : ''}$digits';
     setState(() => _savingContact = true);
     final UserProvider users = context.read<UserProvider>();
     final bool ok = await UserService.updateField(
