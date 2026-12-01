@@ -113,7 +113,10 @@ service cloud.firestore {
             && request.resource.data.donorUid == uid
             && request.resource.data.markedByUid == request.auth.uid
             && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
-            && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
+            && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
+            // The donor must actually have PLEDGED on this request —
+            // otherwise fulfilments can be fabricated for arbitrary uids.
+            && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(uid));
         // Account deletion: the donor may delete their OWN donation
         // records (updates stay denied — records are immutable).
         allow update: if false;
@@ -505,7 +508,10 @@ service cloud.firestore {
           && request.resource.data.stars >= 1
           && request.resource.data.stars <= 5
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
+          // The rated donor must have pledged on this request.
+          && request.resource.data.donorUid is string
+          && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.donorUid));
       // Account deletion: the rated donor may rewrite ONLY their display
       // name — and only to the fixed 'Deleted user' value.
       allow update: if signedIn()
@@ -696,7 +702,10 @@ service cloud.firestore {
       allow create: if signedIn()
           && request.resource.data.ownerId == request.auth.uid
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
+          && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
+          // Thank-yous may only target a real pledger on that request.
+          && request.resource.data.donorUid is string
+          && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.donorUid));
       // Account deletion: the thanked donor may rewrite ONLY their display
       // name — and only to the fixed 'Deleted user' value; message and
       // every other field stay immutable.
@@ -772,6 +781,17 @@ service cloud.firestore {
         allow update, delete: if false;
       }
       allow update, delete: if false;
+    }
+
+    // ---- own-message escape hatch ----------------------------------------
+    // collectionGroup('messages') queries cannot prove per-parent
+    // participation, so the conversations-scoped rules above reject them.
+    // This recursive match grants read/delete ONLY on messages the caller
+    // sent — enough for account deletion to purge a user's own messages
+    // everywhere without exposing anyone else's.
+    match /{path=**}/messages/{messageId} {
+      allow read, delete: if signedIn()
+          && resource.data.senderId == request.auth.uid;
     }
 
     // ---- internal settings -------------------------------------------------
