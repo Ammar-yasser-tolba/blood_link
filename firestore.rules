@@ -85,11 +85,16 @@ service cloud.firestore {
       // isAdmin is console-managed only: a user may create their doc
       // WITHOUT the flag and may never add/change/remove it client-side.
       allow create: if isSelf(uid)
-          && request.resource.data.get('isAdmin', false) == false;
+          && request.resource.data.get('isAdmin', false) == false
+          && (!('invitedCount' in request.resource.data)
+              || request.resource.data.invitedCount == 0);
       allow delete: if isSelf(uid);
       allow update: if (isSelf(uid)
+          // Self-edits may touch anything EXCEPT admin flag and the
+          // referral counter (invitedCount only grows via the +1 branch
+          // when someone else redeems this user's invite code).
           && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['isAdmin'])) || (
+              .hasAny(['isAdmin', 'invitedCount'])) || (
           // Referral program (F16): anyone may bump ONLY invitedCount by
           // exactly +1 (and touch updatedAt) — used when a new account
           // redeems their invite code.
@@ -194,8 +199,13 @@ service cloud.firestore {
           && (!('reportImageUrls' in request.resource.data)
               || (request.resource.data.reportImageUrls is list
                   && request.resource.data.reportImageUrls.size() <= 5));
+      // The owner may edit content/lifecycle fields but can NEVER rewrite
+      // ownership, creation time, or the pledge counter (pledgedUnits is
+      // only writable through pledgeCountUpdate by pledgers).
       allow update: if signedIn() && (
-          resource.data.ownerId == request.auth.uid
+          (resource.data.ownerId == request.auth.uid
+              && !request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['ownerId', 'createdAt', 'pledgedUnits']))
           || pledgeCountUpdate(requestId));
       allow delete: if signedIn()
           && resource.data.ownerId == request.auth.uid;
@@ -209,6 +219,8 @@ service cloud.firestore {
             && pledgeId == request.auth.uid
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.status == 'pending'
+            // A requester may never pledge on their own request.
+            && get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId != request.auth.uid
             && get(/databases/$(database)/documents/requests/$(requestId)).data.status == 'open';
         // T5: narrow updates only — the pledger toggles onMyWay fields,
         // the request owner stamps arrival fields. Nothing else.
@@ -296,6 +308,11 @@ service cloud.firestore {
               && request.resource.data.donationCount
                   == resource.data.get('donationCount', 0) + 1
               && request.resource.data.verifiedDonor == true
+              // Anti-replay: each stamp must reference a DIFFERENT
+              // request than the last one recorded — the same request
+              // cannot be counted twice in a row.
+              && request.resource.data.lastDonationRequestId
+                  != resource.data.get('lastDonationRequestId', '')
               && donationStampVerified(resource.data.ownerId,
                   request.resource.data.get('lastDonationRequestId', '')))
           // T2 rating aggregate: same idea — bound to a real rating doc
@@ -312,6 +329,9 @@ service cloud.firestore {
               && request.resource.data.ratingCount is int
               && request.resource.data.ratingCount
                   == resource.data.get('ratingCount', 0) + 1
+              // Anti-replay: same guard as the donation stamp.
+              && request.resource.data.lastRatingRequestId
+                  != resource.data.get('lastRatingRequestId', '')
               && ratingStampVerified(resource.data.ownerId,
                   request.resource.data.get('lastRatingRequestId', ''))));
       allow delete: if signedIn()
@@ -396,7 +416,11 @@ service cloud.firestore {
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
             && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['deletedFor']);
+        // Hard delete is sender-only: a participant must not be able to
+        // erase the OTHER side's messages ("delete for me" uses the
+        // deletedFor update above instead).
         allow delete: if signedIn()
+            && resource.data.senderId == request.auth.uid
             && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
       }
     }
@@ -455,10 +479,16 @@ service cloud.firestore {
                       is string
                   && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
                       == request.auth.uid));
-      allow update, delete: if signedIn() && (
-          resource.data.userId == request.auth.uid
-          || resource.data.requestOwnerId == request.auth.uid
-      );
+      // Only the recipient may mark notifications read — and only the
+      // `read` flag may change. The request owner keeps delete rights
+      // for cleanup but can no longer rewrite notification content.
+      allow update: if signedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['read']);
+      allow delete: if signedIn()
+          && (resource.data.userId == request.auth.uid
+              || resource.data.requestOwnerId == request.auth.uid);
     }
 
     // ---- donor ratings (T2) ----------------------------------------------
@@ -477,11 +507,12 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
       // Account deletion: the rated donor may rewrite ONLY their display
-      // name to 'Deleted user' — every other field stays immutable.
+      // name — and only to the fixed 'Deleted user' value.
       allow update: if signedIn()
           && resource.data.donorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['donorName']);
+              .hasOnly(['donorName'])
+          && request.resource.data.donorName == 'Deleted user';
       allow delete: if false;
     }
 
@@ -492,7 +523,15 @@ service cloud.firestore {
     match /bookings/{bookingId} {
       allow read: if signedIn();
       allow create: if signedIn()
-          && request.resource.data.userId == request.auth.uid;
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.bankId is string
+          && request.resource.data.bankId.size() <= 100
+          && (!('date' in request.resource.data)
+              || (request.resource.data.date is string
+                  && request.resource.data.date.size() <= 20))
+          && (!('slot' in request.resource.data)
+              || (request.resource.data.slot is string
+                  && request.resource.data.slot.size() <= 50));
       allow update: if false;
       allow delete: if signedIn()
           && resource.data.userId == request.auth.uid;
@@ -632,14 +671,19 @@ service cloud.firestore {
               && request.resource.data.count
                   == resource.data.get('count', 0) + 1
               && request.resource.data.requestId is string
+              // Anti-replay: the same request cannot bump the counter
+              // twice — each +1 must cite a different requestId.
+              && request.resource.data.requestId
+                  != resource.data.get('requestId', '')
               && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled'
               && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
               && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.uid)))
           // Account deletion: the donor may rewrite ONLY their display
-          // name to 'Deleted user'.
+          // name — and only to the fixed 'Deleted user' value.
           || (resource.data.uid == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys()
-                  .hasOnly(['name'])));
+                  .hasOnly(['name'])
+              && request.resource.data.name == 'Deleted user'));
       allow delete: if false;
     }
 
@@ -654,12 +698,13 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId == request.auth.uid
           && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.status == 'fulfilled';
       // Account deletion: the thanked donor may rewrite ONLY their display
-      // name to 'Deleted user' — message and every other field stay
-      // immutable.
+      // name — and only to the fixed 'Deleted user' value; message and
+      // every other field stay immutable.
       allow update: if signedIn()
           && resource.data.donorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['donorName']);
+              .hasOnly(['donorName'])
+          && request.resource.data.donorName == 'Deleted user';
       allow delete: if false;
     }
 
@@ -697,7 +742,27 @@ service cloud.firestore {
     match /volunteers/{volunteerId} {
       allow read: if signedIn();
       allow create: if signedIn()
-          && request.resource.data.ownerId == request.auth.uid;
+          && request.resource.data.ownerId == request.auth.uid
+          // Field allowlist: PII (mobile/email) must never land on the
+          // public volunteer doc — it belongs in the private subcollection.
+          && request.resource.data.keys().hasOnly([
+              'name', 'city', 'country', 'bloodGroup', 'notes',
+              'ownerId', 'createdAt'])
+          && (!('name' in request.resource.data)
+              || (request.resource.data.name is string
+                  && request.resource.data.name.size() <= 100))
+          && (!('city' in request.resource.data)
+              || (request.resource.data.city is string
+                  && request.resource.data.city.size() <= 100))
+          && (!('country' in request.resource.data)
+              || (request.resource.data.country is string
+                  && request.resource.data.country.size() <= 100))
+          && (!('bloodGroup' in request.resource.data)
+              || (request.resource.data.bloodGroup is string
+                  && request.resource.data.bloodGroup.size() <= 10))
+          && (!('notes' in request.resource.data)
+              || (request.resource.data.notes is string
+                  && request.resource.data.notes.size() <= 1000));
       match /private/{docId} {
         allow read: if signedIn()
             && get(/databases/$(database)/documents/volunteers/$(volunteerId)).data.ownerId == request.auth.uid;

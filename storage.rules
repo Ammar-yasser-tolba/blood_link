@@ -11,13 +11,13 @@ service firebase.storage {
           && request.auth.uid == uid;
     }
 
-    // Chat images: currently UNUSED by the app — chat images are base64 in
-    // Firestore message docs. This path exists only for legacy data, kept
-    // create-only so nothing can be overwritten or deleted.
+    // Chat images: UNUSED by the app — chat images are base64 in
+    // Firestore message docs. This path exists only for legacy reads;
+    // create is denied entirely so no signed-in user can abuse Storage
+    // for arbitrary file hosting.
     match /conversations/{conversationId}/{allPaths=**} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if false;
+      allow create, update, delete: if false;
     }
 
     // Request report photos live under request_reports/{requestId}/ and
