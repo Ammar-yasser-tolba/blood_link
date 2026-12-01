@@ -493,8 +493,24 @@ app.post(BASE + '/account/delete', async (req, res) => {
       ['notifications', 'requestOwnerId'],
       ['blocks', 'blockerId'],
       ['blocks', 'blockedId'],
+      ['reports', 'reporterId'],
     ]) {
       await delWhere(col, field);
+    }
+    // Reports FILED AGAINST the user stay for moderation, but the
+    // stored display name is PII — anonymize it like ratings/thank-yous.
+    {
+      const r = await db
+        .collection('reports')
+        .where('reportedId', '==', uid)
+        .get();
+      for (let i = 0; i < r.docs.length; i += 400) {
+        const batch = db.batch();
+        r.docs.slice(i, i + 400).forEach((d) =>
+          batch.update(d.ref, { reportedName: 'Deleted user' }),
+        );
+        await batch.commit();
+      }
     }
     // Own chat messages everywhere (collectionGroup), plus pledges the
     // user made on other people's requests.

@@ -684,7 +684,7 @@ class ChatService {
     if (myUid == null ||
         conversationId.isEmpty ||
         audioData.isEmpty ||
-        audioData.length > 1000000 ||
+        audioData.length > 800000 ||
         durationMs > 60000) {
       return false;
     }

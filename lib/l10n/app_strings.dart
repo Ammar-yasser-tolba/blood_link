@@ -524,7 +524,9 @@ class AppStrings {
     'urgent requests open': 'طلبات عاجلة مفتوحة',
     'requests near': 'طلبًا قرب',
     'donors found': 'متبرعًا',
-    'results for': 'نتيجة لـ',
+    // Plural-safe: used as "<count> نتائج لـ" — the singular 'نتيجة'
+    // was wrong for every count > 1.
+    'results for': 'نتائج لـ',
     'REQUESTS': 'الطلبات',
     'DONORS': 'المتبرعون',
     'Blood requests': 'طلبات الدم',

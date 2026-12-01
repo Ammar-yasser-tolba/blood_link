@@ -448,12 +448,16 @@ class BloodDataProvider extends ChangeNotifier {
                 'expiryNudgedAt': FieldValue.serverTimestamp(),
               },
               SetOptions(merge: true));
+          // Written in the user's locale — dynamic bodies can't be
+          // re-translated at display time (t() only maps exact keys).
+          final bool ar = (AppPrefs.language ?? 'en') == 'ar';
           unawaited(NotificationService.notify(
             userId: uid,
             type: 'expiry',
-            title: 'Request past its date',
-            body:
-                '"${r.title}" passed its needed-by date — close it or mark it fulfilled.',
+            title: ar ? 'طلبك تجاوز موعده' : 'Request past its date',
+            body: ar
+                ? '"${r.title}" تجاوز موعد التبرع المحدد — أغلقه أو حدده كمكتمل.'
+                : '"${r.title}" passed its needed-by date — close it or mark it fulfilled.',
             requestId: r.id,
             requestOwnerId: uid,
           ));

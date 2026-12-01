@@ -148,13 +148,12 @@ class WeeklyDigestService {
       city: user.city,
       bloodGroup: user.bloodGroup,
     );
-    // Mark shown even when everything is zero — the digest is weekly,
-    // not per-event.
-    await AppPrefs.setRawString(_prefKey, key);
     if (!context.mounted) return;
     if (stats.requests == 0 &&
         stats.pledges == 0 &&
         stats.donations == 0) {
+      // Still mark the week — the digest is weekly, not per-event.
+      await AppPrefs.setRawString(_prefKey, key);
       return;
     }
 
@@ -196,6 +195,10 @@ class WeeklyDigestService {
         ],
       ),
     );
+    // Mark the week AFTER the dialog actually displayed — stamping
+    // before showDialog meant a crash in between skipped the digest
+    // for the whole week.
+    await AppPrefs.setRawString(_prefKey, key);
     } finally {
       _showing = false;
     }

@@ -20,10 +20,20 @@ abstract final class AppNavigator {
   static DateTime _lastPushAt = DateTime.fromMillisecondsSinceEpoch(0);
   static Widget? _lastPushScreen;
 
-  static bool _isDuplicatePush(Widget screen) {
+  static bool _isDuplicatePush(BuildContext context, Widget screen) {
     final DateTime now = DateTime.now();
-    final bool dup = identical(screen, _lastPushScreen) &&
+    final bool inWindow =
         now.difference(_lastPushAt) < const Duration(milliseconds: 500);
+    // identical() only catches const-canonicalized instances — two
+    // separately-built `FooScreen()` pushes escape it. Also dedupe when
+    // the TOP route is already this screen type inside the window
+    // (the classic double-tap case); pushes of the same TYPE with
+    // different arguments from a different top route still go through.
+    final String typeName = screen.runtimeType.toString();
+    final Route<dynamic>? top = ModalRoute.of(context);
+    final bool dup = inWindow &&
+        (identical(screen, _lastPushScreen) ||
+            top?.settings.name == typeName);
     if (!dup) {
       _lastPushScreen = screen;
       _lastPushAt = now;
@@ -35,7 +45,7 @@ abstract final class AppNavigator {
       RouteSettings(name: screen.runtimeType.toString());
 
   static Future<T?> push<T>(BuildContext context, Widget screen) {
-    if (_isDuplicatePush(screen)) {
+    if (_isDuplicatePush(context, screen)) {
       return Future<T?>.value();
     }
     return Navigator.of(context).push<T>(MaterialPageRoute<T>(
@@ -47,7 +57,7 @@ abstract final class AppNavigator {
   static Future<T?> pushReplacement<T>(BuildContext context, Widget screen) {
     // Same double-tap guard as push() — bottom-nav and post-login flows
     // route through here and were firing twice per fast double-tap.
-    if (_isDuplicatePush(screen)) {
+    if (_isDuplicatePush(context, screen)) {
       return Future<T?>.value();
     }
     return Navigator.of(context).pushReplacement<T, void>(
@@ -60,7 +70,7 @@ abstract final class AppNavigator {
 
   /// Clears the whole stack (used after Login / Sign Up / profile setup).
   static Future<T?> resetTo<T>(BuildContext context, Widget screen) {
-    if (_isDuplicatePush(screen)) {
+    if (_isDuplicatePush(context, screen)) {
       return Future<T?>.value();
     }
     // Kept as a direct tracker call: pushAndRemoveUntil's
