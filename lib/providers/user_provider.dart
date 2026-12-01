@@ -204,13 +204,16 @@ class UserProvider extends ChangeNotifier {
       for (final MapEntry<String, Object?> e in fields.entries) {
         updateProfileField(e.key, e.value);
       }
-      if (clearFields.isNotEmpty) {
+      // Filter FIRST: non-clearable keys (name, email, favourites…)
+      // must not bump _mutationVersion or replace _user — an empty
+      // effective set used to spuriously trip the stale-apply guard in
+      // loadCurrentUser and silently discard an in-flight refresh.
+      final Set<String> effectiveClears = clearFields
+          .where(clearableProfileFields.contains)
+          .toSet();
+      if (effectiveClears.isNotEmpty) {
         _mutationVersion++;
-        _user = _user.copyWith(
-          clearFields: clearFields
-              .where(clearableProfileFields.contains)
-              .toSet(),
-        );
+        _user = _user.copyWith(clearFields: effectiveClears);
       }
     } finally {
       _notifyDepth--;

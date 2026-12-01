@@ -207,40 +207,36 @@ class BookingService {
     final String? uid = _myUid;
     if (uid == null || bookingId.isEmpty) return false;
     try {
-      // Client-side ownership check first: deleting someone else's
-      // booking used to rely solely on the rules rejection (and the
-      // error path looked identical to a network failure).
-      final DocumentSnapshot<Map<String, dynamic>> doc =
-          await _col.doc(bookingId).get();
-      if (!doc.exists || doc.data()?['userId'] != uid) return false;
-      await _col.doc(bookingId).delete();
-      // Best-effort demand-counter decrement — a drifted counter only
-      // skews the "bookings this day" hint, never blocks the cancel.
-      final String? bankId = doc.data()?['bankId'] as String?;
-      final String? day = doc.data()?['date'] as String?;
-      if (bankId != null && day != null && day.isNotEmpty) {
-        try {
-          // Only decrement an existing positive count — increment(-1) on
-          // a missing doc (booking predates the counter, or drift) would
-          // create count: -1 and show negative demand.
+      // One transaction: verify ownership, delete the booking AND
+      // decrement the day counter atomically — the old delete-then-
+      // decrement pair could leave the counter drifted high when the
+      // second write failed, and a crash between them lost the pairing.
+      return await _db.runTransaction<bool>((Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> doc =
+            await tx.get(_col.doc(bookingId));
+        if (!doc.exists || doc.data()?['userId'] != uid) return false;
+        tx.delete(_col.doc(bookingId));
+        final String? bankId = doc.data()?['bankId'] as String?;
+        final String? day = doc.data()?['date'] as String?;
+        if (bankId != null && day != null && day.isNotEmpty) {
           final DocumentReference<Map<String, dynamic>> countRef = _db
               .collection('booking_counts')
               .doc('${bankId}_$day');
           final DocumentSnapshot<Map<String, dynamic>> countSnap =
-              await countRef.get();
+              await tx.get(countRef);
           final int count =
               (countSnap.data()?['count'] as num?)?.toInt() ?? 0;
+          // Only decrement an existing positive count — increment(-1)
+          // on a missing doc would create count: -1 (negative demand).
           if (countSnap.exists && count > 0) {
-            await countRef.set(<String, dynamic>{
+            tx.set(countRef, <String, dynamic>{
               'count': FieldValue.increment(-1),
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
           }
-        } catch (e) {
-          debugPrint('booking count decrement failed: $e');
         }
-      }
-      return true;
+        return true;
+      });
     } catch (e) {
       debugPrint('cancel booking failed: $e');
       return false;

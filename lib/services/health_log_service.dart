@@ -75,8 +75,11 @@ class HealthLogService {
                 : null);
   }
 
-  /// Saves (or updates) the health note for a donation. At least one
-  /// value must be provided; blanks are stored as null.
+  /// Saves (or updates) the health note for a donation. The three
+  /// values form a COMPLETE form state: a null value clears that field
+  /// (explicit null is written so re-saving without a value actually
+  /// removes the old reading — merge:true used to silently keep it).
+  /// At least one value must be non-null.
   static Future<bool> log({
     required String requestId,
     double? hemoglobin,
@@ -100,17 +103,17 @@ class HealthLogService {
       return false;
     }
     try {
-      // merge:true treats an explicit null as a VALUE — writing null for
-      // an unprovided field would erase previously logged vitals. Only
-      // include fields the caller actually supplied.
+      // Write ALL three fields every time — the dialog is a full-form
+      // editor, so a cleared field must overwrite (and effectively
+      // clear) the previously stored value instead of being skipped.
       final Map<String, dynamic> data = <String, dynamic>{
         'userId': uid,
         'requestId': requestId,
         'loggedAt': FieldValue.serverTimestamp(),
+        'hemoglobin': hemoglobin,
+        'systolic': systolic,
+        'diastolic': diastolic,
       };
-      if (hemoglobin != null) data['hemoglobin'] = hemoglobin;
-      if (systolic != null) data['systolic'] = systolic;
-      if (diastolic != null) data['diastolic'] = diastolic;
       await _col.doc(_docId(requestId)).set(data, SetOptions(merge: true));
       return true;
     } catch (e) {

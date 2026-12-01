@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/donor_model.dart';
+import '../core/utils/date_formatter.dart';
 import '../l10n/app_strings.dart';
 import '../models/blood_request_model.dart';
 import '../models/pledge_model.dart';
@@ -38,7 +39,11 @@ class BloodDataProvider extends ChangeNotifier {
   bool _requestsLoaded = false;
   bool _donorsLoaded = false;
   bool _usersCountReady = false;
-  bool _hasError = false;
+  /// Per-stream error flags: a single global flag used to be cleared by
+  /// ANY successful refresh — a dead requests stream looked healthy
+  /// whenever donors/users-count happened to succeed.
+  bool _requestsFailed = false;
+  bool _donorsFailed = false;
 
   /// T1.4: one-time donor↔user city reconciliation per subscription
   /// cycle — donor entries whose city drifted from the owner's user
@@ -68,7 +73,7 @@ class BloodDataProvider extends ChangeNotifier {
   bool get isLoading => !_requestsLoaded || !_donorsLoaded;
 
   /// True when a Firestore stream failed; lists show a Retry state.
-  bool get hasError => _hasError;
+  bool get hasError => _requestsFailed || _donorsFailed;
 
   /// Re-subscribes all streams (Retry button on error states).
   void retry() {
@@ -76,7 +81,8 @@ class BloodDataProvider extends ChangeNotifier {
       s.cancel();
     }
     _subs.clear();
-    _hasError = false;
+    _requestsFailed = false;
+    _donorsFailed = false;
     _requestsLoaded = false;
     _donorsLoaded = false;
     _usersCountReady = false;
@@ -133,13 +139,13 @@ class BloodDataProvider extends ChangeNotifier {
                 _requestFromDoc(d))
             .toList();
         _requestsLoaded = true;
-        _hasError = false;
+        _requestsFailed = false;
         _maybeSendExpiryNudges();
         notifyListeners();
       },
       onError: (Object e) {
         debugPrint('requests stream error: $e');
-        _hasError = true;
+        _requestsFailed = true;
         _requestsLoaded = true;
         notifyListeners();
       },
@@ -159,13 +165,13 @@ class BloodDataProvider extends ChangeNotifier {
                 _donorFromDoc(d))
             .toList();
         _donorsLoaded = true;
-        _hasError = false;
+        _donorsFailed = false;
         _maybeAlignDonorCities();
         notifyListeners();
       },
       onError: (Object e) {
         debugPrint('donors stream error: $e');
-        _hasError = true;
+        _donorsFailed = true;
         _donorsLoaded = true;
         notifyListeners();
       },
@@ -183,7 +189,6 @@ class BloodDataProvider extends ChangeNotifier {
           await _db.collection('users').count().get();
       _usersCount = snap.count ?? 0;
       _usersCountReady = true;
-      _hasError = false;
       notifyListeners();
     } catch (e) {
       debugPrint('users count failed: $e');
@@ -269,7 +274,10 @@ class BloodDataProvider extends ChangeNotifier {
       bloodType: (m['bloodType'] as String?) ?? 'O+',
       description: m['description'] as String?,
       amount: m['amount']?.toString(),
-      tags: (m['tags'] as List?)?.cast<String>() ?? const <String>[],
+      tags: (m['tags'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[],
       ownerId: m['ownerId'] as String?,
       ownerName: m['ownerName'] as String?,
       status: (m['status'] as String?) ?? 'open',
@@ -319,17 +327,15 @@ class BloodDataProvider extends ChangeNotifier {
       final DateTime dt = v.toDate();
       return '${dt.day} ${_months[dt.month - 1]} ${dt.year}';
     }
-    return v as String?;
+    // Legacy `date` fields are unvalidated — a non-String value used to
+    // throw here and kill the whole requests stream (permanent spinner).
+    return v is String ? v : null;
   }
 
-  /// Timestamps AND legacy ISO strings — older docs stored `neededBy`/
-  /// `date` as plain strings; returning null silently broke isPastDue,
-  /// expiry nudges and sorting for those requests.
-  static DateTime? _tsDate(Object? v) {
-    if (v is Timestamp) return v.toDate();
-    if (v is String) return DateTime.tryParse(v);
-    return null;
-  }
+  /// Timestamps, ISO strings AND epoch numbers — delegates to the shared
+  /// parser so int-epoch docs don't silently parse to null (isPastDue /
+  /// expiry nudges / sorting would be wrong for them).
+  static DateTime? _tsDate(Object? v) => parseStoredDate(v);
 
   /// Schedule fields are stored as "" when unset — normalize to null.
   static String? _emptyToNull(String? v) =>
@@ -465,11 +471,12 @@ class BloodDataProvider extends ChangeNotifier {
         }
         try {
           // Stamp first so a failed notification can never double-send.
+          // NOTE: only 'expiryNudgeSent' is in the owner-update rules
+          // allowlist — writing 'expiryNudgedAt' here used to deny the
+          // whole update, so the stamp never landed and the nudge
+          // retried on every snapshot.
           await _db.collection('requests').doc(r.id).set(
-              <String, dynamic>{
-                'expiryNudgeSent': true,
-                'expiryNudgedAt': FieldValue.serverTimestamp(),
-              },
+              <String, dynamic>{'expiryNudgeSent': true},
               SetOptions(merge: true));
           // Written in the user's locale — dynamic bodies can't be
           // re-translated at display time (t() only maps exact keys).
@@ -526,6 +533,10 @@ class BloodDataProvider extends ChangeNotifier {
         'requestType': requestType == 'hospital' ? 'hospital' : 'public',
         'neededBy': date != null ? Timestamp.fromDate(date) : null,
         'city': city,
+        // Normalized city key — the notifications rules bind broadcast
+        // recipients by comparing this to their user-doc cityKey
+        // (raw city spellings differ across Arabic/English aliases).
+        'cityKey': BloodDataService.cityKey(city),
         'contactName': contactName,
         'phone': phone,
         'description': description,
@@ -726,9 +737,11 @@ class BloodDataProvider extends ChangeNotifier {
             requestId: requestId,
             requestOwnerId: myUid,
           ));
+          // Auto thank-you is best-effort and only posts when the
+          // fulfilment record actually persisted — a failed donation
+          // must not thank a pledger for a donation that wasn't saved.
+          unawaited(_postAutoThanks(request, pledge));
         }
-        // Auto thank-you is best-effort and never fails the fulfilment.
-        unawaited(_postAutoThanks(request, pledge));
       }
       if (failed.isNotEmpty) onPartialFailure?.call(failed);
       return true;
@@ -929,6 +942,11 @@ class BloodDataProvider extends ChangeNotifier {
             if (neededBy != null)
               'neededBy': Timestamp.fromDate(neededBy),
             'city': ?city,
+            // Keep the normalized key in sync when city is edited —
+            // omitted (null city) leaves both untouched.
+            'cityKey': ?(city == null
+                ? null
+                : BloodDataService.cityKey(city)),
             'contactName': contactName,
             'phone': phone,
             'description': description,
@@ -990,16 +1008,47 @@ class BloodDataProvider extends ChangeNotifier {
 
   /// Removes legacy random-id donor docs owned by [uid] AFTER the
   /// deterministic doc was written — best-effort migration cleanup.
+  /// Before deleting, profile/schedule fields the rules allow the owner
+  /// to write are merged into `donors/{uid}` — previously the legacy
+  /// doc was deleted outright and its schedule (availableDays/from/to,
+  /// available flag, contact fields) was silently lost.
+  /// NOTE: aggregate fields (donationCount, ratingSum/Count,
+  /// lastDonation*, verifiedDonor) are NOT migratable client-side —
+  /// the rules only accept them through verified fulfilment/rating
+  /// branches. They stay behind on the deleted doc (accepted limitation,
+  /// documented in FULL_AUDIT).
   Future<void> _cleanupLegacyDonors(String uid) async {
     try {
       final QuerySnapshot<Map<String, dynamic>> legacy = await _db
           .collection('donors')
           .where('ownerId', isEqualTo: uid)
           .get();
+      final DocumentReference<Map<String, dynamic>> main =
+          _myDonorRef(uid);
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in legacy.docs) {
         if (d.id == uid) continue;
         try {
+          final Map<String, dynamic> m = d.data();
+          // Merge only fields the deterministic doc does NOT already
+          // have — never overwrite the fresh write's values. Single
+          // read: which migratable keys does the main doc carry?
+          final Map<String, dynamic> fill = <String, dynamic>{};
+          final DocumentSnapshot<Map<String, dynamic>> mainSnap =
+              await main.get();
+          final Set<String> present =
+              (mainSnap.data() ?? const <String, dynamic>{}).keys.toSet();
+          for (final String key in <String>[
+            'available', 'availableDays', 'availableFrom',
+            'availableTo',
+          ]) {
+            if (!present.contains(key) && m[key] != null) {
+              fill[key] = m[key];
+            }
+          }
+          if (fill.isNotEmpty) {
+            await main.set(fill, SetOptions(merge: true));
+          }
           await d.reference.delete();
         } catch (_) {}
       }
@@ -1025,9 +1074,12 @@ class BloodDataProvider extends ChangeNotifier {
       final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
       final bool exists = snap.exists;
       // Preserve a stored opt-out: re-saving profile data must not
-      // silently re-enable a donor who turned availability OFF.
-      final bool available =
-          exists ? (snap.data()?['available'] == true) : true;
+      // silently re-enable a donor who turned availability OFF. A
+      // MISSING field defaults to available — same as _donorFromDoc;
+      // `== true` used to flip legacy docs without the field OFF.
+      final bool available = exists
+          ? (snap.data()?['available'] as bool? ?? true)
+          : true;
       await ref.set(<String, dynamic>{
         'name': name,
         'bloodGroup': bloodGroup,
@@ -1070,7 +1122,12 @@ class BloodDataProvider extends ChangeNotifier {
     try {
       final DocumentReference<Map<String, dynamic>> ref =
           _myDonorRef(uid);
-      final bool exists = (await ref.get()).exists;
+      final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
+      final bool exists = snap.exists;
+      // Turning availability OFF for a user with NO donor doc must not
+      // CREATE one — a phantom unavailable entry used to appear from
+      // profile-setup "Not now" and rollback paths.
+      if (!exists && !available) return true;
       await ref.set(<String, dynamic>{
         'name': name,
         'bloodGroup': ?bg,

@@ -160,7 +160,11 @@ class RatingService {
             .limit(1)
             .orderBy(FieldPath.documentId)
             .get();
-        if (snap.docs.isEmpty) return true; // no donor doc — nothing to bump
+        // No donor doc yet — report failure so the caller RELEASES the
+        // marker. Keeping it would freeze the aggregate forever: a
+        // donor who creates their entry later would never get this
+        // rating counted (previously returned true = marker stuck).
+        if (snap.docs.isEmpty) return false;
         ref = snap.docs.first.reference;
       }
       await ref.set(<String, dynamic>{

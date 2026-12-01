@@ -71,6 +71,12 @@ class WatchService {
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
   static String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
 
+  /// Sanitizes a watch doc-id key part — '/' is illegal in Firestore
+  /// doc ids; everything else (incl. non-ASCII city names) is kept so
+  /// distinct watches can't collapse into one id.
+  static String safe(String value) =>
+      value.trim().replaceAll('/', '_').replaceAll(RegExp(r'\s+'), '_');
+
   /// Live watches of the current user, newest first.
   ///
   /// No orderBy on the query: `where(userId) + orderBy(createdAt)` needs a
@@ -135,10 +141,14 @@ class WatchService {
       // addWatch calls (double-tap before the dedupe query returns)
       // overwrite the SAME doc instead of stacking duplicates. '/' is
       // illegal in doc ids, so sanitize the key parts.
-      String safe(String s) =>
-          s.replaceAll(RegExp(r'[^A-Za-z0-9\u0621-\u064A]'), '_');
+      // '+'/'-' are BOTH stripped by the sanitizer — 'A+' and 'A-'
+      // would collide into one doc id and silently replace each other.
+      // Encode the sign distinctly before sanitizing.
+      final String bgKey = safe(
+          bg.replaceAll('+', 'pos').replaceAll('-', 'neg'));
+      final String govKey = safe(gov);
       final String docId =
-          '${uid}_${safe(bg)}_${safe(gov)}_${urgentOnly ? 1 : 0}';
+          '${uid}_${bgKey}_${govKey}_${urgentOnly ? 1 : 0}';
       await _db.collection('watches').doc(docId).set(
           <String, dynamic>{
             'userId': uid,
@@ -217,6 +227,9 @@ class WatchService {
           senderId: requestOwnerId,
           requestId: requestId,
           requestOwnerId: requestOwnerId,
+          // The rules bind 'watch' notifications to a real watch doc
+          // owned by the recipient — cite the doc that matched.
+          watchId: w.id,
         ));
       }
     } catch (e) {

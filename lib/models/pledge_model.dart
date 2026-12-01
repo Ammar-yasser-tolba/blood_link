@@ -44,15 +44,17 @@ class PledgeModel {
     final Map<String, dynamic> m = doc.data();
     final Object? at = m['createdAt'];
     return PledgeModel(
-      uid: (m['uid'] as String?) ?? doc.id,
-      name: (m['name'] as String?) ?? '',
-      avatarUrl: m['avatarUrl'] as String?,
+      // Type-guarded reads: a wrong-typed field used to throw inside
+      // the stream's .map() and silently froze the pledge list.
+      uid: m['uid'] is String ? m['uid'] as String : doc.id,
+      name: m['name'] is String ? m['name'] as String : '',
+      avatarUrl: m['avatarUrl'] is String ? m['avatarUrl'] as String : null,
       createdAt: parseStoredDate(at),
-      status: (m['status'] as String?) ?? 'pending',
-      quizPassed: m['quizPassed'] as bool?,
-      onMyWay: m['onMyWay'] as bool? ?? false,
+      status: m['status'] is String ? m['status'] as String : 'pending',
+      quizPassed: m['quizPassed'] is bool ? m['quizPassed'] as bool : null,
+      onMyWay: m['onMyWay'] is bool ? m['onMyWay'] as bool : false,
       onMyWayAt: parseStoredDate(m['onMyWayAt']),
-      arrived: m['arrived'] as bool? ?? false,
+      arrived: m['arrived'] is bool ? m['arrived'] as bool : false,
     );
   }
 }

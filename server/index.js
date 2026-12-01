@@ -644,6 +644,59 @@ app.post(BASE + '/account/delete', async (req, res) => {
       }
     }
 
+    // Content AUTHORED by the deleted user on OTHER people's records:
+    // ratings/thank-yous where they were the request owner survive the
+    // request deletion (top-level docs), and their free-text
+    // comment/message is their own writing — anonymize the author and
+    // clear the text. donorName belongs to the rated donor and stays.
+    for (const [col, field] of [
+      ['ratings', 'requestOwnerId'],
+      ['thank_yous', 'ownerId'],
+    ]) {
+      const snap = await db.collection(col).where(field, '==', uid).get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = db.batch();
+        snap.docs.slice(i, i + 400).forEach((d) =>
+          batch.update(d.ref, {
+            [field]: 'deleted-user',
+            comment: '',
+            message: '',
+          }),
+        );
+        await batch.commit();
+      }
+    }
+    // Leaderboard rows the user VERIFIED as request owner — the uid
+    // reference is dead weight; blank it like the name anonymization.
+    {
+      const snap = await db
+        .collection('leaderboard')
+        .where('markedByUid', '==', uid)
+        .get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = db.batch();
+        snap.docs.slice(i, i + 400).forEach((d) =>
+          batch.update(d.ref, { markedByUid: 'deleted-user' }),
+        );
+        await batch.commit();
+      }
+    }
+    // Notifications the user SENT to others still carry senderName
+    // (real-name PII) — anonymize it; the dead senderId is harmless.
+    {
+      const snap = await db
+        .collection('notifications')
+        .where('senderId', '==', uid)
+        .get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = db.batch();
+        snap.docs.slice(i, i + 400).forEach((d) =>
+          batch.update(d.ref, { senderName: 'Deleted user' }),
+        );
+        await batch.commit();
+      }
+    }
+
     // Auth user LAST — if anything above throws, the account survives
     // intact and the client can retry.
     await auth.deleteUser(uid);
@@ -655,6 +708,140 @@ app.post(BASE + '/account/delete', async (req, res) => {
     }
     console.error('account/delete failed:', e && e.message ? e.message : e);
     return res.status(500).json({ error: 'delete_failed' });
+  }
+});
+
+// POST /referral — server-side referral binding. The client used to
+// write referredByUid itself and then bump the inviter's invitedCount
+// through Firestore rules; both fields were self-asserted, so anyone
+// could credit ARBITRARY users (rules can't verify an invite code was
+// really redeemed). Now the admin SDK resolves inviteCode -> inviter
+// and performs the whole flow atomically-ish, bypassing rules.
+// Body: { code?: string } — empty code resumes an interrupted referral.
+app.post(BASE + '/referral', async (req, res) => {
+  if (!APP_API_KEY) {
+    return res.status(503).json({ error: 'not_configured' });
+  }
+  if (req.get('X-App-Key') !== APP_API_KEY) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const authz = req.get('Authorization') || '';
+  const token = authz.startsWith('Bearer ') ? authz.slice(7).trim() : '';
+  if (!token || token.length > 4096) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const code = String((req.body && req.body.code) || '')
+    .trim()
+    .toUpperCase();
+  try {
+    const admin = adminApp();
+    const { getAuth } = require('firebase-admin/auth');
+    const { getFirestore, FieldValue } =
+      require('firebase-admin/firestore');
+    const auth = getAuth(admin);
+    const db = getFirestore(admin);
+    const decoded = await auth.verifyIdToken(token);
+    const uid = decoded.uid;
+    if (!uid || rateLimited('ref:' + uid)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+
+    const meRef = db.collection('users').doc(uid);
+    const meSnap = await meRef.get();
+    if (!meSnap.exists) {
+      return res.status(404).json({ error: 'no_user' });
+    }
+    const meData = meSnap.data() || {};
+    // Already fully counted — idempotent success.
+    if (meData.referredByUid && meData.referralCounted === true) {
+      return res.json({
+        ok: true,
+        applied: true,
+        referredByUid: meData.referredByUid,
+      });
+    }
+
+    // Resolve the inviter: an existing referredByUid resumes an
+    // interrupted referral; otherwise the supplied code must map to a
+    // real user doc's inviteCode.
+    let inviterUid = typeof meData.referredByUid === 'string'
+      ? meData.referredByUid
+      : '';
+    if (!inviterUid) {
+      if (!/^BL-[A-Z0-9]{6}$/.test(code)) {
+        return res.json({ ok: true, applied: false });
+      }
+      const inviterSnap = await db
+        .collection('users')
+        .where('inviteCode', '==', code)
+        .limit(1)
+        .get();
+      if (inviterSnap.empty) {
+        return res.json({ ok: true, applied: false });
+      }
+      inviterUid = inviterSnap.docs[0].id;
+      if (inviterUid === uid) {
+        return res.json({ ok: true, applied: false });
+      }
+      // referredByUid is set-once — first referrer wins.
+      await meRef.set(
+        {
+          referredByUid: inviterUid,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } else if (code && /^BL-[A-Z0-9]{6}$/.test(code)) {
+      // A DIFFERENT valid code must not steal an existing referral —
+      // but a matching/empty code is fine (resume path).
+      const inviterSnap = await db
+        .collection('users')
+        .where('inviteCode', '==', code)
+        .limit(1)
+        .get();
+      if (!inviterSnap.empty && inviterSnap.docs[0].id !== inviterUid) {
+        return res.json({ ok: true, applied: false });
+      }
+    }
+
+    // Exactly-once increment: transaction on the INVITER doc keyed by
+    // referralProofs[uid] — concurrent calls serialize and the second
+    // sees the proof already present.
+    const inviterRef = db.collection('users').doc(inviterUid);
+    await db.runTransaction(async (tx) => {
+      const invSnap = await tx.get(inviterRef);
+      if (!invSnap.exists) return;
+      const invData = invSnap.data() || {};
+      const proofs =
+        invData.referralProofs && typeof invData.referralProofs === 'object'
+          ? invData.referralProofs
+          : {};
+      if (proofs[uid] === true) return; // already counted
+      tx.set(
+        inviterRef,
+        {
+          invitedCount: FieldValue.increment(1),
+          ['referralProofs.' + uid]: true,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+    });
+    await meRef.set(
+      {
+        referralCounted: true,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return res.json({ ok: true, applied: true, referredByUid: inviterUid });
+  } catch (e) {
+    const code = e && e.code ? String(e.code) : '';
+    if (code.includes('id-token') || code.includes('auth/argument-error')) {
+      return res.status(401).json({ error: 'unauthorized' });
+    }
+    console.error('referral failed:', e && e.message ? e.message : e);
+    return res.status(500).json({ error: 'referral_failed' });
   }
 });
 

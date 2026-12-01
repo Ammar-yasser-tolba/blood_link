@@ -34,6 +34,45 @@ service cloud.firestore {
               .data.get('isAdmin', false) == true;
     }
 
+    // Conversation-map guards. participantNames is a display-label map
+    // keyed ONLY by the two participant uids with short string values —
+    // an unvalidated non-map/non-string used to crash the other side's
+    // inbox stream parser.
+    function convNamesOk(m, p0, p1) {
+      return m is map
+        && m.keys().hasOnly([p0, p1])
+        && m.size() <= 2
+        && (!m.keys().hasAny([p0])
+            || (m[p0] is string && m[p0].size() <= 100))
+        && (!m.keys().hasAny([p1])
+            || (m[p1] is string && m[p1].size() <= 100));
+    }
+
+    // lastReadBy / blockedBy are per-participant marker maps: keys may
+    // only be the two participant uids, and a participant may only
+    // ADD/CHANGE/REMOVE THEIR OWN key — stamping the counterpart's key
+    // used to let one side hide the other's unread badge or forge a
+    // block marker. Values must match the old value unless the key
+    // belongs to the caller.
+    function convSelfBoundMapOk(newMap, oldMap, p0, p1) {
+      return newMap is map
+        && newMap.keys().hasOnly([p0, p1])
+        && oldMap is map
+        && (!newMap.keys().hasAny([p0])
+            || newMap[p0] == oldMap.get(p0, null)
+            || p0 == request.auth.uid)
+        && (!newMap.keys().hasAny([p1])
+            || newMap[p1] == oldMap.get(p1, null)
+            || p1 == request.auth.uid)
+        // Removing the counterpart's key is a change too - bind it.
+        && (!oldMap.keys().hasAny([p0])
+            || newMap.keys().hasAny([p0])
+            || p0 == request.auth.uid)
+        && (!oldMap.keys().hasAny([p1])
+            || newMap.keys().hasAny([p1])
+            || p1 == request.auth.uid);
+    }
+
     // A non-owner may update ONLY `pledgedUnits` on a request, by exactly
     // +/-1. +1 requires the caller's pledge doc to exist AND its
     // single-use `countedAt` stamp to be absent — the client sets that
@@ -98,15 +137,121 @@ service cloud.firestore {
     // already stored can never brick future writes; creates check the
     // full key set.
     function userWritableKeys() {
-      return ['name', 'email', 'mobile', 'bloodGroup', 'country', 'city',
-          'dateOfBirth', 'gender', 'about', 'emergencyPhone',
-          'emergencyContactName', 'avatarUrl', 'donateBloodEnabled',
-          'notificationsEnabled', 'inviteCode', 'referredByUid',
+      return ['name', 'bloodGroup', 'country', 'city', 'cityKey',
+          'gender', 'about', 'avatarUrl', 'donateBloodEnabled',
+          'notificationsEnabled', 'inviteCode', 'invitedCount',
+          'supplyScopeAll', 'createdAt', 'updatedAt',
+          'favourites', 'leaderboardOptIn', 'notifyRequests',
+          'notifyChat', 'notifyCampaigns', 'notifyAnnouncements',
+          'isAdmin'];
+    }
+
+    // PII fields (phone/email/DOB/emergency contacts/FCM tokens) must
+    // NEVER carry a value on the world-readable public doc — they live
+    // in users/{uid}/private/profile. A self-update may still touch
+    // them, but ONLY to clear them (the PII migration strips legacy
+    // values this way); writing a value is denied.
+    function userEditableKeys() {
+      return ['name', 'bloodGroup', 'country', 'city', 'cityKey',
+          'gender', 'about', 'avatarUrl', 'donateBloodEnabled',
+          'notificationsEnabled', 'inviteCode',
           'invitedCount', 'supplyScopeAll', 'createdAt', 'updatedAt',
           'favourites', 'leaderboardOptIn', 'notifyRequests',
           'notifyChat', 'notifyCampaigns', 'notifyAnnouncements',
-          'fcmTokens', 'isAdmin', 'referralProof', 'referralProofs',
-          'referralCounted'];
+          'isAdmin',
+          'email', 'mobile', 'dateOfBirth', 'emergencyPhone',
+          'emergencyContactName', 'fcmTokens'];
+    }
+
+    // Create-time caps mirroring userSelfEditCapsOk — on create the
+    // WHOLE doc is new, so every writable key gets the same type/size
+    // checks an update would enforce on a touched field. Referral
+    // fields must start empty: referredByUid/referralCounted are
+    // set-once via applyReferral AFTER creation, and letting a create
+    // assert them was a referral-forgery path.
+    function userCreateCapsOk() {
+      return (!('about' in request.resource.data)
+          || (request.resource.data.about is string
+              && request.resource.data.about.size() <= 2000))
+          && (!('avatarUrl' in request.resource.data)
+          || (request.resource.data.avatarUrl is string
+              && request.resource.data.avatarUrl.size() <= 500000))
+          && (!('bloodGroup' in request.resource.data)
+          || request.resource.data.bloodGroup == null
+          || (request.resource.data.bloodGroup is string
+              && request.resource.data.bloodGroup.size() <= 10))
+          && (!('city' in request.resource.data)
+          || request.resource.data.city == null
+          || (request.resource.data.city is string
+              && request.resource.data.city.size() <= 100))
+          && (!('cityKey' in request.resource.data)
+          || request.resource.data.cityKey == null
+          || (request.resource.data.cityKey is string
+              && request.resource.data.cityKey.size() <= 100))
+          && (!('country' in request.resource.data)
+          || request.resource.data.country == null
+          || (request.resource.data.country is string
+              && request.resource.data.country.size() <= 100))
+          && (!('gender' in request.resource.data)
+          || request.resource.data.gender == null
+          || (request.resource.data.gender is string
+              && request.resource.data.gender.size() <= 20))
+          && (!('inviteCode' in request.resource.data)
+          || request.resource.data.inviteCode == null
+          || (request.resource.data.inviteCode is string
+              && request.resource.data.inviteCode.size() <= 50))
+          && (!('favourites' in request.resource.data)
+          || request.resource.data.favourites == null
+          || (request.resource.data.favourites is list
+              && request.resource.data.favourites.size() <= 1000))
+          && request.resource.data.get('referredByUid', null) == null
+          && request.resource.data.get('referralCounted', null) == null
+          && request.resource.data.get('referralProof', null) == null
+          && request.resource.data.get('referralProofs', null) == null
+          && (!('donateBloodEnabled' in request.resource.data)
+          || request.resource.data.donateBloodEnabled is bool)
+          && (!('notificationsEnabled' in request.resource.data)
+          || request.resource.data.notificationsEnabled is bool)
+          && (!('supplyScopeAll' in request.resource.data)
+          || request.resource.data.supplyScopeAll is bool)
+          && (!('leaderboardOptIn' in request.resource.data)
+          || request.resource.data.leaderboardOptIn is bool)
+          && (!('notifyRequests' in request.resource.data)
+          || request.resource.data.notifyRequests is bool)
+          && (!('notifyChat' in request.resource.data)
+          || request.resource.data.notifyChat is bool)
+          && (!('notifyCampaigns' in request.resource.data)
+          || request.resource.data.notifyCampaigns is bool)
+          && (!('notifyAnnouncements' in request.resource.data)
+          || request.resource.data.notifyAnnouncements is bool)
+          && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt is timestamp)
+          && (!('updatedAt' in request.resource.data)
+          || request.resource.data.updatedAt is timestamp);
+    }
+
+    // Every touched PII key must end up null/absent — clearing is the
+    // only permitted self-edit on those fields.
+    function userPiiClearedOnly() {
+      return (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['email'])
+          || request.resource.data.get('email', null) == null)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['mobile'])
+          || request.resource.data.get('mobile', null) == null)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['dateOfBirth'])
+          || request.resource.data.get('dateOfBirth', null) == null)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['emergencyPhone'])
+          || request.resource.data.get('emergencyPhone', null) == null)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['emergencyContactName'])
+          || request.resource.data.get('emergencyContactName', null)
+              == null)
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['fcmTokens'])
+          || request.resource.data.get('fcmTokens', null) == null);
     }
 
     // Value caps for fields a SELF-EDIT actually changed. Legacy docs may
@@ -155,6 +300,11 @@ service cloud.firestore {
           || request.resource.data.get('city', null) == null
           || (request.resource.data.city is string
               && request.resource.data.city.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['cityKey'])
+          || request.resource.data.get('cityKey', null) == null
+          || (request.resource.data.cityKey is string
+              && request.resource.data.cityKey.size() <= 100))
           && (!request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['country'])
           || request.resource.data.get('country', null) == null
@@ -212,7 +362,8 @@ service cloud.firestore {
                   && request.resource.data.email.size() <= 200))
           && (!('mobile' in request.resource.data)
               || (request.resource.data.mobile is string
-                  && request.resource.data.mobile.size() <= 30));
+                  && request.resource.data.mobile.size() <= 30))
+          && userCreateCapsOk();
       allow delete: if isSelf(uid);
       allow update: if (isSelf(uid)
           // Self-edits may touch anything EXCEPT admin flag, the
@@ -224,36 +375,18 @@ service cloud.firestore {
               .hasAny(['isAdmin', 'invitedCount',
                   'referralProof', 'referralProofs'])
           && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(userWritableKeys())
-          && userSelfEditCapsOk()) || (
-          // Referral program (F16): the +1 must cite a REAL referred
-          // account — `referralProof` is that user's uid and their doc
-          // must carry referredByUid == this doc's uid. `referralProofs`
-          // is a map of already-counted proofs so each referral counts
-          // exactly once (previously anyone could inflate any user's
-          // invitedCount with bare increments, farming the badge).
-          request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['invitedCount', 'updatedAt',
-                  'referralProof', 'referralProofs'])
-          && request.resource.data.invitedCount
-              == resource.data.get('invitedCount', 0) + 1
-          // The +1 write is performed BY the referred account itself
-          // (applyReferral runs on the new user's device) — without
-          // this binding ANY signed-in user could rewrite ANY user's
-          // invitedCount by citing a proof uid that isn't theirs.
-          && request.auth.uid == request.resource.data.referralProof
-          && request.resource.data.referralProof is string
-          && request.resource.data.referralProof != uid
-          && get(/databases/$(database)/documents/users/$(request.resource.data.referralProof)).data.referredByUid == uid
-          && request.resource.data.referralProofs is map
-          && request.resource.data.referralProofs.keys().size()
-              == resource.data.get('referralProofs', {}).keys().size() + 1
-          && request.resource.data.referralProofs.keys()
-              .hasAll(resource.data.get('referralProofs', {}).keys())
-          && !resource.data.get('referralProofs', {}).keys()
-              .hasAny([request.resource.data.referralProof])
-          && request.resource.data.referralProofs
-              .get(request.resource.data.referralProof, false) == true);
+              .hasOnly(userEditableKeys())
+          // PII keys may only be CLEARED on the public doc — writing a
+          // value to email/mobile/DOB/emergency/fcmTokens is denied
+          // (they belong to the owner-only private subcollection).
+          && userPiiClearedOnly()
+          && userSelfEditCapsOk());
+      // Referral program (F16) is now SERVER-ONLY: POST /api/referral
+      // resolves inviteCode -> inviter with the admin SDK and writes
+      // referredByUid / invitedCount / referralProofs itself (admin
+      // bypasses rules). The old client-side +1 branch was forgeable —
+      // referredByUid was self-asserted, so anyone could credit
+      // arbitrary inviters — and is removed entirely.
 
       // Completed donations. Readable only by the donor; written ONLY by
       // the owner of a fulfilled request (verified against the request
@@ -330,7 +463,7 @@ service cloud.firestore {
               'requestType', 'neededBy', 'city', 'contactName', 'phone',
               'description', 'tags', 'ownerId', 'ownerName', 'status',
               'urgency', 'isCampaign', 'campaignGoal', 'reportImageUrls',
-              'pledgedUnits', 'createdAt'])
+              'pledgedUnits', 'createdAt', 'cityKey'])
           && (!('pledgedUnits' in request.resource.data)
               || request.resource.data.pledgedUnits == 0)
           && request.resource.data.title is string
@@ -369,6 +502,9 @@ service cloud.firestore {
               || request.resource.data.city == null
               || (request.resource.data.city is string
                   && request.resource.data.city.size() <= 100))
+          && (!('cityKey' in request.resource.data)
+              || (request.resource.data.cityKey is string
+                  && request.resource.data.cityKey.size() <= 100))
           && (!('contactName' in request.resource.data)
               || request.resource.data.contactName == null
               || (request.resource.data.contactName is string
@@ -415,7 +551,7 @@ service cloud.firestore {
                       'phone', 'description', 'tags', 'ownerName',
                       'status', 'urgency', 'isCampaign', 'campaignGoal',
                       'reportImageUrls', 'expiryNudgeSent',
-                      'collectedUnits', 'updatedAt'])
+                      'collectedUnits', 'updatedAt', 'cityKey'])
               && (!request.resource.data.diff(resource.data).affectedKeys()
                       .hasAny(['status'])
                   || request.resource.data.status in
@@ -463,6 +599,11 @@ service cloud.firestore {
                   || request.resource.data.city == null
                   || (request.resource.data.city is string
                       && request.resource.data.city.size() <= 100))
+              && (!request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['cityKey'])
+                  || request.resource.data.cityKey == null
+                  || (request.resource.data.cityKey is string
+                      && request.resource.data.cityKey.size() <= 100))
               && (!request.resource.data.diff(resource.data).affectedKeys()
                       .hasAny(['contactName'])
                   || request.resource.data.contactName == null
@@ -692,6 +833,12 @@ service cloud.firestore {
           && request.resource.data.participantIds[0]
               != request.resource.data.participantIds[1]
           && request.auth.uid in request.resource.data.participantIds
+          // participantNames must be a uid-keyed map of short strings —
+          // a junk shape used to crash the counterpart's inbox parser.
+          && (!('participantNames' in request.resource.data)
+              || convNamesOk(request.resource.data.participantNames,
+                  request.resource.data.participantIds[0],
+                  request.resource.data.participantIds[1]))
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[0] + '_' + request.resource.data.participantIds[1]))
           && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.participantIds[1] + '_' + request.resource.data.participantIds[0]));
       // Updates may ONLY touch the live-conversation fields — nothing
@@ -708,20 +855,31 @@ service cloud.firestore {
               .hasOnly(['lastMessage', 'lastMessageType',
                   'lastSenderId', 'lastMessageAt', 'lastReadBy',
                   'blockedBy', 'participantNames'])
+          // participantNames: uid-keyed map of short strings (display
+          // labels are self-asserted, but the SHAPE is enforced so a
+          // malformed value can't crash the counterpart's parser).
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['participantNames'])
+              || convNamesOk(request.resource.data.participantNames,
+                  resource.data.participantIds[0],
+                  resource.data.participantIds[1]))
+          // lastReadBy / blockedBy: per-participant marker maps — a
+          // participant may only touch THEIR OWN key (self-bound), so
+          // one side cannot mark the other read or forge/clear a block
+          // stamp. Values are otherwise unconstrained (timestamps /
+          // literal true are the only shapes the app writes).
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['lastReadBy'])
+              || convSelfBoundMapOk(request.resource.data.lastReadBy,
+                  resource.data.get('lastReadBy', {}),
+                  resource.data.participantIds[0],
+                  resource.data.participantIds[1]))
           && (!request.resource.data.diff(resource.data).affectedKeys()
                   .hasAny(['blockedBy'])
-              || (request.resource.data.blockedBy is map
-                  && request.resource.data.blockedBy.size() <= 2
-                  && request.resource.data.blockedBy.keys()
-                      .hasOnly(resource.data.participantIds)
-                  && (!resource.data.participantIds[0]
-                          in request.resource.data.blockedBy
-                      || request.resource.data.blockedBy[
-                          resource.data.participantIds[0]] == true)
-                  && (!resource.data.participantIds[1]
-                          in request.resource.data.blockedBy
-                      || request.resource.data.blockedBy[
-                          resource.data.participantIds[1]] == true)));
+              || convSelfBoundMapOk(request.resource.data.blockedBy,
+                  resource.data.get('blockedBy', {}),
+                  resource.data.participantIds[0],
+                  resource.data.participantIds[1]));
       // Participants may delete a conversation (inbox delete action).
       allow delete: if signedIn()
           && request.auth.uid in resource.data.participantIds;
@@ -899,6 +1057,10 @@ service cloud.firestore {
               || request.resource.data.requestId == null
               || (request.resource.data.requestId is string
                   && request.resource.data.requestId.size() <= 100))
+          && (!('watchId' in request.resource.data)
+              || request.resource.data.watchId == null
+              || (request.resource.data.watchId is string
+                  && request.resource.data.watchId.size() <= 200))
           // Accountability: senderId==auth alone used to let anyone
           // notify ANY user (spam/phishing). Each cross-user type now
           // requires a verifiable relation:
@@ -908,10 +1070,18 @@ service cloud.firestore {
           //    cited request AND the recipient must own that request;
           //  - 'favourite': the caller's own favourites list must
           //    actually contain the recipient;
-          //  - request lifecycle types ('request', 'watch', 'campaign',
-          //    'fulfilled', 'request-closed', 'expiry', 'info'):
-          //    requestOwnerId==auth AND the cited request's owner is
-          //    the caller (broadcast/owner flows);
+          //  - 'fulfilled'/'request-closed': the recipient must have a
+          //    REAL pledge on the cited request (owner-side lifecycle
+          //    notices only ever go to pledgers);
+          //  - 'request'/'campaign' broadcasts: recipient's user doc
+          //    cityKey must equal the request's cityKey (the client
+          //    broadcast only targets same-city users — raw city
+          //    spellings differ across Arabic/English aliases, which is
+          //    why the normalized key exists);
+          //  - 'watch': the notification must cite a REAL watch doc
+          //    owned by the recipient (watchId field);
+          //  - 'expiry'/'info' are owner/self notices — covered by the
+          //    userId==auth branch, so they are NOT in this list;
           //  - self-notifications (userId==auth) always allowed;
           //  - 'announcement' is admin/console-only.
           && (request.resource.data.userId == request.auth.uid
@@ -929,15 +1099,39 @@ service cloud.firestore {
                       == request.auth.uid
                   && request.resource.data.userId is string
                   && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('favourites', []).hasAny([request.resource.data.userId]))
-              || (request.resource.data.type in
-                      ['request', 'watch', 'campaign', 'fulfilled',
-                       'request-closed', 'expiry', 'info']
+              || (request.resource.data.type in ['fulfilled', 'request-closed']
                   && request.resource.data.get('requestOwnerId', null)
                       == request.auth.uid
                   && request.resource.data.get('requestId', null)
                       is string
                   && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
-                      == request.auth.uid)
+                      == request.auth.uid
+                  && request.resource.data.userId is string
+                  && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.resource.data.userId)))
+              || (request.resource.data.type in ['request', 'campaign']
+                  && request.resource.data.get('requestOwnerId', null)
+                      == request.auth.uid
+                  && request.resource.data.get('requestId', null)
+                      is string
+                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
+                      == request.auth.uid
+                  && request.resource.data.userId is string
+                  && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.get('cityKey', '') is string
+                  && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.cityKey != ''
+                  && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.cityKey
+                      == get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.get('cityKey', ''))
+              || (request.resource.data.type == 'watch'
+                  && request.resource.data.get('requestOwnerId', null)
+                      == request.auth.uid
+                  && request.resource.data.get('requestId', null)
+                      is string
+                  && get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data.ownerId
+                      == request.auth.uid
+                  && request.resource.data.userId is string
+                  && request.resource.data.watchId is string
+                  && exists(/databases/$(database)/documents/watches/$(request.resource.data.watchId))
+                  && get(/databases/$(database)/documents/watches/$(request.resource.data.watchId)).data.userId
+                      == request.resource.data.userId)
               || (request.resource.data.type == 'announcement'
                   && isAdmin()));
       // Only the recipient may mark notifications read — and only the
@@ -1459,7 +1653,12 @@ service cloud.firestore {
     // doc — it lives in the owner-only private subcollection.
     match /volunteers/{volunteerId} {
       allow read: if signedIn();
+      // Doc id is bound to the owner — one volunteer entry per user.
+      // Without this, anyone could mint unlimited public-list entries
+      // under random ids (update/delete are denied, so the spam is
+      // permanent).
       allow create: if signedIn()
+          && volunteerId == request.auth.uid
           && request.resource.data.ownerId == request.auth.uid
           // Field allowlist: PII (mobile/email) must never land on the
           // public volunteer doc — it belongs in the private subcollection.
@@ -1489,7 +1688,41 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/volunteers/$(volunteerId)).data.ownerId == request.auth.uid;
         allow update, delete: if false;
       }
-      allow update, delete: if false;
+      // Re-signup uses set(merge:true) — an existing doc makes that an
+      // UPDATE. Allow the owner to refresh display fields (never
+      // ownerId/createdAt, same caps as create) so a second sign-up
+      // isn't a guaranteed permission-denied.
+      allow update: if signedIn()
+          && resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'city', 'country', 'bloodGroup',
+                  'notes', 'createdAt'])
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['name'])
+              || (request.resource.data.name is string
+                  && request.resource.data.name.size() <= 100))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['city'])
+              || (request.resource.data.get('city', null) == null
+                  || (request.resource.data.city is string
+                      && request.resource.data.city.size() <= 100)))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['country'])
+              || (request.resource.data.get('country', null) == null
+                  || (request.resource.data.country is string
+                      && request.resource.data.country.size() <= 100)))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['bloodGroup'])
+              || (request.resource.data.get('bloodGroup', null) == null
+                  || (request.resource.data.bloodGroup is string
+                      && request.resource.data.bloodGroup.size() <= 10)))
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['notes'])
+              || (request.resource.data.get('notes', null) == null
+                  || (request.resource.data.notes is string
+                      && request.resource.data.notes.size() <= 1000)));
+      allow delete: if false;
     }
 
     // ---- own-message escape hatch ----------------------------------------

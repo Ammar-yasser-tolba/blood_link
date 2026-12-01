@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/constants/assistant_config.dart';
 import '../models/user_model.dart';
 import '../providers/user_provider.dart';
 import 'app_prefs.dart';
+import 'blood_data_service.dart';
 import 'notification_service.dart';
 import 'push_service.dart';
 
@@ -47,13 +51,19 @@ class UserService {
         'bloodGroup': u.bloodGroup,
         'country': u.country,
         'city': u.city,
+        // Normalized city key — the notifications rules bind broadcast
+        // recipients by comparing this field (raw spellings differ
+        // across Arabic/English aliases).
+        'cityKey': BloodDataService.cityKey(u.city),
         'gender': u.gender,
         'about': u.about,
         'avatarUrl': u.avatarUrl,
         'donateBloodEnabled': u.donateBloodEnabled,
         'notificationsEnabled': true,
         'inviteCode': u.inviteCode,
-        'referredByUid': u.referredByUid,
+        // referredByUid is SERVER-OWNED now (POST /api/referral via the
+        // admin SDK) — writing it client-side was a referral-forgery
+        // path the rules no longer allow.
         'invitedCount': u.invitedCount,
         'supplyScopeAll': u.supplyScopeAll,
         'createdAt': FieldValue.serverTimestamp(),
@@ -145,69 +155,66 @@ class UserService {
   }
 
   /// F16: links a brand-new account to the inviter behind [code].
-  /// Sets the new user's `referredByUid`, bumps the inviter's
-  /// `invitedCount`, and refreshes the local provider. Invalid or
-  /// self codes are ignored silently (sign-up must never fail on it).
+  /// The whole flow runs SERVER-SIDE (`POST /api/referral`): the admin
+  /// SDK resolves inviteCode -> inviter uid and performs the
+  /// referredByUid/invitedCount writes that rules can no longer verify
+  /// client-side (self-asserted referredByUid used to let anyone credit
+  /// arbitrary inviters). An empty [code] resumes an interrupted
+  /// referral. Invalid codes and repeat calls are ignored silently —
+  /// sign-up must never fail on it.
   static Future<void> applyReferral(
       UserProvider provider, String? code) async {
     final String clean = (code ?? '').trim().toUpperCase();
     final String? myUid = uid;
     if (myUid == null) return;
     try {
-      // Re-apply guard: an account can only ever be referred ONCE —
-      // referredByUid is set first (the rules' referralProof check
-      // requires it), then the inviter's counter is bumped. If the
-      // bump fails mid-flow, `referralCounted` stays false and the next
-      // call retries the increment instead of skipping forever.
+      // Cheap pre-check: already counted -> nothing to do (the server
+      // is idempotent too, this just saves a round-trip).
       final DocumentSnapshot<Map<String, dynamic>> me =
           await _col.doc(myUid).get();
       final Map<String, dynamic>? meData = me.data();
-      final Object? existingReferrer = meData?['referredByUid'];
-      if (existingReferrer != null &&
+      if (meData?['referredByUid'] != null &&
           meData?['referralCounted'] == true) {
         return;
       }
-      // No pending referral and no code supplied — nothing to do. (An
-      // interrupted referral resumes even with an empty code.)
-      if (clean.isEmpty && existingReferrer == null) return;
-      String referrerUid;
-      if (existingReferrer is String && existingReferrer.isNotEmpty) {
-        referrerUid = existingReferrer; // resume an interrupted referral
-      } else {
-        final QuerySnapshot<Map<String, dynamic>> snap = await _col
-            .where('inviteCode', isEqualTo: clean)
-            .limit(1)
-            .get();
-        if (snap.docs.isEmpty) return;
-        referrerUid = snap.docs.first.id;
-        if (referrerUid == myUid) return;
-        await _col.doc(myUid).set(<String, dynamic>{
-          'referredByUid': referrerUid,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+      // No pending referral and no code supplied — nothing to do.
+      if (clean.isEmpty && meData?['referredByUid'] == null) return;
+
+      final String? idToken =
+          await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null || idToken.isEmpty) return;
+      String? referredByUid;
+      final HttpClient client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
+      try {
+        final HttpClientRequest req = await client
+            .postUrl(Uri.parse('$assistantBaseUrl/referral'));
+        req.headers.contentType = ContentType.json;
+        if (appApiKey.isNotEmpty) {
+          req.headers.set('X-App-Key', appApiKey);
+        }
+        req.headers.set('Authorization', 'Bearer $idToken');
+        req.write(jsonEncode(<String, dynamic>{'code': clean}));
+        final HttpClientResponse res =
+            await req.close().timeout(const Duration(seconds: 10));
+        final String body =
+            await res.transform(utf8.decoder).join();
+        if (res.statusCode == 200) {
+          final dynamic decoded = jsonDecode(body);
+          if (decoded is Map && decoded['applied'] == true) {
+            referredByUid = decoded['referredByUid'] as String?;
+          }
+        }
+      } finally {
+        client.close(force: true);
       }
-      // The rules now require proof of a real referral: referralProof =
-      // the new user's uid (whose doc must carry referredByUid == the
-      // inviter) and referralProofs = map of already-counted proofs so
-      // each referral increments invitedCount exactly once.
-      await _col.doc(referrerUid).set(<String, dynamic>{
-        'invitedCount': FieldValue.increment(1),
-        'referralProof': myUid,
-        // merge:true deep-merges the nested map — old proof keys are
-        // preserved, only this user's key is added.
-        'referralProofs': <String, dynamic>{myUid: true},
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      // Mark the referral fully counted — a failure above leaves this
-      // unset so the next call retries the increment.
-      await _col.doc(myUid).set(<String, dynamic>{
-        'referralCounted': true,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      _forgetUserDoc(myUid);
-      _forgetUserDoc(referrerUid);
-      provider.updateProfileField('referredByUid', referrerUid);
-      await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
+      if (referredByUid != null && referredByUid.isNotEmpty) {
+        _forgetUserDoc(myUid);
+        _forgetUserDoc(referredByUid);
+        provider.updateProfileField('referredByUid', referredByUid);
+        await AppPrefs.setProfileCache(
+            provider.profileCacheMap(ownerUid: uid));
+      }
     } catch (e) {
       debugPrint('applyReferral failed: $e');
     }
@@ -324,6 +331,24 @@ class UserService {
             }
           }());
         }
+        // Backfill cityKey for docs written before the field existed —
+        // broadcast notification rules compare it, so a missing/stale
+        // value would silently exclude the user from request alerts.
+        final String wantKey =
+            BloodDataService.cityKey(merged['city'] as String?);
+        if ((merged['cityKey'] as String? ?? '') != wantKey) {
+          unawaited(() async {
+            try {
+              await _col.doc(id).set(<String, dynamic>{
+                'cityKey': wantKey,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+              _forgetUserDoc(id);
+            } catch (e) {
+              debugPrint('cityKey backfill failed: $e');
+            }
+          }());
+        }
         // Self-heal an interrupted referral: referredByUid is set but
         // the inviter's invitedCount bump never landed (referralCounted
         // stays false) — resume it with no code needed.
@@ -371,6 +396,11 @@ class UserService {
               : _col.doc(id);
       await ref.set(<String, dynamic>{
         field: value,
+        // Derived normalized key — the notifications rules bind
+        // broadcast recipients on cityKey, so a city edit must keep it
+        // in sync (cityKey('') when the city is cleared).
+        if (field == 'city')
+          'cityKey': BloodDataService.cityKey(value as String?),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       _forgetUserDoc(id);
@@ -468,6 +498,12 @@ class UserService {
               UserProvider.clearableProfileFields.contains(e.key))
             e.key: e.value,
       };
+      // Derived normalized city key — kept in sync whenever city is
+      // part of this write (broadcast notification binding).
+      if (writable.containsKey('city')) {
+        writable['cityKey'] =
+            BloodDataService.cityKey(writable['city'] as String?);
+      }
       final Map<String, dynamic> pub =
           _splitPublic(<String, dynamic>{...writable});
       final Map<String, dynamic> priv =
@@ -523,11 +559,21 @@ class UserService {
         // either from this device's possibly-stale provider state is a
         // lost update. They stay in the AppPrefs cache above.
         ..remove('invitedCount')
-        ..remove('favourites');
+        ..remove('favourites')
+        // Server-owned referral fields — same lost-update/denied-write
+        // problem as invitedCount; they stay in the AppPrefs cache.
+        ..remove('referredByUid')
+        ..remove('referralCounted');
       // PII half goes to the owner-only private doc; the public doc
       // only ever receives safe fields.
       final Map<String, dynamic> pub = _splitPublic(map);
       final Map<String, dynamic> priv = _splitPrivate(map);
+      // Derived normalized city key — persistAll is the bulk profile
+      // path, so a city change here must refresh cityKey too.
+      if (pub.containsKey('city')) {
+        pub['cityKey'] =
+            BloodDataService.cityKey(pub['city'] as String?);
+      }
       if (pub.isNotEmpty) {
         await _col.doc(id).set(<String, dynamic>{
           ...pub,

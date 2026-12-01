@@ -781,11 +781,20 @@ class ChatService {
         debugPrint('conversation tombstone failed: ${_errorCode(e)} ($e)');
       }
       // Page through the messages subcollection in batches of 400.
+      // Rules allow a participant to hard-delete ONLY their own
+      // messages (senderId == auth) — the old loop tried to delete the
+      // other participant's messages too, so the whole batch was
+      // denied and the conversation could never be deleted. Their
+      // remaining messages become unreadable once the parent doc is
+      // gone (the messages read rule requires the parent to exist).
+      final String? myUid = _myUid;
       for (;;) {
-        final QuerySnapshot<Map<String, dynamic>> snap = await ref
-            .collection('messages')
-            .limit(400)
-            .get();
+        Query<Map<String, dynamic>> q = ref.collection('messages');
+        if (myUid != null) {
+          q = q.where('senderId', isEqualTo: myUid);
+        }
+        final QuerySnapshot<Map<String, dynamic>> snap =
+            await q.limit(400).get();
         if (snap.docs.isEmpty) break;
         final WriteBatch batch = _db.batch();
         for (final QueryDocumentSnapshot<Map<String, dynamic>> d
@@ -928,6 +937,10 @@ class ChatService {
     late StreamController<bool> ctrl;
     StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? subA;
     StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? subB;
+    // Cancelled flag: onCancel must also stop PENDING retry timers —
+    // they check this before re-listening, and the delayed futures
+    // otherwise keep closures alive after the stream is gone.
+    bool cancelled = false;
     bool a = false;
     bool b = false;
     void emit() {
@@ -956,11 +969,11 @@ class ChatService {
           }, onError: (Object e) {
             debugPrint('blockedEitherWayStream(A) error: $e');
             subA = null;
-            if (retriesA++ < 5 && !ctrl.isClosed) {
+            if (retriesA++ < 5 && !cancelled) {
               Future.delayed(
                 Duration(seconds: 5 * retriesA),
                 () {
-                  if (!ctrl.isClosed && subA == null) listenA();
+                  if (!cancelled && subA == null) listenA();
                 },
               );
             }
@@ -978,11 +991,11 @@ class ChatService {
           }, onError: (Object e) {
             debugPrint('blockedEitherWayStream(B) error: $e');
             subB = null;
-            if (retriesB++ < 5 && !ctrl.isClosed) {
+            if (retriesB++ < 5 && !cancelled) {
               Future.delayed(
                 Duration(seconds: 5 * retriesB),
                 () {
-                  if (!ctrl.isClosed && subB == null) listenB();
+                  if (!cancelled && subB == null) listenB();
                 },
               );
             }
@@ -993,8 +1006,11 @@ class ChatService {
         listenB();
       },
       onCancel: () {
+        cancelled = true;
         subA?.cancel();
         subB?.cancel();
+        subA = null;
+        subB = null;
       },
     );
     return ctrl.stream;

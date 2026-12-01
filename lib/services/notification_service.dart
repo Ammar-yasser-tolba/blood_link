@@ -146,6 +146,7 @@ class NotificationService {
     String? conversationId,
     String? requestId,
     String? requestOwnerId,
+    String? watchId,
   }) async {
     try {
       // F22: respect the recipient's per-type preference (read from
@@ -194,6 +195,7 @@ class NotificationService {
         'conversationId': conversationId,
         'requestId': requestId,
         'requestOwnerId': requestOwnerId,
+        'watchId': watchId,
         'createdAt': FieldValue.serverTimestamp(),
         'read': false,
       });
@@ -337,8 +339,12 @@ class NotificationService {
           in users.docs) {
         if (doc.id == excludeUid) continue;
         if (requesterBlockers.contains(doc.id)) continue;
+        // Match the RULES exactly: broadcast eligibility is the stored
+        // `cityKey` field (normalized at write/backfill time), not a
+        // live recomputation — a stale/missing key means the rules
+        // deny the write, so the client must skip the same recipients.
         final String userCity =
-            BloodDataService.cityKey(doc.data()['city'] as String?);
+            (doc.data()['cityKey'] as String?) ?? '';
         if (userCity != gov) continue;
         // F22: skip recipients who muted this notification category.
         if (!_docAllows(doc.data(), type)) continue;
