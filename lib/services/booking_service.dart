@@ -39,16 +39,19 @@ class BankBooking {
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
     final Object? at = m['createdAt'];
+    // `is` guards — one corrupt booking doc must not throw inside the
+    // stream's .map and kill myBookingStream/dayCountStream.
+    String? s(String k) => m[k] is String ? m[k] as String : null;
     return BankBooking(
       id: doc.id,
-      bankId: (m['bankId'] as String?) ?? '',
-      bankName: (m['bankName'] as String?) ?? '',
-      governorate: m['governorate'] as String?,
-      userId: m['userId'] as String?,
-      userName: (m['userName'] as String?) ?? '',
-      bloodGroup: m['bloodGroup'] as String?,
-      date: (m['date'] as String?) ?? '',
-      slot: (m['slot'] as String?) ?? '',
+      bankId: s('bankId') ?? '',
+      bankName: s('bankName') ?? '',
+      governorate: s('governorate'),
+      userId: s('userId'),
+      userName: s('userName') ?? '',
+      bloodGroup: s('bloodGroup'),
+      date: s('date') ?? '',
+      slot: s('slot') ?? '',
       createdAt: at is Timestamp ? at.toDate() : null,
     );
   }

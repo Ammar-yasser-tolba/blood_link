@@ -26,12 +26,19 @@ class LeaderboardEntry {
   factory LeaderboardEntry.fromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
+    // `is` guards — one corrupt doc must not throw inside the stream's
+    // .map and kill monthlyStream for every user.
+    final Object? uid = m['uid'];
+    final Object? name = m['name'];
+    final Object? count = m['count'];
+    final Object? month = m['month'];
+    final Object? sol = m['showOnLeaderboard'];
     return LeaderboardEntry(
-      uid: (m['uid'] as String?) ?? '',
-      name: (m['name'] as String?) ?? '',
-      count: (m['count'] as num?)?.toInt() ?? 0,
-      month: (m['month'] as String?) ?? '',
-      showOnLeaderboard: m['showOnLeaderboard'] as bool? ?? true,
+      uid: uid is String ? uid : '',
+      name: name is String ? name : '',
+      count: count is num && count.isFinite ? count.toInt() : 0,
+      month: month is String ? month : '',
+      showOnLeaderboard: sol is bool ? sol : true,
     );
   }
 }

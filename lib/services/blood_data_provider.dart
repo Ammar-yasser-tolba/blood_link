@@ -1176,8 +1176,9 @@ class BloodDataProvider extends ChangeNotifier {
       // silently re-enable a donor who turned availability OFF. A
       // MISSING field defaults to available — same as _donorFromDoc;
       // `== true` used to flip legacy docs without the field OFF.
+      final Object? availRaw = snap.data()?['available'];
       final bool available = exists
-          ? (snap.data()?['available'] as bool? ?? true)
+          ? (availRaw is bool ? availRaw : true)
           : true;
       await ref.set(<String, dynamic>{
         'name': name,

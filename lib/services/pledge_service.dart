@@ -159,19 +159,8 @@ class PledgeService {
                 'createdAt': FieldValue.serverTimestamp(),
               });
         } catch (_) {}
-        final WriteBatch counted = _db.batch();
-        counted.set(ref, <String, dynamic>{
-          'countedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-        counted.set(
-            _db.collection('requests').doc(requestId),
-            <String, dynamic>{
-              'pledgedUnits': FieldValue.increment(1),
-            },
-            SetOptions(merge: true));
-        counted.delete(
-            _db.collection('pledge_counts').doc('${requestId}_$uid'));
-        await counted.commit();
+        await _commitPledgeCount(
+            pledgeRef: ref, requestId: requestId, uid: uid);
       } catch (e) {
         debugPrint('pledgedUnits increment failed: $e');
       }
@@ -398,19 +387,10 @@ class PledgeService {
               'createdAt': FieldValue.serverTimestamp(),
             });
           } catch (_) {}
-          final WriteBatch counted = _db.batch();
-          counted.set(doc.reference, <String, dynamic>{
-            'countedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-          counted.set(
-              _db.collection('requests').doc(requestId),
-              <String, dynamic>{
-                'pledgedUnits': FieldValue.increment(1),
-              },
-              SetOptions(merge: true));
-          counted.delete(
-              _db.collection('pledge_counts').doc('${requestId}_$uid'));
-          await counted.commit();
+          await _commitPledgeCount(
+              pledgeRef: doc.reference,
+              requestId: requestId,
+              uid: uid);
         } catch (e) {
           debugPrint('uncounted pledge repair failed: $e');
         }
@@ -418,6 +398,39 @@ class PledgeService {
     } catch (e) {
       debugPrint('uncounted pledge sweep failed: $e');
     }
+  }
+
+  /// Commits the `pledgedUnits` +1 exactly once, as a TRANSACTION on
+  /// the pledge doc. cancelPledge's tombstone write is a transaction on
+  /// the same doc, so optimistic concurrency serializes the pair:
+  /// whichever commits second re-reads `countedAt`/`counted` and the
+  /// outcome stays consistent (a +1 can never land after a
+  /// counted:false tombstone — the rules' `counted != false` check
+  /// would deny it at commit anyway). Skips silently when the pledge
+  /// is gone or already counted.
+  static Future<void> _commitPledgeCount({
+    required DocumentReference<Map<String, dynamic>> pledgeRef,
+    required String requestId,
+    required String uid,
+  }) async {
+    await _db.runTransaction((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> pledgeSnap =
+          await tx.get(pledgeRef);
+      if (!pledgeSnap.exists ||
+          pledgeSnap.data()?['countedAt'] != null) {
+        return;
+      }
+      tx.set(pledgeRef, <String, dynamic>{
+        'countedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      tx.set(_db.collection('requests').doc(requestId),
+          <String, dynamic>{
+            'pledgedUnits': FieldValue.increment(1),
+          }, SetOptions(merge: true));
+      tx.delete(_db
+          .collection('pledge_counts')
+          .doc('${requestId}_$uid'));
+    });
   }
 
   /// Cancels the current user's pledge: tombstone -> delete pledge ->
@@ -503,21 +516,26 @@ class PledgeService {
           await tombRef.delete();
         } catch (_) {}
       }
-      // Fresh countedAt read IMMEDIATELY before the tombstone write —
-      // the +1 batch may have committed since the existence check
-      // above; stamping counted:false then would orphan a real +1.
-      // (Residual window: tombstone set -> pledge delete, ~one write.)
-      final DocumentSnapshot<Map<String, dynamic>> countedSnap =
-          await pledgeRef.get();
-      await tombRef.set(<String, dynamic>{
-        'userId': uid,
-        'requestId': requestId,
-        // countedAt is stamped atomically with the +1 — a cancel that
-        // races the counted batch sees it absent, and the rules then
-        // refuse the -1 (no phantom decrement for a pledge that was
-        // never counted).
-        'counted': countedSnap.data()?['countedAt'] != null,
-        'createdAt': FieldValue.serverTimestamp(),
+      // Tombstone write inside a TRANSACTION that reads the pledge doc:
+      // the counted +1 (_commitPledgeCount) is a transaction on the
+      // same doc, so optimistic concurrency serializes the two —
+      // whichever commits second re-reads countedAt and picks the
+      // consistent `counted` value. A plain read-then-set left a
+      // window where a +1 could land after counted:false was stamped,
+      // orphaning the increment forever.
+      await _db.runTransaction((Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> fresh =
+            await tx.get(pledgeRef);
+        tx.set(tombRef, <String, dynamic>{
+          'userId': uid,
+          'requestId': requestId,
+          // countedAt is stamped atomically with the +1 — a cancel that
+          // races the counted batch sees it absent, and the rules then
+          // refuse the -1 (no phantom decrement for a pledge that was
+          // never counted).
+          'counted': fresh.data()?['countedAt'] != null,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       });
       await pledgeRef.delete();
       try {

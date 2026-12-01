@@ -28,13 +28,19 @@ class HealthLog {
 
   factory HealthLog.fromData(String id, Map<String, dynamic> m) {
     final Object? at = m['loggedAt'];
+    final Object? uid = m['userId'];
+    final Object? rid = m['requestId'];
+    final Object? hb = m['hemoglobin'];
+    final Object? sys = m['systolic'];
+    final Object? dia = m['diastolic'];
     return HealthLog(
       id: id,
-      userId: m['userId'] as String?,
-      requestId: (m['requestId'] as String?) ?? '',
-      hemoglobin: (m['hemoglobin'] as num?)?.toDouble(),
-      systolic: (m['systolic'] as num?)?.toInt(),
-      diastolic: (m['diastolic'] as num?)?.toInt(),
+      // `is` guards — corrupt docs must not throw inside the stream map.
+      userId: uid is String ? uid : null,
+      requestId: rid is String ? rid : '',
+      hemoglobin: hb is num && hb.isFinite ? hb.toDouble() : null,
+      systolic: sys is num && sys.isFinite ? sys.toInt() : null,
+      diastolic: dia is num && dia.isFinite ? dia.toInt() : null,
       loggedAt: at is Timestamp ? at.toDate() : null,
     );
   }

@@ -83,13 +83,17 @@ class VolunteerService {
         .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
           final Map<String, dynamic> d = doc.data();
-          final String role = (d['role'] as String?)?.isNotEmpty == true
-              ? d['role'] as String
-              : ((d['bloodGroup'] as String?)?.isNotEmpty == true
-                  ? d['bloodGroup'] as String
+          // `is` guards — one corrupt volunteer doc must not throw
+          // inside the stream's .map.
+          String? s(String k) => d[k] is String ? d[k] as String : null;
+          final String? roleRaw = s('role');
+          final String role = (roleRaw != null && roleRaw.isNotEmpty)
+              ? roleRaw
+              : ((s('bloodGroup')?.isNotEmpty == true)
+                  ? s('bloodGroup')!
                   : 'Volunteer');
           return Volunteer(
-            name: (d['name'] as String?) ?? 'Volunteer',
+            name: s('name') ?? 'Volunteer',
             role: role,
           );
         }).toList(growable: false));

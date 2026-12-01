@@ -466,15 +466,21 @@ class UserService {
           'phone': phone,
           'updatedAt': FieldValue.serverTimestamp(),
         };
-        var dirty = (d['name'] as String? ?? '') != name ||
-            (d['phone'] as String? ?? '') != phone;
+        // `is String` guards — one corrupt donor doc must not abort
+        // the whole sync loop.
+        String ds(String k) {
+          final Object? v = d[k];
+          return v is String ? v : '';
+        }
+
+        var dirty = ds('name') != name || ds('phone') != phone;
         if (bloodGroup != null && bloodGroup.isNotEmpty) {
           payload['bloodGroup'] = bloodGroup;
-          dirty = dirty || (d['bloodGroup'] as String? ?? '') != bloodGroup;
+          dirty = dirty || ds('bloodGroup') != bloodGroup;
         }
         if (city != null && city.isNotEmpty) {
           payload['city'] = city;
-          dirty = dirty || (d['city'] as String? ?? '') != city;
+          dirty = dirty || ds('city') != city;
         }
         if (!dirty) continue;
         await doc.reference.set(payload, SetOptions(merge: true));
