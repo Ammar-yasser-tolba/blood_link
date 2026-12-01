@@ -100,12 +100,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
     // Item 6: the users doc must exist the moment the account is created —
     // write it before the verification gate, then cache the profile locally.
-    await UserService.createUserDoc(_users.user);
+    // Each step is isolated: the auth account + verification email already
+    // exist at this point, so a Firestore hiccup must NOT strand the user
+    // on this screen (a retry would hit email-already-in-use). Profile
+    // setup re-creates/updates the doc downstream.
+    try {
+      await UserService.createUserDoc(_users.user);
+    } catch (e) {
+      debugPrint('sign_up createUserDoc failed: $e');
+    }
     // F16: optional invite code links this account to its inviter.
-    await UserService.applyReferral(_users, _inviteController.text);
+    try {
+      await UserService.applyReferral(_users, _inviteController.text);
+    } catch (e) {
+      debugPrint('sign_up applyReferral failed: $e');
+    }
     // Reload so the generated inviteCode lands in the provider + cache.
-    await UserService.loadCurrentUser(_users);
-    await AppPrefs.setProfileCache(_users.profileCacheMap());
+    try {
+      await UserService.loadCurrentUser(_users);
+      await AppPrefs.setProfileCache(_users.profileCacheMap());
+    } catch (e) {
+      debugPrint('sign_up loadCurrentUser failed: $e');
+    }
     if (!mounted) return;
 
     // Flow: Sign Up (06) -> Email verification gate (07).

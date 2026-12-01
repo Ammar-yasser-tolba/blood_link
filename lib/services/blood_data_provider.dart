@@ -745,36 +745,83 @@ class BloodDataProvider extends ChangeNotifier {
   }
 
   /// Deletes a request document and drops it from Recently Viewed ids.
+  /// Associated docs are cleaned FIRST (rules now let the request owner
+  /// delete them): the pledges subcollection, each pledger's
+  /// pledge_index/pledge_cancels entries, ratings and thank-yous on the
+  /// request, and notifications pointing at it — so nothing orphans.
   Future<bool> deleteRequest(BloodRequestModel request) async {
     final String? id = request.id;
     if (id == null) return false;
+    final DocumentReference<Map<String, dynamic>> ref =
+        _db.collection('requests').doc(id);
     try {
-      await _db.collection('requests').doc(id).delete();
-      await AppPrefs.removeRecentlyViewedId(id);
-      // Best-effort: remove THIS user's notifications that point at the
-      // deleted request. Rules only let a user read/delete their own
-      // notification docs, so other recipients' copies are left in place —
-      // the notification screen guards taps on missing requests instead.
-      final String? uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null) {
+      // 1. Pledges subcollection — doc id = pledger uid.
+      final List<String> pledgerUids = <String>[];
+      try {
+        final QuerySnapshot<Map<String, dynamic>> pledges =
+            await ref.collection('pledges').get();
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> p
+            in pledges.docs) {
+          pledgerUids.add(p.id);
+          try {
+            await p.reference.delete();
+          } catch (e) {
+            debugPrint('deleteRequest pledge delete failed: $e');
+          }
+        }
+      } catch (e) {
+        debugPrint('deleteRequest pledges read failed: $e');
+      }
+      // 2. pledge_index / pledge_cancels mirror docs for each pledger.
+      for (final String uid in pledgerUids) {
+        for (final String col in <String>['pledge_index', 'pledge_cancels']) {
+          try {
+            await _db.collection(col).doc('${id}_$uid').delete();
+          } catch (_) {
+            // Already gone or not permitted — non-fatal.
+          }
+        }
+      }
+      // 3. Ratings + thank-yous authored on this request.
+      for (final String col in <String>['ratings', 'thank_yous']) {
         try {
+          final QuerySnapshot<Map<String, dynamic>> snap = await _db
+              .collection(col)
+              .where('requestId', isEqualTo: id)
+              .get();
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+              in snap.docs) {
+            try {
+              await doc.reference.delete();
+            } catch (_) {}
+          }
+        } catch (e) {
+          debugPrint('deleteRequest $col cleanup failed: $e');
+        }
+      }
+      // 4. Notifications ABOUT this request — the owner may delete any
+      // doc whose requestOwnerId is theirs (all recipients' copies).
+      try {
+        final String? uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null) {
           final QuerySnapshot<Map<String, dynamic>> stale = await _db
               .collection('notifications')
-              .where('userId', isEqualTo: uid)
+              .where('requestOwnerId', isEqualTo: uid)
               .where('requestId', isEqualTo: id)
               .get();
           for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
               in stale.docs) {
             try {
               await doc.reference.delete();
-            } catch (_) {
-              // Ignore per-doc failures.
-            }
+            } catch (_) {}
           }
-        } catch (e) {
-          debugPrint('notification cleanup failed: $e');
         }
+      } catch (e) {
+        debugPrint('notification cleanup failed: $e');
       }
+      // 5. The request doc itself.
+      await ref.delete();
+      await AppPrefs.removeRecentlyViewedId(id);
       return true;
     } catch (e) {
       debugPrint('deleteRequest failed: $e');

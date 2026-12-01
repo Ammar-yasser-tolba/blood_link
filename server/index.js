@@ -411,6 +411,121 @@ app.post(BASE + '/push', async (req, res) => {
   }
 });
 
+// --- Account deletion -----------------------------------------------------
+// POST /account/delete — the ONLY safe way to delete an account: the
+// client sends its Firebase ID token, we verify it, purge every doc the
+// user owns or authored (admin SDK bypasses security rules), and only
+// THEN delete the Auth user. Doing auth deletion LAST means a failure
+// mid-cleanup leaves the account intact instead of a zombie account
+// with destroyed data (client-side ordering could never guarantee this
+// because rules require auth for every write).
+app.post(BASE + '/account/delete', async (req, res) => {
+  const authz = req.get('Authorization') || '';
+  const token = authz.startsWith('Bearer ') ? authz.slice(7).trim() : '';
+  if (!token || token.length > 4096) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  try {
+    const admin = adminApp();
+    const { getAuth } = require('firebase-admin/auth');
+    const { getFirestore } = require('firebase-admin/firestore');
+    const auth = getAuth(admin);
+    const db = getFirestore(admin);
+    const decoded = await auth.verifyIdToken(token);
+    const uid = decoded.uid;
+
+    const delQuery = async (query) => {
+      const snap = await query.get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = db.batch();
+        snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    };
+    const delWhere = (col, field) =>
+      delQuery(db.collection(col).where(field, '==', uid));
+
+    // Owned top-level docs — recursiveDelete clears subcollections too
+    // (requests/{id}/pledges, users/{uid}/donations,
+    // volunteers/{id}/private).
+    const ownedQueries = [
+      db.collection('requests').where('ownerId', '==', uid),
+      db.collection('donors').where('ownerId', '==', uid),
+      db.collection('volunteers').where('ownerId', '==', uid),
+    ];
+    for (const q of ownedQueries) {
+      const snap = await q.get();
+      for (const d of snap.docs) await db.recursiveDelete(d.ref);
+    }
+    // users/{uid} last among owned docs — its donations subcollection
+    // goes with it via recursiveDelete.
+    await db.recursiveDelete(db.collection('users').doc(uid));
+
+    // Authored content + personal data keyed by a userId-ish field.
+    for (const [col, field] of [
+      ['pledge_index', 'userId'],
+      ['pledge_cancels', 'userId'],
+      ['watches', 'userId'],
+      ['bookings', 'userId'],
+      ['health_logs', 'userId'],
+      ['notifications', 'userId'],
+      ['notifications', 'requestOwnerId'],
+      ['blocks', 'blockerId'],
+      ['blocks', 'blockedId'],
+    ]) {
+      await delWhere(col, field);
+    }
+    // Own chat messages everywhere (collectionGroup), plus pledges the
+    // user made on other people's requests.
+    await delQuery(
+      db.collectionGroup('messages').where('senderId', '==', uid),
+    );
+    await delQuery(db.collectionGroup('pledges').where('uid', '==', uid));
+
+    // Immutable-by-design docs: instead of deleting (ratings/thank-yous
+    // belong to the request owner's history), anonymize the display
+    // name exactly like the client-side account-deletion flow does.
+    for (const [col, field] of [
+      ['ratings', 'donorUid'],
+      ['thank_yous', 'donorUid'],
+    ]) {
+      const snap = await db.collection(col).where(field, '==', uid).get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = db.batch();
+        snap.docs.slice(i, i + 400).forEach((d) =>
+          batch.update(d.ref, { donorName: 'Deleted user' }),
+        );
+        await batch.commit();
+      }
+    }
+    {
+      const snap = await db
+        .collection('leaderboard')
+        .where('uid', '==', uid)
+        .get();
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = db.batch();
+        snap.docs.slice(i, i + 400).forEach((d) =>
+          batch.update(d.ref, { name: 'Deleted user' }),
+        );
+        await batch.commit();
+      }
+    }
+
+    // Auth user LAST — if anything above throws, the account survives
+    // intact and the client can retry.
+    await auth.deleteUser(uid);
+    return res.json({ ok: true });
+  } catch (e) {
+    const code = e && e.code ? String(e.code) : '';
+    if (code.includes('id-token') || code.includes('auth/argument-error')) {
+      return res.status(401).json({ error: 'unauthorized' });
+    }
+    console.error('account/delete failed:', e && e.message ? e.message : e);
+    return res.status(500).json({ error: 'delete_failed' });
+  }
+});
+
 // Exported for Vercel serverless (api/index.js requires this file);
 // locally we still bind a port when run directly with `node index.js`.
 module.exports = app;

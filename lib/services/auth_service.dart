@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/constants/assistant_config.dart';
 import 'app_prefs.dart';
 import 'assistant_service.dart';
 import 'push_service.dart';
@@ -207,6 +211,39 @@ class AuthService {
     return _deleteAccount(user);
   }
 
+  /// Server-side account deletion (POST {assistantBaseUrl}/account/delete).
+  /// The server verifies the caller's Firebase ID token, purges all owned
+  /// data with the admin SDK (which bypasses security rules), and deletes
+  /// the Auth user LAST — the only ordering that cannot leave a zombie
+  /// account whose data was destroyed but whose login still works.
+  /// Returns true on success; false means the caller falls back to the
+  /// local best-effort flow.
+  static Future<bool> _deleteViaServer(User user) async {
+    HttpClient? client;
+    try {
+      final String? idToken = await user.getIdToken(true);
+      if (idToken == null) return false;
+      client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 15);
+      final Uri uri = Uri.parse('$assistantBaseUrl/account/delete');
+      final HttpClientRequest req = await client.postUrl(uri);
+      req.headers.set('Authorization', 'Bearer $idToken');
+      req.headers.set('Content-Type', 'application/json');
+      req.headers.set('X-App-Key', appApiKey);
+      req.add(utf8.encode('{}'));
+      final HttpClientResponse res = await req
+          .close()
+          .timeout(const Duration(seconds: 30));
+      await res.drain<void>();
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('server account delete failed: $e');
+      return false;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
   /// Shared post-reauthentication deletion: Storage avatar, user doc,
   /// owned requests/donors, then the auth account itself.
   static Future<String?> _deleteAccount(User user) async {
@@ -218,6 +255,12 @@ class AuthService {
     } catch (e) {
       debugPrint('token refresh before delete failed: $e');
       return 'delete-failed';
+    }
+    // Preferred path: the server deletes Auth LAST after a full admin-SDK
+    // purge — no zombie-account window. Local flow remains as fallback.
+    if (await _deleteViaServer(user)) {
+      await signOut();
+      return null;
     }
     await _deleteAvatar(uid);
     if (!await UserService.deleteUserDoc()) return 'delete-failed';
@@ -297,6 +340,12 @@ class AuthService {
     } catch (e) {
       debugPrint('token refresh before delete failed: $e');
       return 'delete-failed';
+    }
+
+    // Preferred path: server-side purge + auth delete (safe ordering).
+    if (await _deleteViaServer(user)) {
+      await signOut();
+      return null;
     }
 
     // 2. Firestore + Storage cleanup (best effort).

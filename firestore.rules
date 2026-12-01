@@ -246,7 +246,12 @@ service cloud.firestore {
                     .hasOnly(['onMyWay', 'onMyWayAt'])
                 && request.resource.data.onMyWay is bool
                 && request.resource.data.onMyWayAt is timestamp));
-        allow delete: if signedIn() && pledgeId == request.auth.uid;
+        // The pledger deletes their own pledge; the REQUEST OWNER may
+        // also delete pledges when deleting their whole request (the
+        // client clears the subcollection first so nothing orphans).
+        allow delete: if signedIn() && (
+            pledgeId == request.auth.uid
+            || get(/databases/$(database)/documents/requests/$(requestId)).data.ownerId == request.auth.uid);
       }
     }
 
@@ -434,8 +439,12 @@ service cloud.firestore {
     // broadcast). Only the target user (or the request owner, for cleanup
     // when their request is deleted) may update/delete.
     match /notifications/{notificationId} {
+      // Recipient reads their own; the request owner may also read
+      // notifications about THEIR request so request deletion can clean
+      // them up for every recipient (delete rule already allows this).
       allow read: if signedIn()
-          && resource.data.userId == request.auth.uid;
+          && (resource.data.userId == request.auth.uid
+              || resource.data.requestOwnerId == request.auth.uid);
       // Free-text caps (title/body/senderName) — same pattern as
       // messages. On top of that: a closed type list, `read` must start
       // false, and the writer must be accountable — either they ARE the
@@ -519,7 +528,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['donorName'])
           && request.resource.data.donorName == 'Deleted user';
-      allow delete: if false;
+      // The request owner may delete ratings when deleting their request.
+      allow delete: if signedIn()
+          && resource.data.requestOwnerId == request.auth.uid;
     }
 
     // ---- blood bank bookings (T4) ----------------------------------------
@@ -609,8 +620,14 @@ service cloud.firestore {
           && entryId == request.resource.data.requestId + '_'
               + request.auth.uid
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid));
-      allow update, delete: if signedIn()
+      allow update: if signedIn()
           && resource.data.userId == request.auth.uid;
+      // The request owner may also remove index entries when deleting
+      // their request (verified against the referenced request doc).
+      allow delete: if signedIn() && (
+          resource.data.userId == request.auth.uid
+          || (resource.data.requestId is string
+              && get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.ownerId == request.auth.uid));
     }
 
     // ---- pledge cancel tombstones -----------------------------------------
@@ -628,8 +645,11 @@ service cloud.firestore {
               + request.auth.uid
           && exists(/databases/$(database)/documents/requests/$(request.resource.data.requestId)/pledges/$(request.auth.uid));
       allow update: if false;
-      allow delete: if signedIn()
-          && resource.data.userId == request.auth.uid;
+      allow delete: if signedIn() && (
+          resource.data.userId == request.auth.uid
+          // Request owner cleanup when deleting their request.
+          || (resource.data.requestId is string
+              && get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.ownerId == request.auth.uid));
     }
 
     // ---- watches (saved searches) -----------------------------------------
@@ -714,7 +734,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['donorName'])
           && request.resource.data.donorName == 'Deleted user';
-      allow delete: if false;
+      // The request owner may delete thank-yous when deleting their request.
+      allow delete: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
     }
 
     // ---- announcements + health tips (read-only content) ------------------
