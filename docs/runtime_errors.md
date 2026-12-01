@@ -179,3 +179,17 @@ Device: SM A245F (Android 16, API 36), `flutter run -t lib/main_preview.dart`
   non-existent preview conversation cannot produce; widget-test
   coverage (`test/chat_media_widgets_test.dart`) verifies their
   rendering instead.
+
+## Architecture refactor device run (branch `architecture`, 2026-12-01)
+
+- `flutter run -d RK8WA00SBZK` (SM A245F, Android 16), normal `lib/main.dart` entry.
+- App launched cleanly: Firebase init OK, splash -> signed-in home rendered.
+  No Flutter exceptions, no RenderFlex overflow, no Provider errors,
+  no missing assets in ~2 min of logs.
+- Pre-existing (NOT refactor-related) Firestore `PERMISSION_DENIED`
+  warnings on `pledges`/`donations` collectionGroup sweep queries —
+  handled gracefully by existing try/catch (`sweep failed` debugPrints).
+  Same class of issue as the previously documented `blocks` rules denial.
+- UI walk beyond home (request -> details -> chat -> search -> more ->
+  settings) NOT performed: no UI automation available in this session;
+  verified startup path only. Recommend a manual smoke pass.
