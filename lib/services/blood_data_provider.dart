@@ -248,9 +248,13 @@ class BloodDataProvider extends ChangeNotifier {
 
   static BloodRequestModel _requestFromDoc(
       QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final Map<String, dynamic> m = d.data();
+    return _requestFromMap(d.id, d.data());
+  }
+
+  static BloodRequestModel _requestFromMap(
+      String id, Map<String, dynamic> m) {
     return BloodRequestModel(
-      id: d.id,
+      id: id,
       title: (m['title'] as String?) ?? '',
       hospitalName: m['hospitalName'] as String?,
       date: _fmtDate(m['date']),
@@ -395,6 +399,23 @@ class BloodDataProvider extends ChangeNotifier {
       if (r.id == id) return r;
     }
     return null;
+  }
+
+  /// Direct single-doc fetch for requests older than the newest-300
+  /// stream window (or not yet delivered by the snapshot). Returns null
+  /// when the doc does not exist.
+  Future<BloodRequestModel?> fetchRequestById(String id) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await _db
+          .collection('requests')
+          .doc(id)
+          .get();
+      if (!snap.exists) return null;
+      return _requestFromMap(snap.id, snap.data() ?? const <String, dynamic>{});
+    } catch (e) {
+      debugPrint('fetchRequestById error: $e');
+      return null;
+    }
   }
 
   /// T11: once per own open request whose neededBy has passed, stamp

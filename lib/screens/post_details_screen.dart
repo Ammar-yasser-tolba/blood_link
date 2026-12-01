@@ -68,6 +68,11 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         id, () => PledgeService.pledgesStream(id));
   }
 
+  /// Requests older than the provider's newest-300 stream window would
+  /// otherwise fall back to stale `widget.request` / sample data. Fetch
+  /// the doc directly once and prefer the live stream value when present.
+  BloodRequestModel? _remoteRequest;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +80,13 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final String? id = widget.request?.id;
     if (id != null && id.isNotEmpty) {
       AppPrefs.addRecentlyViewedId(id);
+      context.read<BloodDataProvider>().fetchRequestById(id).then(
+        (BloodRequestModel? r) {
+          if (mounted && r != null) {
+            setState(() => _remoteRequest = r);
+          }
+        },
+      );
     }
   }
 
@@ -96,6 +108,9 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       final BloodRequestModel? live =
           context.read<BloodDataProvider>().requestById(id);
       if (live != null) return live;
+      if (_remoteRequest != null && _remoteRequest!.id == id) {
+        return _remoteRequest!;
+      }
     }
     return base;
   }
