@@ -11,7 +11,6 @@ import '../../../auth/presentation/providers/user_provider.dart';
 import '../../../requests/data/services/blood_data_provider.dart';
 import '../../../requests/data/services/blood_data_service.dart';
 import '../../../notifications/data/services/notification_service.dart';
-import '../../../auth/data/services/user_service.dart';
 import '../../../../core/widgets/bl/bl_chips.dart';
 import '../../../../core/widgets/bl/bl_directory.dart';
 import '../../../../core/widgets/bl/bl_field.dart';
@@ -22,6 +21,7 @@ import 'more_screen.dart';
 import '../../../requests/presentation/screens/post_details_screen.dart';
 import '../../../account/presentation/screens/profile_details.dart';
 import '../../../account/presentation/screens/profile_setup/profile_setup_step1_screen.dart';
+import '../../../donors/presentation/donor_actions.dart';
 import '../../../donors/presentation/screens/donor_search_results_screen.dart';
 import 'search_results_screen.dart';
 import 'tag_detail_screen.dart';
@@ -486,14 +486,8 @@ class _DonorRow extends StatelessWidget {
       city: donor.city,
       phone: donor.phoneNumber,
       available: donor.available,
-      isFavourite:
-          donor.ownerId != null && user.favourites.contains(donor.ownerId),
-      onFavouriteTap: donor.ownerId == null
-          ? null
-          : () => UserService.toggleFavouriteWithNotice(
-                context.read<UserProvider>(),
-                donor.ownerId!,
-              ),
+      isFavourite: donorIsFavourite(user, donor.ownerId),
+      onFavouriteTap: donorFavouriteTap(context, donor.ownerId),
       lastDonationAt: donor.lastDonationAt,
       // Flow: donor card -> User Profile (17) of THAT donor.
       onTap: () => AppNavigator.push(

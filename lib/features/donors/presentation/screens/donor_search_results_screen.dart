@@ -9,7 +9,7 @@ import '../../../../core/navigation/home_tabs.dart';
 import '../../../../features/auth/presentation/providers/user_provider.dart';
 import '../../../../features/requests/data/services/blood_data_provider.dart';
 import '../../../../features/notifications/data/services/notification_service.dart';
-import '../../../../features/auth/data/services/user_service.dart';
+import '../../../../core/utils/list_refresh.dart';
 import '../../../../core/widgets/bl/bl_directory.dart';
 import '../../../../core/widgets/bl/bl_field.dart';
 import '../../../../features/community/presentation/widgets/empty_state_view.dart';
@@ -19,6 +19,7 @@ import '../../../../features/community/presentation/screens/home/widgets/home_bo
 import '../../../../features/account/presentation/screens/profile_details.dart';
 import '../../../../features/account/presentation/screens/profile_setup/profile_setup_step1_screen.dart';
 import '../../../../features/community/presentation/screens/search_screen.dart';
+import '../donor_actions.dart';
 import '../../../../l10n/app_strings.dart';
 
 /// Blood Search donor results — flow screen 25 ("B+ donor results").
@@ -96,12 +97,8 @@ class _DonorSearchResultsScreenState
                 error: data.hasError,
                 onRetry: data.retry,
                 child: RefreshIndicator(
-                  onRefresh: () async {
-                    setState(() => _refreshKey++);
-                    data.retry();
-                    await Future<void>.delayed(
-                        const Duration(milliseconds: 300));
-                  },
+                  onRefresh: () => onListRefresh(
+                      data, () => setState(() => _refreshKey++)),
                   child: PagedListView(
                     resetKey: _refreshKey,
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -179,15 +176,10 @@ class _DonorSearchResultsScreenState
                         bloodGroup: donor.bloodType,
                         city: donor.city,
                         phone: donor.phone,
-                        isFavourite: donor.ownerId != null &&
-                            user.favourites.contains(donor.ownerId),
-                        onFavouriteTap: donor.ownerId == null
-                            ? null
-                            : () => UserService
-                                .toggleFavouriteWithNotice(
-                              context.read<UserProvider>(),
-                              donor.ownerId!,
-                            ),
+                        isFavourite: donorIsFavourite(
+                            user, donor.ownerId),
+                        onFavouriteTap: donorFavouriteTap(
+                            context, donor.ownerId),
                         lastDonationAt: donor.lastDonationAt,
                         ratingAvg: donor.ratingAvg,
                         ratingCount: donor.ratingCount,

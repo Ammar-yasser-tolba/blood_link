@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../../core/theme/bl_colors.dart';
+import '../../../../../../core/utils/meta_formatter.dart';
 import '../../../../../../core/theme/bl_theme.dart';
 import '../../../../../../l10n/app_strings.dart';
 import '../../../../../requests/data/models/blood_request_model.dart';
@@ -27,11 +28,11 @@ class RecentPostCard extends StatelessWidget {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
 
-    final List<String> metaParts = <String>[
-      request.hospitalName ?? '',
-      request.city ?? '',
-      request.dateLabel(languageCode) ?? '',
-    ].where((String s) => s.isNotEmpty).toList(growable: false);
+    final String meta = joinMeta(<String?>[
+      request.hospitalName,
+      request.city,
+      request.dateLabel(languageCode),
+    ]);
 
     return Material(
       color: c.surface,
@@ -94,10 +95,10 @@ class RecentPostCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               const Spacer(),
-              if (metaParts.isNotEmpty) ...<Widget>[
+              if (meta.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
-                  metaParts.join(' · '),
+                  meta,
                   style: tt.bodySmall?.copyWith(color: c.hint),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

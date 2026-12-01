@@ -15,6 +15,7 @@ import '../../data/services/user_service.dart';
 import '../widgets/auth_widgets.dart';
 import '../../../../core/widgets/bl/bl_button.dart';
 import '../../../../core/widgets/bl/bl_field.dart';
+import '../../../../core/widgets/rtl_helpers.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -105,8 +106,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
@@ -142,9 +141,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Transform.scale(
-                          scaleX: rtl ? -1 : 1,
-                          child: Icon(
+                        mirrorInRtl(
+                          context,
+                          Icon(
                             Icons.arrow_back_ios_new_rounded,
                             size: 16,
                             color: c.ink,

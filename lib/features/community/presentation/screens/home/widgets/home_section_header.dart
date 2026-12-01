@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../../core/theme/bl_colors.dart';
+import '../../../../../../core/widgets/rtl_helpers.dart';
 import '../../../../../../l10n/app_strings.dart';
 
 /// Section title row used across Home: bold ink title on the start side and
@@ -25,8 +26,6 @@ class HomeSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-
     return Row(
       children: <Widget>[
         Expanded(
@@ -60,9 +59,9 @@ class HomeSectionHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Transform.scale(
-                    scaleX: rtl ? -1 : 1,
-                    child: Icon(
+                  mirrorInRtl(
+                    context,
+                    Icon(
                       Icons.arrow_forward_ios_rounded,
                       size: 12,
                       color: c.crimson,

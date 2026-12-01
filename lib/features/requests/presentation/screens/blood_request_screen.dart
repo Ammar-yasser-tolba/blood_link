@@ -13,6 +13,7 @@ import '../../../notifications/data/services/app_prefs.dart';
 import '../../data/services/blood_data_provider.dart';
 import '../../data/services/blood_data_service.dart';
 import '../../../notifications/data/services/notification_service.dart';
+import '../../../../core/utils/list_refresh.dart';
 import '../../../../core/widgets/bl/bl_directory.dart';
 import '../../../community/presentation/widgets/empty_state_view.dart';
 import '../../../community/presentation/widgets/list_status_view.dart';
@@ -310,12 +311,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                 error: data.hasError,
                 onRetry: data.retry,
                 child: RefreshIndicator(
-                  onRefresh: () async {
-                    setState(() => _refreshKey++);
-                    data.retry();
-                    await Future<void>.delayed(
-                        const Duration(milliseconds: 300));
-                  },
+                  onRefresh: () => onListRefresh(
+                      data, () => setState(() => _refreshKey++)),
                   child: requests.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),

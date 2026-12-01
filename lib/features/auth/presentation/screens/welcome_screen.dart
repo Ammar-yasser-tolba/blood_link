@@ -4,6 +4,7 @@ import '../../../../core/theme/bl_colors.dart';
 import '../../../../core/theme/bl_theme.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../../core/navigation/app_navigator.dart';
+import '../../../../core/widgets/rtl_helpers.dart';
 import '../../../notifications/data/services/app_prefs.dart';
 import '../../../donors/presentation/widgets/blood_drop.dart';
 import 'login_screen.dart';
@@ -65,8 +66,6 @@ class _WelcomeState extends State<Welcome> {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
     final bool isLast = currentPage >= onboardingItems.length - 1;
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
@@ -154,9 +153,9 @@ class _WelcomeState extends State<Welcome> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Transform.scale(
-                            scaleX: rtl ? -1 : 1,
-                            child: Icon(
+                          mirrorInRtl(
+                            context,
+                            Icon(
                               Icons.arrow_forward_rounded,
                               size: 18,
                               color: c.onPrimary,

@@ -11,6 +11,7 @@ import '../../../../core/theme/bl_colors.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../data/models/blood_request_model.dart';
 import '../../../../core/navigation/app_navigator.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../auth/presentation/providers/user_provider.dart';
 import '../../data/services/blood_data_provider.dart';
 import '../../../../core/widgets/bl/bl_button.dart';
@@ -92,7 +93,9 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     _bloodGroup = r.bloodType;
     _tags.addAll(r.tags);
     _neededByOverride = r.neededBy;
-    _date = r.neededBy != null ? _formatDate(r.neededBy!) : null;
+    _date = r.neededBy != null
+        ? formatDateLocalized(r.neededBy!, 'en')
+        : null;
     _urgency = r.isUrgent ? 'Urgent' : 'Normal';
     _requestType = r.isHospital ? 'Hospital' : 'Personal';
     _isCampaign = r.isCampaign;
@@ -118,7 +121,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   DateTime? _resolveNeededBy() {
     if (_date == null) return null;
     if (_neededByOverride != null &&
-        _date == _formatDate(_neededByOverride!)) {
+        _date == formatDateLocalized(_neededByOverride!, 'en')) {
       return _neededByOverride;
     }
     return _parseDate(_date!);
@@ -129,16 +132,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     final DateTime now = DateTime.now();
     return <String>[
       for (int i = 0; i < 14; i++)
-        _formatDate(DateTime(now.year, now.month, now.day + i)),
+        formatDateLocalized(DateTime(now.year, now.month, now.day + i), 'en'),
     ];
-  }
-
-  static String _formatDate(DateTime date) {
-    const List<String> months = <String>[
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
   @override

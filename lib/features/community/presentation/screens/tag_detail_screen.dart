@@ -9,6 +9,7 @@ import '../../../../core/navigation/app_navigator.dart';
 import '../../../auth/presentation/providers/user_provider.dart';
 import '../../../requests/data/services/blood_data_provider.dart';
 import '../../../notifications/data/services/notification_service.dart';
+import '../../../../core/utils/list_refresh.dart';
 import '../../../../core/widgets/bl/bl_directory.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/list_status_view.dart';
@@ -84,12 +85,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 error: data.hasError,
                 onRetry: data.retry,
                 child: RefreshIndicator(
-                  onRefresh: () async {
-                    setState(() => _refreshKey++);
-                    data.retry();
-                    await Future<void>.delayed(
-                        const Duration(milliseconds: 300));
-                  },
+                  onRefresh: () => onListRefresh(
+                      data, () => setState(() => _refreshKey++)),
                   child: items.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),

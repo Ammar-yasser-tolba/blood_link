@@ -363,8 +363,7 @@ class BloodDataProvider extends ChangeNotifier {
 
   static String? _fmtDate(Object? v) {
     if (v is Timestamp) {
-      final DateTime dt = v.toDate();
-      return '${dt.day} ${_months[dt.month - 1]} ${dt.year}';
+      return formatDateLocalized(v.toDate(), 'en');
     }
     // Legacy `date` fields are unvalidated — a non-String value used to
     // throw here and kill the whole requests stream (permanent spinner).
@@ -388,11 +387,6 @@ class BloodDataProvider extends ChangeNotifier {
   /// Schedule fields are stored as "" when unset — normalize to null.
   static String? _emptyToNull(String? v) =>
       (v == null || v.isEmpty) ? null : v;
-
-  static const List<String> _months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
 
   // ---------------------------------------------------------------------------
   // Queries (same semantics as the old BloodDataService statics)

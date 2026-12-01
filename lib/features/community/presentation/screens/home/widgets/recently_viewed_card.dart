@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../../core/theme/bl_colors.dart';
+import '../../../../../../core/utils/meta_formatter.dart';
 import '../../../../../../core/theme/bl_theme.dart';
 import '../../../../../donors/presentation/widgets/blood_drop.dart';
 import '../home_content.dart';
@@ -20,11 +21,11 @@ class RecentlyViewedCard extends StatelessWidget {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
 
-    final List<String> metaParts = <String>[
+    final String meta = joinMeta(<String?>[
       item.hospital,
       item.city,
       item.date,
-    ].where((String s) => s.isNotEmpty).toList(growable: false);
+    ]);
 
     return Material(
       color: c.surface,
@@ -103,10 +104,10 @@ class RecentlyViewedCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    if (metaParts.isNotEmpty) ...<Widget>[
+                    if (meta.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 4),
                       Text(
-                        metaParts.join(' · '),
+                        meta,
                         style: tt.bodySmall?.copyWith(color: c.hint),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

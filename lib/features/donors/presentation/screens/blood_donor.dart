@@ -13,8 +13,9 @@ import '../../../../features/notifications/data/services/app_prefs.dart';
 import '../../../../features/requests/data/services/blood_data_provider.dart';
 import '../../../../features/requests/data/services/blood_data_service.dart';
 import '../../../../features/notifications/data/services/notification_service.dart';
-import '../../../../features/auth/data/services/user_service.dart';
+import '../../../../core/utils/list_refresh.dart';
 import '../../../../core/widgets/bl/bl_directory.dart';
+import '../donor_actions.dart';
 import '../../../../features/community/presentation/widgets/empty_state_view.dart';
 import '../../../../features/community/presentation/widgets/list_status_view.dart';
 import '../../../../core/widgets/option_picker_screen.dart';
@@ -214,12 +215,8 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                 error: data.hasError,
                 onRetry: data.retry,
                 child: RefreshIndicator(
-                  onRefresh: () async {
-                    setState(() => _refreshKey++);
-                    data.retry();
-                    await Future<void>.delayed(
-                        const Duration(milliseconds: 300));
-                  },
+                  onRefresh: () => onListRefresh(
+                      data, () => setState(() => _refreshKey++)),
                   child: donors.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -269,16 +266,10 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                               city: donor.city,
                               phone: donor.phoneNumber,
                               available: donor.available,
-                              isFavourite: donor.ownerId != null &&
-                                  user.favourites
-                                      .contains(donor.ownerId),
-                              onFavouriteTap: donor.ownerId == null
-                                  ? null
-                                  : () => UserService
-                                      .toggleFavouriteWithNotice(
-                                    context.read<UserProvider>(),
-                                    donor.ownerId!,
-                                  ),
+                              isFavourite: donorIsFavourite(
+                                  user, donor.ownerId),
+                              onFavouriteTap: donorFavouriteTap(
+                                  context, donor.ownerId),
                               lastDonationAt: donor.lastDonationAt,
                               // Flow: donor card -> that donor's
                               // User Profile.

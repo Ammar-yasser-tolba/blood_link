@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/bl_colors.dart';
 import '../../../../core/utils/debouncer.dart';
+import '../../../../core/utils/list_refresh.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../requests/data/models/blood_request_model.dart';
 import '../../../auth/presentation/models/user_model.dart';
@@ -10,7 +11,6 @@ import '../../../../core/navigation/app_navigator.dart';
 import '../../../auth/presentation/providers/user_provider.dart';
 import '../../../requests/data/services/blood_data_provider.dart';
 import '../../../notifications/data/services/notification_service.dart';
-import '../../../auth/data/services/user_service.dart';
 import '../../../../core/widgets/bl/bl_button.dart';
 import '../../../../core/widgets/bl/bl_directory.dart';
 import '../../../../core/widgets/bl/bl_field.dart';
@@ -23,6 +23,7 @@ import 'more_screen.dart';
 import '../../../requests/presentation/screens/post_details_screen.dart';
 import '../../../account/presentation/screens/profile_details.dart';
 import '../../../account/presentation/screens/profile_setup/profile_setup_step1_screen.dart';
+import '../../../donors/presentation/donor_actions.dart';
 
 /// General search results — flow screens 27 (results) / 28 (empty).
 ///
@@ -145,12 +146,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 error: data.hasError,
                 onRetry: data.retry,
                 child: RefreshIndicator(
-                  onRefresh: () async {
-                    setState(() => _refreshKey++);
-                    data.retry();
-                    await Future<void>.delayed(
-                        const Duration(milliseconds: 300));
-                  },
+                  onRefresh: () => onListRefresh(
+                      data, () => setState(() => _refreshKey++)),
                   child: trimmed.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -215,16 +212,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                 bloodGroup: entry.bloodType,
                                 city: entry.city,
                                 phone: entry.phone,
-                                isFavourite: entry.ownerId != null &&
-                                    user.favourites
-                                        .contains(entry.ownerId),
-                                onFavouriteTap: entry.ownerId == null
-                                    ? null
-                                    : () => UserService
-                                        .toggleFavouriteWithNotice(
-                                      context.read<UserProvider>(),
-                                      entry.ownerId!,
-                                    ),
+                                isFavourite: donorIsFavourite(
+                                    user, entry.ownerId),
+                                onFavouriteTap: donorFavouriteTap(
+                                    context, entry.ownerId),
                                 lastDonationAt: entry.lastDonationAt,
                                 onTap: () => AppNavigator.push(
                                   context,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../../core/theme/bl_colors.dart';
+import '../../../../../../core/widgets/rtl_helpers.dart';
 import '../../../../../../l10n/app_strings.dart';
 
 /// Shared page layout for the three profile setup steps (design screens
@@ -57,11 +58,9 @@ class ProfileSetupPage extends StatelessWidget {
                 children: <Widget>[
                   IconButton(
                     onPressed: onBack ?? () => Navigator.of(context).maybePop(),
-                    icon: Transform.scale(
-                      scaleX: Directionality.of(context) == TextDirection.rtl
-                          ? -1
-                          : 1,
-                      child: Icon(
+                    icon: mirrorInRtl(
+                      context,
+                      Icon(
                         Icons.arrow_back_ios_new_rounded,
                         size: 20,
                         color: c.ink,
