@@ -67,6 +67,8 @@ class AppPrefs {
       _prefs?.setString(_kCountry, value) ?? Future.value();
   static Future<void> setCity(String value) =>
       _prefs?.setString(_kCity, value) ?? Future.value();
+  static Future<void> clearCity() =>
+      _prefs?.remove(_kCity) ?? Future.value();
 
   // ---- Auth session ----
   static bool get loggedIn => _prefs?.getBool(_kLoggedIn) ?? false;

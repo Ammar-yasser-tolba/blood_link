@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -209,10 +210,29 @@ class _AiChatScreenState extends State<AiChatScreen>
             .myPledgesIndexStream()
             .first
             .timeout(const Duration(seconds: 4));
-        openPledges = docs
-            .where((d) =>
-                (d.data()['status'] as String? ?? 'pending') == 'pending')
-            .length;
+        // pledge_index docs carry NO status field — counting 'pending'
+        // treated pledges on fulfilled/closed requests as open. Resolve
+        // the actual request status for a correct open-pledge count.
+        final List<String> requestIds = docs
+            .map((d) => d.data()['requestId'] as String? ?? '')
+            .where((String id) => id.isNotEmpty)
+            .take(50)
+            .toList(growable: false);
+        final FirebaseFirestore fs = FirebaseFirestore.instance;
+        for (var i = 0; i < requestIds.length; i += 10) {
+          final List<Future<DocumentSnapshot<Map<String, dynamic>>>>
+              gets = requestIds
+                  .skip(i)
+                  .take(10)
+                  .map((String id) =>
+                      fs.collection('requests').doc(id).get())
+                  .toList(growable: false);
+          final List<DocumentSnapshot<Map<String, dynamic>>> snaps =
+              await Future.wait(gets);
+          openPledges += snaps
+              .where((s) => s.data()?['status'] == 'open')
+              .length;
+        }
       } catch (_) {}
       try {
         final donations = await DonationService
@@ -330,12 +350,26 @@ class _AiChatScreenState extends State<AiChatScreen>
 
   // ---------- STT ----------
 
+  /// Re-entry guard: the permission/init awaits below leave a window
+  /// where a second tap starts a parallel listen session.
+  bool _listenBusy = false;
+
   Future<void> _toggleListen() async {
+    if (_listenBusy) return;
     if (_listening) {
       await _speech.stop();
       if (mounted) setState(() => _listening = false);
       return;
     }
+    _listenBusy = true;
+    try {
+      await _toggleListenInner();
+    } finally {
+      _listenBusy = false;
+    }
+  }
+
+  Future<void> _toggleListenInner() async {
     if (!_speechReady) {
       try {
         _speechReady = await _initSpeechEngine();

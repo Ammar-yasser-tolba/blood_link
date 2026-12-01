@@ -258,6 +258,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   }
 
   Future<void> _submit() async {
+    // Synchronous re-entry guard: the button only disables after the
+    // setState rebuild, so a fast double-tap would otherwise run the
+    // whole create/update twice (duplicate docs + notifications).
+    if (_busy) return;
     setState(() => _error = null);
     if (_postTitleController.text.trim().isEmpty ||
         _bloodGroup == null ||
@@ -428,22 +432,28 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   errorBuilder: (_, _, _) => Icon(Icons.broken_image,
                       color: c.hint),
                 ),
-                onRemove: () => setState(() =>
-                    _existingReportUrls.removeAt(i)),
+                // Disabled while submitting — mutating the lists
+                // mid-upload shifts indices and silently drops photos.
+                onRemove: _busy
+                    ? null
+                    : () => setState(() =>
+                        _existingReportUrls.removeAt(i)),
                 c: c,
               ),
             for (int i = 0; i < _reportPhotos.length; i++)
               _reportThumb(
                 child: Image.file(File(_reportPhotos[i].path),
                     fit: BoxFit.cover),
-                onRemove: () =>
-                    setState(() => _reportPhotos.removeAt(i)),
+                onRemove: _busy
+                    ? null
+                    : () =>
+                        setState(() => _reportPhotos.removeAt(i)),
                 c: c,
               ),
             if (canAdd)
               InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: _pickReportPhotos,
+                onTap: _busy ? null : _pickReportPhotos,
                 child: Container(
                   width: 72,
                   height: 72,
@@ -464,7 +474,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
 
   Widget _reportThumb({
     required Widget child,
-    required VoidCallback onRemove,
+    required VoidCallback? onRemove,
     required BlColors c,
   }) {
     return Stack(

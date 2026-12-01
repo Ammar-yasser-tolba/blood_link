@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_strings.dart';
+import '../models/blood_request_model.dart';
 import '../navigation/app_navigator.dart';
 import '../screens/chat_screen.dart';
 import '../screens/post_details_screen.dart';
@@ -160,11 +161,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
 /// Shared notification tap routing: marks the notification read, then opens
 /// the Chat screen for message-type notifications or Post Details for
 /// request-type ones. Used by the list tile and the Home banner.
-void openNotificationTarget(
+Future<void> openNotificationTarget(
   BuildContext context,
   AppNotification n, {
   NavigatorState? navigator,
-}) {
+}) async {
   // Tapping a notification marks it read (the badge only counts unread).
   NotificationService.markRead(n.id);
   // When called from the app-level banner listener there is no screen
@@ -190,9 +191,15 @@ void openNotificationTarget(
     return;
   }
   if (n.type == 'request' || n.requestId != null) {
-    // Flow: Blood Request item -> Post Details (16).
-    final request =
+    // Flow: Blood Request item -> Post Details (16). requestById only
+    // covers the newest-300 window — fall back to a direct doc fetch so
+    // notifications for older requests still open.
+    BloodRequestModel? request =
         context.read<BloodDataProvider>().requestById(n.requestId);
+    request ??= await context
+        .read<BloodDataProvider>()
+        .fetchRequestById(n.requestId ?? '');
+    if (!context.mounted) return;
     if (request == null) {
       // The request was deleted — never open a broken screen.
       ScaffoldMessenger.of(context).showSnackBar(

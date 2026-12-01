@@ -73,6 +73,17 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   /// the doc directly once and prefer the live stream value when present.
   BloodRequestModel? _remoteRequest;
 
+  /// Once-guard for owner lifecycle actions (close/reopen/delete/
+  /// fulfil): repeated taps used to stack confirm dialogs and re-run
+  /// markRequestFulfilled — spamming every pledger with notifications.
+  bool _actionBusy = false;
+
+  /// Once-guard for the donate pledge flow.
+  bool _pledging = false;
+
+  /// Once-guard for the quick-watch button.
+  bool _watchBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -149,30 +160,36 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     bool popOnSuccess = false,
     Future<void> Function()? onSuccess,
   }) async {
-    final bool? ok = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => SettingsConfirmationDialog(
-        title: t(dialogContext, title),
-        message: t(dialogContext, message),
-        leftLabel: t(dialogContext, 'Cancel'),
-        rightLabel: t(dialogContext, confirmLabel),
-        onLeft: () => Navigator.of(dialogContext).pop(false),
-        onRight: () => Navigator.of(dialogContext).pop(true),
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final bool done = await action();
-    if (!mounted) return;
-    if (!done) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t(context, 'Something went wrong. Try again.'))),
+    if (_actionBusy) return;
+    _actionBusy = true;
+    try {
+      final bool? ok = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext dialogContext) => SettingsConfirmationDialog(
+          title: t(dialogContext, title),
+          message: t(dialogContext, message),
+          leftLabel: t(dialogContext, 'Cancel'),
+          rightLabel: t(dialogContext, confirmLabel),
+          onLeft: () => Navigator.of(dialogContext).pop(false),
+          onRight: () => Navigator.of(dialogContext).pop(true),
+        ),
       );
-      return;
+      if (ok != true || !mounted) return;
+      final bool done = await action();
+      if (!mounted) return;
+      if (!done) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t(context, 'Something went wrong. Try again.'))),
+        );
+        return;
+      }
+      if (popOnSuccess) {
+        Navigator.of(context).maybePop();
+      }
+      await onSuccess?.call();
+    } finally {
+      _actionBusy = false;
     }
-    if (popOnSuccess) {
-      Navigator.of(context).maybePop();
-    }
-    await onSuccess?.call();
   }
 
   void _closeOrReopen(BloodRequestModel item) {
@@ -208,6 +225,19 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   /// (existing behaviour). If the user already pledged, the button shows
   /// their status and offers cancel-with-confirmation instead.
   Future<void> _onICanDonate(BloodRequestModel item) async {
+    // Once-guard: the pledge stream may not have emitted yet, so the
+    // button still shows "I can donate" for an already-pledged user —
+    // a second call would re-notify the owner.
+    if (_pledging) return;
+    _pledging = true;
+    try {
+      await _onICanDonateInner(item);
+    } finally {
+      _pledging = false;
+    }
+  }
+
+  Future<void> _onICanDonateInner(BloodRequestModel item) async {
     final String? requestId = item.id;
     final String? ownerId = item.ownerId;
     final String? myUid = FirebaseAuth.instance.currentUser?.uid;
@@ -273,7 +303,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final String myName = userProvider.user.name;
     final String displayName =
         myName.trim().isEmpty ? 'Someone' : myName.trim();
-    final bool pledged = await PledgeService.pledge(
+    final ({bool success, bool created}) pledged =
+        await PledgeService.pledge(
       request: item,
       name: displayName,
       quizAnswers: quiz,
@@ -281,16 +312,21 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       // RemoteUserAvatar (live users-doc read) so base64 avatars never
       // get duplicated into pledge documents.
     );
-    if (!pledged || !mounted) return;
-    unawaited(NotificationService.notify(
-      userId: ownerId,
-      type: 'donate-offer',
-      title: 'Donation offer',
-      body: '$displayName pledged to donate for your request "${item.title}".',
-      senderId: myUid,
-      senderName: displayName,
-      requestId: item.id,
-    ));
+    if (!pledged.success || !mounted) return;
+    // Only a genuinely NEW pledge notifies the owner — an already-
+    // pledged re-entry (stale stream, double-tap) must not spam.
+    if (pledged.created) {
+      unawaited(NotificationService.notify(
+        userId: ownerId,
+        type: 'donate-offer',
+        title: 'Donation offer',
+        body:
+            '$displayName pledged to donate for your request "${item.title}".',
+        senderId: myUid,
+        senderName: displayName,
+        requestId: item.id,
+      ));
+    }
     if (!mounted) return;
     AppNavigator.push(
       context,
@@ -813,18 +849,26 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   /// One-tap watch for future requests of the same blood group + city.
   Future<void> _quickWatch(
       BuildContext context, BloodRequestModel item) async {
-    final bool ok = await WatchService.addWatch(
-      bloodGroup: item.bloodType,
-      governorate: item.city,
-      urgentOnly: false,
-    );
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(t(
-        context,
-        ok ? 'Watch added' : 'Something went wrong. Try again.',
-      )),
-    ));
+    // addWatch dedupes server-side but is check-then-add — a fast
+    // double-tap can slip two docs through before either commits.
+    if (_watchBusy) return;
+    _watchBusy = true;
+    try {
+      final bool ok = await WatchService.addWatch(
+        bloodGroup: item.bloodType,
+        governorate: item.city,
+        urgentOnly: false,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t(
+          context,
+          ok ? 'Watch added' : 'Something went wrong. Try again.',
+        )),
+      ));
+    } finally {
+      _watchBusy = false;
+    }
   }
 
   /// Full-screen viewer for the request's medical report photos.
@@ -1381,6 +1425,21 @@ class _DonatePledgeButtonState extends State<_DonatePledgeButton> {
     return StreamBuilder<PledgeModel?>(
       stream: _streamForId(requestId),
       builder: (BuildContext context, AsyncSnapshot<PledgeModel?> snap) {
+        // While the pledge stream has not emitted yet (or is loading),
+        // snap.data is null for BOTH "no pledge" and "unknown" — showing
+        // an enabled "I can donate" here lets a tap slip through before
+        // an existing pledge is known. Disable until the first emission;
+        // a stream ERROR falls through to the unpledged UI so the button
+        // is never stuck dead.
+        if (!snap.hasData && !snap.hasError) {
+          if (!widget.request.isOpen || widget.request.isExpired) {
+            return const SizedBox.shrink();
+          }
+          return BlButton(
+            label: t(context, 'I can donate'),
+            onPressed: null,
+          );
+        }
         final PledgeModel? mine = snap.data;
         if (mine == null) {
           // Unpledged viewers may pledge ONLY on open, non-expired

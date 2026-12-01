@@ -81,15 +81,23 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     final String? error = await AuthSession.signInWithGoogle();
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (error == 'cancelled') return;
-    if (error != null) {
-      setState(() => _authError = authErrorText(context, error));
+    if (error == 'cancelled') {
+      setState(() => _busy = false);
       return;
     }
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _authError = authErrorText(context, error);
+      });
+      return;
+    }
+    // _busy stays set through ensureProfileForSocialSignIn — clearing it
+    // early let a second tap start a parallel sign-in/profile write.
     await UserService.ensureProfileForSocialSignIn(
         context.read<UserProvider>());
     if (!mounted) return;
+    setState(() => _busy = false);
     AppNavigator.resetTo(context, const HomeScreen());
   }
 

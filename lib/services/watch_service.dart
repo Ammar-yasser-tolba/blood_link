@@ -118,25 +118,36 @@ class WatchService {
           .where('userId', isEqualTo: uid)
           .get();
       final String bg = (bloodGroup ?? '').trim().toLowerCase();
-      final String gov = (governorate ?? '').trim().toLowerCase();
+      // Normalize governorate through the shared alias table so 'Cairo'
+      // and 'القاهرة' dedupe instead of stacking duplicate watch docs.
+      final String gov = BloodDataService.cityKey(governorate);
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in mine.docs) {
         final Map<String, dynamic> m = d.data();
         if (((m['bloodGroup'] as String?) ?? '').trim().toLowerCase() ==
                 bg &&
-            ((m['governorate'] as String?) ?? '').trim().toLowerCase() ==
-                gov &&
+            BloodDataService.cityKey(m['governorate'] as String?) == gov &&
             (m['urgentOnly'] as bool? ?? false) == urgentOnly) {
           return true; // already watching this exact combination
         }
       }
-      await _db.collection('watches').add(<String, dynamic>{
-        'userId': uid,
-        'bloodGroup': bloodGroup,
-        'governorate': governorate,
-        'urgentOnly': urgentOnly,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      // Deterministic doc id makes the write idempotent — two racing
+      // addWatch calls (double-tap before the dedupe query returns)
+      // overwrite the SAME doc instead of stacking duplicates. '/' is
+      // illegal in doc ids, so sanitize the key parts.
+      String safe(String s) =>
+          s.replaceAll(RegExp(r'[^A-Za-z0-9\u0621-\u064A]'), '_');
+      final String docId =
+          '${uid}_${safe(bg)}_${safe(gov)}_${urgentOnly ? 1 : 0}';
+      await _db.collection('watches').doc(docId).set(
+          <String, dynamic>{
+            'userId': uid,
+            'bloodGroup': bloodGroup,
+            'governorate': governorate,
+            'urgentOnly': urgentOnly,
+            'createdAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true));
       return true;
     } catch (e) {
       debugPrint('addWatch failed: $e');

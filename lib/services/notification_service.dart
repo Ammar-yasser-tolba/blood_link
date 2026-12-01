@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'blood_data_service.dart';
 import 'push_service.dart';
 
 /// One notification row on the Notification screen (20/21).
@@ -285,7 +286,9 @@ class NotificationService {
     String? governorate,
     String type = 'request',
   }) async {
-    final String gov = (governorate ?? '').trim().toLowerCase();
+    // Normalize through cityKey — profile cities may be stored in
+    // Arabic or legacy spellings that raw lowercase equality misses.
+    final String gov = BloodDataService.cityKey(governorate);
     if (gov.isEmpty) return;
     try {
       final QuerySnapshot<Map<String, dynamic>> users =
@@ -319,7 +322,7 @@ class NotificationService {
         if (doc.id == excludeUid) continue;
         if (requesterBlockers.contains(doc.id)) continue;
         final String userCity =
-            ((doc.data()['city'] as String?) ?? '').trim().toLowerCase();
+            BloodDataService.cityKey(doc.data()['city'] as String?);
         if (userCity != gov) continue;
         // F22: skip recipients who muted this notification category.
         if (!_docAllows(doc.data(), type)) continue;

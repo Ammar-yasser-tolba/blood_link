@@ -23,7 +23,13 @@ class AuthSession {
   static void _ensureAuthSync() {
     _authSub ??= FirebaseAuth.instance.authStateChanges().listen(
       (User? user) {
-        if (user == null) _restoredSession = false;
+        if (user == null) {
+          _restoredSession = false;
+          // The persisted flag must not keep reporting logged-in when
+          // Firebase says there is no user — otherwise a revoked-token
+          // session stays "logged in" forever via AppPrefs.loggedIn.
+          unawaited(AppPrefs.setLoggedIn(false));
+        }
       },
       onError: (_) {},
     );

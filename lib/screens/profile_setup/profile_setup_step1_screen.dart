@@ -202,13 +202,12 @@ class _ProfileSetupStep1ScreenState extends State<ProfileSetupStep1Screen> {
       ),
       footer: BlButton(
         label: '${t(context, 'Next')} >',
-        // Edit mode only blocks on an actively-invalid mobile; first-time
-        // setup still requires every personal field.
+        // Edit mode uses the same completeness gate — otherwise clearing
+        // Name/BloodGroup/Governorate and tapping Next persists the
+        // emptied values as a valid profile.
         expanded: true,
         height: 56,
-        onPressed: (widget.isEdit
-                ? _mobileError == null
-                : user.isPersonalInfoComplete && _mobileError == null)
+        onPressed: (user.isPersonalInfoComplete && _mobileError == null)
             ? () {
                 UserService.persistAll(provider);
                 AppNavigator.push(

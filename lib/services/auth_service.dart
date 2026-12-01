@@ -39,7 +39,8 @@ class AuthService {
   }) async {
     try {
       final UserCredential cred = await _auth
-          .createUserWithEmailAndPassword(email: email, password: password);
+          .createUserWithEmailAndPassword(
+              email: email.trim(), password: password);
       // The account now EXISTS — display-name and verification-email
       // failures must not surface as sign-up errors (a retry would hit
       // email-already-in-use on a half-created account). Log and move on;
@@ -506,6 +507,9 @@ class AuthService {
       const MapEntry<String, String>('notifications', 'userId'),
       const MapEntry<String, String>('notifications', 'requestOwnerId'),
       const MapEntry<String, String>('blocks', 'blockerId'),
+      // Reports authored by the deleted user — orphaned rows would keep
+      // their reporterId/name PII after the account is gone.
+      const MapEntry<String, String>('reports', 'reporterId'),
     ]) {
       try {
         final QuerySnapshot<Map<String, dynamic>> snap = await db

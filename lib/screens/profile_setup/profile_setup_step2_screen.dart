@@ -67,6 +67,9 @@ class _ProfileSetupStep2ScreenState extends State<ProfileSetupStep2Screen> {
       showSkip: true,
       onBack: () => Navigator.of(context).maybePop(),
       onSkip: () {
+        // About text already lives in the provider via onChanged —
+        // persist it or skipping silently drops what the user typed.
+        UserService.persistAll(context.read<UserProvider>());
         AppNavigator.push(
           context,
           ProfileSetupStep3Screen(isEdit: widget.isEdit),

@@ -23,6 +23,7 @@ import '../widgets/bl/bl_chips.dart';
 import '../widgets/bl/bl_top_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/user_avatar.dart';
+import 'settings/widgets/confirmation_dialog.dart';
 import 'create_request.dart';
 import 'post_details_screen.dart';
 
@@ -216,11 +217,30 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
       _requestId == null ? null : PledgeService.pledgesStream(_requestId);
 
   Future<void> _togglePledge(BloodRequestModel request, bool pledged) async {
+    // Synchronous re-entry guard — the button only disables after the
+    // setState rebuild; a fast double-tap would run pledge/cancel twice.
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       final String? requestId = request.id;
       bool ok;
       if (pledged) {
+        // Same confirmation Post Details uses — one accidental tap must
+        // not permanently remove the pledge and decrement pledgedUnits.
+        final bool? confirm = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext dialogContext) =>
+              SettingsConfirmationDialog(
+            title: t(dialogContext, 'Cancel pledge'),
+            message: t(dialogContext,
+                'Cancel your pledge to donate? The requester will see the update.'),
+            leftLabel: t(dialogContext, 'Back'),
+            rightLabel: t(dialogContext, 'Cancel pledge'),
+            onLeft: () => Navigator.of(dialogContext).pop(false),
+            onRight: () => Navigator.of(dialogContext).pop(true),
+          ),
+        );
+        if (confirm != true || !mounted) return;
         ok = await PledgeService.cancelPledge(requestId ?? '');
       } else {
         // null = quiz cancelled/not eligible — silent, no error snackbar.
@@ -301,7 +321,8 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
     final String myName = userProvider.user.name;
     final String displayName =
         myName.trim().isEmpty ? 'Someone' : myName.trim();
-    final bool pledged = await PledgeService.pledge(
+    final ({bool success, bool created}) pledged =
+        await PledgeService.pledge(
       request: request,
       name: displayName,
       quizAnswers: quiz,
@@ -309,17 +330,20 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
       // render via RemoteUserAvatar, so base64 avatars never land in
       // pledge documents.
     );
-    if (!pledged || !mounted) return pledged;
-    unawaited(NotificationService.notify(
-      userId: ownerId,
-      type: 'donate-offer',
-      title: 'Donation offer',
-      body:
-          '$displayName pledged to donate for your request "${request.title}".',
-      senderId: myUid,
-      senderName: displayName,
-      requestId: requestId,
-    ));
+    if (!pledged.success || !mounted) return pledged.success;
+    // Only a genuinely NEW pledge notifies the owner.
+    if (pledged.created) {
+      unawaited(NotificationService.notify(
+        userId: ownerId,
+        type: 'donate-offer',
+        title: 'Donation offer',
+        body:
+            '$displayName pledged to donate for your request "${request.title}".',
+        senderId: myUid,
+        senderName: displayName,
+        requestId: requestId,
+      ));
+    }
     return true;
   }
 

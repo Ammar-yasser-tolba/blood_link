@@ -11,6 +11,7 @@ import '../navigation/home_tabs.dart';
 import '../providers/user_provider.dart';
 import '../services/app_prefs.dart';
 import '../services/blood_data_provider.dart';
+import '../services/blood_data_service.dart';
 import '../services/notification_service.dart';
 import '../widgets/bl/bl_directory.dart';
 import '../widgets/empty_state_view.dart';
@@ -121,8 +122,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
               (widget.status == null || r.status == widget.status) &&
               (!widget.urgentOnly || r.isUrgent) &&
               (_city.isEmpty ||
-                  (r.city ?? '').trim().toLowerCase() ==
-                      _city.trim().toLowerCase()))
+                  BloodDataService.cityKey(r.city) ==
+                      BloodDataService.cityKey(_city)))
           .toList(growable: false)
         ..sort((BloodRequestModel a, BloodRequestModel b) {
           // T10: urgent requests ALWAYS lead every list, regardless of

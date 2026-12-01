@@ -219,6 +219,10 @@ class AppStrings {
     'Chat': 'محادثة',
     'Could not open chat': 'تعذر فتح المحادثة',
     'Message failed to send. Try again.': 'فشل إرسال الرسالة. حاول مرة أخرى.',
+    'Could not load earlier messages. Try again.':
+        'تعذر تحميل الرسائل الأقدم. حاول مرة أخرى.',
+    'Could not share the card. Try again.':
+        'تعذر مشاركة البطاقة. حاول مرة أخرى.',
     'Could not load messages': 'تعذر تحميل الرسائل',
     'No messages yet. Say hello!': 'لا توجد رسائل بعد. قل مرحبًا!',
     'Could not open mail app': 'تعذر فتح تطبيق البريد',
@@ -968,6 +972,7 @@ class AppStrings {
         'يرسل إحداثياتك الحالية إلى جهة اتصال عبر واتساب أو الرسائل القصيرة.',
     'SMS': 'رسالة نصية',
     'Blood banks near you': 'بنوك الدم القريبة منك',
+    'Blood banks in your area': 'بنوك الدم في منطقتك',
     'Could not open the app.': 'تعذر فتح التطبيق.',
 
     // --- Health Assistant ---

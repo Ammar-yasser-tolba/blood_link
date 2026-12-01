@@ -51,9 +51,10 @@ class _DonorQrCardScreenState extends State<DonorQrCardScreen> {
     if (_sharing) return;
     setState(() => _sharing = true);
     try {
-      final RenderRepaintBoundary boundary = _cardKey.currentContext!
-          .findRenderObject()! as RenderRepaintBoundary;
-      final ui.Image image = await boundary.toImage(pixelRatio: 3);
+      final RenderObject? ro =
+          _cardKey.currentContext?.findRenderObject();
+      if (ro is! RenderRepaintBoundary) return;
+      final ui.Image image = await ro.toImage(pixelRatio: 3);
       final ByteData? bytes =
           await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
@@ -69,6 +70,13 @@ class _DonorQrCardScreenState extends State<DonorQrCardScreen> {
           ],
         ),
       );
+    } catch (e) {
+      debugPrint('share donor card failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context, 'Could not share the card. Try again.')),
+        ));
+      }
     } finally {
       if (mounted) setState(() => _sharing = false);
     }

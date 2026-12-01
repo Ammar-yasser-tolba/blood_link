@@ -393,7 +393,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
                   // --- Nearest blood banks ---
                   Text(
-                    '${t(context, 'Blood banks near you').toUpperCase()} · ${(user.city ?? '').isEmpty ? t(context, 'All Egypt') : user.city!.toUpperCase()}',
+                    // Banks are filtered by governorate, not sorted by
+                    // distance — label says "in your area", not "near"
+                    // (no geo sort exists to back a nearer claim).
+                    '${t(context, 'Blood banks in your area').toUpperCase()} · ${(user.city ?? '').isEmpty ? t(context, 'All Egypt') : user.city!.toUpperCase()}',
                     style: tt.labelMedium?.copyWith(
                       color: c.ink,
                       fontWeight: FontWeight.w800,

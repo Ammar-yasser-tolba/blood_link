@@ -123,7 +123,20 @@ class UserProvider extends ChangeNotifier {
   /// Mismatched runtime types are ignored (treated as "keep current")
   /// instead of throwing on the `as` cast. Pass [clear] = true to reset
   /// a nullable field to null (e.g. the field was deleted on Firestore).
+  /// Field names [updateProfileField] actually maps onto the model.
+  /// Unknown names used to fall through to an all-null copyWith that
+  /// STILL bumped _mutationVersion — a settings write with a stray key
+  /// could cancel an in-flight loadCurrentUser apply.
+  static const Set<String> _knownProfileFields = <String>{
+    'name', 'email', 'mobile', 'donateBloodEnabled', 'bloodGroup',
+    'country', 'city', 'dateOfBirth', 'gender', 'about',
+    'emergencyPhone', 'emergencyContactName', 'avatarAsset',
+    'avatarUrl', 'avatarPath', 'favourites', 'inviteCode',
+    'referredByUid', 'invitedCount', 'supplyScopeAll', 'isAdmin',
+  };
+
   void updateProfileField(String field, Object? value, {bool clear = false}) {
+    if (!_knownProfileFields.contains(field)) return;
     if (clear) {
       clearProfileFields(<String>{field});
       return;
@@ -251,6 +264,11 @@ class UserProvider extends ChangeNotifier {
       // string — previously dropped silently (birth date "lost").
       if (cache['dateOfBirth'] is Timestamp)
         'dateOfBirth': (cache['dateOfBirth'] as Timestamp).toDate(),
+      // Epoch-millis ints survive JSON round-trips too — parseStoredDate
+      // supports them elsewhere, keep parity on the cache path.
+      if (cache['dateOfBirth'] is int)
+        'dateOfBirth':
+            DateTime.fromMillisecondsSinceEpoch(cache['dateOfBirth'] as int),
     }, clearFields: clear);
   }
 

@@ -166,32 +166,32 @@ class PushService {
       // save, getToken() returns the NEW token and the stale one would
       // keep receiving pushes on this signed-out device.
       final String? lastSaved = AppPrefs.rawString('fcm_last_token');
-      final DocumentSnapshot<Map<String, dynamic>> snap = await _db
+      final DocumentReference<Map<String, dynamic>> ref = _db
           .collection('users')
           .doc(uid)
           .collection('private')
-          .doc('profile')
-          .get();
-      final Object? raw = snap.data()?[tokenField];
-      if (raw is! Map) return;
-      final Map<String, dynamic> tokens =
-          Map<String, dynamic>.from(raw);
-      bool removed = false;
-      for (final String? t in <String?>[token, lastSaved]) {
-        if (t != null && t.isNotEmpty && tokens.remove(t) != null) {
-          removed = true;
+          .doc('profile');
+      // Transaction: a concurrent _saveToken merge committing between a
+      // plain get()+update would be silently dropped, leaving this
+      // device subscribed after sign-out.
+      final bool removed = await _db.runTransaction<bool>((Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> snap =
+            await tx.get(ref);
+        final Object? raw = snap.data()?[tokenField];
+        if (raw is! Map) return false;
+        final Map<String, dynamic> tokens =
+            Map<String, dynamic>.from(raw);
+        bool didRemove = false;
+        for (final String? t in <String?>[token, lastSaved]) {
+          if (t != null && t.isNotEmpty && tokens.remove(t) != null) {
+            didRemove = true;
+          }
         }
-      }
+        if (!didRemove) return false;
+        tx.update(ref, <String, dynamic>{tokenField: tokens});
+        return true;
+      });
       if (!removed) return;
-      // update(), NOT set(merge): set(merge) deep-merges nested maps and
-      // would RESURRECT the removed token key — the doc keeps every
-      // stored key not present in `tokens`, so "deletion" never happens.
-      await _db
-          .collection('users')
-          .doc(uid)
-          .collection('private')
-          .doc('profile')
-          .update(<String, dynamic>{tokenField: tokens});
       unawaited(AppPrefs.setRawString('fcm_last_token', ''));
     } catch (e) {
       debugPrint('push unregister failed: $e');

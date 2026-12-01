@@ -105,6 +105,10 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
     final UserProvider users = context.read<UserProvider>();
     final BloodDataProvider data = context.read<BloodDataProvider>();
     final user = users.user;
+    // Snapshot the previous donor entry: on failure the rollback must
+    // restore THIS state, not blindly write available=false — which
+    // would create a phantom donors doc for a non-donor.
+    final DonorModel? prevDonor = data.myDonorEntry;
     final bool userOk = await UserService.updateField(
       users,
       field: 'donateBloodEnabled',
@@ -123,22 +127,32 @@ class _CreateDonorBloodScreenState extends State<CreateDonorBloodScreen> {
           )
         : false;
     if (!userOk || !donorOk) {
-      // Roll both writes back to the previous state (best effort).
-      unawaited(UserService.updateField(
-        users,
-        field: 'donateBloodEnabled',
-        value: !value,
-      ));
-      unawaited(data.setDonorAvailability(
-        available: !value,
-        name: user.name,
-        bloodGroup: user.bloodGroup,
-        city: user.city,
-        phone: user.mobile,
-        availableDays: _days.toList()..sort(),
-        availableFrom: _from == null ? '' : _fmtTod(_from!),
-        availableTo: _to == null ? '' : _fmtTod(_to!),
-      ));
+      // Roll back ONLY what was actually written: when the users write
+      // failed nothing reached Firestore, so writing donors/flag now
+      // would CREATE state that never existed.
+      if (userOk) {
+        unawaited(UserService.updateField(
+          users,
+          field: 'donateBloodEnabled',
+          value: !value,
+        ));
+        if (prevDonor == null) {
+          // No donor doc existed before — delete any partial creation
+          // instead of leaving an available=false phantom entry.
+          unawaited(data.removeMyDonorEntry());
+        } else {
+          unawaited(data.setDonorAvailability(
+            available: prevDonor.available,
+            name: prevDonor.name,
+            bloodGroup: prevDonor.bloodGroup,
+            city: prevDonor.city,
+            phone: prevDonor.phoneNumber,
+            availableDays: prevDonor.availableDays,
+            availableFrom: prevDonor.availableFrom,
+            availableTo: prevDonor.availableTo,
+          ));
+        }
+      }
       return false;
     }
     return true;

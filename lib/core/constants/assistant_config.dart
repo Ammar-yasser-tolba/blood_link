@@ -17,7 +17,8 @@ String assistantBaseUrl = 'https://blood-link-assistant.vercel.app/api';
 /// `ASSISTANT_API_KEY`. Empty = header omitted (open dev server).
 /// NOTE: embedded in the app binary this is obfuscation, not real
 /// security — it only stops casual quota abuse, not a determined attacker.
-const String assistantApiKey = '';
+const String assistantApiKey =
+    'b7a4913cfecb4d1401aefef2950de49b3985965f50e70fc4';
 
 /// Shared secret sent as `X-App-Key` to `POST /push` (FCM relay on the
 /// same backend). Must match the server's `APP_API_KEY` env var —

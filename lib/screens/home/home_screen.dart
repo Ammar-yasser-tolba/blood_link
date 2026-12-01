@@ -17,6 +17,7 @@ import '../../providers/user_provider.dart';
 import '../../services/app_prefs.dart';
 import '../../services/auth_service.dart';
 import '../../services/blood_data_provider.dart';
+import '../../services/blood_data_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/donation_service.dart';
 import '../../services/notification_service.dart';
@@ -1062,7 +1063,9 @@ class _BloodSupplySection extends StatelessWidget {
     // same live counts. With no governorate set only "All Egypt" works.
     final bool supplyAll = user.supplyScopeAll;
     final bool allEgypt = supplyAll || governorate.isEmpty;
-    final String govKey = governorate.toLowerCase();
+    // Normalize through cityKey — donor cities may be stored in
+    // Arabic/legacy spellings that raw lowercase compare would miss.
+    final String govKey = BloodDataService.cityKey(governorate);
     final String scopeLabel =
         allEgypt ? t(context, 'All Egypt') : governorate;
 
@@ -1075,7 +1078,7 @@ class _BloodSupplySection extends StatelessWidget {
     for (final d in data.donors) {
       if (!d.available) continue;
       if (!allEgypt &&
-          (d.city ?? '').trim().toLowerCase() != govKey) {
+          BloodDataService.cityKey(d.city) != govKey) {
         continue;
       }
       if (counts.containsKey(d.bloodGroup)) {

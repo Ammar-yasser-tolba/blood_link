@@ -1251,7 +1251,10 @@ service cloud.firestore {
     // so exists() sees it exactly once. It cannot be recreated afterwards
     // because creation requires the pledge doc to still exist.
     match /pledge_cancels/{cancelId} {
-      allow read: if false;
+      // Owner read: the client sweeps its own tombstones at startup to
+      // repair pledgedUnits decrements lost to a mid-cancel crash.
+      allow read: if signedIn()
+          && resource.data.userId == request.auth.uid;
       allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.requestId is string

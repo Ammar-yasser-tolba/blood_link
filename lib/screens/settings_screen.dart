@@ -150,7 +150,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     phoneCtrl.dispose();
     if (saved != true || !mounted) return;
     final UserProvider users = context.read<UserProvider>();
-    await UserService.updateFields(
+    // updateFields is optimistic — snapshot the previous values so a
+    // failed write can roll the provider back instead of showing a
+    // contact that was never persisted.
+    final String? prevName = users.user.emergencyContactName;
+    final String? prevPhone = users.user.emergencyPhone;
+    final bool ok = await UserService.updateFields(
       users,
       <String, Object?>{
         'emergencyContactName': contactName,
@@ -158,6 +163,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (!mounted) return;
+    if (!ok) {
+      users.updateProfileFields(
+        <String, Object?>{
+          'emergencyContactName': prevName,
+          'emergencyPhone': prevPhone,
+        },
+        clearFields: <String>{
+          if (prevName == null) 'emergencyContactName',
+          if (prevPhone == null) 'emergencyPhone',
+        },
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(t(context, 'Could not save. Try again.'))),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
           content: Text(t(context, 'Emergency contact saved.'))),

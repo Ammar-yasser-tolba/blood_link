@@ -410,6 +410,29 @@ app.post(BASE + '/push', async (req, res) => {
       if (callerSnap.data()?.isAdmin !== true) {
         return res.status(403).json({ error: 'forbidden' });
       }
+    } else {
+      // Caller↔target binding: every legitimate push is preceded by a
+      // `notifications` doc the CALLER wrote (message sender or request
+      // owner). Without this check any signed-in user could push
+      // arbitrary text to ANY userId — phishing/spam relay. The client
+      // sends the doc id as data.notificationId; verify it exists, is
+      // addressed to this target, and names the caller as sender/owner.
+      const notifId =
+        typeof data.notificationId === 'string' ? data.notificationId : '';
+      if (!notifId || notifId.length > 128) {
+        return res.status(400).json({ error: 'bad_request' });
+      }
+      const notifSnap = await db
+        .collection('notifications')
+        .doc(notifId)
+        .get();
+      const nd = notifSnap.data() || {};
+      const related =
+        nd.userId === userId &&
+        (nd.senderId === callerUid || nd.requestOwnerId === callerUid);
+      if (!notifSnap.exists || !related) {
+        return res.status(403).json({ error: 'forbidden' });
+      }
     }
     const userSnap = await db.collection('users').doc(userId).get();
     if (!userSnap.exists) {

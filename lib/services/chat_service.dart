@@ -394,7 +394,10 @@ class ChatService {
       );
     } catch (e) {
       debugPrint('olderMessages failed: ${_errorCode(e)} ($e)');
-      return (messages: const <ChatMessage>[], rawCount: 0);
+      // rawCount -1 = ERROR, distinct from a genuinely empty page (0):
+      // the screen must not treat a transient failure as "no more
+      // history" and permanently hide the load-earlier button.
+      return (messages: const <ChatMessage>[], rawCount: -1);
     }
   }
 

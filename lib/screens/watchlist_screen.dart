@@ -217,8 +217,17 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                               icon: Icon(Icons.delete_outline,
                                   size: 20, color: c.hint),
                               tooltip: t(context, 'Delete'),
-                              onPressed: () =>
-                                  WatchService.deleteWatch(w.id),
+                              onPressed: () async {
+                                final bool ok =
+                                    await WatchService.deleteWatch(w.id);
+                                if (!ok && context.mounted) {
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(SnackBar(
+                                    content: Text(t(context,
+                                        'Could not delete. Please try again.')),
+                                  ));
+                                }
+                              },
                             ),
                           ],
                         ),

@@ -89,9 +89,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
       password: _form.passwordController.text,
     );
     if (!mounted) return;
-    setState(() => _busy = false);
     if (error != null) {
-      setState(() => _authError = authErrorText(context, error));
+      // _busy stays TRUE through the profile/referral/load awaits below —
+      // clearing it here re-enabled the buttons mid-flow and a second
+      // tap hit email-already-in-use on the half-created account.
+      setState(() {
+        _busy = false;
+        _authError = authErrorText(context, error);
+      });
       return;
     }
 
@@ -125,6 +130,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       debugPrint('sign_up loadCurrentUser failed: $e');
     }
     if (!mounted) return;
+    setState(() => _busy = false);
 
     // Flow: Sign Up (06) -> Email verification gate (07).
     AppNavigator.push(context, const VerificationCodeScreen());
@@ -141,14 +147,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
     final String? error = await AuthSession.signInWithGoogle();
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (error == 'cancelled') return;
-    if (error != null) {
-      setState(() => _authError = authErrorText(context, error));
+    if (error == 'cancelled') {
+      setState(() => _busy = false);
       return;
     }
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _authError = authErrorText(context, error);
+      });
+      return;
+    }
+    // Keep _busy through the profile-ensure await, same as email sign-up.
     await UserService.ensureProfileForSocialSignIn(_users);
     if (!mounted) return;
+    setState(() => _busy = false);
     AppNavigator.pushReplacement(
       context,
       const ProfileSetupStep1Screen(),

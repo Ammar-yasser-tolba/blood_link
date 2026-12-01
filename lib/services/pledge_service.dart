@@ -86,22 +86,27 @@ class PledgeService {
 
   /// Creates the pledge doc (id = uid, so duplicates overwrite harmlessly
   /// but we check first for a clean UX), then bumps `pledgedUnits`.
-  static Future<bool> pledge({
+  /// Returns `(success, created)`: `created` is false when the pledge
+  /// doc already existed — callers use it to send the owner notification
+  /// ONLY for a genuinely new pledge (re-pledges must not re-notify).
+  static Future<({bool success, bool created})> pledge({
     required BloodRequestModel request,
     required String name,
     String? avatarUrl,
     Map<String, String>? quizAnswers,
   }) async {
+    const ({bool success, bool created}) failed =
+        (success: false, created: false);
     final String? requestId = request.id;
     final String? uid = _myUid;
     if (requestId == null || requestId.isEmpty || uid == null) {
-      return false;
+      return failed;
     }
     // Pledges exist only on OPEN, non-expired requests and never by the
     // owner — enforced client-side too so the UI never relies on rules
     // alone (rules cannot compare dates, so expiry is checked here).
     if (!request.isOpen || request.isExpired || request.ownerId == uid) {
-      return false;
+      return failed;
     }
     try {
       final DocumentReference<Map<String, dynamic>> ref =
@@ -168,7 +173,7 @@ class PledgeService {
         } catch (e) {
           debugPrint('pledge_index repair failed: $e');
         }
-        return true; // already pledged
+        return (success: true, created: false); // already pledged
       }
       // Index entry so "My pledges" can list this user's pledges without
       // scanning every request's subcollection.
@@ -184,10 +189,10 @@ class PledgeService {
       } catch (e) {
         debugPrint('pledge_index write failed: $e');
       }
-      return true;
+      return (success: true, created: true);
     } catch (e) {
       debugPrint('pledge failed: $e');
-      return false;
+      return failed;
     }
   }
 
@@ -248,6 +253,49 @@ class PledgeService {
     } catch (e) {
       debugPrint('confirmArrival failed: $e');
       return false;
+    }
+  }
+
+  /// Repairs owed `pledgedUnits` decrements: a `pledge_cancels`
+  /// tombstone whose pledge doc is already gone means the counter -1
+  /// never committed (app died between delete and batch). The tombstone
+  /// is the "decrement owed" marker — consume it exactly like the
+  /// !pledgeExists branch of [cancelPledge]. Called once at provider
+  /// init; best-effort, never throws.
+  static Future<void> sweepOwedDecrements() async {
+    final String? uid = _myUid;
+    if (uid == null) return;
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await _db
+          .collection('pledge_cancels')
+          .where('userId', isEqualTo: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        final String rid =
+            (doc.data()['requestId'] as String?) ??
+                (doc.id.endsWith('_$uid')
+                    ? doc.id.substring(0, doc.id.length - uid.length - 1)
+                    : doc.id);
+        try {
+          final bool pledgeExists =
+              (await _col(rid).doc(uid).get()).exists;
+          if (pledgeExists) continue; // cancel still in flight — skip
+          final WriteBatch batch = _db.batch();
+          batch.delete(doc.reference);
+          batch.set(
+              _db.collection('requests').doc(rid),
+              <String, dynamic>{
+                'pledgedUnits': FieldValue.increment(-1),
+              },
+              SetOptions(merge: true));
+          await batch.commit();
+        } catch (e) {
+          debugPrint('owed decrement sweep failed for $rid: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('owed decrement sweep failed: $e');
     }
   }
 

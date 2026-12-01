@@ -261,7 +261,13 @@ class DirectoryService {
     final String q =
         BloodDataService.cityKey(governorate).replaceAll(' ', '');
     final String g = gov.toLowerCase().replaceAll(' ', '');
-    return g.startsWith(q) || q.startsWith(g);
+    // Prefix matching in BOTH directions misses suffix relations —
+    // query 'Sinai' vs entry 'North Sinai' (or vice versa). Also accept
+    // containment so reasonable partial queries still match.
+    return g.startsWith(q) ||
+        q.startsWith(g) ||
+        (q.length >= 3 && g.contains(q)) ||
+        (g.length >= 3 && q.contains(g));
   }
 
   /// Organization entries for [governorate]; null/empty returns all.

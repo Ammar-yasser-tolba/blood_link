@@ -67,8 +67,13 @@ class SelectCityScreen extends StatelessWidget {
     );
     if (!context.mounted) return;
     if (!ok) {
+      // Roll the pref back to the PREVIOUS value — or clear it when the
+      // user never picked one, otherwise the failed write leaves an
+      // unsaved governorate in AppPrefs.city.
       if (previousCity != null) {
         AppPrefs.setCity(previousCity);
+      } else {
+        AppPrefs.clearCity();
       }
       provider.updateProfileFields(
         <String, Object?>{

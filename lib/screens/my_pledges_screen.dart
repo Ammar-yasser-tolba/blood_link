@@ -31,6 +31,20 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
   late Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
       _indexStream = PledgeService.myPledgesIndexStream();
 
+  /// Direct doc fetches for pledge targets outside the provider's
+  /// newest-300 window — without them old requests show "no longer
+  /// available" even though they still exist.
+  final Map<String, Future<BloodRequestModel?>> _fetches =
+      <String, Future<BloodRequestModel?>>{};
+
+  Future<BloodRequestModel?> _fetchRequest(String requestId) {
+    return _fetches.putIfAbsent(
+        requestId,
+        () => context
+            .read<BloodDataProvider>()
+            .fetchRequestById(requestId));
+  }
+
   @override
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
@@ -91,6 +105,11 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
                           parseStoredDate(at);
                       return _PledgeRow(
                         request: request,
+                        // Only fetch when the request is missing from the
+                        // live window — resolved rows cost nothing.
+                        fallback: request == null && requestId.isNotEmpty
+                            ? _fetchRequest(requestId)
+                            : null,
                         pledgedAt: pledgedAt,
                         languageCode: languageCode,
                       );
@@ -109,19 +128,37 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
 class _PledgeRow extends StatelessWidget {
   const _PledgeRow({
     required this.request,
+    required this.fallback,
     required this.pledgedAt,
     required this.languageCode,
   });
 
   final BloodRequestModel? request;
+
+  /// One-shot fetch for requests outside the newest-300 provider
+  /// window; null when the request resolved from the live stream.
+  final Future<BloodRequestModel?>? fallback;
   final DateTime? pledgedAt;
   final String languageCode;
 
   @override
   Widget build(BuildContext context) {
+    final BloodRequestModel? direct = request;
+    if (direct != null) {
+      return _buildRow(context, direct);
+    }
+    final Future<BloodRequestModel?>? fb = fallback;
+    if (fb == null) return _buildRow(context, null);
+    return FutureBuilder<BloodRequestModel?>(
+      future: fb,
+      builder: (context, snap) =>
+          _buildRow(context, snap.data),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, BloodRequestModel? r) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final BloodRequestModel? r = request;
     final String title = r == null
         ? t(context, 'Request no longer available')
         : (r.title.isEmpty ? t(context, 'Blood request') : r.title);

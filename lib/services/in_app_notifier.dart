@@ -71,6 +71,12 @@ class InAppNotifier {
     _sub = null;
     _primed = false;
     _seenIds.clear();
+    // Queued banners carry account-A notifications — drop them so they
+    // can't fire after sign-out / account switch.
+    for (final Timer t in _pendingTimers) {
+      t.cancel();
+    }
+    _pendingTimers.clear();
     _bind();
   }
 

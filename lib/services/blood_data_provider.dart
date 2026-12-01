@@ -25,6 +25,9 @@ import 'watch_service.dart';
 class BloodDataProvider extends ChangeNotifier {
   BloodDataProvider() {
     _subscribe();
+    // Repair pledge counters left +1 by a crash mid-cancel — the
+    // pledge_cancels tombstone marks the owed decrement.
+    unawaited(PledgeService.sweepOwedDecrements());
   }
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -952,6 +955,30 @@ class BloodDataProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('updateRequest failed: $e');
+      return false;
+    }
+  }
+
+  /// The current user's donors doc model, or null when they have none.
+  DonorModel? get myDonorEntry {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    for (final DonorModel d in _donors) {
+      if (d.ownerId == uid || d.id == uid) return d;
+    }
+    return null;
+  }
+
+  /// Deletes the current user's donors doc (`donors/{uid}`). Used to
+  /// roll back a partially-created entry — rules allow owner delete.
+  Future<bool> removeMyDonorEntry() async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    try {
+      await _myDonorRef(uid).delete();
+      return true;
+    } catch (e) {
+      debugPrint('removeMyDonorEntry failed: $e');
       return false;
     }
   }

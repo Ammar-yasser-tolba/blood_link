@@ -108,7 +108,9 @@ class BookingService {
   static Stream<BankBooking?> myBookingStream(String bankId) {
     final String? uid = _myUid;
     if (uid == null) return Stream<BankBooking?>.value(null);
-    final String today = dateKey(DateTime.now());
+    // Recompute per emission — this stream lives indefinitely, so a
+    // `today` captured at subscribe time would keep yesterday's booking
+    // "active" after midnight until the screen is reopened.
     return _col
         .where('bankId', isEqualTo: bankId)
         .where('userId', isEqualTo: uid)
@@ -116,6 +118,7 @@ class BookingService {
         .limit(5)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snap) {
+      final String today = dateKey(DateTime.now());
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in snap.docs) {
         final BankBooking b = BankBooking.fromDoc(d);
@@ -217,13 +220,22 @@ class BookingService {
       final String? day = doc.data()?['date'] as String?;
       if (bankId != null && day != null && day.isNotEmpty) {
         try {
-          await _db
+          // Only decrement an existing positive count — increment(-1) on
+          // a missing doc (booking predates the counter, or drift) would
+          // create count: -1 and show negative demand.
+          final DocumentReference<Map<String, dynamic>> countRef = _db
               .collection('booking_counts')
-              .doc('${bankId}_$day')
-              .set(<String, dynamic>{
-            'count': FieldValue.increment(-1),
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+              .doc('${bankId}_$day');
+          final DocumentSnapshot<Map<String, dynamic>> countSnap =
+              await countRef.get();
+          final int count =
+              (countSnap.data()?['count'] as num?)?.toInt() ?? 0;
+          if (countSnap.exists && count > 0) {
+            await countRef.set(<String, dynamic>{
+              'count': FieldValue.increment(-1),
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          }
         } catch (e) {
           debugPrint('booking count decrement failed: $e');
         }

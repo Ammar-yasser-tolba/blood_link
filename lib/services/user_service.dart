@@ -288,8 +288,18 @@ class UserService {
         } catch (e) {
           debugPrint('private profile read failed: $e');
         }
+        // The private-doc await opened a SECOND async gap — re-run the
+        // stale-response guards or a sign-out/edit landing in between
+        // would be overwritten by this now-older snapshot.
+        if (generation != _profileLoadGeneration) return;
+        if (FirebaseAuth.instance.currentUser?.uid != id) return;
+        if (provider.mutationVersion != editVersion) return;
         provider.applyFirestoreProfile(merged);
-        await AppPrefs.setProfileCache(merged);
+        // Cache the PROVIDER-shaped map (with ownerUid) — caching the
+        // raw Firestore doc dropped the tag, so the next launch's
+        // ownerUid check failed and instant-start never engaged.
+        await AppPrefs.setProfileCache(
+            provider.profileCacheMap(ownerUid: id));
         // One-time PII migration: docs written before the private-doc
         // split still carry sensitive fields on the PUBLIC users doc
         // (world-readable). Copy them into the private doc, then strip
@@ -340,7 +350,16 @@ class UserService {
     // write back over the cleared Firestore value).
     provider.updateProfileField(field, value,
         clear: value == null);
-    await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
+    await AppPrefs.setProfileCache(
+        provider.profileCacheMap(ownerUid: UserService.uid));
+    // A null value for a NON-clearable field (name/email/mobile/
+    // favourites/...) is a provider no-op — writing null to Firestore
+    // anyway would diverge the doc from the in-memory model and the
+    // next persistAll would resurrect the stale value.
+    if (value == null &&
+        !UserProvider.clearableProfileFields.contains(field)) {
+      return true;
+    }
     final String? id = uid;
     if (id == null) return false;
     try {
@@ -441,10 +460,18 @@ class UserService {
     try {
       // Route PII fields to the private doc, public fields to the
       // users doc — a single mixed write would leak the private half.
+      // Null values for non-clearable fields are provider no-ops;
+      // skip them here too so Firestore never diverges from the model.
+      final Map<String, dynamic> writable = <String, dynamic>{
+        for (final MapEntry<String, Object?> e in fields.entries)
+          if (e.value != null ||
+              UserProvider.clearableProfileFields.contains(e.key))
+            e.key: e.value,
+      };
       final Map<String, dynamic> pub =
-          _splitPublic(<String, dynamic>{...fields});
+          _splitPublic(<String, dynamic>{...writable});
       final Map<String, dynamic> priv =
-          _splitPrivate(<String, dynamic>{...fields});
+          _splitPrivate(<String, dynamic>{...writable});
       if (pub.isNotEmpty) {
         await _col.doc(id).set(<String, dynamic>{
           ...pub,
@@ -488,7 +515,15 @@ class UserService {
         // ownerUid tags the device-local cache only — it is not a
         // profile field and would be rejected by the rules allowlist.
         ..remove('avatarPath')
-        ..remove('ownerUid');
+        ..remove('ownerUid')
+        // Server-owned / multi-device fields: invitedCount is bumped by
+        // applyReferral on OTHER devices (and self-edits are rules-
+        // denied — a stale value would fail the WHOLE write), and
+        // favourites change via toggleFavourite's direct write. Writing
+        // either from this device's possibly-stale provider state is a
+        // lost update. They stay in the AppPrefs cache above.
+        ..remove('invitedCount')
+        ..remove('favourites');
       // PII half goes to the owner-only private doc; the public doc
       // only ever receives safe fields.
       final Map<String, dynamic> pub = _splitPublic(map);
@@ -557,7 +592,12 @@ class UserService {
   ) async {
     final bool add = !provider.user.favourites.contains(uid);
     provider.toggleFavourite(uid);
-    await AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid));
+    // ownerUid must be the SIGNED-IN user's uid — the [uid] parameter
+    // here is the favourited donor's id and would mis-tag the
+    // device-global cache (next launch would reject it, or worse,
+    // apply this profile to the donor's own session on this device).
+    await AppPrefs.setProfileCache(
+        provider.profileCacheMap(ownerUid: UserService.uid));
     final String? id = UserService.uid;
     if (id == null) {
       provider.toggleFavourite(uid);
@@ -577,7 +617,8 @@ class UserService {
       // shows a favourite that was never persisted.
       debugPrint('toggleFavourite failed: $e');
       provider.toggleFavourite(uid);
-      unawaited(AppPrefs.setProfileCache(provider.profileCacheMap(ownerUid: uid)));
+      unawaited(AppPrefs.setProfileCache(
+          provider.profileCacheMap(ownerUid: UserService.uid)));
       return false;
     }
   }

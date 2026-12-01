@@ -81,7 +81,11 @@ class AssistantNavTracker {
     } else if (_stack.isEmpty) {
       _stack.add(_NavEntry(name, newRoute));
     } else {
-      _stack[_stack.length - 1] = _NavEntry(name, newRoute);
+      // oldRoute isn't tracked — it's an unnamed/untracked route sitting
+      // on top of the last tracked screen. The replacement is ON TOP of
+      // that screen, so push semantics are correct; overwriting _stack.last
+      // would destroy the underlying page's entry.
+      _stack.add(_NavEntry(name, newRoute));
     }
     currentScreenName.value = name;
   }

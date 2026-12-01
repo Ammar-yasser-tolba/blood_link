@@ -325,6 +325,9 @@ class _ChatScreenState extends State<ChatScreen> {
         window: window,
         messagePayload: (m) => m.imageBase64,
         skew: skew,
+        // A FAILED pending must stay put for its Retry path — letting a
+        // stream message consume it would strand the real pending.
+        failedOf: (p) => p.failed,
       );
       _confirmPendingMedia<_PendingVoice>(
         _pendingVoices,
@@ -333,6 +336,7 @@ class _ChatScreenState extends State<ChatScreen> {
         window: window,
         messagePayload: (m) => m.audioBase64,
         skew: skew,
+        failedOf: (p) => p.failed,
       );
     }
     bool hasNew = false;
@@ -471,6 +475,14 @@ class _ChatScreenState extends State<ChatScreen> {
         : 0;
     setState(() {
       _loadingEarlier = false;
+      if (page.rawCount < 0) {
+        // Fetch failed — keep _hasEarlier true so the user can retry;
+        // a snackbar explains why nothing was prepended.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t(context, 'Could not load earlier messages. Try again.')),
+        ));
+        return;
+      }
       // hasMore is decided on the RAW doc count — delete-for-me / block
       // filtering can shrink the visible page below 50 while older
       // messages still exist.
@@ -1125,6 +1137,7 @@ class _ChatScreenState extends State<ChatScreen> {
     required List<ChatMessage> window,
     required String? Function(ChatMessage) messagePayload,
     required Duration skew,
+    bool Function(P)? failedOf,
   }) {
     if (pending.isEmpty) return;
     // Oldest pendings first so FIFO order is preserved per payload.
@@ -1139,6 +1152,8 @@ class _ChatScreenState extends State<ChatScreen> {
       // Oldest still-pending bubble this message can confirm.
       for (final P p in ordered) {
         if (!pending.contains(p)) continue;
+        // Failed pendings keep their retry state — never consumed.
+        if (failedOf?.call(p) ?? false) continue;
         if (payloadOf(p) != payload) continue;
         if (msgAt.isBefore(sentAtOf(p).subtract(skew))) continue;
         pending.remove(p);
