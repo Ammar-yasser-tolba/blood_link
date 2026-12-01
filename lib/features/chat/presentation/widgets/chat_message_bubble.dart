@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 
@@ -9,6 +10,11 @@ import '../../../../core/theme/bl_theme.dart';
 import '../../../../core/utils/audio_pipeline.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../../features/chat/data/services/voice_player.dart';
+
+/// Isolate entry point for `compute()` — top-level so it can run on a
+/// worker isolate (base64 voice payloads reach ~1 MB).
+Uint8List? _decodeVoicePayloadIsolate(String encoded) =>
+    AudioPipeline.decodeBytes(encoded);
 
 /// A single chat bubble sized to its text with the design's 12 px radius.
 class ChatMessageBubble extends StatelessWidget {
@@ -378,9 +384,23 @@ class _ChatVoiceBubbleState extends State<ChatVoiceBubble> {
     }
   }
 
-  void _decode() {
-    _bytes = widget.audioBytes ??
-        AudioPipeline.decodeBytes(widget.audioBase64);
+  Future<void> _decode() async {
+    final Uint8List? provided = widget.audioBytes;
+    if (provided != null) {
+      _bytes = provided;
+      return;
+    }
+    final String? encoded = widget.audioBase64;
+    if (encoded == null || encoded.isEmpty) {
+      _bytes = null;
+      return;
+    }
+    // base64Decode of a ~1 MB payload on the UI isolate janks scrolling —
+    // decode on a worker isolate (same pattern as the screen prefetch).
+    final Uint8List? decoded =
+        await compute(_decodeVoicePayloadIsolate, encoded);
+    if (!mounted || widget.audioBase64 != encoded) return;
+    setState(() => _bytes = decoded);
   }
 
   Future<void> _toggle() async {

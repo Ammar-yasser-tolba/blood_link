@@ -30,6 +30,10 @@ void main() {
       ChatVoiceBubble(
         id: 'v1',
         audioBase64: voiceB64,
+        // Decode now runs off-isolate (async); supplying bytes keeps this
+        // render smoke test synchronous — the decode path itself is
+        // covered by the isolate helpers, not this widget test.
+        audioBytes: Uint8List.fromList(utf8.encode('fake-m4a-bytes')),
         durationMs: 12500,
         outgoing: true,
       ),

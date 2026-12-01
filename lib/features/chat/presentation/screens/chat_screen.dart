@@ -811,10 +811,13 @@ class _ChatScreenState extends State<ChatScreen> {
       // Compress on a worker isolate — decode+resize of a multi-MB photo
       // must not jank the UI thread.
       pending.bytes ??= await compute(
-        ImagePipeline.compress,
+        compressForIsolate,
         await pending.file.readAsBytes(),
       );
-      pending.base64 ??= ImagePipeline.toBase64(pending.bytes!);
+      pending.base64 ??= await compute(
+        encodeForIsolate,
+        (pending.bytes!, 'image/jpeg'),
+      );
       // Encode work is the "upload" — report a smooth fake progress so the
       // pending bubble animates instead of sitting static.
       setState(() => pending.progress = 0.6);
@@ -1045,7 +1048,10 @@ class _ChatScreenState extends State<ChatScreen> {
       pending.sending = true;
       pending.failed = false;
     });
-    pending.base64 ??= AudioPipeline.toBase64(pending.bytes);
+    pending.base64 ??= await compute(
+      encodeForIsolate,
+      (pending.bytes, 'audio/mp4'),
+    );
     String? otherId = _otherUserId ?? widget.otherUserId;
     if (otherId == null || otherId.isEmpty) {
       otherId = await ChatService.otherParticipantId(convId);
@@ -1078,13 +1084,15 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Sort key for merged message/pending rows: stream messages use their
   /// server timestamp, pending optimistic bubbles their local send time.
-  static int _rowSortKey(Object item) {
+  /// A stream message whose serverTimestamp is still pending has
+  /// createdAt == null — it must sort as "now" (bottom), not 0 (top).
+  static int _rowSortKey(Object item, int pendingKey) {
     if (item is ChatMessage) {
-      return item.createdAt?.millisecondsSinceEpoch ?? 0;
+      return item.createdAt?.millisecondsSinceEpoch ?? pendingKey;
     }
     if (item is _PendingImage) return item.sentAt.millisecondsSinceEpoch;
     if (item is _PendingVoice) return item.sentAt.millisecondsSinceEpoch;
-    return 0;
+    return pendingKey;
   }
 
   /// Outgoing flag for merged rows (pending bubbles are always outgoing).
@@ -1289,7 +1297,11 @@ class _ChatScreenState extends State<ChatScreen> {
                             .toSet();
                         // Merge pending optimistic bubbles with stream
                         // messages by send time so a voice/image sent
-                        // before a text keeps its position.
+                        // before a text keeps its position. pendingSortKey
+                        // is captured ONCE so the comparator stays
+                        // consistent within a single sort pass.
+                        final int pendingSortKey =
+                            DateTime.now().millisecondsSinceEpoch;
                         final List<Object> items = <Object>[
                           ..._olderMessages.where(
                               (ChatMessage m) =>
@@ -1298,8 +1310,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           ...visibleMessages,
                           ..._pendingImages,
                           ..._pendingVoices,
-                        ]..sort((Object a, Object b) =>
-                            _rowSortKey(a).compareTo(_rowSortKey(b)));
+                        ]..sort((Object a, Object b) => _rowSortKey(
+                                a, pendingSortKey)
+                            .compareTo(_rowSortKey(b, pendingSortKey)));
                         // The stream caps at the newest 50 — a short first
                         // page with nothing older loaded means there is no
                         // earlier history, so the button stays hidden.
@@ -1603,7 +1616,7 @@ class _ChatHeader extends StatelessWidget {
 /// Isolate entry points for [compute] — must be top-level so they can
 /// run on a worker isolate.
 Uint8List? _decodeImagePayloadIsolate(String encoded) =>
-    ImagePipeline.decodeBytes(encoded);
+    decodeForIsolate(encoded);
 
 Uint8List? _decodeAudioPayloadIsolate(String encoded) =>
     AudioPipeline.decodeBytes(encoded);
