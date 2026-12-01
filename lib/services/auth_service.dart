@@ -475,25 +475,28 @@ class AuthService {
                   .get();
               await _deleteDocs(
                   db, pledges.docs.map((d) => d.reference).toList());
+              // Other users' pledge_index/pledge_cancels/pledge_counts
+              // mirror docs for THIS request — the rules let the request
+              // owner delete them only while the request doc still
+              // exists (get() check), so this MUST run before the
+              // requests are deleted. A where('requestId') query is
+              // DENIED (read rules only expose the caller's own mirror
+              // docs), so delete the deterministic {requestId}_{uid} ids
+              // directly — pledges doc ids ARE the pledger uids.
+              for (final QueryDocumentSnapshot<Map<String, dynamic>> p
+                  in pledges.docs) {
+                for (final String col in <String>[
+                    'pledge_index', 'pledge_cancels', 'pledge_counts']) {
+                  try {
+                    await db
+                        .collection(col)
+                        .doc('${doc.id}_${p.id}')
+                        .delete();
+                  } catch (_) {}
+                }
+              }
             } catch (e) {
               debugPrint('cleanup request pledges failed: $e');
-            }
-            // Other users' pledge_index/pledge_cancels mirror docs for
-            // THIS request — the rules let the request owner delete
-            // them only while the request doc still exists (get()
-            // check), so this MUST run before the requests are deleted.
-            for (final String col in <String>[
-                'pledge_index', 'pledge_cancels', 'pledge_counts']) {
-              try {
-                final QuerySnapshot<Map<String, dynamic>> mirrors = await db
-                    .collection(col)
-                    .where('requestId', isEqualTo: doc.id)
-                    .get();
-                await _deleteDocs(db,
-                    mirrors.docs.map((d) => d.reference).toList());
-              } catch (e) {
-                debugPrint('cleanup $col for ${doc.id} failed: $e');
-              }
             }
           }
         }
@@ -692,19 +695,21 @@ class AuthService {
             .collection('pledge_cancels')
             .doc('${requestId}_$uid');
         try {
-          // A stale tombstone may already exist (in-flight cancel) —
-          // set() on it is an UPDATE the rules deny, which used to fail
-          // the whole pledge cleanup. Only create when absent.
-          final bool tombExists =
-              (await tombRef.get()).exists;
-          if (!tombExists) {
-            await tombRef.set(<String, dynamic>{
-              'userId': uid,
-              'requestId': requestId,
-              'counted': counted,
-              'createdAt': FieldValue.serverTimestamp(),
-            });
-          }
+          // A stale tombstone may already exist (in-flight cancel OR a
+          // leftover counted:false marker from an older uncounted
+          // cancel). set() on it is an UPDATE the rules deny — and
+          // keeping a counted:false tombstone would suppress the -1
+          // this COUNTED pledge owes (rules check counted != false).
+          // Delete + recreate, exactly like PledgeService.cancelPledge.
+          try {
+            await tombRef.delete();
+          } catch (_) {}
+          await tombRef.set(<String, dynamic>{
+            'userId': uid,
+            'requestId': requestId,
+            'counted': counted,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
           await doc.reference.delete();
           // Guard: decrementing a deleted request would CREATE a ghost
           // doc via set-merge — only write when it still exists, and
