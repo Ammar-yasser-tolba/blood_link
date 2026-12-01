@@ -60,6 +60,10 @@ class PushService {
       FirebaseAuth.instance.authStateChanges().listen((User? u) {
         if (u != null) _saveCurrentToken();
       });
+      // Self-healing: a token save that failed while offline used to stay
+      // broken until the next cold start — retry every time the app
+      // returns to the foreground.
+      WidgetsBinding.instance.addObserver(_PushLifecycleObserver());
       } catch (e) {
         debugPrint('PushService.init listeners failed: $e');
         // Listeners failed — allow a later init() to retry them.
@@ -103,11 +107,23 @@ class PushService {
     return Platform.operatingSystem;
   }
 
+  /// Per-user local key for the last token that ACTUALLY reached
+  /// Firestore — the FCM token is per app-install (same across accounts
+  /// on one device), so a device-global key would let a second account
+  /// skip its own save and never receive pushes.
+  static String _lastTokenKey(String uid) => 'fcm_last_token_$uid';
+
   static Future<void> _saveCurrentToken() async {
+    final String? uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
     try {
       // ignore: deprecated_member_use
       final String? token = await _messaging.getToken();
-      if (token != null && token.isNotEmpty) await _saveToken(token);
+      if (token == null || token.isEmpty) return;
+      // Skip the Firestore round-trip when this exact token already
+      // landed for THIS user — init/resume fire often.
+      if (token == AppPrefs.rawString(_lastTokenKey(uid))) return;
+      await _saveToken(token);
     } catch (e) {
       debugPrint('push token fetch failed: $e');
     }
@@ -153,7 +169,7 @@ class PushService {
           .catchError((Object _) {}));
       // Remember the last-saved token locally: if FCM rotates the token
       // before sign-out, unregister() can still remove the STALE entry.
-      unawaited(AppPrefs.setRawString('fcm_last_token', token));
+      unawaited(AppPrefs.setRawString(_lastTokenKey(uid), token));
     } catch (e) {
       debugPrint('push token save failed: $e');
     }
@@ -171,7 +187,7 @@ class PushService {
       // Also remove the last-saved token — if FCM rotated since the
       // save, getToken() returns the NEW token and the stale one would
       // keep receiving pushes on this signed-out device.
-      final String? lastSaved = AppPrefs.rawString('fcm_last_token');
+      final String? lastSaved = AppPrefs.rawString(_lastTokenKey(uid));
       final DocumentReference<Map<String, dynamic>> ref = _db
           .collection('users')
           .doc(uid)
@@ -198,7 +214,7 @@ class PushService {
         return true;
       });
       if (!removed) return;
-      unawaited(AppPrefs.setRawString('fcm_last_token', ''));
+      unawaited(AppPrefs.setRawString(_lastTokenKey(uid), ''));
     } catch (e) {
       debugPrint('push unregister failed: $e');
     }
@@ -263,6 +279,18 @@ class PushService {
       }
     } catch (e) {
       debugPrint('sendPush failed: $e');
+    }
+  }
+}
+
+/// Re-saves the FCM token whenever the app returns to the foreground —
+/// covers the case where the original save failed offline or the token
+/// rotated while the process was dead.
+class _PushLifecycleObserver extends WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(PushService._saveCurrentToken());
     }
   }
 }
