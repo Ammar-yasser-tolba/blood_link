@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:blood_link/core/theme/bl_theme.dart';
 import 'package:blood_link/core/utils/audio_pipeline.dart';
-import 'package:blood_link/widgets/chat_message_bubble.dart';
+import 'package:blood_link/features/chat/presentation/widgets/chat_message_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -30,6 +30,10 @@ void main() {
       ChatVoiceBubble(
         id: 'v1',
         audioBase64: voiceB64,
+        // Decode now runs off-isolate (async); supplying bytes keeps this
+        // render smoke test synchronous — the decode path itself is
+        // covered by the isolate helpers, not this widget test.
+        audioBytes: Uint8List.fromList(utf8.encode('fake-m4a-bytes')),
         durationMs: 12500,
         outgoing: true,
       ),

@@ -101,6 +101,18 @@ class ImagePipeline {
   }
 }
 
+/// Isolate entry points for `compute()` — must be top-level (not
+/// closures) so they can run on a worker isolate.
+Uint8List compressForIsolate(Uint8List raw) => ImagePipeline.compress(raw);
+
+Uint8List? decodeForIsolate(String dataUri) =>
+    ImagePipeline.decodeBytes(dataUri);
+
+/// base64 data-URI encode off the UI isolate (payloads reach ~1 MB).
+/// `compute()` passes a single argument, so mime travels in a record.
+String encodeForIsolate((Uint8List bytes, String mime) args) =>
+    'data:${args.$2};base64,${base64Encode(args.$1)}';
+
 class ImageTooLargeException implements Exception {
   const ImageTooLargeException();
 }

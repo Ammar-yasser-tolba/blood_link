@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/locale_provider.dart';
+import '../features/account/presentation/providers/locale_provider.dart';
 
 /// English -> Arabic string table.
 ///

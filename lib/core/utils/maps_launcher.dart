@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_strings.dart';
-import '../../models/directory_listing_model.dart';
+import '../../features/donors/data/models/directory_listing_model.dart';
 
 /// Opens Google Maps for a directory entry (organization / ambulance).
 ///

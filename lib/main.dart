@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:blood_link/firebase_options.dart';
-import 'package:blood_link/screens/splash_screen.dart';
+import 'package:blood_link/core/firebase_options.dart';
+import 'package:blood_link/features/auth/presentation/screens/splash_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -10,19 +10,19 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
 import 'core/theme/bl_theme.dart';
-import 'providers/locale_provider.dart';
-import 'services/in_app_banner.dart';
-import 'services/in_app_notifier.dart';
-import 'providers/theme_provider.dart';
-import 'providers/user_provider.dart';
-import 'services/app_prefs.dart';
-import 'services/assistant_nav_tracker.dart';
-import 'services/auth_service.dart';
-import 'services/blood_data_provider.dart';
-import 'services/push_service.dart';
-import 'services/user_service.dart';
-import 'services/weekly_digest_service.dart';
-import 'widgets/assistant_floating_button.dart';
+import 'features/account/presentation/providers/locale_provider.dart';
+import 'features/notifications/presentation/services/in_app_banner.dart';
+import 'features/notifications/presentation/services/in_app_notifier.dart';
+import 'features/account/presentation/providers/theme_provider.dart';
+import 'features/auth/presentation/providers/user_provider.dart';
+import 'features/notifications/data/services/app_prefs.dart';
+import 'features/assistant/domain/services/assistant_nav_tracker.dart';
+import 'features/auth/data/services/auth_service.dart';
+import 'features/requests/data/services/blood_data_provider.dart';
+import 'features/notifications/data/services/push_service.dart';
+import 'features/auth/data/services/user_service.dart';
+import 'features/notifications/data/services/weekly_digest_service.dart';
+import 'features/assistant/presentation/widgets/assistant_floating_button.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -201,6 +201,11 @@ class _NotifierStarterState extends State<_NotifierStarter> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       InAppNotifier.start(context);
+      // FCM UI hooks — push_service (data layer) must not import
+      // presentation code, so foreground display + tap routing are
+      // injected here from the presentation side.
+      PushService.onForegroundMessage = InAppNotifier.handleForegroundPush;
+      PushService.onPushOpen = InAppNotifier.openPushData;
       // FCM: permission prompt + token upload + message listeners.
       // Fire-and-forget — push is best-effort and must never block UI.
       unawaited(PushService.init());

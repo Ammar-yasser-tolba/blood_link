@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../constants/assistant_config.dart';
+import '../../features/assistant/data/assistant_config.dart';
 
 /// Shared client for the authenticated backend endpoints on
 /// `server/index.js` (`{assistantBaseUrl}/<path>`).
