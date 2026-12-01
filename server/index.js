@@ -551,6 +551,280 @@ app.post(BASE + '/push', async (req, res) => {
   }
 });
 
+// --- Pledge counter (exactly-once +1) --------------------------------------
+// pledgedUnits +1 used to be a client batch gated by rules — but rules
+// cannot verify that the same write consumed the single-use marker, so
+// a modified client could replay +1 while its pledge doc existed.
+// The count now happens HERE in one transaction: countedAt is the
+// exactly-once token, verified and flipped atomically with the
+// increment. Client writes to pledgedUnits are denied by rules.
+app.post(BASE + '/pledge-count', async (req, res) => {
+  if (!APP_API_KEY) {
+    return res.status(503).json({ error: 'not_configured' });
+  }
+  if (req.get('X-App-Key') !== APP_API_KEY) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (rateLimited('pci:' + ip, 120)) {
+    return res.status(429).json({ error: 'rate_limited' });
+  }
+  const authHeader = req.get('Authorization') || '';
+  const idToken = authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  let uid = '';
+  try {
+    const admin = adminApp();
+    const { getAuth } = require('firebase-admin/auth');
+    const decoded = await getAuth(admin).verifyIdToken(idToken);
+    uid = decoded.uid || '';
+  } catch (_) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  if (!uid || rateLimited('pcu:' + uid, 60)) {
+    return res.status(429).json({ error: 'rate_limited' });
+  }
+  const body = req.body || {};
+  const requestId =
+    typeof body.requestId === 'string' ? body.requestId.trim() : '';
+  if (!requestId || requestId.length > 200) {
+    return res.status(400).json({ error: 'bad_request' });
+  }
+  try {
+    const admin = adminApp();
+    const { getFirestore, FieldValue } =
+      require('firebase-admin/firestore');
+    const db = getFirestore(admin);
+    const pledgeRef = db
+      .collection('requests')
+      .doc(requestId)
+      .collection('pledges')
+      .doc(uid);
+    const reqRef = db.collection('requests').doc(requestId);
+    const markerRef = db
+      .collection('pledge_counts')
+      .doc(requestId + '_' + uid);
+    const result = await db.runTransaction(async (tx) => {
+      const [pSnap, rSnap, mSnap] = await Promise.all([
+        tx.get(pledgeRef),
+        tx.get(reqRef),
+        tx.get(markerRef),
+      ]);
+      if (!pSnap.exists || !rSnap.exists) return 'missing';
+      const p = pSnap.data() || {};
+      // countedAt is the exactly-once token — already set means the +1
+      // committed earlier; report success without re-incrementing.
+      if (p.countedAt != null) return 'counted';
+      if ((rSnap.data() || {}).status !== 'open') return 'closed';
+      // Mirror the old 1-hour pledge-age bound: only a FRESH pledge may
+      // be counted (legacy uncounted pledges are handled by the sweep,
+      // which re-verifies through this same endpoint).
+      const created =
+        p.createdAt && typeof p.createdAt.toMillis === 'function'
+          ? p.createdAt.toMillis()
+          : 0;
+      if (!created || Date.now() - created > 3600 * 1000) {
+        return 'stale';
+      }
+      tx.update(pledgeRef, {
+        countedAt: FieldValue.serverTimestamp(),
+      });
+      tx.update(reqRef, {
+        pledgedUnits: FieldValue.increment(1),
+      });
+      // Consume any legacy single-use marker the old client flow left.
+      if (mSnap.exists) tx.delete(markerRef);
+      return 'ok';
+    });
+    return res.json({
+      ok: result === 'ok' || result === 'counted',
+      counted: result === 'ok',
+    });
+  } catch (e) {
+    console.error('pledge-count failed:', e && e.message ? e.message : e);
+    return res.status(500).json({ error: 'internal' });
+  }
+});
+
+// --- Donor aggregates (exactly-once donation/rating counts) ---------------
+// donationCount/verifiedDonor/lastDonation*, ratingSum/ratingCount/
+// lastRating* and the monthly leaderboard count used to be client
+// batches gated by rules checking the proof doc's aggregateCounted flag.
+// Rules cannot verify that the SAME batch also flipped the flag, so a
+// modified client could write the aggregates and never flip it —
+// replaying the +1 forever. The whole stamp now happens HERE in one
+// transaction per op: proof verified, aggregates written, flag flipped
+// atomically. Client writes to those fields are denied by rules.
+//
+// POST { op: 'donation'|'rating', donorUid, requestId, donorName? }
+app.post(BASE + '/donor-aggregate', async (req, res) => {
+  if (!APP_API_KEY) {
+    return res.status(503).json({ error: 'not_configured' });
+  }
+  if (req.get('X-App-Key') !== APP_API_KEY) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (rateLimited('dai:' + ip, 120)) {
+    return res.status(429).json({ error: 'rate_limited' });
+  }
+  const authHeader = req.get('Authorization') || '';
+  const idToken = authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  let uid = '';
+  try {
+    const admin = adminApp();
+    const { getAuth } = require('firebase-admin/auth');
+    const decoded = await getAuth(admin).verifyIdToken(idToken);
+    uid = decoded.uid || '';
+  } catch (_) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  if (!uid || rateLimited('dau:' + uid, 60)) {
+    return res.status(429).json({ error: 'rate_limited' });
+  }
+  const body = req.body || {};
+  const op = typeof body.op === 'string' ? body.op : '';
+  const donorUid =
+    typeof body.donorUid === 'string' ? body.donorUid.trim() : '';
+  const requestId =
+    typeof body.requestId === 'string' ? body.requestId.trim() : '';
+  const donorName =
+    typeof body.donorName === 'string' ? body.donorName.slice(0, 100) : '';
+  if (!donorUid || donorUid.length > 100 ||
+      !requestId || requestId.length > 200 ||
+      (op !== 'donation' && op !== 'rating')) {
+    return res.status(400).json({ error: 'bad_request' });
+  }
+  try {
+    const admin = adminApp();
+    const { getFirestore, FieldValue } =
+      require('firebase-admin/firestore');
+    const db = getFirestore(admin);
+    const reqRef = db.collection('requests').doc(requestId);
+
+    // Resolve the donor doc pointer OUTSIDE the transaction (the legacy
+    // random-id fallback needs a query, which transactions can't run);
+    // it is re-read inside the tx so a stale pointer can't corrupt data.
+    let donorRef = db.collection('donors').doc(donorUid);
+    let donorProbe = await donorRef.get();
+    if (!donorProbe.exists) {
+      const q = await db.collection('donors')
+          .where('ownerId', '==', donorUid).get();
+      if (!q.empty) {
+        const sorted = q.docs.slice().sort(
+          (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        donorRef = sorted[0].ref;
+        donorProbe = await donorRef.get();
+      }
+    }
+
+    if (op === 'donation') {
+      const donationRef = db.collection('users').doc(donorUid)
+          .collection('donations').doc(requestId);
+      const userRef = db.collection('users').doc(donorUid);
+      const now = new Date();
+      const month = String(now.getFullYear()) +
+        String(now.getMonth() + 1).padStart(2, '0');
+      const boardRef = db.collection('leaderboard')
+          .doc(donorUid + '_' + month);
+      const result = await db.runTransaction(async (tx) => {
+        const [dSnap, rSnap, donSnap, uSnap, bSnap] = await Promise.all([
+          tx.get(donationRef), tx.get(reqRef), tx.get(donorRef),
+          tx.get(userRef), tx.get(boardRef),
+        ]);
+        if (!dSnap.exists || !rSnap.exists) return 'missing';
+        const d = dSnap.data() || {};
+        const r = rSnap.data() || {};
+        // Same proofs the rules enforced: fulfiller recorded this
+        // donation on their own fulfilled request, exactly once.
+        if (d.markedByUid !== uid ||
+            r.status !== 'fulfilled' || r.ownerId !== uid) {
+          return 'forbidden';
+        }
+        if (d.aggregateCounted === true) return 'counted';
+        tx.update(donationRef, { aggregateCounted: true });
+        const don = donSnap.exists ? (donSnap.data() || {}) : null;
+        if (don && don.lastDonationRequestId !== requestId) {
+          tx.set(donorRef, {
+            lastDonationAt: FieldValue.serverTimestamp(),
+            lastDonationRequestId: requestId,
+            donationCount: FieldValue.increment(1),
+            verifiedDonor: true,
+          }, { merge: true });
+        }
+        const b = bSnap.exists ? (bSnap.data() || {}) : null;
+        if (!b || b.requestId !== requestId) {
+          const u = uSnap.exists ? (uSnap.data() || {}) : {};
+          const uname = u.name;
+          const dname = don ? don.name : null;
+          tx.set(boardRef, {
+            uid: donorUid,
+            name: donorName ||
+              (typeof uname === 'string' && uname ? uname :
+               (typeof dname === 'string' && dname ? dname : 'Donor')),
+            month: month,
+            count: FieldValue.increment(1),
+            showOnLeaderboard: u.leaderboardOptIn !== false,
+            requestId: requestId,
+            markedByUid: uid,
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        }
+        return 'ok';
+      });
+      return res.json({ ok: result === 'ok' || result === 'counted' });
+    }
+
+    // op === 'rating'
+    const ratingRef = db.collection('ratings')
+        .doc(requestId + '_' + donorUid);
+    const result = await db.runTransaction(async (tx) => {
+      const [rateSnap, rSnap, donSnap] = await Promise.all([
+        tx.get(ratingRef), tx.get(reqRef), tx.get(donorRef),
+      ]);
+      if (!rateSnap.exists || !rSnap.exists) return 'missing';
+      const rate = rateSnap.data() || {};
+      const r = rSnap.data() || {};
+      if (rate.requestOwnerId !== uid ||
+          r.status !== 'fulfilled' || r.ownerId !== uid) {
+        return 'forbidden';
+      }
+      if (rate.aggregateCounted === true) return 'counted';
+      // No donor doc = nothing to stamp onto — report failure WITHOUT
+      // flipping the flag so a later call (after the donor joins the
+      // directory) can still count the rating, matching the old
+      // marker-release retry semantics.
+      if (!donSnap.exists) return 'no_donor';
+      const stars = typeof rate.stars === 'number' &&
+          Number.isFinite(rate.stars) ? Math.trunc(rate.stars) : null;
+      if (stars === null || stars < 1 || stars > 5) {
+        return 'bad_data';
+      }
+      const don = donSnap.data() || {};
+      if (don.lastRatingRequestId !== requestId) {
+        tx.set(donorRef, {
+          ratingSum: FieldValue.increment(stars),
+          ratingCount: FieldValue.increment(1),
+          lastRatingRequestId: requestId,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
+      tx.update(ratingRef, { aggregateCounted: true });
+      return 'ok';
+    });
+    return res.json({
+      ok: result === 'ok' || result === 'counted',
+      counted: result === 'ok',
+    });
+  } catch (e) {
+    console.error('donor-aggregate failed:', e && e.message ? e.message : e);
+    return res.status(500).json({ error: 'internal' });
+  }
+});
+
 // --- Account deletion -----------------------------------------------------
 // POST /account/delete — the ONLY safe way to delete an account: the
 // client sends its Firebase ID token, we verify it, purge every doc the
