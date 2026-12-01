@@ -230,3 +230,19 @@ Verified FALSE positives (do not fix):
 8. **Release signing** (#26) before any distribution.
 9. **Push fan-out cost** (#15, 64, 29): batch server-side, filter blocks, bound reads.
 10. **l10n gaps** (#19, 115): route validators through `t()`, add missing `_ar` keys, fix 'دقيقة'→'دقائق'.
+
+---
+
+# Round-4 re-audit (5 fresh auditors on post-round-3 code) — ALL FIXED
+
+Fixed in commit `64b0908` (39 files). Highlights:
+- CRITICAL: `toggleFavourite` uid-shadowing tagged profile cache with the favourited user's uid → cross-account PII cache leak. Fixed to `UserService.uid`.
+- HIGH: `loadCurrentUser` cache missing `ownerUid` (instant-start never hit); stale-response race after private-doc await; `persistAll` wrote rules-blocked `invitedCount`/stale `favourites` (could fail whole save / lost updates) — now excluded from Firestore payload.
+- HIGH: account deletion broken — `collectionGroup` queries on `messages.senderId`/`pledges.uid` lacked indexes → added `fieldOverrides` in firestore.indexes.json (deployed). Server `/push` gained caller↔target binding via the caller-written `notifications` doc.
+- MEDIUM: double-submit races (create_request, campaigns pledge, post_details donate/fulfil/watch, sign_up, login, ai_chat listen); city-alias mismatches (blood_request filter, home supply counts, notify fan-out); pledge() now returns `{success, created}` — owner notified only on genuinely new pledges; watch addWatch deterministic doc id; booking negative-count guard + per-emission `today`; pledge owed-decrement sweep at provider init; chat olderMessages error no longer hides pagination; failed pending media no longer consumed by stream matching; my_pledges/notification request resolution falls back to `fetchRequestById`.
+- LOW: email trim on signUp, reports cleanup on account delete, Sinai suffix matching, unregister transaction, nav-tracker replace semantics, in-app banner timer cancel on rebind, emergency label accuracy, profile-setup completeness/skip-persist, QR share catch, donor rollback restores prior state, watchlist delete error UI.
+
+Deployed: firestore.rules + firestore.indexes.json (collection-group single-field indexes on messages.senderId, pledges.uid).
+Pending ops (not code): set `ASSISTANT_API_KEY` env on Vercel to activate the assistant key check; redeploy `server/index.js` to Vercel for the new `/push` binding + `/account/delete`.
+
+# Round-5 re-audit — IN PROGRESS (5 auditors running on current code)

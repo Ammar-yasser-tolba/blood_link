@@ -147,6 +147,9 @@ class InAppNotifier {
     InAppBanner.show(
       context,
       message: '${t(context, n.title)} — ${n.subtitle}',
+      // Stable id — two different notifications can share identical
+      // text; keying on the notification id keeps both.
+      dedupeKey: 'n_${n.id}',
       onTap: () => _openTarget(n),
     );
   }

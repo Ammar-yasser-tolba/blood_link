@@ -31,11 +31,15 @@ class InAppBanner {
   static OverlayState? _overlay;
 
   /// Queues [message] for display. [onTap] runs on tap (target open);
-  /// the banner then dismisses itself.
+  /// the banner then dismisses itself. [dedupeKey] distinguishes queue
+  /// entries — two DIFFERENT notifications can share identical text, so
+  /// callers should pass a stable id (notification id) when they have
+  /// one; it defaults to [message] for text-only callers.
   static void show(
     BuildContext? context, {
     required String message,
     VoidCallback? onTap,
+    String? dedupeKey,
   }) {
     // Prefer the ROOT navigator's overlay: Overlay.maybeOf returns the
     // NEAREST overlay, which inside a dialog/bottom-sheet is the nested
@@ -48,13 +52,14 @@ class InAppBanner {
     // a push re-delivery or rapid double-notify must not stack copies.
     // Also cap the queue so a notification burst can't grow memory
     // unboundedly (oldest queued items are shed first).
-    if (_current?.message == message ||
-        _queue.any((r) => r.message == message)) {
+    final String key = dedupeKey ?? message;
+    if (_current?.key == key || _queue.any((r) => r.key == key)) {
       return;
     }
     const int maxQueued = 20;
     if (_queue.length >= maxQueued) _queue.removeAt(0);
-    _queue.add(_BannerRequest(message: message, onTap: onTap));
+    _queue.add(_BannerRequest(
+        message: message, onTap: onTap, key: dedupeKey ?? message));
     if (AppPrefs.vibrateOnNotifications) {
       HapticFeedback.mediumImpact();
     }
@@ -109,9 +114,13 @@ class InAppBanner {
 }
 
 class _BannerRequest {
-  const _BannerRequest({required this.message, this.onTap});
+  const _BannerRequest(
+      {required this.message, this.onTap, required this.key});
   final String message;
   final VoidCallback? onTap;
+
+  /// Queue-dedupe identity — distinct notifications may share text.
+  final String key;
 }
 
 class _BannerOverlay extends StatefulWidget {

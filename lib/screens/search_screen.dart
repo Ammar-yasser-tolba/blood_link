@@ -416,7 +416,10 @@ class _RequestList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? govKey = gov?.trim().toLowerCase();
+    // cityKey resolves Arabic/legacy spellings — raw lowercase compare
+    // silently hid requests stored under a different spelling.
+    final String? govKey =
+        gov == null ? null : BloodDataService.cityKey(gov);
     final String? tagKey =
         tag?.replaceAll('#', '').trim().toLowerCase();
     final List<BloodRequestModel> requests = context
@@ -425,7 +428,7 @@ class _RequestList extends StatelessWidget {
         .where((BloodRequestModel r) =>
             (group == null || r.bloodType == group) &&
             (govKey == null ||
-                (r.city ?? '').trim().toLowerCase() == govKey) &&
+                BloodDataService.cityKey(r.city) == govKey) &&
             (!urgentOnly || r.isUrgent) &&
             (tagKey == null ||
                 r.tags.any((String t) =>
@@ -464,7 +467,8 @@ class _DonorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? govKey = gov?.trim().toLowerCase();
+    final String? govKey =
+        gov == null ? null : BloodDataService.cityKey(gov);
     final donors = context.watch<BloodDataProvider>().donors;
     // Same filter as blood_donor.dart: unavailable donors are not shown.
     final donor = donors
@@ -472,7 +476,7 @@ class _DonorRow extends StatelessWidget {
             d.available &&
             (group == null || d.bloodGroup == group) &&
             (govKey == null ||
-                (d.city ?? '').trim().toLowerCase() == govKey))
+                BloodDataService.cityKey(d.city) == govKey))
         .firstOrNull;
     if (donor == null) return const SizedBox.shrink();
     final UserModel user = context.watch<UserProvider>().user;

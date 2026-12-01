@@ -293,19 +293,35 @@ class NotificationService {
     try {
       final QuerySnapshot<Map<String, dynamic>> users =
           await _db.collection('users').get();
-      // Users who BLOCKED the requester must not be notified — one
-      // indexed query instead of a per-recipient block doc read.
+      // Blocks are BIDIRECTIONAL (notify() checks both, rules agree):
+      // users who blocked the requester AND users the requester blocked
+      // must not be notified — two indexed queries, still no
+      // per-recipient reads.
       final Set<String> requesterBlockers = <String>{};
       if (requestOwnerId != null && requestOwnerId.isNotEmpty) {
         try {
-          final QuerySnapshot<Map<String, dynamic>> blockDocs = await _db
-              .collection('blocks')
-              .where('blockedId', isEqualTo: requestOwnerId)
-              .get();
+          final List<QuerySnapshot<Map<String, dynamic>>> blockSnaps =
+              await Future.wait(<Future<QuerySnapshot<Map<String, dynamic>>>>[
+            _db
+                .collection('blocks')
+                .where('blockedId', isEqualTo: requestOwnerId)
+                .get(),
+            _db
+                .collection('blocks')
+                .where('blockerId', isEqualTo: requestOwnerId)
+                .get(),
+          ]);
+          // First snap: blockerId field = who blocked the requester.
+          // Second snap: blockedId field = who the requester blocked.
           for (final QueryDocumentSnapshot<Map<String, dynamic>> b
-              in blockDocs.docs) {
+              in blockSnaps[0].docs) {
             final String? blocker = b.data()['blockerId'] as String?;
             if (blocker != null) requesterBlockers.add(blocker);
+          }
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> b
+              in blockSnaps[1].docs) {
+            final String? blocked = b.data()['blockedId'] as String?;
+            if (blocked != null) requesterBlockers.add(blocked);
           }
         } catch (e) {
           debugPrint('block lookup for broadcast failed: $e');

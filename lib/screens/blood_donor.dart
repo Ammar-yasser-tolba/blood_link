@@ -97,15 +97,15 @@ class _BloodDonorScreenState extends State<BloodDonorScreen> {
                 (d.ownerId != null &&
                     user.favourites.contains(d.ownerId))) &&
             (_city.isEmpty ||
-                (d.city ?? '').toLowerCase() == _city.toLowerCase()))
+                BloodDataService.cityKey(d.city) ==
+                    BloodDataService.cityKey(_city)))
         .toList(growable: false);
     // "Nearest" = donors in the selected city first, then the rest.
     if (_city.isNotEmpty) {
+      final String cityKey = BloodDataService.cityKey(_city);
       filtered.sort((DonorModel a, DonorModel b) {
-        final bool aHere = (a.city ?? '').toLowerCase() ==
-            _city.toLowerCase();
-        final bool bHere = (b.city ?? '').toLowerCase() ==
-            _city.toLowerCase();
+        final bool aHere = BloodDataService.cityKey(a.city) == cityKey;
+        final bool bHere = BloodDataService.cityKey(b.city) == cityKey;
         return aHere == bHere ? 0 : (aHere ? -1 : 1);
       });
     }

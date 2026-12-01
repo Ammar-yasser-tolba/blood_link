@@ -70,8 +70,11 @@ class PushService {
     try {
       final NotificationSettings settings =
           await _messaging.requestPermission();
-      if (settings.authorizationStatus ==
-          AuthorizationStatus.authorized) {
+      // iOS 'provisional'/'ephemeral' deliver notifications quietly —
+      // they are NOT 'authorized', and requiring authorized meant those
+      // users never got a saved token (and _permDone blocked retries).
+      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
         await _saveCurrentToken();
       }
       _permDone = true;
@@ -202,6 +205,9 @@ class PushService {
   /// notification would have produced — never a duplicate system tray
   /// notification while the app is open.
   static void _onForegroundMessage(RemoteMessage message) {
+    // Same gate InAppNotifier applies — the FCM path used to bypass the
+    // user's notifications toggle when prefs/Firestore diverged.
+    if (!AppPrefs.notificationsEnabled) return;
     final Map<String, dynamic> data = message.data;
     final String title =
         message.notification?.title ?? (data['title'] as String? ?? '');
@@ -222,6 +228,8 @@ class PushService {
     InAppBanner.show(
       ctx,
       message: text,
+      dedupeKey:
+          'p_${(data['notificationId'] as String?) ?? text}',
       onTap: () => PushRouter.open(data),
     );
   }

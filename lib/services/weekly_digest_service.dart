@@ -140,7 +140,7 @@ class WeeklyDigestService {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || !context.mounted) return;
     final String key = _weekKey();
-    if (AppPrefs.rawString(_prefKey) == key) return;
+    if (AppPrefs.rawString('$_prefKey' '_$uid') == key) return;
     _showing = true;
     try {
 
@@ -155,7 +155,7 @@ class WeeklyDigestService {
         stats.pledges == 0 &&
         stats.donations == 0) {
       // Still mark the week — the digest is weekly, not per-event.
-      await AppPrefs.setRawString(_prefKey, key);
+      await AppPrefs.setRawString('$_prefKey' '_$uid', key);
       return;
     }
 
@@ -200,7 +200,7 @@ class WeeklyDigestService {
     // Mark the week AFTER the dialog actually displayed — stamping
     // before showDialog meant a crash in between skipped the digest
     // for the whole week.
-    await AppPrefs.setRawString(_prefKey, key);
+    await AppPrefs.setRawString('$_prefKey' '_$uid', key);
     } finally {
       _showing = false;
     }

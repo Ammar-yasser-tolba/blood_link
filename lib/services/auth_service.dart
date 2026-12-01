@@ -500,7 +500,10 @@ class AuthService {
     // Collections keyed by a plain userId/blockerId field.
     for (final MapEntry<String, String> entry in <MapEntry<String, String>>[
       const MapEntry<String, String>('pledge_index', 'userId'),
-      const MapEntry<String, String>('pledge_cancels', 'userId'),
+      // pledge_cancels is handled in the pledge section below — a
+      // tombstone whose pledge is already gone marks an OWED
+      // pledgedUnits decrement; bulk-deleting it here would destroy
+      // the only repair marker and leave the counter inflated forever.
       const MapEntry<String, String>('watches', 'userId'),
       const MapEntry<String, String>('bookings', 'userId'),
       const MapEntry<String, String>('health_logs', 'userId'),
@@ -555,6 +558,55 @@ class AuthService {
     // a single-use `pledge_cancels` tombstone, so per pledge the order
     // is: create tombstone (pledge must still exist) -> delete pledge ->
     // batch[tombstone delete + counter decrement].
+    //
+    // FIRST: sweep owed decrements — a pledge_cancels tombstone whose
+    // pledge doc is already gone means a mid-cancel crash left
+    // pledgedUnits +1 with the decrement still owed. Apply it now,
+    // BEFORE any tombstone is deleted, exactly like
+    // PledgeService.sweepOwedDecrements.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> tombs = await db
+          .collection('pledge_cancels')
+          .where('userId', isEqualTo: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> t
+          in tombs.docs) {
+        final String rid =
+            (t.data()['requestId'] as String?) ?? '';
+        if (rid.isEmpty) continue;
+        try {
+          final bool pledgeExists = await db
+              .collection('requests')
+              .doc(rid)
+              .collection('pledges')
+              .doc(uid)
+              .get()
+              .then((d) => d.exists);
+          if (pledgeExists) continue; // live pledge — pledge loop below
+          final DocumentSnapshot<Map<String, dynamic>> reqSnap =
+              await db.collection('requests').doc(rid).get();
+          if (reqSnap.exists) {
+            final WriteBatch owed = db.batch();
+            owed.delete(t.reference);
+            owed.set(
+                db.collection('requests').doc(rid),
+                <String, dynamic>{
+                  'pledgedUnits': FieldValue.increment(-1),
+                },
+                SetOptions(merge: true));
+            await owed.commit();
+          } else {
+            // Request already gone — nothing to decrement; drop the
+            // tombstone so it doesn't linger after account deletion.
+            await t.reference.delete();
+          }
+        } catch (e) {
+          debugPrint('owed decrement ${t.reference.path} failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('pledge_cancels sweep failed: $e');
+    }
     try {
       final QuerySnapshot<Map<String, dynamic>> snap = await db
           .collectionGroup('pledges')
@@ -573,21 +625,36 @@ class AuthService {
             .collection('pledge_cancels')
             .doc('${requestId}_$uid');
         try {
-          await tombRef.set(<String, dynamic>{
-            'userId': uid,
-            'requestId': requestId,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+          // A stale tombstone may already exist (in-flight cancel) —
+          // set() on it is an UPDATE the rules deny, which used to fail
+          // the whole pledge cleanup. Only create when absent.
+          final bool tombExists =
+              (await tombRef.get()).exists;
+          if (!tombExists) {
+            await tombRef.set(<String, dynamic>{
+              'userId': uid,
+              'requestId': requestId,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          }
           await doc.reference.delete();
-          final WriteBatch batch = db.batch();
-          batch.delete(tombRef);
-          batch.set(
-              db.collection('requests').doc(requestId),
-              <String, dynamic>{
-                'pledgedUnits': FieldValue.increment(-1),
-              },
-              SetOptions(merge: true));
-          await batch.commit();
+          // Guard: decrementing a deleted request would CREATE a ghost
+          // doc via set-merge — only write when it still exists.
+          final DocumentSnapshot<Map<String, dynamic>> reqSnap =
+              await db.collection('requests').doc(requestId).get();
+          if (reqSnap.exists) {
+            final WriteBatch batch = db.batch();
+            batch.delete(tombRef);
+            batch.set(
+                db.collection('requests').doc(requestId),
+                <String, dynamic>{
+                  'pledgedUnits': FieldValue.increment(-1),
+                },
+                SetOptions(merge: true));
+            await batch.commit();
+          } else {
+            await tombRef.delete();
+          }
         } catch (e) {
           debugPrint('pledge cleanup ${doc.reference.path} failed: $e');
         }
