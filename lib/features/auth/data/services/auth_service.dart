@@ -6,7 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../../assistant/data/core/constants/assistant_config.dart';
+import '../../../assistant/data/assistant_config.dart';
 import '../../../notifications/data/services/app_prefs.dart';
 import '../../../assistant/data/services/assistant_service.dart';
 import '../../../notifications/data/services/push_service.dart';

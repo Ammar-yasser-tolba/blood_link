@@ -8,7 +8,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../assistant/data/core/constants/assistant_config.dart';
+import '../../../assistant/data/assistant_config.dart';
 import 'app_prefs.dart';
 
 /// FCM push notifications (issues 12+13).

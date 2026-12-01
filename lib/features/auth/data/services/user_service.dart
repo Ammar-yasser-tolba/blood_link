@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../../assistant/data/core/constants/assistant_config.dart';
+import '../../../assistant/data/assistant_config.dart';
 import '../../presentation/models/user_model.dart';
 import '../../presentation/providers/user_provider.dart';
 import '../../../notifications/data/services/app_prefs.dart';

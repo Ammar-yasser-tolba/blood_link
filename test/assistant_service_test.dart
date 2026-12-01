@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:blood_link/features/assistant/data/core/constants/assistant_config.dart';
+import 'package:blood_link/features/assistant/data/assistant_config.dart';
 import 'package:blood_link/features/requests/data/core/donor_model.dart';
 import 'package:blood_link/features/requests/data/models/blood_request_model.dart';
 import 'package:blood_link/features/auth/presentation/models/user_model.dart';
