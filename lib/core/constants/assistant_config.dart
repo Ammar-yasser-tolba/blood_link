@@ -11,7 +11,12 @@
 /// `http://` LAN or emulator address will fail to connect. Use `https://`
 /// for anything deployed.
 // Non-const so tests can point the client at a local HttpServer fake.
-String assistantBaseUrl = 'https://blood-link-assistant.vercel.app/api';
+// For local server testing run with:
+//   flutter run --dart-define=ASSISTANT_URL=http://10.0.2.2:3000
+String assistantBaseUrl = const String.fromEnvironment(
+  'ASSISTANT_URL',
+  defaultValue: 'https://blood-link-assistant.vercel.app/api',
+);
 
 /// Shared secret sent as `x-assistant-key` when the server sets
 /// `ASSISTANT_API_KEY`. Empty = header omitted (open dev server).
