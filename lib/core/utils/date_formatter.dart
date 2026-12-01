@@ -58,8 +58,10 @@ DateTime? parseStoredDate(Object? v) {
   if (v is Timestamp) return v.toDate();
   if (v is DateTime) return v;
   if (v is String) return DateTime.tryParse(v);
+  // Both epoch branches use LOCAL time — Timestamp.toDate() is local,
+  // so a double-typed legacy epoch must not shift by the UTC offset.
   if (v is int) return _fromEpochMs(v, isUtc: false);
-  if (v is num) return _fromEpochMs(v, isUtc: true);
+  if (v is num) return _fromEpochMs(v, isUtc: false);
   return null;
 }
 

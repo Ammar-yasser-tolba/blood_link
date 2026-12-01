@@ -75,6 +75,12 @@ const GEMINI_MODEL_FALLBACK =
 const UPSTREAM_TIMEOUT_MS = 20000;
 const RATE_LIMIT = 20; // requests
 const RATE_WINDOW_MS = 60 * 1000;
+// /push fan-out is one POST per recipient — a governorate broadcast can
+// legitimately exceed the assistant-chat budget, so pushes get their
+// own buckets and a higher per-uid cap. The caller↔notification-doc
+// binding still gates every send.
+const PUSH_RATE_LIMIT = 300;
+const PUSH_IP_RATE_LIMIT = 600;
 // Optional shared secret: when ASSISTANT_API_KEY is set, /assistant/chat
 // requires the `x-assistant-key` header to match — the per-IP rate limit
 // alone let anyone who found the URL burn the owner's Gemini quota.
@@ -109,10 +115,10 @@ app.use(express.json({ limit: '256kb' }));
 
 // --- Per-IP rate limit: 20 req/min -------------------------------------
 const hits = new Map(); // ip -> number[]
-function rateLimited(ip) {
+function rateLimited(ip, limit = RATE_LIMIT) {
   const now = Date.now();
   const arr = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (arr.length >= RATE_LIMIT) {
+  if (arr.length >= limit) {
     hits.set(ip, arr);
     return true;
   }
@@ -352,7 +358,9 @@ app.post(BASE + '/push', async (req, res) => {
   // stop abuse — cap pushes per IP AND require a Firebase ID token so
   // only a real signed-in user can trigger a push at all.
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  if (rateLimited(ip)) {
+  // Dedicated push buckets — sharing the assistant-chat IP bucket let
+  // 20 chats/min silence every push from that IP (and vice versa).
+  if (rateLimited('puship:' + ip, PUSH_IP_RATE_LIMIT)) {
     return res.status(429).json({ error: 'rate_limited' });
   }
   const authHeader = req.get('Authorization') || '';
@@ -368,7 +376,8 @@ app.post(BASE + '/push', async (req, res) => {
   } catch (_) {
     return res.status(401).json({ error: 'unauthorized' });
   }
-  if (!callerUid || rateLimited('uid:' + callerUid)) {
+  if (!callerUid ||
+      rateLimited('pushuid:' + callerUid, PUSH_RATE_LIMIT)) {
     return res.status(429).json({ error: 'rate_limited' });
   }
   const body = req.body || {};

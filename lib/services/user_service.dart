@@ -133,10 +133,14 @@ class UserService {
         data.remove('createdAt');
         data.remove('referredByUid');
         data.remove('invitedCount');
-        // Keep a real existing code; still backfill when missing.
+        // inviteCode is pinned set-once by the rules — an existing doc
+        // keeps its code, and a doc MISSING one can't be backfilled
+        // client-side (the write would be denied). Drop it entirely.
         final Object? exCode = existing.data()?['inviteCode'];
         if (exCode is String && exCode.isNotEmpty) {
           data['inviteCode'] = exCode;
+        } else {
+          data.remove('inviteCode');
         }
       }
       await _col.doc(id).set(data, SetOptions(merge: true));

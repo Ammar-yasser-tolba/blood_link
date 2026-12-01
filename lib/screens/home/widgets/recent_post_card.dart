@@ -56,7 +56,13 @@ class RecentPostCard extends StatelessWidget {
                       runSpacing: 4,
                       children: <Widget>[
                         for (final String tag in request.tags.take(2))
-                          _TagChip(label: '#$tag'),
+                          // Stored tags already carry '#' from the
+                          // create form — don't double it, but tolerate
+                          // legacy bare tags.
+                          _TagChip(
+                              label: tag.startsWith('#')
+                                  ? tag
+                                  : '#$tag'),
                         if (request.isUrgent)
                           _TagChip(label: '#${t(context, 'URGENT')}'),
                         if (request.isHospital)
