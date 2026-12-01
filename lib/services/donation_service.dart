@@ -93,13 +93,18 @@ class DonationService {
       DocumentSnapshot<Map<String, dynamic>> donorProbe =
           await donorRef.get();
       if (!donorProbe.exists) {
+        // No orderBy(documentId): Firestore can't composite-index
+        // __name__, so that query could FAILED_PRECONDITION. Legacy
+        // dupes are rare — pick the smallest id client-side instead.
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
             .where('ownerId', isEqualTo: donorUid)
-            .limit(1)
-            .orderBy(FieldPath.documentId)
             .get();
-        if (snap.docs.isNotEmpty) donorRef = snap.docs.first.reference;
+        if (snap.docs.isNotEmpty) {
+          donorRef = snap.docs
+              .reduce((a, b) => a.id.compareTo(b.id) <= 0 ? a : b)
+              .reference;
+        }
       }
       final String month = LeaderboardService.currentMonthKey();
       final DocumentReference<Map<String, dynamic>> boardRef = _db
@@ -239,14 +244,15 @@ class DonationService {
           _db.collection('donors').doc(donorUid);
       DocumentSnapshot<Map<String, dynamic>> donorSnap = await ref.get();
       if (!donorSnap.exists) {
+        // Same no-__name__-index fallback as recordFulfillment.
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
             .where('ownerId', isEqualTo: donorUid)
-            .limit(1)
-            .orderBy(FieldPath.documentId)
             .get();
         if (snap.docs.isNotEmpty) {
-          ref = snap.docs.first.reference;
+          ref = snap.docs
+              .reduce((a, b) => a.id.compareTo(b.id) <= 0 ? a : b)
+              .reference;
           donorSnap = await ref.get();
         }
       }

@@ -1256,14 +1256,16 @@ class BloodDataProvider extends ChangeNotifier {
       DocumentReference<Map<String, dynamic>>? ref =
           _db.collection('donors').doc(uid);
       if (!(await ref.get()).exists) {
+        // No orderBy(documentId) — __name__ can't be composite-indexed;
+        // pick the smallest legacy id client-side instead.
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
             .where('ownerId', isEqualTo: uid)
-            .limit(1)
-            .orderBy(FieldPath.documentId)
             .get();
         if (snap.docs.isEmpty) return false;
-        ref = snap.docs.first.reference;
+        ref = snap.docs
+            .reduce((a, b) => a.id.compareTo(b.id) <= 0 ? a : b)
+            .reference;
       }
       await ref.set(<String, dynamic>{
         'availableDays': availableDays,

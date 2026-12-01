@@ -161,18 +161,20 @@ class RatingService {
       DocumentReference<Map<String, dynamic>>? ref =
           _db.collection('donors').doc(donorUid);
       if (!(await ref.get()).exists) {
+        // No orderBy(documentId) — __name__ can't be composite-indexed;
+        // pick the smallest legacy id client-side instead.
         final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('donors')
             .where('ownerId', isEqualTo: donorUid)
-            .limit(1)
-            .orderBy(FieldPath.documentId)
             .get();
         // No donor doc yet — report failure so the caller RELEASES the
         // marker. Keeping it would freeze the aggregate forever: a
         // donor who creates their entry later would never get this
         // rating counted (previously returned true = marker stuck).
         if (snap.docs.isEmpty) return false;
-        ref = snap.docs.first.reference;
+        ref = snap.docs
+            .reduce((a, b) => a.id.compareTo(b.id) <= 0 ? a : b)
+            .reference;
       }
       // Exactly-once token on the rating doc itself: the rules check
       // aggregateCounted == unset before allowing the donor aggregate

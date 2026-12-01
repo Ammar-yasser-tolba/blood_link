@@ -478,6 +478,23 @@ class AuthService {
             } catch (e) {
               debugPrint('cleanup request pledges failed: $e');
             }
+            // Other users' pledge_index/pledge_cancels mirror docs for
+            // THIS request — the rules let the request owner delete
+            // them only while the request doc still exists (get()
+            // check), so this MUST run before the requests are deleted.
+            for (final String col
+                in <String>['pledge_index', 'pledge_cancels']) {
+              try {
+                final QuerySnapshot<Map<String, dynamic>> mirrors = await db
+                    .collection(col)
+                    .where('requestId', isEqualTo: doc.id)
+                    .get();
+                await _deleteDocs(db,
+                    mirrors.docs.map((d) => d.reference).toList());
+              } catch (e) {
+                debugPrint('cleanup $col for ${doc.id} failed: $e');
+              }
+            }
           }
         }
         await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
@@ -667,6 +684,10 @@ class AuthService {
           continue;
         }
         final String requestId = segs[1];
+        // countedAt is stamped atomically with the +1 — a pledge whose
+        // counter batch never committed owes NO decrement (the server
+        // /account/delete path makes the same check).
+        final bool counted = doc.data()['countedAt'] != null;
         final DocumentReference<Map<String, dynamic>> tombRef = db
             .collection('pledge_cancels')
             .doc('${requestId}_$uid');
@@ -680,15 +701,17 @@ class AuthService {
             await tombRef.set(<String, dynamic>{
               'userId': uid,
               'requestId': requestId,
+              'counted': counted,
               'createdAt': FieldValue.serverTimestamp(),
             });
           }
           await doc.reference.delete();
           // Guard: decrementing a deleted request would CREATE a ghost
-          // doc via set-merge — only write when it still exists.
+          // doc via set-merge — only write when it still exists, and
+          // only when this pledge's +1 actually committed.
           final DocumentSnapshot<Map<String, dynamic>> reqSnap =
               await db.collection('requests').doc(requestId).get();
-          if (reqSnap.exists) {
+          if (reqSnap.exists && counted) {
             final WriteBatch batch = db.batch();
             batch.delete(tombRef);
             batch.set(

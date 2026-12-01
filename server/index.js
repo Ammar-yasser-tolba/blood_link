@@ -571,7 +571,10 @@ app.post(BASE + '/account/delete', async (req, res) => {
     // MEDICAL photos — neither is touched by Firestore/Auth cleanup.
     // Best-effort: a Storage failure must not block account deletion.
     try {
-      const bucket = admin.storage().bucket();
+      // `admin` is the modular App — it has no .storage(); resolve the
+      // Storage service explicitly (firebase-admin v14).
+      const { getStorage } = require('firebase-admin/storage');
+      const bucket = getStorage(admin).bucket();
       await bucket.deleteFiles({ prefix: 'users/' + uid + '/' });
       const ownedReqSnap = await db
         .collection('requests')

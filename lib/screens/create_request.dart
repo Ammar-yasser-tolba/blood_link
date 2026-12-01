@@ -281,9 +281,12 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     if (_isCampaign) {
       campaignGoal =
           int.tryParse(_campaignGoalController.text.trim());
-      if (campaignGoal == null || campaignGoal < 1) {
+      // Rules cap campaignGoal at 100000 — validate here so an
+      // oversized goal shows a field error instead of a silent
+      // PERMISSION_DENIED on submit.
+      if (campaignGoal == null || campaignGoal < 1 || campaignGoal > 100000) {
         setState(() => _error =
-            t(context, 'Enter a valid campaign goal (1 or more).'));
+            t(context, 'Enter a valid campaign goal (1 - 100000).'));
         return;
       }
     }

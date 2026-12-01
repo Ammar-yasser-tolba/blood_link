@@ -659,6 +659,8 @@ class AppStrings {
     'Type the unit goal': 'اكتب هدف الوحدات',
     'Enter a valid campaign goal (1 or more).':
         'أدخل هدف حملة صحيحًا (1 أو أكثر).',
+    'Enter a valid campaign goal (1 - 100000).':
+        'أدخل هدف حملة صحيحًا (1 - 100000).',
     'Pledge to donate': 'تعهد بالتبرع',
     'Cancel my pledge': 'إلغاء تعهدي',
     'Could not save the pledge. Try again.':

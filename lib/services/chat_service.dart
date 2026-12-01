@@ -573,8 +573,14 @@ class ChatService {
         'senderId': myUid,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      // lastMessage is only an inbox preview — rules cap it at 500
+      // chars while message text allows 4000, so store a truncated
+      // preview or the whole batch is PERMISSION_DENIED.
+      final String preview = trimmed.length > 500
+          ? '${trimmed.substring(0, 497)}...'
+          : trimmed;
       batch.set(convRef, <String, dynamic>{
-        'lastMessage': trimmed,
+        'lastMessage': preview,
         'lastMessageType': 'text',
         'lastSenderId': myUid,
         'lastMessageAt': FieldValue.serverTimestamp(),
