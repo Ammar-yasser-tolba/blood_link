@@ -346,9 +346,9 @@ void main() {
       expect(AudioPipeline.formatDuration(59999), '1:00');
       expect(AudioPipeline.formatDuration(60000), '1:00');
       expect(AudioPipeline.formatDuration(61000), '1:01');
-      // Negative input documents current (quirky) behavior: int ~/ truncates
-      // toward zero, so -1000ms renders as '0:59'.
-      expect(AudioPipeline.formatDuration(-1000), '0:59');
+      // Negative input clamps to zero — corrupt durations must not
+      // render '-1:59'-style labels.
+      expect(AudioPipeline.formatDuration(-1000), '0:00');
     });
 
     test('toBase64 -> decodeBytes roundtrip', () {

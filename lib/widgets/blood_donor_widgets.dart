@@ -304,7 +304,8 @@ class BloodDonorCard extends StatelessWidget {
                         // F17: declared availability schedule, with a
                         // live "available now" dot when it matches.
                         if (donor.availableDays.isNotEmpty ||
-                            donor.availableFrom != null) ...<Widget>[
+                            donor.availableFrom != null ||
+                            donor.availableTo != null) ...<Widget>[
                           const SizedBox(height: 4),
                           Row(
                             children: [
@@ -432,9 +433,13 @@ String _availabilityLabel(BuildContext context, DonorModel donor) {
   final String? from = donor.availableFrom;
   final String? to = donor.availableTo;
   // Only ONE bound set is NOT "all day" — show the real bound instead
-  // of lying about the schedule.
+  // of lying about the schedule. Equal bounds mean all-day in
+  // DonorModel.isAvailableAt — mirror that here instead of rendering
+  // a meaningless "09:00–09:00".
   final String times = from != null && to != null
-      ? '$from–$to'
+      ? (from == to
+          ? t(context, 'All day')
+          : '$from–$to')
       : (from ?? to ?? t(context, 'All day'));
   return '$daysLabel • $times';
 }

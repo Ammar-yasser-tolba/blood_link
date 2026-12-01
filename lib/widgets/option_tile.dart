@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/bl_colors.dart';
-import '../../l10n/app_strings.dart';
+import '../core/theme/bl_colors.dart';
+import '../l10n/app_strings.dart';
 
 /// One selectable option row: radio mark + label.
 ///

@@ -41,12 +41,25 @@ const List<String> _monthNamesAr = <String>[
 /// already-parsed [DateTime]. Returns null for anything else — the old
 /// `x is Timestamp ? x.toDate() : null` pattern silently dropped
 /// ISO-string dates on older documents.
+/// DateTime's valid epoch-millis range is roughly ±8.64e15 — values
+/// outside it (or non-finite num from a corrupt doc) make
+/// fromMillisecondsSinceEpoch throw, which would kill the whole
+/// snapshot stream this parser runs inside.
+DateTime? _fromEpochMs(num v, {required bool isUtc}) {
+  if (!v.isFinite || v.abs() >= 8.64e15) return null;
+  try {
+    return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: isUtc);
+  } catch (_) {
+    return null;
+  }
+}
+
 DateTime? parseStoredDate(Object? v) {
   if (v is Timestamp) return v.toDate();
   if (v is DateTime) return v;
   if (v is String) return DateTime.tryParse(v);
-  if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
-  if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+  if (v is int) return _fromEpochMs(v, isUtc: false);
+  if (v is num) return _fromEpochMs(v, isUtc: true);
   return null;
 }
 

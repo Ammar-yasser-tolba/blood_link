@@ -147,33 +147,39 @@ class BlFilterPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(BlTheme.radiusChip),
         border: Border.all(color: selected ? c.crimson : c.fieldBorder),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: 16, color: selected ? c.crimson : c.hint),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              style: tt.labelMedium?.copyWith(
-                color: selected ? c.crimson : c.ink,
-                fontWeight: FontWeight.w700,
+      // Bounded max width: some callers (PopupMenuButton.child inside
+      // an unbounded Row) hand this pill infinite width, where the
+      // Flexible text below would throw a RenderFlex overflow.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (icon != null) ...<Widget>[
+              Icon(icon, size: 16, color: selected ? c.crimson : c.hint),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                style: tt.labelMedium?.copyWith(
+                  color: selected ? c.crimson : c.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          if (onTap != null) ...<Widget>[
-            const SizedBox(width: 4),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 18,
-              color: selected ? c.crimson : c.hint,
-            ),
+            if (onTap != null) ...<Widget>[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: selected ? c.crimson : c.hint,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
 

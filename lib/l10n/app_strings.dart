@@ -592,6 +592,7 @@ class AppStrings {
     'Password is too weak (min 6 characters).': 'كلمة المرور ضعيفة جدًا (6 أحرف على الأقل).',
     'Invalid email address.': 'بريد إلكتروني غير صالح.',
     'Too many attempts. Please try again later.': 'محاولات كثيرة جدًا. يرجى المحاولة لاحقًا.',
+    'Please sign in again.': 'يرجى تسجيل الدخول مرة أخرى.',
     'Something went wrong. Please try again.': 'حدث خطأ ما. يرجى المحاولة مرة أخرى.',
     'Please enter your account password to delete it.':
         'يرجى إدخال كلمة مرور حسابك لحذفه.',

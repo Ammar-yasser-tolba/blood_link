@@ -434,7 +434,9 @@ class ChatService {
               const <String, dynamic>{};
       if (del[my] == true) return false;
       // T7: blocked counterpart's messages never reach the blocker's view.
-      if (hideIncoming && (d.data()['senderId'] as String?) != my) {
+      // Object? compare (not `as String?`) — a corrupt senderId must
+      // not throw inside the stream's .map and kill it.
+      if (hideIncoming && d.data()['senderId'] != my) {
         return false;
       }
       return true;
@@ -464,7 +466,8 @@ class ChatService {
       imageUrl: strOf(m['imageUrl']),
       imageBase64: strOf(m['imageBase64']),
       audioBase64: strOf(m['audioBase64']),
-      durationMs: m['durationMs'] is num
+      durationMs: m['durationMs'] is num &&
+              (m['durationMs'] as num).isFinite
           ? (m['durationMs'] as num).toInt()
           : null,
       createdAt: createdAt,
@@ -921,9 +924,11 @@ class ChatService {
             .map((QueryDocumentSnapshot<Map<String, dynamic>> d) {
           final Map<String, dynamic> m = d.data();
           final Object? at = m['createdAt'];
+          final Object? bid = m['blockedId'];
+          final Object? bname = m['blockedName'];
           return BlockedUser(
-            id: (m['blockedId'] as String?) ?? '',
-            name: (m['blockedName'] as String?) ?? '',
+            id: bid is String ? bid : '',
+            name: bname is String ? bname : '',
             createdAt: parseStoredDate(at),
           );
         }).toList(growable: false));

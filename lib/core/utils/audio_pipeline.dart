@@ -56,7 +56,9 @@ class AudioPipeline {
 
   /// Formats milliseconds as `m:ss` for bubble labels and the recorder.
   static String formatDuration(int ms) {
-    final int total = (ms / 1000).round();
+    // Negative input (clock skew / corrupt durationMs) would render
+    // '-1:59'-style labels — clamp to zero.
+    final int total = ms <= 0 ? 0 : (ms / 1000).round();
     final int m = total ~/ 60;
     final int s = total % 60;
     return '$m:${s.toString().padLeft(2, '0')}';

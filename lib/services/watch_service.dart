@@ -32,12 +32,18 @@ class Watch {
   factory Watch.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
     final Object? at = m['createdAt'];
+    final Object? uid = m['userId'];
+    final Object? bg = m['bloodGroup'];
+    final Object? gov = m['governorate'];
+    final Object? urg = m['urgentOnly'];
     return Watch(
       id: doc.id,
-      userId: (m['userId'] as String?) ?? '',
-      bloodGroup: m['bloodGroup'] as String?,
-      governorate: m['governorate'] as String?,
-      urgentOnly: m['urgentOnly'] as bool? ?? false,
+      // `is` guards — corrupt console/legacy values must not throw
+      // inside a snapshot .map and kill the watches stream.
+      userId: uid is String ? uid : '',
+      bloodGroup: bg is String ? bg : null,
+      governorate: gov is String ? gov : null,
+      urgentOnly: urg is bool ? urg : false,
       createdAt: parseStoredDate(at),
     );
   }
@@ -130,10 +136,16 @@ class WatchService {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> d
           in mine.docs) {
         final Map<String, dynamic> m = d.data();
-        if (((m['bloodGroup'] as String?) ?? '').trim().toLowerCase() ==
+        // `is` guards — one corrupt watch doc must not throw here and
+        // make EVERY future addWatch fail.
+        final Object? wBg = m['bloodGroup'];
+        final Object? wGov = m['governorate'];
+        final Object? wUrg = m['urgentOnly'];
+        if (((wBg is String ? wBg : '')).trim().toLowerCase() ==
                 bg &&
-            BloodDataService.cityKey(m['governorate'] as String?) == gov &&
-            (m['urgentOnly'] as bool? ?? false) == urgentOnly) {
+            BloodDataService.cityKey(wGov is String ? wGov : null) ==
+                gov &&
+            (wUrg is bool ? wUrg : false) == urgentOnly) {
           return true; // already watching this exact combination
         }
       }

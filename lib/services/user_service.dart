@@ -340,9 +340,13 @@ class UserService {
         // Backfill cityKey for docs written before the field existed —
         // broadcast notification rules compare it, so a missing/stale
         // value would silently exclude the user from request alerts.
+        // `is String` guards — a console/legacy doc with a non-String
+        // city used to throw here and skip the whole profile apply.
+        final Object? rawCity = merged['city'];
+        final Object? rawCityKey = merged['cityKey'];
         final String wantKey =
-            BloodDataService.cityKey(merged['city'] as String?);
-        if ((merged['cityKey'] as String? ?? '') != wantKey) {
+            BloodDataService.cityKey(rawCity is String ? rawCity : null);
+        if ((rawCityKey is String ? rawCityKey : '') != wantKey) {
           unawaited(() async {
             try {
               await _col.doc(id).set(<String, dynamic>{

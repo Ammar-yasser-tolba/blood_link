@@ -304,12 +304,12 @@ class BloodDataProvider extends ChangeNotifier {
       requestType: str('requestType') ?? 'public',
       expiryNudgeSent: boolean('expiryNudgeSent'),
       isCampaign: boolean('isCampaign'),
-      campaignGoal: number('campaignGoal')?.toInt(),
+      campaignGoal: _safeIntOrNull(number('campaignGoal')),
       reportImageUrls: m['reportImageUrls'] is List
           ? (m['reportImageUrls'] as List).whereType<String>().toList()
           : const <String>[],
-      pledgedUnits: number('pledgedUnits')?.toInt() ?? 0,
-      collectedUnits: number('collectedUnits')?.toInt() ?? 0,
+      pledgedUnits: _safeInt(number('pledgedUnits')),
+      collectedUnits: _safeInt(number('collectedUnits')),
     );
   }
 
@@ -329,20 +329,23 @@ class BloodDataProvider extends ChangeNotifier {
       ownerId: str('ownerId'),
       available: boolean('available'),
       lastDonationAt: _tsDate(m['lastDonationAt']),
-      donationCount: number('donationCount')?.toInt() ?? 0,
+      donationCount: _safeInt(number('donationCount')),
       // Firestore data is unvalidated — only ISO weekdays 1..7 are
       // meaningful downstream (a stray 0/8 would RangeError the card).
       availableDays: m['availableDays'] is List
               ? (m['availableDays'] as List)
                   .whereType<num>()
+                  // NaN/Infinity pass `is num` but toInt() throws —
+                  // one corrupt element would kill the donors stream.
+                  .where((num n) => n.isFinite)
                   .map((num n) => n.toInt())
                   .where((int d) => d >= 1 && d <= 7)
                   .toList()
               : const <int>[],
       availableFrom: _emptyToNull(str('availableFrom')),
       availableTo: _emptyToNull(str('availableTo')),
-      ratingSum: number('ratingSum')?.toInt() ?? 0,
-      ratingCount: number('ratingCount')?.toInt() ?? 0,
+      ratingSum: _safeInt(number('ratingSum')),
+      ratingCount: _safeInt(number('ratingCount')),
     );
   }
 
@@ -360,6 +363,15 @@ class BloodDataProvider extends ChangeNotifier {
   /// parser so int-epoch docs don't silently parse to null (isPastDue /
   /// expiry nudges / sorting would be wrong for them).
   static DateTime? _tsDate(Object? v) => parseStoredDate(v);
+
+  /// num -> int that survives NaN/Infinity (Firestore num can be
+  /// non-finite on console/legacy writes; toInt() would throw inside a
+  /// snapshot .map and kill the whole stream).
+  static int _safeInt(num? v) =>
+      (v != null && v.isFinite) ? v.toInt() : 0;
+
+  static int? _safeIntOrNull(num? v) =>
+      (v != null && v.isFinite) ? v.toInt() : null;
 
   /// Schedule fields are stored as "" when unset — normalize to null.
   static String? _emptyToNull(String? v) =>
