@@ -30,6 +30,11 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   /// Stable stream (perf round).
   late final _watchesStream = WatchService.myWatchesStream();
 
+  /// Watch ids with a delete in flight — prevents a double-tap from
+  /// firing two deletes (the second would fail and show a bogus error
+  /// snackbar after the first already succeeded).
+  final Set<String> _deleting = <String>{};
+
   Future<void> _addWatch(BuildContext context) async {
     String? bloodGroup;
     String? governorate;
@@ -217,17 +222,25 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                               icon: Icon(Icons.delete_outline,
                                   size: 20, color: c.hint),
                               tooltip: t(context, 'Delete'),
-                              onPressed: () async {
-                                final bool ok =
-                                    await WatchService.deleteWatch(w.id);
-                                if (!ok && context.mounted) {
-                                  ScaffoldMessenger.of(context)
-                                      .showSnackBar(SnackBar(
-                                    content: Text(t(context,
-                                        'Could not delete. Please try again.')),
-                                  ));
-                                }
-                              },
+                              onPressed: _deleting.contains(w.id)
+                                  ? null
+                                  : () async {
+                                      if (_deleting.contains(w.id)) return;
+                                      setState(() => _deleting.add(w.id));
+                                      final bool ok =
+                                          await WatchService.deleteWatch(w.id);
+                                      if (!mounted || !context.mounted) {
+                                        return;
+                                      }
+                                      setState(() => _deleting.remove(w.id));
+                                      if (!ok) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(SnackBar(
+                                          content: Text(t(context,
+                                              'Could not delete. Please try again.')),
+                                        ));
+                                      }
+                                    },
                             ),
                           ],
                         ),

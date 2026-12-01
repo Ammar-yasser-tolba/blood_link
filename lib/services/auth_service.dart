@@ -673,6 +673,51 @@ class AuthService {
     } catch (e) {
       debugPrint('cleanup donations failed: $e');
     }
+    // Content the deleted user AUTHORED on other people's records:
+    // ratings they wrote as request owner, thank-you notes they posted,
+    // and their rating aggregate markers. Rules allow the owner to
+    // delete each of these (requestOwnerId/ownerId == auth.uid).
+    for (final MapEntry<String, String> entry
+        in <MapEntry<String, String>>[
+      const MapEntry<String, String>('ratings', 'requestOwnerId'),
+      const MapEntry<String, String>('thank_yous', 'ownerId'),
+      const MapEntry<String, String>('rating_marks', 'ownerId'),
+    ]) {
+      try {
+        final QuerySnapshot<Map<String, dynamic>> snap = await db
+            .collection(entry.key)
+            .where(entry.value, isEqualTo: uid)
+            .get();
+        await _deleteDocs(db, snap.docs.map((d) => d.reference).toList());
+      } catch (e) {
+        debugPrint('cleanup ${entry.key} failed: $e');
+      }
+    }
+    // Volunteer sign-ups + their private contact docs (mobile/email
+    // PII). Query by ownerId — legacy entries may predate the
+    // deterministic doc id. Rules now allow the owner to delete both.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> vols = await db
+          .collection('volunteers')
+          .where('ownerId', isEqualTo: uid)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> v
+          in vols.docs) {
+        try {
+          await v.reference
+              .collection('private')
+              .doc('contact')
+              .delete();
+        } catch (_) {}
+      }
+      await _deleteDocs(db, vols.docs.map((d) => d.reference).toList());
+    } catch (e) {
+      debugPrint('cleanup volunteers failed: $e');
+    }
+    // NOTE: notifications the user SENT (senderId == uid) keep
+    // senderName — rules only let the recipient/request owner delete
+    // them, so the client cannot clean these; the server-side
+    // /account/delete endpoint anonymizes senderName instead.
     // Immutable-by-design docs keep their rows but lose the real name.
     await _anonymizeName(db, 'ratings', 'donorUid', 'donorName', uid);
     await _anonymizeName(db, 'thank_yous', 'donorUid', 'donorName', uid);

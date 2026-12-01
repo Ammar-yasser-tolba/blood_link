@@ -32,14 +32,17 @@ class DonationRecord {
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final Map<String, dynamic> m = doc.data();
     final Object? at = m['createdAt'];
+    // `as String?` throws on a non-string field (corrupt/legacy doc) —
+    // is-checks degrade to null instead of crashing the whole list.
+    String? str(String key) => m[key] is String ? m[key] as String : null;
     return DonationRecord(
       id: doc.id,
-      requestId: (m['requestId'] as String?) ?? doc.id,
-      requestTitle: (m['requestTitle'] as String?) ?? '',
-      hospitalName: m['hospitalName'] as String?,
-      bloodType: m['bloodType'] as String?,
+      requestId: str('requestId') ?? doc.id,
+      requestTitle: str('requestTitle') ?? '',
+      hospitalName: str('hospitalName'),
+      bloodType: str('bloodType'),
       amount: m['amount']?.toString(),
-      city: m['city'] as String?,
+      city: str('city'),
       createdAt: parseStoredDate(at),
     );
   }

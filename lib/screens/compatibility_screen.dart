@@ -91,7 +91,11 @@ class _CompatibilityScreenState extends State<CompatibilityScreen> {
         for (int i = 0; i < _groups.length; i++) ...[
           _RecipientCard(
             recipient: _groups[i],
-            donors: _compatibleDonors[i],
+            // The two static lists can desync — an unguarded index here
+            // throws RangeError and blanks the whole grid.
+            donors: i < _compatibleDonors.length
+                ? _compatibleDonors[i]
+                : const <String>[],
           ),
           const SizedBox(height: 12),
         ],

@@ -214,7 +214,13 @@ class _UrgentCountdownChipState extends State<UrgentCountdownChip> {
   Widget build(BuildContext context) {
     final BlColors c = context.bl;
     final TextTheme tt = Theme.of(context).textTheme;
-    final Duration left = widget.neededBy.difference(DateTime.now());
+    // neededBy is stored at MIDNIGHT of the needed day — the deadline
+    // is the END of that day (same semantics as BloodRequestModel
+    // .isPastDue). Comparing against the raw timestamp used to show
+    // "Expired" for the entire needed day.
+    final DateTime deadline = DateTime(
+        widget.neededBy.year, widget.neededBy.month, widget.neededBy.day + 1);
+    final Duration left = deadline.difference(DateTime.now());
     final bool expired = left.isNegative;
     final bool critical = expired || left < const Duration(hours: 24);
 

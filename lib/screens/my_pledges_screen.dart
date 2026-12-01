@@ -39,10 +39,21 @@ class _MyPledgesScreenState extends State<MyPledgesScreen> {
 
   Future<BloodRequestModel?> _fetchRequest(String requestId) {
     return _fetches.putIfAbsent(
-        requestId,
-        () => context
-            .read<BloodDataProvider>()
-            .fetchRequestById(requestId));
+      requestId,
+      () async {
+        try {
+          return await context
+              .read<BloodDataProvider>()
+              .fetchRequestById(requestId);
+        } catch (_) {
+          // A failed future stays failed in the cache forever — evict
+          // it so the next build retries the fetch instead of showing
+          // "no longer available" permanently.
+          _fetches.remove(requestId);
+          rethrow;
+        }
+      },
+    );
   }
 
   @override

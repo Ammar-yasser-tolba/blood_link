@@ -142,8 +142,10 @@ class ChatService {
     String otherId = '';
     String otherName = '';
     for (final dynamic id in ids) {
-      if (id != myUid) {
-        otherId = id as String;
+      // Legacy docs may carry non-string ids — skip them instead of
+      // crashing the whole inbox stream on `as String`.
+      if (id is String && id != myUid) {
+        otherId = id;
         otherName = (names[id] as String?) ?? 'User';
       }
     }
@@ -701,6 +703,7 @@ class ChatService {
         conversationId.isEmpty ||
         audioData.isEmpty ||
         audioData.length > 800000 ||
+        durationMs <= 0 ||
         durationMs > 60000) {
       return false;
     }

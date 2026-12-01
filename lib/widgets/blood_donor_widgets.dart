@@ -431,8 +431,10 @@ String _availabilityLabel(BuildContext context, DonorModel donor) {
       : days.map((int d) => t(context, dayKeys[d - 1])).join(', ');
   final String? from = donor.availableFrom;
   final String? to = donor.availableTo;
-  final String times = (from == null || to == null)
-      ? t(context, 'All day')
-      : '$from–$to';
+  // Only ONE bound set is NOT "all day" — show the real bound instead
+  // of lying about the schedule.
+  final String times = from != null && to != null
+      ? '$from–$to'
+      : (from ?? to ?? t(context, 'All day'));
   return '$daysLabel • $times';
 }

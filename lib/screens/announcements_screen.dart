@@ -214,7 +214,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       context: context,
       builder: (BuildContext dialogContext) {
         final BlColors dc = context.bl;
-        return AlertDialog(
+        // StatefulBuilder: the Post button's enabled state is evaluated
+        // at build time — without a rebuild on every keystroke it stays
+        // permanently disabled (fields start empty).
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setDlg) {
+            return AlertDialog(
           backgroundColor: dc.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(BlTheme.radiusCard),
@@ -234,6 +239,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   controller: titleEn,
                   hint: t(dialogContext, 'Title (English)'),
                   maxLength: 200,
+                  onChanged: (_) => setDlg(() {}),
                 ),
                 const SizedBox(height: 8),
                 BlTextField(
@@ -247,6 +253,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   hint: t(dialogContext, 'Body (English)'),
                   maxLines: 4,
                   maxLength: 5000,
+                  onChanged: (_) => setDlg(() {}),
                 ),
                 const SizedBox(height: 8),
                 BlTextField(
@@ -271,6 +278,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               child: Text(t(dialogContext, 'Post')),
             ),
           ],
+            );
+          },
         );
       },
     );

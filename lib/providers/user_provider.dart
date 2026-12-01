@@ -233,30 +233,39 @@ class UserProvider extends ChangeNotifier {
       for (final String k in clearableProfileFields)
         if (k != 'country' && cache.containsKey(k) && cache[k] == null) k,
     };
+    // The cache comes from SharedPreferences JSON — a corrupted or
+    // legacy-typed value must degrade to null, not throw `as String?`
+    // inside every profile load.
+    String? str(String key) => cache[key] is String ? cache[key] as String : null;
+    bool? boolean(String key) =>
+        cache[key] is bool ? cache[key] as bool : null;
+    int? integer(String key) => switch (cache[key]) {
+          int v => v,
+          num v => v.toInt(),
+          _ => null,
+        };
     updateProfileFields(<String, Object?>{
-      'name': cache['name'] as String?,
-      'email': cache['email'] as String?,
-      'mobile': cache['mobile'] as String?,
-      'bloodGroup': cache['bloodGroup'] as String?,
+      'name': str('name'),
+      'email': str('email'),
+      'mobile': str('mobile'),
+      'bloodGroup': str('bloodGroup'),
       // Egypt is the only country — normalize empty/missing to 'Egypt'.
-      'country': _normalizeCountry(cache['country'] as String?),
-      'city': cache['city'] as String?,
-      'avatarUrl': cache['avatarUrl'] as String?,
-      'avatarPath': cache['avatarPath'] as String?,
-      'favourites': (cache['favourites'] as List?)
-              ?.whereType<String>()
-              .toList() ??
-          const <String>[],
-      'donateBloodEnabled': cache['donateBloodEnabled'] as bool?,
-      'gender': cache['gender'] as String?,
-      'about': cache['about'] as String?,
-      'emergencyPhone': cache['emergencyPhone'] as String?,
-      'emergencyContactName':
-          cache['emergencyContactName'] as String?,
-      'inviteCode': cache['inviteCode'] as String?,
-      'referredByUid': cache['referredByUid'] as String?,
-      'invitedCount': cache['invitedCount'] as int?,
-      'supplyScopeAll': cache['supplyScopeAll'] as bool?,
+      'country': _normalizeCountry(str('country')),
+      'city': str('city'),
+      'avatarUrl': str('avatarUrl'),
+      'avatarPath': str('avatarPath'),
+      'favourites': cache['favourites'] is List
+              ? (cache['favourites'] as List).whereType<String>().toList()
+              : const <String>[],
+      'donateBloodEnabled': boolean('donateBloodEnabled'),
+      'gender': str('gender'),
+      'about': str('about'),
+      'emergencyPhone': str('emergencyPhone'),
+      'emergencyContactName': str('emergencyContactName'),
+      'inviteCode': str('inviteCode'),
+      'referredByUid': str('referredByUid'),
+      'invitedCount': integer('invitedCount'),
+      'supplyScopeAll': boolean('supplyScopeAll'),
       // Only override when the doc actually carries the flag — the
       // SharedPreferences cache never stores it, so a missing key must
       // not reset a loaded admin session back to false.

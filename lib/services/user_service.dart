@@ -560,6 +560,10 @@ class UserService {
         // lost update. They stay in the AppPrefs cache above.
         ..remove('invitedCount')
         ..remove('favourites')
+        // inviteCode is set ONCE at account creation and pinned by the
+        // rules — a stale/null provider copy would make the whole
+        // persistAll write permission-denied. It stays in the cache.
+        ..remove('inviteCode')
         // Server-owned referral fields — same lost-update/denied-write
         // problem as invitedCount; they stay in the AppPrefs cache.
         ..remove('referredByUid')

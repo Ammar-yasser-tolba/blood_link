@@ -211,7 +211,10 @@ class _RemoteUserAvatarState extends State<RemoteUserAvatar> {
     return FutureBuilder<Map<String, dynamic>?>(
       future: _futureForId(id),
       builder: (context, snapshot) {
-        final String? url = snapshot.data?['avatarUrl'] as String?;
+        // is-check, not `as` — a corrupt doc with a non-string
+        // avatarUrl would otherwise throw inside the builder.
+        final Object? raw = snapshot.data?['avatarUrl'];
+        final String? url = raw is String ? raw : null;
         return UserAvatar(size: widget.size, avatarUrl: url);
       },
     );

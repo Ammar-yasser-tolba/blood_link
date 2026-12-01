@@ -229,14 +229,24 @@ class BloodDataProvider extends ChangeNotifier {
       if (mine == null) return;
       final String donorCity = (mine.city ?? '').trim();
       if (donorCity.toLowerCase() == ownerCity.toLowerCase()) return;
-      // Find the donors doc for this owner and fix its city.
-      final QuerySnapshot<Map<String, dynamic>> snap = await _db
-          .collection('donors')
-          .where('ownerId', isEqualTo: myUid)
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) {
-        await snap.docs.first.reference.set(<String, dynamic>{
+      // Find the donors doc for this owner and fix its city. Prefer the
+      // deterministic donors/{uid} doc — limit(1) on the ownerId query
+      // could pick a stale legacy doc and leave the real one wrong.
+      DocumentReference<Map<String, dynamic>>? target;
+      final DocumentSnapshot<Map<String, dynamic>> main =
+          await _db.collection('donors').doc(myUid).get();
+      if (main.exists) {
+        target = main.reference;
+      } else {
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
+            .collection('donors')
+            .where('ownerId', isEqualTo: myUid)
+            .limit(1)
+            .get();
+        if (snap.docs.isNotEmpty) target = snap.docs.first.reference;
+      }
+      if (target != null) {
+        await target.set(<String, dynamic>{
           'city': ownerCity,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
@@ -771,6 +781,20 @@ class BloodDataProvider extends ChangeNotifier {
       final String? g = d.data()?['bloodGroup'] as String?;
       if (g != null && g.isNotEmpty) return g;
     } catch (_) {}
+    // Legacy donor docs predate the deterministic id — they carry
+    // ownerId instead. Query for them so their blood group isn't lost.
+    try {
+      final QuerySnapshot<Map<String, dynamic>> legacy = await _db
+          .collection('donors')
+          .where('ownerId', isEqualTo: donorUid)
+          .limit(5)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d
+          in legacy.docs) {
+        final String? g = d.data()['bloodGroup'] as String?;
+        if (g != null && g.isNotEmpty) return g;
+      }
+    } catch (_) {}
     return null;
   }
 
@@ -1084,7 +1108,10 @@ class BloodDataProvider extends ChangeNotifier {
         'name': name,
         'bloodGroup': bloodGroup,
         'phone': phone,
-        'city': city,
+        // Null city must NOT wipe a previously stored one — merge:true
+        // still writes explicit nulls, so only include the key when a
+        // real value was passed.
+        if (city != null && city.isNotEmpty) 'city': city,
         'ownerId': ownerId,
         'available': available,
         'updatedAt': FieldValue.serverTimestamp(),

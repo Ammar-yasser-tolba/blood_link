@@ -638,7 +638,14 @@ class ChatMessageRow extends StatelessWidget {
           if (isRead) ...[
             const SizedBox(width: 4),
             Icon(Icons.done_all, size: 14, color: c.crimson),
-          ] else if (text.isNotEmpty || isImage) ...[
+          // Voice bubbles carry no `text`, so the old
+          // `text.isNotEmpty || isImage` check hid the sent tick on
+          // every outgoing voice note. Show it once the note is
+          // actually sent (pending/failed bubbles show their own
+          // spinner/error state inside ChatVoiceBubble).
+          ] else if (text.isNotEmpty ||
+              isImage ||
+              (isVoice && !voiceSending && !voiceFailed)) ...[
             const SizedBox(width: 4),
             Icon(Icons.done, size: 14, color: c.hint),
           ],

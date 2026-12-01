@@ -281,6 +281,23 @@ class PledgeService {
           final bool pledgeExists =
               (await _col(rid).doc(uid).get()).exists;
           if (pledgeExists) continue; // cancel still in flight — skip
+          // Pre-check the request: if it's gone OR pledgedUnits is
+          // already 0 the -1 write is rules-denied — the batch would
+          // fail forever and the tombstone would retry on EVERY app
+          // start. Consume the tombstone without decrementing instead
+          // (the owed decrement is provably impossible).
+          final DocumentSnapshot<Map<String, dynamic>> reqSnap =
+              await _db.collection('requests').doc(rid).get();
+          if (!reqSnap.exists) {
+            await doc.reference.delete();
+            continue;
+          }
+          final int units =
+              (reqSnap.data()?['pledgedUnits'] as num?)?.toInt() ?? 0;
+          if (units <= 0) {
+            await doc.reference.delete();
+            continue;
+          }
           final WriteBatch batch = _db.batch();
           batch.delete(doc.reference);
           batch.set(
@@ -334,6 +351,18 @@ class PledgeService {
         // the "decrement owed" marker: it can only be consumed by the
         // decrement batch below, so retry it now.
         if (!tombExists) return true;
+        // pledgedUnits may already be 0 (counter drift) — the -1 write
+        // is then rules-denied and the tombstone would retry forever.
+        // Consume it without decrementing when the owed -1 is
+        // provably impossible.
+        final int units =
+            (req.data()?['pledgedUnits'] as num?)?.toInt() ?? 0;
+        if (units <= 0) {
+          try {
+            await tombRef.delete();
+          } catch (_) {}
+          return true;
+        }
         try {
           final WriteBatch owed = _db.batch();
           owed.delete(tombRef);

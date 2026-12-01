@@ -263,8 +263,15 @@ class _VerificationCodeScreenState extends State<VerificationCodeScreen> {
 
 /// "Wrong address? Change email" — lets the user fix a typo'd email by
 /// signing out and returning to Sign Up with the correct address.
-class _ChangeEmailScreen extends StatelessWidget {
+class _ChangeEmailScreen extends StatefulWidget {
   const _ChangeEmailScreen();
+
+  @override
+  State<_ChangeEmailScreen> createState() => _ChangeEmailScreenState();
+}
+
+class _ChangeEmailScreenState extends State<_ChangeEmailScreen> {
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -295,19 +302,22 @@ class _ChangeEmailScreen extends StatelessWidget {
                       const SizedBox(height: 20),
                       BlButton(
                         label: t(context, 'Sign out & change email'),
-                        onPressed: () async {
-                          await AuthSession.signOut();
-                          if (context.mounted) {
-                            // Login (not SignUp) as root: SignUp's only exit
-                            // is maybePop, which no-ops on the root route.
-                            // Login pushes SignUp, whose back link pops
-                            // safely back here.
-                            AppNavigator.resetTo(
-                              context,
-                              const LoginScreen(),
-                            );
-                          }
-                        },
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                if (_busy) return;
+                                setState(() => _busy = true);
+                                await AuthSession.signOut();
+                                if (!context.mounted) return;
+                                // Login (not SignUp) as root: SignUp's only exit
+                                // is maybePop, which no-ops on the root route.
+                                // Login pushes SignUp, whose back link pops
+                                // safely back here.
+                                AppNavigator.resetTo(
+                                  context,
+                                  const LoginScreen(),
+                                );
+                              },
                         expanded: false,
                         height: 52,
                       ),

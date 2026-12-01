@@ -184,8 +184,42 @@ class NotificationService {
       final String safeBody = body.length > 950
           ? '${body.substring(0, 947)}...'
           : body;
-      final DocumentReference<Map<String, dynamic>> docRef =
-          await _db.collection('notifications').add(<String, dynamic>{
+      // Deterministic ids for relation-bound types: 'favourite' and
+      // 'donate-offer' describe ONE relation (favourite edge / pledge on
+      // a request), so a re-write can only ever update the same doc —
+      // a modified client can no longer mint unlimited notification
+      // docs (in-app spam) for the same relation. 'message'/'request'/
+      // broadcasts stay random — each event is legitimately unique.
+      final bool dedupeable = type == 'favourite' || type == 'donate-offer';
+      final DocumentReference<Map<String, dynamic>> docRef = dedupeable
+          ? _db
+              .collection('notifications')
+              .doc('${type}_${senderId ?? ''}_${userId}_${requestId ?? ''}')
+          : _db.collection('notifications').doc();
+      if (dedupeable) {
+        // The doc already exists ⇒ this relation was already notified.
+        // Rewriting it is an UPDATE the rules deny (senders can't edit
+        // notification content), so skip the doomed write — but still
+        // fire the push below so a legit re-event (re-pledge after
+        // cancel) reaches the recipient.
+        final DocumentSnapshot<Map<String, dynamic>> existing =
+            await docRef.get();
+        if (existing.exists) {
+          unawaited(PushService.sendPush(
+            userId: userId,
+            type: type,
+            title: safeTitle,
+            body: safeBody,
+            notificationId: docRef.id,
+            senderId: senderId,
+            senderName: senderName,
+            conversationId: conversationId,
+            requestId: requestId,
+          ));
+          return;
+        }
+      }
+      await docRef.set(<String, dynamic>{
         'userId': userId,
         'type': type,
         'title': safeTitle,
@@ -329,10 +363,16 @@ class NotificationService {
           debugPrint('block lookup for broadcast failed: $e');
         }
       }
-      WriteBatch batch = _db.batch();
-      int pending = 0;
+      // Per-recipient writes, NOT one big batch: a single rules-denied
+      // write (stale user doc, edge-case field) used to fail the WHOLE
+      // 400-doc commit and silently drop every notification. Chunks of
+      // concurrent individual writes isolate failures per recipient.
+      final List<({String uid, String docId})> pendingWrites =
+          <({String uid, String docId})>[];
+      final Map<String, Map<String, dynamic>> payloads =
+          <String, Map<String, dynamic>>{};
       // Push fan-out mirrors the in-app writes below — same recipients,
-      // same title/body. Collected here, fired after the batch commits.
+      // same title/body. Collected here, fired after commits succeed.
       final List<({String uid, String docId})> pushed =
           <({String uid, String docId})>[];
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
@@ -350,7 +390,7 @@ class NotificationService {
         if (!_docAllows(doc.data(), type)) continue;
         final DocumentReference<Map<String, dynamic>> notifRef =
             _db.collection('notifications').doc();
-        batch.set(notifRef, <String, dynamic>{
+        payloads[notifRef.id] = <String, dynamic>{
           'userId': doc.id,
           'type': type,
           'title': type == 'campaign' ? 'New Campaign' : 'New Blood Request',
@@ -361,15 +401,32 @@ class NotificationService {
           'requestOwnerId': requestOwnerId,
           'createdAt': FieldValue.serverTimestamp(),
           'read': false,
-        });
-        pushed.add((uid: doc.id, docId: notifRef.id));
-        if (++pending == 400) {
-          await batch.commit();
-          batch = _db.batch();
-          pending = 0;
-        }
+        };
+        pendingWrites.add((uid: doc.id, docId: notifRef.id));
       }
-      if (pending > 0) await batch.commit();
+      // Flush in small concurrent groups; a denied write only loses its
+      // own notification, not the whole broadcast.
+      for (int i = 0; i < pendingWrites.length; i += 20) {
+        final int end = (i + 20) < pendingWrites.length
+            ? i + 20
+            : pendingWrites.length;
+        await Future.wait(<Future<void>>[
+          for (int j = i; j < end; j++)
+            () async {
+              final ({String uid, String docId}) p = pendingWrites[j];
+              try {
+                await _db
+                    .collection('notifications')
+                    .doc(p.docId)
+                    .set(payloads[p.docId]!);
+                pushed.add(p);
+              } catch (e) {
+                debugPrint(
+                    'broadcast notification to ${p.uid} denied: $e');
+              }
+            }(),
+        ]);
+      }
       final String pushTitle =
           type == 'campaign' ? 'New Campaign' : 'New Blood Request';
       final String pushBody = requesterName != null &&

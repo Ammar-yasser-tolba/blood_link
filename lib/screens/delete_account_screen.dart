@@ -141,6 +141,9 @@ class _DeleteGoogleDialogState extends State<_DeleteGoogleDialog> {
   String? _error;
 
   Future<void> _delete() async {
+    // Re-entry guard: the button disables on the NEXT frame — two taps
+    // in the same frame would both reach here and double-run deletion.
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -236,6 +239,7 @@ class _DeletePasswordDialogState extends State<_DeletePasswordDialog> {
   }
 
   Future<void> _delete() async {
+    if (_busy) return;
     if (_passwordController.text.isEmpty) {
       setState(
         () => _error = t(context, 'Please enter your account password to delete it.'),

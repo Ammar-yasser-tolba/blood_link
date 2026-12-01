@@ -11,9 +11,11 @@ import 'leaderboard_service.dart';
 /// Records are written ONLY by the request owner when a request is marked
 /// fulfilled (the rules verify `markedByUid` owns a fulfilled request).
 /// Doc id = requestId keeps writes idempotent.
-/// Outcome of [DonationService.recordDonation] — the caller only stamps
-/// donor/leaderboard aggregates when the record was NEWLY created, so a
-/// repeated fulfilment of the same request cannot double-count.
+///
+/// Outcome of [DonationService.recordFulfillment] — the caller only
+/// stamps donor/leaderboard aggregates when the record was NEWLY
+/// created, so a repeated fulfilment of the same request cannot
+/// double-count.
 enum DonationRecordResult { created, alreadyRecorded, failed }
 
 class DonationService {
@@ -44,59 +46,26 @@ class DonationService {
     return donationsStream().map((List<DonationRecord> d) => d.length);
   }
 
-  /// Writes one donation record under [donorUid]'s user doc. Called by the
-  /// request owner during fulfilment — the rules require the request to be
-  /// fulfilled and owned by [markedByUid]. Idempotent: an existing record
-  /// for (donorUid, requestId) is reported as [DonationRecordResult
-  /// .alreadyRecorded] without writing (updates are denied by rules).
-  static Future<DonationRecordResult> recordDonation({
-    required String donorUid,
-    required String markedByUid,
-    required String requestId,
-    required String requestTitle,
-    String? hospitalName,
-    String? bloodType,
-    String? amount,
-    String? city,
-  }) async {
-    try {
-      final DocumentReference<Map<String, dynamic>> ref =
-          _col(donorUid).doc(requestId);
-      // Atomic create-if-absent: concurrent fulfilments must not both
-      // observe "missing" and return created (which would double-stamp
-      // donorCount/leaderboard/badges for the same donation).
-      return await _db.runTransaction<DonationRecordResult>((
-          Transaction tx) async {
-        final DocumentSnapshot<Map<String, dynamic>> snap =
-            await tx.get(ref);
-        if (snap.exists) return DonationRecordResult.alreadyRecorded;
-        tx.set(ref, <String, dynamic>{
-          'requestId': requestId,
-          'requestTitle': requestTitle,
-          'hospitalName': hospitalName,
-          'bloodType': bloodType,
-          'amount': amount,
-          'city': city,
-          'donorUid': donorUid,
-          'markedByUid': markedByUid,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-        return DonationRecordResult.created;
-      });
-    } catch (e) {
-      debugPrint('recordDonation failed: $e');
-      return DonationRecordResult.failed;
-    }
-  }
-
-  /// Atomic fulfilment write: donation record + donor stamp + monthly
-  /// leaderboard increment in ONE transaction.
+  /// Fulfilment write in TWO sequential transactions — NOT one.
   ///
-  /// The old three-call sequence had a permanent drift gap: if the
-  /// donation record was created but a later aggregate write failed,
-  /// every retry saw `alreadyRecorded` and skipped the aggregates
-  /// forever. With a single transaction either everything persists or
-  /// nothing does — a retry simply re-runs the whole unit.
+  /// Rules `get()`/`exists()` only see COMMITTED state, never writes
+  /// pending in the same transaction: the donor-stamp branch verifies
+  /// `donationStampVerified(...)` which reads the donation doc — inside
+  /// a single tx that doc doesn't exist yet, so the stamp was ALWAYS
+  /// permission-denied and the whole transaction (donation record
+  /// included) aborted for every donor who has a donors doc.
+  ///
+  /// Tx1 creates the donation record (idempotent via alreadyRecorded —
+  /// rules verify the pledge + fulfilled request, all committed state).
+  /// Tx2 then stamps the donor doc + bumps the leaderboard; by then the
+  /// donation doc is committed and donationStampVerified passes. Both
+  /// aggregate writes carry their own idempotency guards
+  /// (lastDonationRequestId / board.requestId) read inside the tx.
+  ///
+  /// A Tx2 failure returns `failed` — the donation record persists, so
+  /// a retry reports alreadyRecorded and the caller's stampLastDonation
+  /// repair covers the donor stamp (the leaderboard count is the only
+  /// field that can stay missing, same as the pre-atomic behavior).
   ///
   /// [donorName] is the leaderboard display name snapshot.
   static Future<DonationRecordResult> recordFulfillment({
@@ -136,8 +105,10 @@ class DonationService {
       final DocumentReference<Map<String, dynamic>> boardRef = _db
           .collection('leaderboard')
           .doc(LeaderboardService.entryId(donorUid, month));
-      return await _db.runTransaction<DonationRecordResult>((
-          Transaction tx) async {
+      // ---- Tx1: donation record only --------------------------------
+      final DonationRecordResult created =
+          await _db.runTransaction<DonationRecordResult>((
+              Transaction tx) async {
         final DocumentSnapshot<Map<String, dynamic>> donationSnap =
             await tx.get(donationRef);
         if (donationSnap.exists) {
@@ -154,46 +125,56 @@ class DonationService {
           'markedByUid': markedByUid,
           'createdAt': FieldValue.serverTimestamp(),
         });
-
-        // Donor stamp — idempotent per request via lastDonationRequestId
-        // (same guard stampLastDonation used). Only when a donor doc
-        // actually exists; a missing doc means nothing to stamp.
-        final DocumentSnapshot<Map<String, dynamic>> donorSnap =
-            await tx.get(donorRef);
-        if (donorSnap.exists &&
-            donorSnap.data()?['lastDonationRequestId'] != requestId) {
-          tx.set(donorRef, <String, dynamic>{
-            'lastDonationAt': FieldValue.serverTimestamp(),
-            'lastDonationRequestId': requestId,
-            'donationCount': FieldValue.increment(1),
-            'verifiedDonor': true,
-          }, SetOptions(merge: true));
-        }
-
-        // Leaderboard — same shape LeaderboardService.recordDonation
-        // wrote, plus a per-request replay guard read inside the tx.
-        final DocumentSnapshot<Map<String, dynamic>> userSnap =
-            await tx.get(userRef);
-        final bool show =
-            userSnap.data()?['leaderboardOptIn'] as bool? ?? true;
-        final DocumentSnapshot<Map<String, dynamic>> boardSnap =
-            await tx.get(boardRef);
-        final bool alreadyCounted =
-            boardSnap.data()?['requestId'] == requestId;
-        if (!alreadyCounted) {
-          tx.set(boardRef, <String, dynamic>{
-            'uid': donorUid,
-            'name': donorName,
-            'month': month,
-            'count': FieldValue.increment(1),
-            'showOnLeaderboard': show,
-            'requestId': requestId,
-            'markedByUid': markedByUid,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        }
         return DonationRecordResult.created;
       });
+      if (created != DonationRecordResult.created) return created;
+
+      // ---- Tx2: aggregates, AFTER the donation doc is committed -----
+      try {
+        await _db.runTransaction<void>((Transaction tx) async {
+          // Donor stamp — idempotent per request via
+          // lastDonationRequestId. Only when a donor doc actually
+          // exists; a missing doc means nothing to stamp.
+          final DocumentSnapshot<Map<String, dynamic>> donorSnap =
+              await tx.get(donorRef);
+          if (donorSnap.exists &&
+              donorSnap.data()?['lastDonationRequestId'] != requestId) {
+            tx.set(donorRef, <String, dynamic>{
+              'lastDonationAt': FieldValue.serverTimestamp(),
+              'lastDonationRequestId': requestId,
+              'donationCount': FieldValue.increment(1),
+              'verifiedDonor': true,
+            }, SetOptions(merge: true));
+          }
+
+          // Leaderboard — same shape LeaderboardService.recordDonation
+          // wrote, plus a per-request replay guard read inside the tx.
+          final DocumentSnapshot<Map<String, dynamic>> userSnap =
+              await tx.get(userRef);
+          final bool show =
+              userSnap.data()?['leaderboardOptIn'] as bool? ?? true;
+          final DocumentSnapshot<Map<String, dynamic>> boardSnap =
+              await tx.get(boardRef);
+          final bool alreadyCounted =
+              boardSnap.data()?['requestId'] == requestId;
+          if (!alreadyCounted) {
+            tx.set(boardRef, <String, dynamic>{
+              'uid': donorUid,
+              'name': donorName,
+              'month': month,
+              'count': FieldValue.increment(1),
+              'showOnLeaderboard': show,
+              'requestId': requestId,
+              'markedByUid': markedByUid,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          }
+        });
+      } catch (e) {
+        debugPrint('recordFulfillment aggregates failed: $e');
+        return DonationRecordResult.failed;
+      }
+      return DonationRecordResult.created;
     } catch (e) {
       debugPrint('recordFulfillment failed: $e');
       return DonationRecordResult.failed;
