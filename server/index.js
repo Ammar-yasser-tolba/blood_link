@@ -277,16 +277,14 @@ app.post(BASE + '/assistant/chat', async (req, res) => {
 
   try {
     let upstream = await callModel(GEMINI_MODEL);
-    // One-shot fallback to the backup model — on a concrete model-not-
-    // found (404) OR a transient 503 capacity spike on the primary.
-    // Other errors must not trigger a second paid call.
+    // One-shot fallback ONLY on a concrete model-not-found (404) — a
+    // 503 capacity spike must NOT trigger a second paid call, or a
+    // persistent outage doubles quota burn for zero benefit.
     if (upstream.status === 404) {
       const peek = await upstream.clone().text().catch(() => '');
       if (/model|not found|is not found/i.test(peek)) {
         upstream = await callModel(GEMINI_MODEL_FALLBACK);
       }
-    } else if (upstream.status === 503) {
-      upstream = await callModel(GEMINI_MODEL_FALLBACK);
     }
     if (upstream.status === 429) {
       return res.status(429).json({ error: 'quota' });
@@ -328,9 +326,18 @@ app.post(BASE + '/push', async (req, res) => {
   const body = req.body || {};
   const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
   const type = typeof body.type === 'string' ? body.type.trim() : 'info';
-  const title = typeof body.title === 'string' ? body.title.slice(0, 200) : '';
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
   const text = typeof body.body === 'string' ? body.body.slice(0, 1000) : '';
-  if (!userId || userId.length > 128 || !title) {
+  // Type whitelist — arbitrary strings would land in client routing.
+  const ALLOWED_TYPES = new Set([
+    'message', 'request', 'campaign', 'fulfilled', 'request-closed',
+    'expiry', 'watch', 'donate-offer', 'favourite', 'announcement',
+    'info', 'rating', 'thank-you',
+  ]);
+  if (!ALLOWED_TYPES.has(type)) {
+    return res.status(400).json({ error: 'bad_request' });
+  }
+  if (!userId || userId.length > 128 || !title || title.length > 200) {
     return res.status(400).json({ error: 'bad_request' });
   }
   // FCM data payloads are string:string only — coerce + cap every value.
@@ -375,7 +382,9 @@ app.post(BASE + '/push', async (req, res) => {
       },
       apns: {
         payload: {
-          aps: { sound: 'default', badge: 1 },
+          // No `badge` field: a hardcoded value would overwrite the app
+          // icon badge with a wrong count on every push.
+          aps: { sound: 'default' },
         },
       },
     });
@@ -384,10 +393,10 @@ app.post(BASE + '/push', async (req, res) => {
     response.responses.forEach((r, i) => {
       if (r.success) return;
       const code = r.error?.code || '';
-      if (
-        code.includes('registration-token-not-registered') ||
-        code.includes('invalid-argument')
-      ) {
+      // ONLY an explicitly dead token is pruned — `invalid-argument` can
+      // also mean a malformed message payload, and pruning on it could
+      // wipe every valid token after one bad send.
+      if (code.includes('registration-token-not-registered')) {
         dead.push(targets[i]);
       }
     });
